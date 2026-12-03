@@ -775,6 +775,29 @@ function renderOverviewDashboard() {
 }
 
 async function loadOverviewTelemetry(showFeedback = false) {
+    const sk = window.SkeletonLoader;
+    const isInitial = !developerOverviewTelemetry;
+    const mainHost = document.querySelector('.developer-main, .developer-content');
+    const existingErr = document.getElementById('devOverviewErrorBanner');
+    if (existingErr) existingErr.remove();
+
+    if (sk) {
+        if (isInitial) {
+            sk.setStatLoading([
+                'headAdminCount', 'campusUnitCount', 'totalPlatformUsers',
+                'surveyResponseCount', 'dbHealthStatus', 'platformContentCount',
+                'lockedAccountCount', 'maintenanceStatus'
+            ], true, '56px');
+            sk.setStatLoading([
+                'headAdminSub', 'campusUnitSub', 'totalPlatformUsersSub',
+                'surveyResponseSub', 'dbHealthSub', 'platformContentSub', 'maintenanceSub'
+            ], true, '120px');
+            sk.setChartLoading('developerAlumniTrendChart', true, { type: 'bar' });
+        } else if (mainHost) {
+            sk.setRefreshing(mainHost, true);
+        }
+    }
+
     try {
         const response = await fetch('../developer/overview-data', {
             credentials: 'include',
@@ -798,7 +821,24 @@ async function loadOverviewTelemetry(showFeedback = false) {
     } catch (error) {
         const lastSyncedEl = document.getElementById('overviewLastSynced');
         if (lastSyncedEl) {
-            lastSyncedEl.textContent = 'Using cached console state (unable to reach telemetry endpoint).';
+            lastSyncedEl.textContent = 'Unable to reach telemetry endpoint.';
+        }
+        if (sk && mainHost) {
+            const errBox = document.createElement('div');
+            errBox.id = 'devOverviewErrorBanner';
+            errBox.style.marginBottom = '16px';
+            mainHost.prepend(errBox);
+            sk.showError(errBox, {
+                compact: true,
+                title: 'Telemetry failed to load',
+                message: 'Could not fetch live platform overview metrics.',
+                onRetry: () => loadOverviewTelemetry(true)
+            });
+        }
+    } finally {
+        if (sk) {
+            if (mainHost) sk.setRefreshing(mainHost, false);
+            sk.setChartLoading('developerAlumniTrendChart', false);
         }
     }
 }
@@ -1282,6 +1322,10 @@ function addLog(level, title, detail) {
 }
 
 async function loadDeveloperUsers() {
+    const tbody = document.getElementById('adminTableBody');
+    if (tbody && window.SkeletonLoader) {
+        window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(5, 5, { doubleLineCols: [0], badgeCols: [2], actionCol: true }));
+    }
     try {
         const response = await fetch('../developer/users', {
             credentials: 'include',
@@ -1304,8 +1348,20 @@ async function loadDeveloperUsers() {
         }
         renderMetrics();
         renderAdminTable();
+        if (tbody) {
+            tbody.removeAttribute('aria-busy');
+            tbody.classList.add('sk-fade-in');
+        }
     } catch (error) {
         showToast('Unable to sync user list.');
+        if (tbody && window.SkeletonLoader) {
+            window.SkeletonLoader.showError(tbody, {
+                colspan: 5,
+                title: 'Unable to load Head Admin accounts',
+                message: 'Could not retrieve user accounts from the server.',
+                onRetry: loadDeveloperUsers
+            });
+        }
     }
 }
 
@@ -1448,21 +1504,36 @@ function renderBackups() {
 }
 
 async function loadDeveloperBackups() {
+    const tbody = document.getElementById('backupTableBody');
+    if (tbody && window.SkeletonLoader) {
+        window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(5, 4, { badgeCols: [3], actionCol: true }));
+    }
     try {
         const response = await fetch('../developer/backups', {
             credentials: 'include',
             cache: 'no-store'
         });
-        if (!response.ok) return;
+        if (!response.ok) throw new Error('Unable to load backups');
         const data = await response.json();
         if (data && data.success && Array.isArray(data.backups)) {
             developerState.backups = data.backups;
             saveDeveloperState();
             renderBackups();
             renderMetrics();
+            if (tbody) {
+                tbody.removeAttribute('aria-busy');
+                tbody.classList.add('sk-fade-in');
+            }
         }
     } catch (error) {
-        // Fallback to cached state
+        if (tbody && window.SkeletonLoader) {
+            window.SkeletonLoader.showError(tbody, {
+                colspan: 5,
+                title: 'Unable to load backups',
+                message: 'Could not retrieve database backup history.',
+                onRetry: loadDeveloperBackups
+            });
+        }
     }
 }
 
@@ -1883,6 +1954,10 @@ function renderCampusTable() {
 }
 
 async function loadCampuses() {
+    const tbody = document.getElementById('campusTableBody');
+    if (tbody && window.SkeletonLoader) {
+        window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(6, 5, { doubleLineCols: [0], actionCol: true }));
+    }
     try {
         const response = await fetch('../developer/campuses', {
             credentials: 'include',
@@ -1894,10 +1969,20 @@ async function loadCampuses() {
         populateAdminCampusDropdown(document.getElementById('adminCampus')?.value || '');
         renderCampusTable();
         renderMetrics();
+        if (tbody) {
+            tbody.removeAttribute('aria-busy');
+            tbody.classList.add('sk-fade-in');
+        }
     } catch (error) {
         showToast('Unable to load campuses.');
-        const tbody = document.getElementById('campusTableBody');
-        if (tbody) {
+        if (tbody && window.SkeletonLoader) {
+            window.SkeletonLoader.showError(tbody, {
+                colspan: 6,
+                title: 'Unable to load campuses',
+                message: 'Could not retrieve campus records from the server.',
+                onRetry: loadCampuses
+            });
+        } else if (tbody) {
             tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--danger);">Failed to load campuses.</td></tr>';
         }
     }

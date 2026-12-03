@@ -1,4 +1,5 @@
 @import url('../CSS/Typography.css');
+@import url('../CSS/SkeletonLoader.css');
 
 :root {
     /* Pure Monochromatic Minimalist Tokens (Apple / Vercel style) */

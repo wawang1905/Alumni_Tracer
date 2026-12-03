@@ -132,6 +132,8 @@ async function requireAlumni() {
 }
 
 async function loadAlumniProfile() {
+    const profileSections = document.querySelectorAll('.profile-card, .profile-section, .alumni-profile-card');
+    profileSections.forEach((el) => window.SkeletonLoader && window.SkeletonLoader.setRefreshing(el, true));
     try {
         const response = await fetchJson(getProfileUrl());
         if (!response.success) {
@@ -142,6 +144,27 @@ async function loadAlumniProfile() {
         displayProfileData(response.profile);
     } catch (error) {
         console.error('Error loading profile:', error);
+        const container = document.querySelector('.alumni-profile-main, .profile-container, .alumni-content');
+        if (container && window.SkeletonLoader) {
+            let errSlot = document.getElementById('alumniProfileLoadError');
+            if (!errSlot) {
+                errSlot = document.createElement('div');
+                errSlot.id = 'alumniProfileLoadError';
+                errSlot.style.marginBottom = '16px';
+                container.prepend(errSlot);
+            }
+            window.SkeletonLoader.showError(errSlot, {
+                compact: true,
+                title: 'Unable to load profile',
+                message: 'Could not retrieve your alumni profile details.',
+                onRetry: () => {
+                    errSlot.remove();
+                    loadAlumniProfile();
+                }
+            });
+        }
+    } finally {
+        profileSections.forEach((el) => window.SkeletonLoader && window.SkeletonLoader.setRefreshing(el, false));
     }
 }
 
@@ -478,7 +501,12 @@ async function openMyAlumniDigitalIdModal() {
     toggleMyAlumniIdFlip(false);
     if (unavailableEl) unavailableEl.hidden = true;
     if (contentEl) contentEl.hidden = true;
-    if (loadingEl) loadingEl.hidden = false;
+    if (loadingEl) {
+        if (window.SkeletonLoader) {
+            loadingEl.innerHTML = window.SkeletonLoader.form(3, { actions: false });
+        }
+        loadingEl.hidden = false;
+    }
 
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -2358,17 +2386,34 @@ function updateHeroHighlight(events, news) {
 }
 
 async function bootstrapAlumniUi() {
+    const sk = window.SkeletonLoader;
+    if (sk) {
+        sk.setStatLoading(['statTotalEvents', 'statUpcomingEvents', 'statNewsCount', 'statSurveyCount'], true, '44px');
+        sk.setStatLoading(['nextEventTitle', 'latestUpdateTitle'], true, '160px');
+        sk.setStatLoading(['nextEventMeta', 'latestUpdateMeta'], true, '120px');
+        if (document.getElementById('mainEventsPreview')) sk.mount('mainEventsPreview', sk.cards(3, { variant: 'event' }));
+        if (document.getElementById('mainNewsPreview')) sk.mount('mainNewsPreview', sk.cards(3, { variant: 'generic' }));
+        if (document.getElementById('mainSurveyPreview')) sk.mount('mainSurveyPreview', sk.cards(2, { variant: 'survey' }));
+        if (document.getElementById('alumniEventsGrid')) sk.mount('alumniEventsGrid', sk.cards(6, { variant: 'event' }));
+        if (document.getElementById('alumniNewsGrid')) sk.mount('alumniNewsGrid', sk.feedPosts(3));
+        if (document.getElementById('alumniSurveysGrid')) sk.mount('alumniSurveysGrid', sk.cards(4, { variant: 'survey' }));
+    }
+
     const user = await requireAlumni();
     if (!user) return;
 
     currentAlumniUser = user;
     injectAlumniUser(user);
 
+    let eventsError = null;
+    let newsError = null;
+    let surveysError = null;
+
     const [events, stats, news, surveys] = await Promise.all([
-        loadEventsData().catch(() => []),
+        loadEventsData().catch((err) => { eventsError = err; return []; }),
         loadEventStatistics().catch(() => ({ total: 0, upcoming: 0, past: 0 })),
-        loadNewsData().catch(() => []),
-        loadSurveyState().catch(() => []),
+        loadNewsData().catch((err) => { newsError = err; return []; }),
+        loadSurveyState().catch((err) => { surveysError = err; return []; }),
     ]);
 
     currentSurveys = surveys;
@@ -2377,27 +2422,81 @@ async function bootstrapAlumniUi() {
     const pendingSurveys = getPendingUnansweredSurveys(surveys);
     updateSurveyMenuNotification(pendingSurveys.length > 0, pendingSurveys.length);
 
+    if (sk) {
+        sk.setStatLoading(['statTotalEvents', 'statUpcomingEvents', 'statNewsCount', 'statSurveyCount', 'nextEventTitle', 'nextEventMeta', 'latestUpdateTitle', 'latestUpdateMeta'], false);
+    }
+
     updateMainStats(stats, events, news, surveys);
     updateHeroHighlight(events, news);
-    renderEventCards('mainEventsPreview', events.filter((event) => {
-        const iso = event.datetime || (event.date && event.time ? `${event.date}T${event.time}` : event.date);
-        const date = new Date(iso);
-        return !Number.isNaN(date.getTime()) && date.getTime() >= Date.now();
-    }), 3);
-    renderNewsCards('mainNewsPreview', news, 3);
-    renderSurveyCards('mainSurveyPreview', surveys, 2);
 
-    renderEventCards('alumniEventsGrid', events);
-    if (document.getElementById('alumniNewsGrid')) {
-        initNewsFeed(news);
-        initFeedWidgets(user, events, surveys, news);
+    if (eventsError && sk) {
+        if (document.getElementById('mainEventsPreview')) {
+            sk.showError('mainEventsPreview', { title: 'Unable to load events', message: 'Failed to retrieve upcoming events.', onRetry: bootstrapAlumniUi });
+        }
+        if (document.getElementById('alumniEventsGrid')) {
+            sk.showError('alumniEventsGrid', { title: 'Unable to load events', message: 'Failed to retrieve events from the server.', onRetry: bootstrapAlumniUi });
+        }
     } else {
-        renderNewsCards('alumniNewsGrid', news);
+        renderEventCards('mainEventsPreview', events.filter((event) => {
+            const iso = event.datetime || (event.date && event.time ? `${event.date}T${event.time}` : event.date);
+            const date = new Date(iso);
+            return !Number.isNaN(date.getTime()) && date.getTime() >= Date.now();
+        }), 3);
+        renderEventCards('alumniEventsGrid', events);
     }
-    renderSurveyCards('alumniSurveysGrid', surveys);
+
+    if (newsError && sk) {
+        if (document.getElementById('mainNewsPreview')) {
+            sk.showError('mainNewsPreview', { title: 'Unable to load news', message: 'Failed to retrieve latest updates.', onRetry: bootstrapAlumniUi });
+        }
+        if (document.getElementById('alumniNewsGrid')) {
+            sk.showError('alumniNewsGrid', { title: 'Unable to load news feed', message: 'Failed to retrieve news posts from the server.', onRetry: bootstrapAlumniUi });
+        }
+    } else {
+        renderNewsCards('mainNewsPreview', news, 3);
+        if (document.getElementById('alumniNewsGrid')) {
+            initNewsFeed(news);
+            initFeedWidgets(user, events, surveys, news);
+        } else {
+            renderNewsCards('alumniNewsGrid', news);
+        }
+    }
+
+    if (surveysError && sk) {
+        if (document.getElementById('mainSurveyPreview')) {
+            sk.showError('mainSurveyPreview', { title: 'Unable to load surveys', message: 'Failed to retrieve available surveys.', onRetry: bootstrapAlumniUi });
+        }
+        if (document.getElementById('alumniSurveysGrid')) {
+            sk.showError('alumniSurveysGrid', { title: 'Unable to load surveys', message: 'Failed to retrieve surveys from the server.', onRetry: bootstrapAlumniUi });
+        }
+    } else {
+        renderSurveyCards('mainSurveyPreview', surveys, 2);
+        renderSurveyCards('alumniSurveysGrid', surveys);
+    }
+
+    if (sk) {
+        ['mainEventsPreview', 'mainNewsPreview', 'mainSurveyPreview', 'alumniEventsGrid', 'alumniNewsGrid', 'alumniSurveysGrid'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.removeAttribute('aria-busy');
+                el.classList.add('sk-fade-in');
+            }
+        });
+    }
 }
 
 async function bootstrapSurveyRespondPage() {
+    const sk = window.SkeletonLoader;
+    const mount = document.getElementById('alumniSurveyDetailMount');
+    const pageTitle = document.getElementById('surveyRespondPageTitle');
+    const pageSub = document.getElementById('surveyRespondPageSubtitle');
+
+    if (sk) {
+        if (mount) sk.mount(mount, sk.responseDetail(4));
+        if (pageTitle) sk.setStatLoading(pageTitle, true, '220px');
+        if (pageSub) sk.setStatLoading(pageSub, true, '320px');
+    }
+
     const user = await requireAlumni();
     if (!user) return;
 
@@ -2408,17 +2507,33 @@ async function bootstrapSurveyRespondPage() {
     const rawId = params.get('id');
     const surveyId = rawId !== null && rawId !== '' ? Number(rawId) : NaN;
 
-    const mount = document.getElementById('alumniSurveyDetailMount');
-    const pageTitle = document.getElementById('surveyRespondPageTitle');
-    const pageSub = document.getElementById('surveyRespondPageSubtitle');
-
     let surveys = [];
+    let loadError = null;
     try {
         surveys = await loadSurveyState();
     } catch (error) {
+        loadError = error;
         surveys = [];
     }
     currentSurveys = surveys;
+
+    if (sk) {
+        if (pageTitle) sk.setStatLoading(pageTitle, false);
+        if (pageSub) sk.setStatLoading(pageSub, false);
+    }
+
+    if (loadError) {
+        if (pageTitle) pageTitle.textContent = 'Survey';
+        if (pageSub) pageSub.textContent = 'Unable to load survey details.';
+        if (mount && sk) {
+            sk.showError(mount, {
+                title: 'Unable to load survey',
+                message: 'Could not retrieve the survey questions. Please try again.',
+                onRetry: bootstrapSurveyRespondPage
+            });
+        }
+        return;
+    }
 
     const pendingSurveys = getPendingUnansweredSurveys(surveys);
     updateSurveyMenuNotification(pendingSurveys.length > 0, pendingSurveys.length);
@@ -2443,6 +2558,10 @@ async function bootstrapSurveyRespondPage() {
     }
 
     renderSurveyDetailForm('alumniSurveyDetailMount', survey);
+    if (mount) {
+        mount.removeAttribute('aria-busy');
+        mount.classList.add('sk-fade-in');
+    }
 }
 
 /* Fit [data-fit-viewport] panels to the remaining screen height (max-height only) */

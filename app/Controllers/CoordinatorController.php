@@ -373,11 +373,12 @@ class CoordinatorController extends BaseController
 
     public function commonJs(): ResponseInterface
     {
+        $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Coordinator/CoordinatorCommon.js');
 
         return $this->response
             ->setHeader('Content-Type', 'application/javascript')
-            ->setBody($js);
+            ->setBody($skeleton . "\n" . ($js === false ? '' : $js));
     }
 
     // ── Private helpers ─────────────────────────────────────────────────────

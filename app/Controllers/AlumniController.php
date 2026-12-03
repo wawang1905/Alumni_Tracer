@@ -62,11 +62,12 @@ class AlumniController extends BaseController
 
     public function commonJs(): ResponseInterface
     {
+        $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Alumni/AlumniCommon.js');
 
         return $this->response
             ->setContentType('application/javascript')
-            ->setBody($js === false ? '' : $js);
+            ->setBody($skeleton . "\n" . ($js === false ? '' : $js));
     }
 
     public function news(): ResponseInterface

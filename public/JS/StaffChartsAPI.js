@@ -173,8 +173,11 @@ async function renderAlumniStatusChart() {
     const container = document.getElementById('alumniStatusChart');
     if (!container) return;
 
-    // Show loading state
-    container.innerHTML = '<div class="chart-loading">Loading chart...</div>';
+    if (window.SkeletonLoader) {
+        window.SkeletonLoader.mount(container, `<div style="height:220px;display:flex;flex-direction:column;">${window.SkeletonLoader.chartHtml('donut')}</div>`);
+    } else {
+        container.innerHTML = '<div class="chart-loading">Loading chart...</div>';
+    }
 
     try {
         const chartUrl = await chartAPI.getStatusChart();
@@ -200,8 +203,11 @@ async function renderYearDistribution() {
     const container = document.getElementById('yearDistribution');
     if (!container) return;
 
-    // Show loading state
-    container.innerHTML = '<div class="chart-loading">Loading chart...</div>';
+    if (window.SkeletonLoader) {
+        window.SkeletonLoader.mount(container, `<div style="height:220px;display:flex;flex-direction:column;">${window.SkeletonLoader.chartHtml('donut')}</div>`);
+    } else {
+        container.innerHTML = '<div class="chart-loading">Loading chart...</div>';
+    }
 
     try {
         const chartUrl = await chartAPI.getYearDistributionChart();
@@ -227,8 +233,11 @@ async function renderCollegeDistributionChart() {
     const container = document.getElementById('collegeDistributionChart');
     if (!container) return;
 
-    // Show loading state
-    container.innerHTML = '<div class="chart-loading">Loading chart...</div>';
+    if (window.SkeletonLoader) {
+        window.SkeletonLoader.mount(container, `<div style="height:220px;display:flex;flex-direction:column;">${window.SkeletonLoader.chartHtml('donut')}</div>`);
+    } else {
+        container.innerHTML = '<div class="chart-loading">Loading chart...</div>';
+    }
 
     try {
         const batchFilter = selectedCollegeBatchFilter || 'all';
@@ -255,8 +264,11 @@ async function renderCourseDistributionChart() {
     const container = document.getElementById('courseDistributionChart');
     if (!container) return;
 
-    // Show loading state
-    container.innerHTML = '<div class="chart-loading">Loading chart...</div>';
+    if (window.SkeletonLoader) {
+        window.SkeletonLoader.mount(container, `<div style="height:220px;display:flex;flex-direction:column;">${window.SkeletonLoader.chartHtml('donut')}</div>`);
+    } else {
+        container.innerHTML = '<div class="chart-loading">Loading chart...</div>';
+    }
 
     try {
         const batchFilter = selectedCourseBatchFilter || 'all';

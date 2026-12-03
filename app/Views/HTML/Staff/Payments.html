@@ -1544,14 +1544,18 @@
         async function fetchPaymentsData() {
             const tableBody = document.getElementById('paymentsTableBody');
             if (tableBody) {
-                tableBody.innerHTML = `
-                    <tr>
-                        <td colspan="8" style="text-align: center; padding: 36px; color: #64748b;">
-                            <i class="fas fa-spinner fa-spin" style="font-size: 20px; margin-bottom: 8px;"></i>
-                            <p>Loading payments data...</p>
-                        </td>
-                    </tr>
-                `;
+                if (window.SkeletonLoader) {
+                    window.SkeletonLoader.mount(tableBody, window.SkeletonLoader.tableRows(8, 6, { doubleLineCols: [1], badgeCols: [5], actionCol: true }));
+                } else {
+                    tableBody.innerHTML = `
+                        <tr>
+                            <td colspan="8" style="text-align: center; padding: 36px; color: #64748b;">
+                                <i class="fas fa-spinner fa-spin" style="font-size: 20px; margin-bottom: 8px;"></i>
+                                <p>Loading payments data...</p>
+                            </td>
+                        </tr>
+                    `;
+                }
             }
 
             try {
@@ -1584,12 +1588,30 @@
                     populateAlumniDatalist(alumniDirectory);
                     updateKpis(data.statistics || {});
                     renderPaymentsTable(rawPaymentsList);
-                } else {
+                    if (tableBody) {
+                        tableBody.removeAttribute('aria-busy');
+                        tableBody.classList.add('sk-fade-in');
+                    }
+                } else if (tableBody && window.SkeletonLoader) {
+                    window.SkeletonLoader.showError(tableBody, {
+                        colspan: 8,
+                        title: 'Unable to load payments',
+                        message: data.message || 'Unknown error while fetching payments.',
+                        onRetry: fetchPaymentsData
+                    });
+                } else if (tableBody) {
                     tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;">Error: ${escapeHtml(data.message || 'Unknown error')}</td></tr>`;
                 }
             } catch (err) {
                 console.error(err);
-                if (tableBody) {
+                if (tableBody && window.SkeletonLoader) {
+                    window.SkeletonLoader.showError(tableBody, {
+                        colspan: 8,
+                        title: 'Unable to load payments',
+                        message: 'Failed to communicate with server.',
+                        onRetry: fetchPaymentsData
+                    });
+                } else if (tableBody) {
                     tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;">Failed to communicate with server.</td></tr>`;
                 }
             }

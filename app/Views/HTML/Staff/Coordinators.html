@@ -474,30 +474,46 @@
         });
 
         function loadCoordinators() {
+            const tbody = document.getElementById('coordinatorsTableBody');
+            if (tbody && window.SkeletonLoader) {
+                window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 5, { doubleLineCols: [0], badgeCols: [4], actionCol: true }));
+            }
             const coordinatorsUrl = new URL('../staff/coordinators', window.location.href).toString();
-            console.log('[DEBUG] Attempting to fetch from:', coordinatorsUrl);
-            console.log('[DEBUG] Current page URL:', window.location.href);
             fetch(coordinatorsUrl)
                 .then(response => {
-                    console.log('[DEBUG] Response status:', response.status);
-                    console.log('[DEBUG] Response ok:', response.ok);
-                    console.log('[DEBUG] Response URL:', response.url);
+                    if (!response.ok) throw new Error('HTTP ' + response.status);
                     return response.json();
                 })
                 .then(data => {
-                    console.log('[DEBUG] Response data:', data);
                     if (data.success) {
                         renderCoordinators(data.coordinators);
-                    } else {
-                        document.getElementById('coordinatorsTableBody').innerHTML = 
-                            '<tr><td colspan="6" class="text-center">Error loading coordinators</td></tr>';
+                        if (tbody) {
+                            tbody.removeAttribute('aria-busy');
+                            tbody.classList.add('sk-fade-in');
+                        }
+                    } else if (tbody && window.SkeletonLoader) {
+                        window.SkeletonLoader.showError(tbody, {
+                            colspan: 7,
+                            title: 'Error loading coordinators',
+                            message: data.message || 'Unable to load coordinator accounts.',
+                            onRetry: loadCoordinators
+                        });
+                    } else if (tbody) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center">Error loading coordinators</td></tr>';
                     }
                 })
                 .catch(error => {
                     console.error('[DEBUG] Error loading coordinators:', error);
-                    console.error('[DEBUG] Error details:', error.message, error.stack);
-                    document.getElementById('coordinatorsTableBody').innerHTML = 
-                        '<tr><td colspan="7" class="text-center">Error loading coordinators</td></tr>';
+                    if (tbody && window.SkeletonLoader) {
+                        window.SkeletonLoader.showError(tbody, {
+                            colspan: 7,
+                            title: 'Error loading coordinators',
+                            message: error.message || 'Could not reach the server.',
+                            onRetry: loadCoordinators
+                        });
+                    } else if (tbody) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="text-center">Error loading coordinators</td></tr>';
+                    }
                 });
         }
 

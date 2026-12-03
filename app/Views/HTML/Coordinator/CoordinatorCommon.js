@@ -254,6 +254,10 @@ async function initializeCoordinatorSurveyResponses() {
     });
     surveySelect?.addEventListener('change', () => void loadCoordinatorSurveyResponses(Number(surveySelect.value)));
 
+    if (window.SkeletonLoader) {
+        window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(10, 6, { avatarCol: 1, badgeCols: [6, 7], actionCol: true }));
+    }
+
     try {
         const result = await fetchCoordinatorJson('surveys/list');
         coordinatorSurveys = Array.isArray(result.data) ? result.data : [];
@@ -274,7 +278,16 @@ async function initializeCoordinatorSurveyResponses() {
         await loadCoordinatorSurveyResponses(Number(initialSurvey.id));
     } catch (error) {
         surveySelect.innerHTML = '<option value="">Unable to load surveys</option>';
-        renderCoordinatorResponseState('Unable to load responses', error.message);
+        if (window.SkeletonLoader) {
+            window.SkeletonLoader.showError(tbody, {
+                colspan: 10,
+                title: 'Unable to load survey responses',
+                message: error.message || 'Could not load surveys from the server.',
+                onRetry: initializeCoordinatorSurveyResponses
+            });
+        } else {
+            renderCoordinatorResponseState('Unable to load responses', error.message);
+        }
         updateCoordinatorResponseStats([]);
     }
 }
@@ -282,7 +295,11 @@ async function initializeCoordinatorSurveyResponses() {
 async function loadCoordinatorSurveyResponses(surveyId) {
     const tbody = document.getElementById('responsesTableBody');
     if (!tbody || !surveyId) return;
-    tbody.innerHTML = '<tr><td colspan="10" class="coordinator-table-state">Loading survey responses…</td></tr>';
+    if (window.SkeletonLoader) {
+        window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(10, 6, { avatarCol: 1, badgeCols: [6, 7], actionCol: true }));
+    } else {
+        tbody.innerHTML = '<tr><td colspan="10" class="coordinator-table-state">Loading survey responses…</td></tr>';
+    }
     coordinatorSelectedSurvey = coordinatorSurveys.find((survey) => Number(survey.id) === Number(surveyId)) || null;
     coordinatorResponsePage = 1;
 
@@ -294,9 +311,20 @@ async function loadCoordinatorSurveyResponses(surveyId) {
         url.searchParams.set('surveyId', String(surveyId));
         window.history.replaceState({}, '', url);
         renderCoordinatorSurveyResponses();
+        tbody.removeAttribute('aria-busy');
+        tbody.classList.add('sk-fade-in');
     } catch (error) {
         coordinatorResponses = [];
-        renderCoordinatorResponseState('Unable to load responses', error.message);
+        if (window.SkeletonLoader) {
+            window.SkeletonLoader.showError(tbody, {
+                colspan: 10,
+                title: 'Unable to load responses',
+                message: error.message || 'Could not retrieve survey responses.',
+                onRetry: () => loadCoordinatorSurveyResponses(surveyId)
+            });
+        } else {
+            renderCoordinatorResponseState('Unable to load responses', error.message);
+        }
         updateCoordinatorResponseStats([]);
     }
 }
@@ -458,6 +486,14 @@ async function initializeCoordinatorResponseDetails() {
         return;
     }
 
+    if (window.SkeletonLoader) {
+        window.SkeletonLoader.mount(list, window.SkeletonLoader.activityList(5));
+        const qList = document.getElementById('detailQuestionList');
+        if (qList) window.SkeletonLoader.mount(qList, window.SkeletonLoader.responseDetail(4));
+        window.SkeletonLoader.setStatLoading(['detailSurveyTitle', 'detailName'], true, '180px');
+        window.SkeletonLoader.setStatLoading(['detailTotalResponses', 'detailCompleteResponses', 'detailProgressResponses', 'detailAverageRate'], true, '56px');
+    }
+
     try {
         const detailResult = await fetchCoordinatorJson(`surveys/responses/${encodeURIComponent(responseId)}`);
         const active = detailResult.response;
@@ -472,6 +508,16 @@ async function initializeCoordinatorResponseDetails() {
         const activeIndex = coordinatorResponses.findIndex((response) => Number(response.id) === Number(active.id));
         configureCoordinatorDetailNavigation(activeIndex);
     } catch (error) {
+        if (window.SkeletonLoader) {
+            const qList = document.getElementById('detailQuestionList');
+            if (qList) {
+                window.SkeletonLoader.showError(qList, {
+                    title: 'Unable to load response details',
+                    message: error.message || 'Could not retrieve this survey response.',
+                    onRetry: initializeCoordinatorResponseDetails
+                });
+            }
+        }
         renderCoordinatorDetailError(error.message);
     }
 }
@@ -741,6 +787,24 @@ function initCoordinatorDashboardCharts() {
 
 async function loadCoordinatorDashboardData(batch = 'all') {
     currentBatchFilter = batch || 'all';
+    const sk = window.SkeletonLoader;
+    const isInitialLoad = !coordDashboardPayload;
+    const mainHost = document.querySelector('.coordinator-content, .coordinator-main');
+    const existingErr = document.getElementById('coordDashboardErrorBanner');
+    if (existingErr) existingErr.remove();
+
+    if (sk) {
+        if (isInitialLoad) {
+            sk.setStatLoading(['kpiTotalGraduates', 'kpiEmploymentRate', 'kpiSurveyResponses', 'kpiDeptPayments'], true, '72px');
+            sk.setStatLoading(['kpiGradTrend', 'kpiEmpTrend', 'kpiSurveyTrend', 'kpiPayTrend', 'snapResponseRate', 'snapReviewRate', 'snapPaymentRate'], true, '56px');
+            sk.setStatLoading(['kpiGradNote', 'kpiEmpNote', 'kpiSurveyNote', 'kpiPayNote'], true, '130px');
+        } else if (mainHost) {
+            sk.setRefreshing(mainHost, true);
+        }
+        sk.setChartLoading('graduatesYearChart', true, { type: 'bar' });
+        sk.setChartLoading('employmentStatusChart', true, { type: 'donut' });
+    }
+
     try {
         const query = currentBatchFilter !== 'all' ? `?batch=${encodeURIComponent(currentBatchFilter)}` : '';
         const res = await fetch(coordinatorApiUrl(`coordinator/dashboard-data${query}`), {
@@ -758,6 +822,24 @@ async function loadCoordinatorDashboardData(batch = 'all') {
     } catch (err) {
         const bannerSub = document.getElementById('coordHeaderSubtitle');
         if (bannerSub) bannerSub.textContent = 'Unable to load department records right now.';
+        if (sk && mainHost) {
+            const errBox = document.createElement('div');
+            errBox.id = 'coordDashboardErrorBanner';
+            errBox.style.marginBottom = '16px';
+            mainHost.prepend(errBox);
+            sk.showError(errBox, {
+                compact: true,
+                title: 'Dashboard data failed to load',
+                message: err.message || 'Could not retrieve department analytics.',
+                onRetry: () => loadCoordinatorDashboardData(currentBatchFilter)
+            });
+        }
+    } finally {
+        if (sk) {
+            if (mainHost) sk.setRefreshing(mainHost, false);
+            sk.setChartLoading('graduatesYearChart', false);
+            sk.setChartLoading('employmentStatusChart', false);
+        }
     }
 }
 

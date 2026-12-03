@@ -243,7 +243,11 @@
 
     async function loadAlumni(sort,search){
         sort=sort||'last_name_asc';search=search||'';
-        tbody.innerHTML='<tr class="alumni-table-state"><td colspan="7"><div class="state-icon"><i class="fas fa-circle-notch fa-spin"></i></div><strong>Loading...</strong><span>Please wait.</span></td></tr>';
+        if (window.SkeletonLoader) {
+            window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 6, { doubleLineCols: [1], badgeCols: [5] }));
+        } else {
+            tbody.innerHTML='<tr class="alumni-table-state"><td colspan="7"><div class="state-icon"><i class="fas fa-circle-notch fa-spin"></i></div><strong>Loading...</strong><span>Please wait.</span></td></tr>';
+        }
         pagination.style.display='none';
         try{
             var params=new URLSearchParams({sort:sort});
@@ -258,8 +262,19 @@
             deptText.textContent=data.college||'Assigned College';
             countNum.textContent=data.total;
             renderPage();
+            tbody.removeAttribute('aria-busy');
+            tbody.classList.add('sk-fade-in');
         }catch(e){
-            tbody.innerHTML='<tr class="alumni-table-state"><td colspan="7"><div class="state-icon"><i class="fas fa-circle-exclamation"></i></div><strong>Failed to load alumni</strong><span>'+esc(e.message)+'</span></td></tr>';
+            if (window.SkeletonLoader) {
+                window.SkeletonLoader.showError(tbody, {
+                    colspan: 7,
+                    title: 'Failed to load alumni',
+                    message: e.message || 'Unable to fetch college alumni records.',
+                    onRetry: function(){ loadAlumni(sort, search); }
+                });
+            } else {
+                tbody.innerHTML='<tr class="alumni-table-state"><td colspan="7"><div class="state-icon"><i class="fas fa-circle-exclamation"></i></div><strong>Failed to load alumni</strong><span>'+esc(e.message)+'</span></td></tr>';
+            }
             countNum.textContent='-';
         }
     }

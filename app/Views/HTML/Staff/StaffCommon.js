@@ -6893,6 +6893,24 @@ window.onclick = function (event) {
 
 // Initial Render (page-specific; guards prevent errors on other pages)
 async function initStaffPage() {
+    const sk = window.SkeletonLoader;
+    if (sk) {
+        if (document.getElementById('alumniBatchGrid')) {
+            sk.mount('alumniBatchGrid', sk.cards(4, { variant: 'batch' }));
+        }
+        if (document.getElementById('alumniTableBody')) {
+            sk.mount('alumniTableBody', sk.tableRows(8, 6, { avatarCol: 1, badgeCols: [5], actionCol: true }));
+        }
+        if (document.getElementById('recentActivities')) {
+            sk.mount('recentActivities', sk.activityList(5));
+        }
+        sk.setStatLoading(['totalAlumni', 'activeAlumni', 'totalEvents', 'engagementRate'], true, '56px');
+        if (document.getElementById('tracedGraduatesValue')) renderTracedGraduatesCardState('loading');
+        if (document.getElementById('employmentRateValue')) renderEmploymentRateCardState('loading');
+        if (document.getElementById('curriculumAlignmentValue')) renderCurriculumAlignmentCardState('loading');
+        if (document.getElementById('timeToFirstJobValue')) renderTimeToFirstJobCardState('loading');
+    }
+
     const currentUser = await requireAuth();
     if (!currentUser) return;
 
@@ -6927,6 +6945,16 @@ async function initStaffPage() {
 
     updateStats();
     renderYearDistribution();
+
+    if (sk) {
+        ['alumniBatchGrid', 'alumniTableBody', 'recentActivities'].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el) {
+                el.removeAttribute('aria-busy');
+                el.classList.add('sk-fade-in');
+            }
+        });
+    }
 }
 
 if (document.readyState === 'loading') {
@@ -6953,8 +6981,13 @@ function renderTracedGraduatesCardState(state, traced = null) {
 
     if (state === 'loading') {
         valueEl.classList.add('is-loading');
-        valueEl.textContent = 'Loading...';
-        if (rateEl) rateEl.textContent = 'Calculating...';
+        if (window.SkeletonLoader) {
+            valueEl.innerHTML = window.SkeletonLoader.inline('86px', '1.1em');
+            if (rateEl) rateEl.innerHTML = window.SkeletonLoader.inline('120px', '0.85em');
+        } else {
+            valueEl.textContent = 'Loading...';
+            if (rateEl) rateEl.textContent = 'Calculating...';
+        }
         return;
     }
 
@@ -6986,8 +7019,13 @@ function renderEmploymentRateCardState(state, employment = null) {
 
     if (state === 'loading') {
         valueEl.classList.add('is-loading');
-        valueEl.textContent = 'Loading...';
-        if (subtextEl) subtextEl.textContent = 'Calculating...';
+        if (window.SkeletonLoader) {
+            valueEl.innerHTML = window.SkeletonLoader.inline('72px', '1.1em');
+            if (subtextEl) subtextEl.innerHTML = window.SkeletonLoader.inline('130px', '0.85em');
+        } else {
+            valueEl.textContent = 'Loading...';
+            if (subtextEl) subtextEl.textContent = 'Calculating...';
+        }
         return;
     }
 
@@ -7027,8 +7065,13 @@ function renderTimeToFirstJobCardState(state, timing = null) {
 
     if (state === 'loading') {
         valueEl.classList.add('is-loading');
-        valueEl.textContent = 'Loading...';
-        if (subtextEl) subtextEl.textContent = 'Calculating from survey responses...';
+        if (window.SkeletonLoader) {
+            valueEl.innerHTML = window.SkeletonLoader.inline('78px', '1.1em');
+            if (subtextEl) subtextEl.innerHTML = window.SkeletonLoader.inline('140px', '0.85em');
+        } else {
+            valueEl.textContent = 'Loading...';
+            if (subtextEl) subtextEl.textContent = 'Calculating from survey responses...';
+        }
         return;
     }
 
@@ -7084,8 +7127,13 @@ function renderCurriculumAlignmentCardState(state, alignment = null) {
 
     if (state === 'loading') {
         valueEl.classList.add('is-loading');
-        valueEl.textContent = 'Loading...';
-        if (subtextEl) subtextEl.textContent = 'Calculating from survey responses...';
+        if (window.SkeletonLoader) {
+            valueEl.innerHTML = window.SkeletonLoader.inline('78px', '1.1em');
+            if (subtextEl) subtextEl.innerHTML = window.SkeletonLoader.inline('140px', '0.85em');
+        } else {
+            valueEl.textContent = 'Loading...';
+            if (subtextEl) subtextEl.textContent = 'Calculating from survey responses...';
+        }
         return;
     }
 
@@ -7191,10 +7239,30 @@ async function loadDashboardData(batchYear = null, options = {}) {
         const totalEventsEl = document.getElementById('totalEvents');
         const engagementRateEl = document.getElementById('engagementRate');
 
-        if (totalAlumniEl) totalAlumniEl.textContent = '0';
-        if (activeAlumniEl) activeAlumniEl.textContent = '0';
-        if (totalEventsEl) totalEventsEl.textContent = '0';
-        if (engagementRateEl) engagementRateEl.textContent = '0%';
+        if (totalAlumniEl) totalAlumniEl.textContent = '--';
+        if (activeAlumniEl) activeAlumniEl.textContent = '--';
+        if (totalEventsEl) totalEventsEl.textContent = '--';
+        if (engagementRateEl) engagementRateEl.textContent = '--';
+
+        const dashMain = document.querySelector('.main-content');
+        if (dashMain && window.SkeletonLoader) {
+            let errBanner = document.getElementById('staffDashboardErrorBanner');
+            if (!errBanner) {
+                errBanner = document.createElement('div');
+                errBanner.id = 'staffDashboardErrorBanner';
+                errBanner.style.marginBottom = '16px';
+                dashMain.prepend(errBanner);
+            }
+            window.SkeletonLoader.showError(errBanner, {
+                compact: true,
+                title: 'Dashboard data failed to load',
+                message: 'Could not retrieve dashboard statistics from the server.',
+                onRetry: () => {
+                    errBanner.remove();
+                    loadDashboardData(activeBatch);
+                }
+            });
+        }
 
         if (document.getElementById('tracedGraduatesValue')) {
             renderTracedGraduatesCardState('error');
@@ -8639,22 +8707,30 @@ async function loadCollegesPage() {
     const statsContainer = document.getElementById('collegesStatsContainer');
 
     if (tbody) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="6" class="colleges-loading-cell">
-                    <i class="fas fa-spinner fa-spin"></i>
-                    <span>Loading colleges directory...</span>
-                </td>
-            </tr>
-        `;
+        if (window.SkeletonLoader) {
+            window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(6, 5, { doubleLineCols: [0], badgeCols: [2], actionCol: true }));
+        } else {
+            tbody.innerHTML = `
+                <tr>
+                    <td colspan="6" class="colleges-loading-cell">
+                        <i class="fas fa-spinner fa-spin"></i>
+                        <span>Loading colleges directory...</span>
+                    </td>
+                </tr>
+            `;
+        }
     }
     if (statsContainer) {
-        statsContainer.innerHTML = `
-            <div class="colleges-loading-cell">
-                <i class="fas fa-spinner fa-spin"></i>
-                <span>Loading statistics...</span>
-            </div>
-        `;
+        if (window.SkeletonLoader) {
+            window.SkeletonLoader.mount(statsContainer, window.SkeletonLoader.kpiCards(3));
+        } else {
+            statsContainer.innerHTML = `
+                <div class="colleges-loading-cell">
+                    <i class="fas fa-spinner fa-spin"></i>
+                    <span>Loading statistics...</span>
+                </div>
+            `;
+        }
     }
 
     try {
@@ -8685,12 +8761,21 @@ async function loadCollegesPage() {
     } catch (error) {
         console.error('Error loading colleges data:', error);
         if (tbody) {
-            tbody.innerHTML = `
-                <tr><td colspan="5" class="colleges-loading-cell" style="color: #b91c1c;">
-                    <i class="fas fa-circle-exclamation"></i>
-                    <span>Failed to load colleges: ${escapeHtml(error.message || 'Network error')}</span>
-                </td></tr>
-            `;
+            if (window.SkeletonLoader) {
+                window.SkeletonLoader.showError(tbody, {
+                    colspan: 6,
+                    title: 'Failed to load colleges',
+                    message: error.message || 'Network error while loading colleges.',
+                    onRetry: loadCollegesPage
+                });
+            } else {
+                tbody.innerHTML = `
+                    <tr><td colspan="5" class="colleges-loading-cell" style="color: #b91c1c;">
+                        <i class="fas fa-circle-exclamation"></i>
+                        <span>Failed to load colleges: ${escapeHtml(error.message || 'Network error')}</span>
+                    </td></tr>
+                `;
+            }
         }
         if (statsContainer) {
             statsContainer.innerHTML = '<div class="colleges-loading-cell">No statistics available</div>';
@@ -9086,6 +9171,10 @@ async function submitDepartmentForm() {
 // Departments Page Logic
 let localDepartmentsData = [];
 async function loadDepartmentsPage() {
+    const deptTbody = document.getElementById('departmentsTableBody');
+    if (deptTbody && window.SkeletonLoader) {
+        window.SkeletonLoader.mount(deptTbody, window.SkeletonLoader.tableRows(4, 5, { doubleLineCols: [0], actionCol: true }));
+    }
     try {
         const departmentsUrl = resolveStaffAppUrl('staff/departments-data');
         console.log('[DEBUG] Attempting to fetch from:', departmentsUrl);
@@ -9104,9 +9193,20 @@ async function loadDepartmentsPage() {
             populateDepartmentCollegeFilter(localDepartmentsData);
             renderDepartmentsData(localDepartmentsData);
             setupDepartmentsSearch();
+            if (deptTbody) {
+                deptTbody.removeAttribute('aria-busy');
+                deptTbody.classList.add('sk-fade-in');
+            }
         } else {
             const tbody = document.getElementById('departmentsTableBody');
-            if (tbody) {
+            if (tbody && window.SkeletonLoader) {
+                window.SkeletonLoader.showError(tbody, {
+                    colspan: 4,
+                    title: 'Failed to load departments',
+                    message: data.message || 'Could not retrieve departments.',
+                    onRetry: loadDepartmentsPage
+                });
+            } else if (tbody) {
                 tbody.innerHTML = `
                     <tr><td colspan="2" style="text-align: center; padding: 25px; color: #dc3545;">Error: ${escapeHtml(data.message || 'Failed to load departments')}</td></tr>
                 `;
@@ -9116,7 +9216,14 @@ async function loadDepartmentsPage() {
         console.error('[DEBUG] Error loading departments data:', error);
         console.error('[DEBUG] Error details:', error.message, error.stack);
         const tbody = document.getElementById('departmentsTableBody');
-        if (tbody) {
+        if (tbody && window.SkeletonLoader) {
+            window.SkeletonLoader.showError(tbody, {
+                colspan: 4,
+                title: 'Failed to load departments',
+                message: error.message || 'Network error while loading departments.',
+                onRetry: loadDepartmentsPage
+            });
+        } else if (tbody) {
             tbody.innerHTML = `
                 <tr><td colspan="2" style="text-align: center; padding: 25px; color: #dc3545;">Failed to load departments data: ${escapeHtml(error.message)}</td></tr>
             `;

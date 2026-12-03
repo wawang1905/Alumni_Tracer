@@ -1,0 +1,542 @@
+/* ==========================================================================
+   GradVision — Shared Dynamic Skeleton Loading System
+   Reusable across Developer, Head Admin (Staff), Coordinator, and Alumni UIs
+   ========================================================================== */
+
+:root {
+    --sk-base: #e2e8f0;
+    --sk-highlight: #f1f5f9;
+    --sk-surface: #ffffff;
+    --sk-border: #e5e7eb;
+    --sk-muted: #64748b;
+    --sk-danger: #dc2626;
+    --sk-danger-bg: #fef2f2;
+    --sk-danger-border: #fecaca;
+    --sk-accent: #1e4a76;
+    --sk-radius-xs: 4px;
+    --sk-radius-sm: 6px;
+    --sk-radius-md: 10px;
+    --sk-radius-lg: 14px;
+    --sk-radius-pill: 999px;
+}
+
+.dark-mode,
+[data-theme="dark"] {
+    --sk-base: #1e293b;
+    --sk-highlight: #334155;
+    --sk-surface: #0f172a;
+    --sk-border: #1e293b;
+    --sk-muted: #94a3b8;
+    --sk-danger-bg: rgba(220, 38, 38, 0.14);
+    --sk-danger-border: rgba(220, 38, 38, 0.35);
+}
+
+/* Shimmer Keyframes */
+@keyframes sk-shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+@keyframes sk-fade-in {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes sk-bar-slide {
+    0% {
+        transform: translateX(-100%);
+    }
+    100% {
+        transform: translateX(300%);
+    }
+}
+
+/* Base Shimmer Element */
+.sk-box,
+.sk-line,
+.sk-circle,
+.sk-pill,
+.sk-btn,
+.sk-input,
+.sk-inline {
+    display: block;
+    background: linear-gradient(
+        90deg,
+        var(--sk-base) 25%,
+        var(--sk-highlight) 50%,
+        var(--sk-base) 75%
+    );
+    background-size: 200% 100%;
+    animation: sk-shimmer 1.5s ease-in-out infinite;
+    border-radius: var(--sk-radius-sm);
+    pointer-events: none;
+    user-select: none;
+}
+
+.sk-inline {
+    display: inline-block;
+    vertical-align: middle;
+    height: 1em;
+    min-width: 48px;
+    border-radius: var(--sk-radius-xs);
+}
+
+.sk-line {
+    height: 12px;
+    width: 100%;
+}
+
+.sk-line-xs { height: 10px; }
+.sk-line-sm { height: 12px; }
+.sk-line-md { height: 15px; }
+.sk-line-lg { height: 20px; }
+.sk-line-xl { height: 28px; }
+
+.sk-circle {
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.sk-pill {
+    height: 22px;
+    border-radius: var(--sk-radius-pill);
+    display: inline-block;
+}
+
+.sk-btn {
+    height: 36px;
+    border-radius: var(--sk-radius-sm);
+}
+
+.sk-input {
+    height: 40px;
+    width: 100%;
+    border-radius: var(--sk-radius-sm);
+}
+
+/* Smooth reveal when real content loads */
+.sk-fade-in {
+    animation: sk-fade-in 0.22s ease-out;
+}
+
+/* Refreshing indicator (keeps existing content visible) */
+.sk-refreshing {
+    position: relative;
+}
+
+.sk-refreshing::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: rgba(30, 74, 118, 0.12);
+    overflow: hidden;
+    z-index: 20;
+    border-radius: var(--sk-radius-sm) var(--sk-radius-sm) 0 0;
+}
+
+.sk-refreshing::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 35%;
+    height: 3px;
+    background: var(--sk-accent);
+    z-index: 21;
+    animation: sk-bar-slide 1.1s ease-in-out infinite;
+    border-radius: var(--sk-radius-pill);
+}
+
+/* Table Skeleton Rows */
+tr.sk-table-row td {
+    padding: 14px 12px;
+    vertical-align: middle;
+}
+
+.sk-cell-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.sk-cell-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.sk-cell-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* Card Skeletons */
+.sk-card {
+    background: var(--sk-surface);
+    border: 1px solid var(--sk-border);
+    border-radius: var(--sk-radius-lg);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.sk-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.sk-card-title-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 0;
+}
+
+.sk-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--sk-border);
+    margin-top: 4px;
+}
+
+.sk-cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 18px;
+    width: 100%;
+}
+
+/* News Feed Post Skeleton */
+.sk-feed-card {
+    background: var(--sk-surface);
+    border: 1px solid var(--sk-border);
+    border-radius: var(--sk-radius-lg);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 16px;
+}
+
+.sk-feed-media {
+    width: 100%;
+    height: 190px;
+    border-radius: var(--sk-radius-md);
+}
+
+/* KPI Stat Card Skeleton */
+.sk-kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    width: 100%;
+}
+
+.sk-stat-card {
+    background: var(--sk-surface);
+    border: 1px solid var(--sk-border);
+    border-radius: var(--sk-radius-md);
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+/* Chart Overlay Skeleton */
+.sk-chart-host {
+    position: relative;
+}
+
+.sk-chart-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: var(--sk-surface);
+    border-radius: var(--sk-radius-md);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
+.sk-chart-bars {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-around;
+    gap: 12px;
+    flex: 1;
+    padding: 8px 10px 0;
+    border-bottom: 1px solid var(--sk-border);
+}
+
+.sk-chart-bar {
+    flex: 1;
+    max-width: 44px;
+    border-radius: var(--sk-radius-sm) var(--sk-radius-sm) 0 0;
+}
+
+.sk-chart-axis {
+    display: flex;
+    justify-content: space-around;
+    gap: 12px;
+    padding: 0 10px;
+}
+
+.sk-chart-donut-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    flex-wrap: wrap;
+}
+
+.sk-chart-donut {
+    width: 150px;
+    height: 150px;
+    border-radius: 50%;
+    position: relative;
+}
+
+.sk-chart-donut-hole {
+    position: absolute;
+    inset: 30px;
+    border-radius: 50%;
+    background: var(--sk-surface);
+}
+
+.sk-chart-legend {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 110px;
+}
+
+/* Activity / List Skeleton */
+.sk-activity-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.sk-activity-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: var(--sk-radius-md);
+    border: 1px solid var(--sk-border);
+    background: var(--sk-surface);
+}
+
+/* Form / Modal Skeleton */
+.sk-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 4px 0;
+}
+
+.sk-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.sk-form-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+.sk-form-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding-top: 8px;
+}
+
+/* Profile Skeleton */
+.sk-profile-shell {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.sk-profile-hero {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 20px;
+    background: var(--sk-surface);
+    border: 1px solid var(--sk-border);
+    border-radius: var(--sk-radius-lg);
+}
+
+.sk-profile-sections {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+}
+
+/* Pagination Skeleton */
+.sk-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 0;
+}
+
+.sk-pagination-btns {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Error State with Retry */
+.sk-error-state {
+    background: var(--sk-danger-bg);
+    border: 1px solid var(--sk-danger-border);
+    border-radius: var(--sk-radius-md);
+    padding: 24px 20px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    grid-column: 1 / -1;
+}
+
+.sk-error-state.sk-error-compact {
+    padding: 14px 16px;
+    flex-direction: row;
+    text-align: left;
+    justify-content: space-between;
+}
+
+.sk-error-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: rgba(220, 38, 38, 0.12);
+    color: var(--sk-danger);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1rem;
+    flex-shrink: 0;
+}
+
+.sk-error-title {
+    font-weight: 700;
+    font-size: 0.95rem;
+    color: var(--sk-danger);
+    margin: 0;
+}
+
+.sk-error-message {
+    font-size: 0.85rem;
+    color: var(--sk-muted);
+    margin: 0;
+    max-width: 480px;
+}
+
+.sk-retry-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: var(--sk-radius-sm);
+    border: 1px solid var(--sk-danger);
+    background: var(--sk-surface);
+    color: var(--sk-danger);
+    font-weight: 600;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.sk-retry-btn:hover {
+    background: var(--sk-danger);
+    color: #ffffff;
+}
+
+/* Responsive Adjustments */
+@media (max-width: 900px) {
+    .sk-profile-sections,
+    .sk-form-grid-2 {
+        grid-template-columns: 1fr;
+    }
+
+    .sk-cards-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .sk-profile-hero {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .sk-chart-donut {
+        width: 120px;
+        height: 120px;
+    }
+
+    .sk-chart-donut-hole {
+        inset: 24px;
+    }
+
+    .sk-error-state.sk-error-compact {
+        flex-direction: column;
+        text-align: center;
+    }
+}
+
+/* Respect Reduced Motion */
+@media (prefers-reduced-motion: reduce) {
+    .sk-box,
+    .sk-line,
+    .sk-circle,
+    .sk-pill,
+    .sk-btn,
+    .sk-input,
+    .sk-inline {
+        animation: none;
+        background: var(--sk-base);
+    }
+
+    .sk-refreshing::after {
+        animation: none;
+    }
+
+    .sk-fade-in {
+        animation: none;
+    }
+}
