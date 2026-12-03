@@ -1588,11 +1588,11 @@ function renderSurveyDetailForm(mountId, survey) {
                 </div>
 
                 <div class="survey-question-list">
-                    ${(currentCategory.questions || []).length === 0 
-                        ? `<div style="text-align:center;padding:30px;color:#94a3b8;"><i class="fas fa-inbox" style="font-size:24px;margin-bottom:8px;display:block;"></i>No questions in this section.</div>`
-                        : currentCategory.questions.map((question, index) => {
-                            const isReq = isAlumniSurveyQuestionRequired(question);
-                            return `
+                    ${(currentCategory.questions || []).length === 0
+            ? `<div style="text-align:center;padding:30px;color:#94a3b8;"><i class="fas fa-inbox" style="font-size:24px;margin-bottom:8px;display:block;"></i>No questions in this section.</div>`
+            : currentCategory.questions.map((question, index) => {
+                const isReq = isAlumniSurveyQuestionRequired(question);
+                return `
                             <div class="survey-question-item">
                                 <div class="survey-question-text">
                                     <span class="survey-question-num">${questionOffset + index + 1}.</span> 
