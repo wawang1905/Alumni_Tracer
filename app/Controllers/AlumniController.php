@@ -1216,7 +1216,7 @@ class AlumniController extends BaseController
         $normalizedHeaders = array_map(static function (string $header): string {
             return str_replace([' ', '_'], '', $header);
         }, $headers);
-        $requiredHeaders = ['firstname', 'lastname', 'email', 'graduationyear', 'college'];
+        $requiredHeaders = ['firstname', 'lastname', 'graduationyear', 'college'];
         $missingHeaders = array_values(array_diff($requiredHeaders, $normalizedHeaders));
         if (! in_array('department', $normalizedHeaders, true) && ! in_array('course', $normalizedHeaders, true)) {
             $missingHeaders[] = 'department';
@@ -1260,7 +1260,6 @@ class AlumniController extends BaseController
 
             $firstName = $getFirstNonEmpty($row, $headerIndices['firstname'] ?? []);
             $lastName = $getFirstNonEmpty($row, $headerIndices['lastname'] ?? []);
-            $emailFromSheet = $getFirstNonEmpty($row, $headerIndices['email'] ?? []);
             $rowGraduationYear = $getFirstNonEmpty($row, $headerIndices['graduationyear'] ?? []);
             $college = $getFirstNonEmpty($row, $headerIndices['college'] ?? []);
             $department = $getFirstNonEmpty($row, array_merge($headerIndices['department'] ?? [], $headerIndices['course'] ?? []));
@@ -1291,25 +1290,15 @@ class AlumniController extends BaseController
 
             $college = $validCollegeDepartments[$normalizedCollege];
             $department = $college['departments'][$normalizedDepartment];
-            $hasCompleteInfo = $firstName !== '' && $lastName !== '' && $emailFromSheet !== '' && $college['name'] !== '' && $department['name'] !== '';
+            $hasCompleteInfo = $firstName !== '' && $lastName !== '' && $college['name'] !== '' && $department['name'] !== '';
 
-            $emailForDb = $emailFromSheet;
-            $emailIsValid = true;
-            if ($emailFromSheet !== '' && ! filter_var($emailFromSheet, FILTER_VALIDATE_EMAIL)) {
-                // Treat invalid emails as "missing" and mark record incomplete.
-                $emailIsValid = false;
-                $hasCompleteInfo = false;
-                $emailForDb = null;
-            }
-
-            if ($emailForDb === '') {
-                $emailForDb = null;
-            }
+            // Skip email on import; alumni will provide their email during registration.
+            $emailForDb = null;
 
             $profileKey = implode('|', [
                 strtolower(trim($firstName)),
                 strtolower(trim($lastName)),
-                $emailForDb !== null ? strtolower(trim((string) $emailForDb)) : '<null>',
+                '<null>',
                 (string) $college['id'],
                 (string) $department['id'],
             ]);
@@ -1860,7 +1849,6 @@ class AlumniController extends BaseController
 
         return in_array('firstname', $headers, true)
             && in_array('lastname', $headers, true)
-            && in_array('email', $headers, true)
             && in_array('graduationyear', $headers, true)
             && in_array('college', $headers, true)
             && (in_array('department', $headers, true) || in_array('course', $headers, true));
