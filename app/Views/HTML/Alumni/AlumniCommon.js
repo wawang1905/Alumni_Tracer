@@ -845,9 +845,13 @@ async function loadNewsData(forceRefresh = false) {
     return cache ? cache.getOrFetch('news', fetcher, { ttlMs: 2 * 60 * 1000, forceRefresh }) : fetcher();
 }
 
-async function loadSurveyState() {
-    const result = await fetchJson(getSurveyListUrl());
-    return Array.isArray(result.data) ? result.data : [];
+async function loadSurveyState(forceRefresh = false) {
+    const cache = window.AppCache;
+    const fetcher = async () => {
+        const result = await fetchJson(getSurveyListUrl());
+        return Array.isArray(result.data) ? result.data : [];
+    };
+    return cache ? cache.getOrFetch('surveys', fetcher, { ttlMs: 60 * 1000, forceRefresh }) : fetcher();
 }
 
 /* ==========================================================================
@@ -2389,7 +2393,8 @@ async function submitAlumniSurvey(surveyId) {
             renderSurveyDetailForm('alumniSurveyDetailMount', updatedSurvey);
             setTimeout(async () => {
                 try {
-                    currentSurveys = await loadSurveyState();
+                    if (window.AppCache) window.AppCache.invalidate(['surveys']);
+                    currentSurveys = await loadSurveyState(true);
                 } catch (err) {
                     console.error('Failed to reload survey state:', err);
                 }

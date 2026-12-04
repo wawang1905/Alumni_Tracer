@@ -1476,75 +1476,29 @@ async function deleteBatch(year) {
         return;
     }
 
-    const batch = alumniBatches.find(b => String(b.graduationYear ?? '') === yearStr);
-    const alumniCount = batch?.alumniCount || 0;
-
-    // Prevent deletion if alumni records exist
-    if (alumniCount > 0) {
-        alert(`Cannot delete Batch ${yearStr}.\n\nThis batch contains ${alumniCount} alumni record(s).\n\nPlease remove or reassign all alumni from this batch before deleting.`);
+    if (!window.HighRiskDeleteModal) {
+        alert('High-risk deletion modal is unavailable. Please refresh the page.');
         return;
     }
 
-    const ac = await ensureStaffActionConfirm();
-    const confirmed = ac
-        ? await ac.high({
-            title: 'Permanently Delete Batch?',
-            message: `You are about to permanently delete Batch ${yearStr} from the batch registry.`,
-            record: `Batch ${yearStr}`,
-            consequence: 'This action cannot be undone.',
-            requiredPhrase: 'DELETE',
-            confirmText: 'Delete Batch'
-        })
-        : false;
-    if (!confirmed) {
-        return;
-    }
-
-    try {
-        const response = await fetch(getDeleteBatchUrl(yearStr), {
-            method: 'DELETE',
-            credentials: 'include',
-            cache: 'no-store'
-        });
-
-        if (!response.ok) {
-            const errorData = await response.json().catch(() => ({}));
-            throw new Error(errorData.message || `Failed to delete batch (HTTP ${response.status})`);
-        }
-
-        const result = await response.json();
-
-        if (result.success) {
-            // Remove deleted batch from local array
+    await window.HighRiskDeleteModal.open({
+        recordType: 'batch',
+        recordId: yearStr,
+        recordName: `Batch ${yearStr}`,
+        deleteUrl: getDeleteBatchUrl(yearStr),
+        onSuccess: async (result) => {
+            if (window.AppCache) window.AppCache.invalidate(['batches']);
             alumniBatches = alumniBatches.filter(b => String(b.graduationYear ?? '') !== yearStr);
-
-            // Clear selection if this was the selected batch
             if (String(selectedAlumniBatchYear) === yearStr) {
                 selectedAlumniBatchYear = null;
                 renderSelectedBatchDetails();
             }
-
-            // Re-render the batch cards
             renderAlumniBatchCards();
-
-            // Reload alumni data to reflect deletions
+            await loadAlumniBatches(true);
             await loadAlumni();
-
-            // Log the activity
-            await logRecentActivity(
-                `Deleted batch ${yearStr}`,
-                'alumni',
-                { graduationYear: yearStr }
-            );
-
-            alert('Batch deleted successfully.');
-        } else {
-            throw new Error(result.message || 'Failed to delete batch.');
+            alert(result?.message || `Batch ${yearStr} deleted successfully.`);
         }
-    } catch (error) {
-        console.error('Delete batch error:', error);
-        alert('Error deleting batch: ' + (error.message || 'Please try again.'));
-    }
+    });
 }
 
 async function loadAlumni(sort = alumniSort) {
@@ -1760,20 +1714,24 @@ function hasSurveyPageUi() {
     );
 }
 
-async function loadSurveys() {
+async function loadSurveys(forceRefresh = false) {
     if (!hasSurveyPageUi()) return;
 
+    const cache = window.AppCache;
     try {
-        const response = await fetch(getSurveyListUrl(), {
-            credentials: 'include',
-            cache: 'no-store'
-        });
-
-        if (!response.ok) {
-            throw new Error('Unable to load surveys.');
-        }
-
-        const result = await response.json();
+        const fetcher = async () => {
+            const response = await fetch(getSurveyListUrl(), {
+                credentials: 'include',
+                cache: 'no-store'
+            });
+            if (!response.ok) {
+                throw new Error('Unable to load surveys.');
+            }
+            return response.json();
+        };
+        const result = cache
+            ? await cache.getOrFetch('surveys', fetcher, { ttlMs: 2 * 60 * 1000, forceRefresh })
+            : await fetcher();
         surveysData = Array.isArray(result.data) ? result.data : [];
     } catch (error) {
         surveysData = [];
@@ -3181,7 +3139,7 @@ async function setSurveyStatusById(surveyId, nextStatus) {
             return;
         }
 
-        await loadSurveys();
+        if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
         const selector = document.getElementById('surveySelector');
         if (selector) selector.value = String(survey.id);
         await onSurveySelectionChange();
@@ -3233,7 +3191,7 @@ async function updateSurveyStateById(surveyId, nextState) {
             return;
         }
 
-        await loadSurveys();
+        if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
         const selector = document.getElementById('surveySelector');
         if (selector) selector.value = String(survey.id);
         await onSurveySelectionChange();
@@ -3275,7 +3233,7 @@ async function openNextSurveyBatchById(surveyId) {
             return;
         }
 
-        await loadSurveys();
+        if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
         const selector = document.getElementById('surveySelector');
         if (selector) selector.value = String(survey.id);
         await onSurveySelectionChange();
@@ -3313,7 +3271,7 @@ async function deleteSurveyById(surveyId) {
             return;
         }
 
-        await loadSurveys();
+        if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
         const selector = document.getElementById('surveySelector');
         if (selector) selector.value = '';
         await onSurveySelectionChange();
@@ -3641,7 +3599,7 @@ async function openNextSurveyBatch() {
             return;
         }
 
-        await loadSurveys();
+        if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
         const selector = document.getElementById('surveySelector');
         if (selector) selector.value = String(survey.id);
         await onSurveySelectionChange();
@@ -3693,7 +3651,7 @@ async function setSurveyAllowMultipleAllowed(allowed) {
             return;
         }
 
-        await loadSurveys();
+        if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
         const selector = document.getElementById('surveySelector');
         if (selector) selector.value = String(survey.id);
         await onSurveySelectionChange();
@@ -3728,7 +3686,7 @@ async function setSelectedSurveyStatus(nextStatus) {
             return;
         }
 
-        await loadSurveys();
+        if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
         const selector = document.getElementById('surveySelector');
         if (selector) selector.value = String(survey.id);
         await onSurveySelectionChange();
@@ -6416,7 +6374,7 @@ async function wizardExecutePublish() {
         const successName = document.getElementById('wizardSuccessSurveyName');
         if (successName) successName.textContent = surveyWizardData.formName || 'Your survey';
 
-        await loadSurveys();
+        if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
         void logRecentActivity(`Survey published: ${surveyWizardData.formName}`, 'survey', { surveyId, title: surveyWizardData.formName });
         wizardGoToStep('success');
     } catch (error) {
@@ -6652,7 +6610,7 @@ async function addSurveyQuestion() {
         textInput.value = '';
         optionsInput.value = '';
 
-        await loadSurveys();
+        if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
         const selector = document.getElementById('surveySelector');
         if (selector) selector.value = String(survey.id);
         await onSurveySelectionChange();
@@ -6705,7 +6663,7 @@ async function deleteSurveyQuestion(questionId) {
     }
 
     saveState();
-    await loadSurveys();
+    if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
     const selector = document.getElementById('surveySelector');
     if (selector) selector.value = String(survey.id);
     await onSurveySelectionChange();
@@ -8933,6 +8891,11 @@ function renderCollegesData(colleges) {
                     </div>
                 </td>
                 <td>${coordinatorsHtml}</td>
+                <td style="text-align: right;">
+                    <button type="button" class="btn-table-delete" onclick='deleteCollegeRecord(${Number(col.college_id)}, ${JSON.stringify(String(col.college || ''))})' title="Delete College">
+                        <i class="fas fa-trash-can" aria-hidden="true"></i> Delete
+                    </button>
+                </td>
             </tr>
         `;
     }).join('');
@@ -9360,9 +9323,44 @@ function renderDepartmentsData(departments) {
                 <td class="text-center">
                     ${coordDisplay}
                 </td>
+                <td style="text-align: right;">
+                    <button type="button" class="btn-table-delete" onclick='deleteDepartmentRecord(${Number(dept.department_id)}, ${JSON.stringify(String(dept.department || 'Unnamed Department'))})' title="Delete Department">
+                        <i class="fas fa-trash-can" aria-hidden="true"></i> Delete
+                    </button>
+                </td>
             </tr>
         `;
     }).join('');
+}
+
+async function deleteCollegeRecord(collegeId, collegeName) {
+    if (!collegeId || !window.HighRiskDeleteModal) return;
+    await window.HighRiskDeleteModal.open({
+        recordType: 'college',
+        recordId: String(collegeId),
+        recordName: collegeName || `College #${collegeId}`,
+        deleteUrl: resolveStaffAppUrl(`staff/colleges/delete/${encodeURIComponent(collegeId)}`),
+        onSuccess: async (result) => {
+            if (window.AppCache) window.AppCache.invalidate(['colleges', 'departments', 'batches']);
+            await loadCollegesPage(true);
+            alert(result?.message || `College "${collegeName}" deleted successfully.`);
+        }
+    });
+}
+
+async function deleteDepartmentRecord(departmentId, departmentName) {
+    if (!departmentId || !window.HighRiskDeleteModal) return;
+    await window.HighRiskDeleteModal.open({
+        recordType: 'department',
+        recordId: String(departmentId),
+        recordName: departmentName || `Department #${departmentId}`,
+        deleteUrl: resolveStaffAppUrl(`staff/departments/delete/${encodeURIComponent(departmentId)}`),
+        onSuccess: async (result) => {
+            if (window.AppCache) window.AppCache.invalidate(['departments', 'colleges', 'batches']);
+            await loadDepartmentsPage(true);
+            alert(result?.message || `Department "${departmentName}" deleted successfully.`);
+        }
+    });
 }
 
 function filterDepartmentRows() {

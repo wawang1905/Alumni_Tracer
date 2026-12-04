@@ -90,11 +90,22 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $this->ensureSurveyCampusColumn();
+        $campusCtx = $this->resolveAuthenticatedCampusContext();
+        $creatorCampusId = (int) ($campusCtx['campusId'] ?? 0);
+        if ($campusCtx['scoped'] && $creatorCampusId <= 0) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Your account does not have a valid campus assignment.',
+            ]);
+        }
+
         $this->db->transStart();
 
         $this->surveyModel->insert([
             'title' => $title,
             'description' => $description,
+            'campus_id' => $creatorCampusId > 0 ? $creatorCampusId : null,
             'status' => 'open',
             'allow_multiple_responses' => false,
             'current_batch' => 1,
@@ -147,7 +158,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -183,7 +194,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -289,7 +300,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -324,7 +335,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -374,7 +385,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -413,7 +424,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -497,7 +508,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -586,11 +597,26 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $qCat = $this->categoryModel->find((int) ($question['category_id'] ?? 0));
+        if (! is_array($qCat) || ! is_array($this->findScopedSurvey((int) ($qCat['survey_id'] ?? 0)))) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Question not found.',
+            ]);
+        }
+
         $category = $this->categoryModel->find((int) $question['category_id']);
         if (! is_array($category)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
                 'message' => 'Question category not found.',
+            ]);
+        }
+
+        if (! is_array($this->findScopedSurvey((int) ($category['survey_id'] ?? 0)))) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Question not found.',
             ]);
         }
 
@@ -675,6 +701,14 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $qCat = $this->categoryModel->find((int) ($question['category_id'] ?? 0));
+        if (! is_array($qCat) || ! is_array($this->findScopedSurvey((int) ($qCat['survey_id'] ?? 0)))) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Question not found.',
+            ]);
+        }
+
         $normalizedText = strtolower(trim((string) (preg_replace('/\s+/', ' ', preg_replace('/[^a-z0-9\s]/i', '', (string) ($question['question_text'] ?? '')) ?? '') ?? '')));
         $preMadeQuestionTexts = [
             'what is your employment status',
@@ -717,7 +751,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -1002,7 +1036,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -1034,8 +1068,21 @@ class SurveyController extends BaseController
             ]);
         }
 
+        if (! is_array($this->findScopedSurvey((int) ($response['survey_id'] ?? 0)))) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Response not found.',
+            ]);
+        }
+
         $surveyId = (int) $response['survey_id'];
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
+        if (! is_array($survey)) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Response not found.',
+            ]);
+        }
 
         $formattedResponse = $this->formatResponseRecord($response);
         if ($this->scopeResponsesForCurrentCoordinator([$formattedResponse]) === []) {
@@ -1071,6 +1118,13 @@ class SurveyController extends BaseController
 
         $response = $this->responseModel->find($responseId);
         if (! is_array($response)) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Response not found.',
+            ]);
+        }
+
+        if (! is_array($this->findScopedSurvey((int) ($response['survey_id'] ?? 0)))) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
                 'message' => 'Response not found.',
@@ -1210,7 +1264,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -1323,7 +1377,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $survey = $this->surveyModel->find($surveyId);
+        $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -1636,12 +1690,134 @@ class SurveyController extends BaseController
         return $userAccountId !== '' ? $userAccountId : null;
     }
 
+    private function ensureSurveyCampusColumn(): void
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        $checked = true;
+
+        try {
+            $this->db->query(
+                'ALTER TABLE public.surveys ADD COLUMN IF NOT EXISTS campus_id bigint NULL REFERENCES public.campuses("Campus_ID") ON DELETE SET NULL ON UPDATE CASCADE'
+            );
+            $this->db->query('CREATE INDEX IF NOT EXISTS surveys_campus_id_idx ON public.surveys (campus_id)');
+        } catch (\Throwable $e) {
+            log_message('warning', 'ensureSurveyCampusColumn skipped: {msg}', ['msg' => $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Resolve the authenticated user's verified campus context from server-side records only.
+     *
+     * @return array{scoped: bool, campusId: int, role: string}
+     */
+    private function resolveAuthenticatedCampusContext(): array
+    {
+        $authUser = session('auth_user');
+        if (! is_array($authUser)) {
+            return ['scoped' => true, 'campusId' => 0, 'role' => ''];
+        }
+
+        $role = strtolower(trim((string) ($authUser['role'] ?? '')));
+        if (in_array($role, ['developer', 'system_admin'], true)) {
+            return ['scoped' => false, 'campusId' => 0, 'role' => $role];
+        }
+
+        if (in_array($role, ['head_admin', 'coordinator'], true)) {
+            $scope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
+            if ($scope !== null && ($scope['valid'] ?? false) === true && (int) ($scope['campus_id'] ?? 0) > 0) {
+                return ['scoped' => true, 'campusId' => (int) $scope['campus_id'], 'role' => $role];
+            }
+            return ['scoped' => true, 'campusId' => 0, 'role' => $role];
+        }
+
+        if ($role === 'alumni') {
+            $email = strtolower(trim((string) ($authUser['email'] ?? '')));
+            $accountId = trim((string) ($authUser['account_id'] ?? ''));
+
+            // 1. Primary source: alumni -> colleges.Campus_ID
+            $alumniBuilder = $this->db->table('alumni a')
+                ->select('c."Campus_ID" AS campus_id')
+                ->join('colleges c', 'c."College_ID" = a."College_ID"', 'inner');
+            if ($email !== '' && $accountId !== '') {
+                $alumniBuilder->groupStart()
+                    ->where('LOWER(a."Email")', $email)
+                    ->orWhere('a.alumni_id', $accountId)
+                    ->groupEnd();
+            } elseif ($email !== '') {
+                $alumniBuilder->where('LOWER(a."Email")', $email);
+            } elseif ($accountId !== '') {
+                $alumniBuilder->where('a.alumni_id', $accountId);
+            } else {
+                return ['scoped' => true, 'campusId' => 0, 'role' => 'alumni'];
+            }
+            $row = $alumniBuilder->limit(1)->get()->getRowArray();
+            if (is_array($row) && (int) ($row['campus_id'] ?? 0) > 0) {
+                return ['scoped' => true, 'campusId' => (int) $row['campus_id'], 'role' => 'alumni'];
+            }
+
+            // 2. Fallback: user_accounts.Campus
+            if ($email !== '') {
+                $ua = $this->userAccountModel->findByEmail($email);
+                if (is_array($ua) && (int) ($ua['Campus'] ?? 0) > 0) {
+                    return ['scoped' => true, 'campusId' => (int) $ua['Campus'], 'role' => 'alumni'];
+                }
+            }
+
+            return ['scoped' => true, 'campusId' => 0, 'role' => 'alumni'];
+        }
+
+        return ['scoped' => true, 'campusId' => 0, 'role' => $role];
+    }
+
+    /**
+     * Find a survey by ID only if it belongs to the authenticated user's authorized campus.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function findScopedSurvey(int $surveyId): ?array
+    {
+        $this->ensureSurveyCampusColumn();
+        $survey = $this->surveyModel->find($surveyId);
+        if (! is_array($survey)) {
+            return null;
+        }
+
+        $ctx = $this->resolveAuthenticatedCampusContext();
+        if (! $ctx['scoped']) {
+            return $survey;
+        }
+
+        $userCampusId = (int) ($ctx['campusId'] ?? 0);
+        $surveyCampusId = (int) ($survey['campus_id'] ?? 0);
+        if ($userCampusId <= 0 || $surveyCampusId !== $userCampusId) {
+            return null;
+        }
+
+        return $survey;
+    }
+
     /**
      * @return array<int, array<string, mixed>>
      */
     private function getStructuredSurveys(): array
     {
-        $surveys = $this->surveyModel->orderBy('created_at', 'DESC')->findAll();
+        $this->ensureSurveyCampusColumn();
+        $ctx = $this->resolveAuthenticatedCampusContext();
+
+        if ($ctx['scoped']) {
+            if ((int) ($ctx['campusId'] ?? 0) <= 0) {
+                return [];
+            }
+            $surveys = $this->surveyModel
+                ->where('campus_id', (int) $ctx['campusId'])
+                ->orderBy('created_at', 'DESC')
+                ->findAll();
+        } else {
+            $surveys = $this->surveyModel->orderBy('created_at', 'DESC')->findAll();
+        }
         if ($surveys === []) {
             return [];
         }

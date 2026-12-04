@@ -211,6 +211,18 @@ class StaffController extends BaseController
             ]);
         }
 
+        $reportScope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
+        if ($reportScope !== null) {
+            $userCampusId = (int) ($reportScope['campus_id'] ?? 0);
+            $surveyCampusId = (int) ($survey['campus_id'] ?? 0);
+            if (($reportScope['valid'] ?? false) !== true || $userCampusId <= 0 || $surveyCampusId !== $userCampusId) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'You do not have permission to generate reports for this survey.',
+                ]);
+            }
+        }
+
         $selectedQuestionIds = array_values(array_filter(array_map('intval', (array) ($payload['selected_questions'] ?? $payload['selectedQuestions'] ?? []))));
 
         // Fetch selected questions with their categories if any were selected
@@ -7058,6 +7070,279 @@ class StaffController extends BaseController
 
     }
 
+    public function verifyHighRiskDeletePassword(): ResponseInterface
+    {
+        $service = new \App\Services\HighRiskDeleteService();
+        $auth = $service->requireHeadAdmin();
+        if (! $auth['ok']) {
+            return $this->response->setStatusCode((int) $auth['status'])->setJSON([
+                'success' => false,
+                'message' => $auth['message'],
+            ]);
+        }
+
+        $input = $this->request->getJSON(true) ?? $this->request->getPost();
+        $password = (string) ($input['password'] ?? '');
+        $recordType = strtolower(trim((string) ($input['recordType'] ?? '')));
+        $recordId = trim((string) ($input['recordId'] ?? ''));
+        $recordName = trim((string) ($input['recordName'] ?? $recordId));
+
+        if (! in_array($recordType, ['college', 'department', 'batch'], true) || $recordId === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Invalid deletion target.',
+            ]);
+        }
+
+        $result = $service->verifyPasswordAndIssueGrant(
+            $auth['user'],
+            $password,
+            $recordType,
+            $recordId,
+            $recordName,
+            $this->request
+        );
+
+        if (! $result['ok']) {
+            return $this->response->setStatusCode((int) $result['status'])->setJSON([
+                'success' => false,
+                'message' => $result['message'],
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'success'           => true,
+            'verificationToken' => $result['verificationToken'],
+        ]);
+    }
+
+    public function logHighRiskDeleteCancelled(): ResponseInterface
+    {
+        $service = new \App\Services\HighRiskDeleteService();
+        $auth = $service->requireHeadAdmin();
+        if (! $auth['ok']) {
+            return $this->response->setStatusCode((int) $auth['status'])->setJSON([
+                'success' => false,
+                'message' => $auth['message'],
+            ]);
+        }
+
+        $input = $this->request->getJSON(true) ?? $this->request->getPost();
+        $recordType = strtolower(trim((string) ($input['recordType'] ?? 'record')));
+        $recordId = trim((string) ($input['recordId'] ?? ''));
+        $recordName = trim((string) ($input['recordName'] ?? $recordId));
+
+        $service->consumeGrant();
+        $service->logAttempt($auth['user'], $recordType, $recordId, $recordName, 'cancelled', 'Head Admin cancelled deletion confirmation.', $this->request);
+
+        return $this->response->setJSON(['success' => true]);
+    }
+
+    public function deleteCollege(int $collegeId): ResponseInterface
+    {
+        $service = new \App\Services\HighRiskDeleteService();
+        $auth = $service->requireHeadAdmin();
+        if (! $auth['ok']) {
+            return $this->response->setStatusCode((int) $auth['status'])->setJSON([
+                'success' => false,
+                'message' => $auth['message'],
+            ]);
+        }
+
+        $campusId = (int) $auth['campusId'];
+        $input = $this->request->getJSON(true) ?? $this->request->getPost();
+        $verificationToken = (string) ($input['verificationToken'] ?? '');
+        $confirmationText = (string) ($input['confirmationText'] ?? '');
+
+        $collegeModel = new \App\Models\CollegeModel();
+        $college = $collegeModel
+            ->where('College_ID', $collegeId)
+            ->where('Campus_ID', $campusId)
+            ->first();
+
+        if (! is_array($college)) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'College not found in your campus.',
+            ]);
+        }
+
+        $collegeName = (string) ($college['College_Name'] ?? ('College #' . $collegeId));
+
+        $check = $service->validateFinalConfirmation($auth['user'], $verificationToken, $confirmationText, 'college', (string) $collegeId);
+        if (! $check['ok']) {
+            return $this->response->setStatusCode((int) $check['status'])->setJSON([
+                'success' => false,
+                'message' => $check['message'],
+            ]);
+        }
+
+        $db = \Config\Database::connect();
+        $dependencies = [];
+
+        $deptCount = (int) $db->table('departments')->where('"College_ID"', $collegeId)->countAllResults();
+        if ($deptCount > 0) {
+            $dependencies[] = "{$deptCount} department(s)";
+        }
+        $alumniCount = (int) $db->table('alumni')->where('"College_ID"', $collegeId)->countAllResults();
+        if ($alumniCount > 0) {
+            $dependencies[] = "{$alumniCount} alumni record(s)";
+        }
+        $staffCount = (int) $db->table('staffs')->where('"College_ID"', $collegeId)->countAllResults();
+        if ($staffCount > 0) {
+            $dependencies[] = "{$staffCount} coordinator/staff assignment(s)";
+        }
+        $paymentCount = (int) $db->table('payments')->where('college_id', $collegeId)->countAllResults();
+        if ($paymentCount > 0) {
+            $dependencies[] = "{$paymentCount} payment record(s)";
+        }
+        $accountCount = (int) $db->table('user_accounts')
+            ->where('LOWER("College")', strtolower($collegeName))
+            ->where('"Campus"', $campusId)
+            ->countAllResults();
+        if ($accountCount > 0) {
+            $dependencies[] = "{$accountCount} user account(s)";
+        }
+
+        if ($dependencies !== []) {
+            $depSummary = implode(', ', $dependencies);
+            $msg = "Cannot delete {$collegeName} because it is still referenced by: {$depSummary}. Please remove or reassign dependent records first.";
+            $service->logAttempt($auth['user'], 'college', (string) $collegeId, $collegeName, 'blocked_due_to_dependencies', $msg, $this->request);
+            return $this->response->setStatusCode(422)->setJSON([
+                'success'      => false,
+                'blocked'      => true,
+                'dependencies' => $dependencies,
+                'message'      => $msg,
+            ]);
+        }
+
+        $db->transBegin();
+        try {
+            $db->table('alumni_batch_colleges')->where('"College_ID"', $collegeId)->delete();
+            $db->table('alumni_batch_departments')->where('"College_ID"', $collegeId)->delete();
+            $db->table('colleges')->where('"College_ID"', $collegeId)->where('"Campus_ID"', $campusId)->delete();
+
+            if ($db->transStatus() === false) {
+                $db->transRollback();
+                throw new \RuntimeException('Database transaction failed while deleting college.');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'StaffController::deleteCollege failed: {msg}', ['msg' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Unable to delete college due to a database error.',
+            ]);
+        }
+
+        $service->consumeGrant();
+        $service->logAttempt($auth['user'], 'college', (string) $collegeId, $collegeName, 'successful_deletion', 'College permanently deleted.', $this->request);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => "College \"{$collegeName}\" deleted successfully.",
+        ]);
+    }
+
+    public function deleteDepartment(int $departmentId): ResponseInterface
+    {
+        $service = new \App\Services\HighRiskDeleteService();
+        $auth = $service->requireHeadAdmin();
+        if (! $auth['ok']) {
+            return $this->response->setStatusCode((int) $auth['status'])->setJSON([
+                'success' => false,
+                'message' => $auth['message'],
+            ]);
+        }
+
+        $campusId = (int) $auth['campusId'];
+        $input = $this->request->getJSON(true) ?? $this->request->getPost();
+        $verificationToken = (string) ($input['verificationToken'] ?? '');
+        $confirmationText = (string) ($input['confirmationText'] ?? '');
+
+        $deptModel = new \App\Models\DepartmentModel();
+        $department = $deptModel
+            ->where('Department_ID', $departmentId)
+            ->where('Campus_ID', $campusId)
+            ->first();
+
+        if (! is_array($department)) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Department not found in your campus.',
+            ]);
+        }
+
+        $deptName = (string) ($department['Department_Name'] ?? ('Department #' . $departmentId));
+
+        $check = $service->validateFinalConfirmation($auth['user'], $verificationToken, $confirmationText, 'department', (string) $departmentId);
+        if (! $check['ok']) {
+            return $this->response->setStatusCode((int) $check['status'])->setJSON([
+                'success' => false,
+                'message' => $check['message'],
+            ]);
+        }
+
+        $db = \Config\Database::connect();
+        $dependencies = [];
+
+        $alumniCount = (int) $db->table('alumni')->where('"Department_ID"', $departmentId)->countAllResults();
+        if ($alumniCount > 0) {
+            $dependencies[] = "{$alumniCount} alumni record(s)";
+        }
+        $staffCount = (int) $db->table('staffs')->where('"Department_ID"', $departmentId)->countAllResults();
+        if ($staffCount > 0) {
+            $dependencies[] = "{$staffCount} coordinator/staff assignment(s)";
+        }
+        $accountCount = (int) $db->table('user_accounts')
+            ->where('LOWER("Department")', strtolower($deptName))
+            ->where('"Campus"', $campusId)
+            ->countAllResults();
+        if ($accountCount > 0) {
+            $dependencies[] = "{$accountCount} user account(s)";
+        }
+
+        if ($dependencies !== []) {
+            $depSummary = implode(', ', $dependencies);
+            $msg = "Cannot delete {$deptName} because it is still referenced by: {$depSummary}. Please remove or reassign dependent records first.";
+            $service->logAttempt($auth['user'], 'department', (string) $departmentId, $deptName, 'blocked_due_to_dependencies', $msg, $this->request);
+            return $this->response->setStatusCode(422)->setJSON([
+                'success'      => false,
+                'blocked'      => true,
+                'dependencies' => $dependencies,
+                'message'      => $msg,
+            ]);
+        }
+
+        $db->transBegin();
+        try {
+            $db->table('alumni_batch_departments')->where('"Department_ID"', $departmentId)->delete();
+            $db->table('departments')->where('"Department_ID"', $departmentId)->where('"Campus_ID"', $campusId)->delete();
+
+            if ($db->transStatus() === false) {
+                $db->transRollback();
+                throw new \RuntimeException('Database transaction failed while deleting department.');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'StaffController::deleteDepartment failed: {msg}', ['msg' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Unable to delete department due to a database error.',
+            ]);
+        }
+
+        $service->consumeGrant();
+        $service->logAttempt($auth['user'], 'department', (string) $departmentId, $deptName, 'successful_deletion', 'Department permanently deleted.', $this->request);
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => "Department \"{$deptName}\" deleted successfully.",
+        ]);
+    }
+
     public function commonCss(): ResponseInterface
     {
         $css = file_get_contents(APPPATH . 'Views/HTML/Staff/StaffCommon.css');
@@ -7071,11 +7356,12 @@ class StaffController extends BaseController
     {
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
+        $highRiskModal = is_file(FCPATH . 'JS/HighRiskDeleteModal.js') ? (string) file_get_contents(FCPATH . 'JS/HighRiskDeleteModal.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Staff/StaffCommon.js');
 
         return $this->response
             ->setContentType('application/javascript')
-            ->setBody($cache . "\n" . $skeleton . "\n" . ($js === false ? '' : $js));
+            ->setBody($cache . "\n" . $skeleton . "\n" . $highRiskModal . "\n" . ($js === false ? '' : $js));
     }
 
     private function renderProtectedView(string $view): ResponseInterface

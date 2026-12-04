@@ -117,7 +117,11 @@ $routes->group('', ['filter' => 'role:staff'], static function (RouteCollection 
 
     // Staff Management APIs
     $routes->post('staff/colleges/create', 'StaffController::createCollege');
+    $routes->post('staff/colleges/delete/(:num)', 'StaffController::deleteCollege/$1');
     $routes->post('staff/departments/create', 'StaffController::createDepartment');
+    $routes->post('staff/departments/delete/(:num)', 'StaffController::deleteDepartment/$1');
+    $routes->post('staff/high-risk-delete/verify-password', 'StaffController::verifyHighRiskDeletePassword');
+    $routes->post('staff/high-risk-delete/log-cancel', 'StaffController::logHighRiskDeleteCancelled');
     $routes->get('staff/coordinators', 'StaffController::getCoordinators');
     $routes->post('staff/coordinators/create', 'StaffController::createCoordinator');
     $routes->get('staff/assignable-accounts', 'StaffController::getAssignableAccounts');
@@ -127,7 +131,7 @@ $routes->group('', ['filter' => 'role:staff'], static function (RouteCollection 
     $routes->get('alumni/list', 'AlumniController::list');
     $routes->get('alumni/batches', 'AlumniController::batches');
     $routes->post('alumni/batches/create', 'AlumniController::createBatch');
-    $routes->delete('alumni/batches/delete/(:num)', 'AlumniController::deleteBatch/$1');
+    $routes->match(['POST', 'DELETE'], 'alumni/batches/delete/(:num)', 'AlumniController::deleteBatch/$1');
     $routes->get('alumni/batches/colleges-template', 'AlumniController::downloadBatchCollegesTemplate');
     $routes->get('alumni/batches/departments-template', 'AlumniController::downloadBatchDepartmentsTemplate');
     $routes->get('alumni/batches/(:num)/structure', 'AlumniController::batchStructure/$1');

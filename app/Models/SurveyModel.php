@@ -12,6 +12,7 @@ class SurveyModel extends Model
     protected $allowedFields = [
         'title',
         'description',
+        'campus_id',
         'status',
         'allow_multiple_responses',
         'current_batch',

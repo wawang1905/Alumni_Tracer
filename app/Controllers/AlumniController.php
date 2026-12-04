@@ -983,10 +983,12 @@ class AlumniController extends BaseController
 
     public function deleteBatch(string $graduationYear): ResponseInterface
     {
-        if (! $this->isStaffAuthorized()) {
-            return $this->response->setStatusCode(401)->setJSON([
+        $service = new \App\Services\HighRiskDeleteService();
+        $auth = $service->requireHeadAdmin();
+        if (! $auth['ok']) {
+            return $this->response->setStatusCode((int) $auth['status'])->setJSON([
                 'success' => false,
-                'message' => 'Unauthorized.',
+                'message' => $auth['message'],
             ]);
         }
 
@@ -998,14 +1000,20 @@ class AlumniController extends BaseController
             ]);
         }
 
-        $scope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
-        if ($scope === null || ($scope['valid'] ?? false) !== true || ($scope['role'] ?? '') !== 'head_admin') {
-            return $this->response->setStatusCode(403)->setJSON([
+        $input = $this->request->getJSON(true) ?? $this->request->getPost();
+        $verificationToken = (string) ($input['verificationToken'] ?? '');
+        $confirmationText = (string) ($input['confirmationText'] ?? '');
+
+        $check = $service->validateFinalConfirmation($auth['user'], $verificationToken, $confirmationText, 'batch', $year);
+        if (! $check['ok']) {
+            return $this->response->setStatusCode((int) $check['status'])->setJSON([
                 'success' => false,
-                'message' => 'Forbidden.',
+                'message' => $check['message'],
             ]);
         }
-        $campusId = (int) $scope['campus_id'];
+
+        $scope = $auth['scope'];
+        $campusId = (int) $auth['campusId'];
         $this->ensureMultiCampusBatchSchema();
 
         $db = \Config\Database::connect();
@@ -1036,33 +1044,56 @@ class AlumniController extends BaseController
             ->countAllResults();
 
         if ($alumniCount > 0) {
+            $msg = "Cannot delete Batch {$year} because {$alumniCount} alumni record(s) still belong to this batch. Please remove or reassign all alumni before deleting.";
+            $service->logAttempt($auth['user'], 'batch', $year, "Batch {$year}", 'blocked_due_to_dependencies', $msg, $this->request);
             return $this->response->setStatusCode(422)->setJSON([
-                'success' => false,
-                'message' => 'Cannot delete batch: ' . $alumniCount . ' alumni record(s) exist in this batch. Please remove or reassign all alumni before deleting.',
+                'success'      => false,
+                'blocked'      => true,
+                'dependencies' => ["{$alumniCount} alumni record(s)"],
+                'message'      => $msg,
             ]);
         }
 
-        // Delete ONLY this campus's batch relationships (never affect other campuses)
-        $campusCollegeIds = $scope['college_ids'] ?? [];
-        if ($campusCollegeIds !== []) {
-            $db->table('alumni_batch_departments')
+        // Delete ONLY this campus's batch relationships inside a transaction (never affect other campuses)
+        $db->transBegin();
+        try {
+            $campusCollegeIds = $scope['college_ids'] ?? [];
+            if ($campusCollegeIds !== []) {
+                $db->table('alumni_batch_departments')
+                    ->where('"GraduationYear"', (int) $year)
+                    ->whereIn('"College_ID"', $campusCollegeIds)
+                    ->delete();
+            }
+
+            $db->table('alumni_batch_colleges')
+                ->where('"Campus_ID"', $campusId)
                 ->where('"GraduationYear"', (int) $year)
-                ->whereIn('"College_ID"', $campusCollegeIds)
                 ->delete();
+
+            $db->table('alumni_batches')
+                ->where('id', (int) $existing['id'])
+                ->delete();
+
+            if ($db->transStatus() === false) {
+                $db->transRollback();
+                throw new \RuntimeException('Database transaction failed while deleting batch.');
+            }
+            $db->transCommit();
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'AlumniController::deleteBatch failed: {msg}', ['msg' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Unable to delete batch due to a database error.',
+            ]);
         }
 
-        $db->table('alumni_batch_colleges')
-            ->where('"Campus_ID"', $campusId)
-            ->where('"GraduationYear"', (int) $year)
-            ->delete();
-
-        $db->table('alumni_batches')
-            ->where('id', (int) $existing['id'])
-            ->delete();
+        $service->consumeGrant();
+        $service->logAttempt($auth['user'], 'batch', $year, "Batch {$year}", 'successful_deletion', 'Graduation batch permanently deleted.', $this->request);
 
         return $this->response->setJSON([
             'success' => true,
-            'message' => 'Batch deleted successfully.',
+            'message' => "Batch {$year} deleted successfully.",
         ]);
     }
 
