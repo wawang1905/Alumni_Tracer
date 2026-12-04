@@ -2669,33 +2669,128 @@ async function deleteNewsPost(newsId) {
     }
 }
 
+function showAddAlumniModalError(message) {
+    const el = document.getElementById('addAlumniError');
+    if (!el) return;
+    if (!message) {
+        el.innerHTML = '';
+        el.classList.remove('show');
+        return;
+    }
+    el.innerHTML = `<i class="fas fa-exclamation-circle" aria-hidden="true"></i><span>${escapeHtml(message)}</span>`;
+    el.classList.add('show');
+}
+
+function onAddAlumniSuffixChange() {
+    const sel = document.getElementById('alumniSuffix');
+    const wrap = document.getElementById('alumniCustomSuffixWrap');
+    const customInput = document.getElementById('alumniCustomSuffix');
+    if (!sel || !wrap) return;
+    const isOther = sel.value === 'Other';
+    wrap.style.display = isOther ? '' : 'none';
+    if (!isOther && customInput) customInput.value = '';
+    updateAddAlumniPreview();
+}
+
+function updateAddAlumniPreview() {
+    const first = (document.getElementById('alumniFirstName')?.value || '').trim();
+    const last = (document.getElementById('alumniLastName')?.value || '').trim();
+    const suffixSel = (document.getElementById('alumniSuffix')?.value || '').trim();
+    const customSuffix = (document.getElementById('alumniCustomSuffix')?.value || '').trim();
+    const suffix = suffixSel === 'Other' ? customSuffix : suffixSel;
+    const year = (document.getElementById('alumniGraduationYear')?.value || '').trim();
+    const college = (document.getElementById('alumniCollege')?.value || '').trim();
+    const course = (document.getElementById('alumniCourse')?.value || '').trim();
+
+    const fullName = [first, last, suffix].filter(Boolean).join(' ').trim() || 'New Graduate';
+    const initials = ((first.charAt(0) + last.charAt(0)) || 'AL').toUpperCase();
+    const metaParts = [year ? `Batch ${year}` : '', college, course].filter(Boolean);
+
+    const avatarEl = document.getElementById('aamPreviewAvatar');
+    const nameEl = document.getElementById('aamPreviewName');
+    const metaEl = document.getElementById('aamPreviewMeta');
+    if (avatarEl) avatarEl.textContent = initials;
+    if (nameEl) nameEl.textContent = fullName;
+    if (metaEl) metaEl.textContent = metaParts.length ? metaParts.join(' · ') : 'Select college and department below';
+}
+
+function onAddAlumniCollegeChange() {
+    const collegeSelect = document.getElementById('alumniCollege');
+    const courseSelect = document.getElementById('alumniCourse');
+    if (!collegeSelect || !courseSelect) return;
+
+    const selectedColName = collegeSelect.value.trim();
+    const colObj = (Array.isArray(batchCatalogCache) ? batchCatalogCache : [])
+        .find((c) => (c.college_name || '').trim().toLowerCase() === selectedColName.toLowerCase());
+    const depts = Array.isArray(colObj?.departments) ? colObj.departments : [];
+
+    if (!selectedColName) {
+        courseSelect.innerHTML = '<option value="">Select a college first...</option>';
+        courseSelect.disabled = true;
+    } else if (depts.length === 0) {
+        courseSelect.innerHTML = '<option value="">No departments found for this college</option>';
+        courseSelect.disabled = true;
+    } else {
+        courseSelect.innerHTML = '<option value="">Select a department...</option>'
+            + depts.map((d) => `<option value="${escapeHtml(d.department_name)}">${escapeHtml(d.department_name)}</option>`).join('');
+        courseSelect.disabled = false;
+    }
+    updateAddAlumniPreview();
+}
+
 // CRUD Operations
 async function addAlumni() {
+    showAddAlumniModalError('');
     if (!selectedAlumniBatchYear) {
-        alert('Please open a batch first.');
-        return;
-    }
-    if (!selectedAlumniCollege || !selectedAlumniCourse) {
-        alert('Please open a college and course before adding alumni.');
+        showAddAlumniModalError('Please open a batch first.');
         return;
     }
 
-    const lastName = document.getElementById('alumniLastName').value.trim();
-    const firstName = document.getElementById('alumniFirstName').value.trim();
+    const firstName = (document.getElementById('alumniFirstName')?.value || '').trim();
+    const lastName = (document.getElementById('alumniLastName')?.value || '').trim();
+    const suffix = (document.getElementById('alumniSuffix')?.value || '').trim();
+    const customSuffix = (document.getElementById('alumniCustomSuffix')?.value || '').trim();
     const graduationYear = String(selectedAlumniBatchYear);
-    const status = document.getElementById('alumniStatus').value;
-    const college = String(selectedAlumniCollege).trim();
-    const course = String(selectedAlumniCourse).trim();
+    const status = document.getElementById('alumniStatus')?.value || 'pending';
+    const college = (document.getElementById('alumniCollege')?.value || selectedAlumniCollege || '').trim();
+    const course = (document.getElementById('alumniCourse')?.value || selectedAlumniCourse || '').trim();
 
-    if (!lastName || !firstName || !graduationYear || !status || !college || !course) {
-        alert('Please fill all alumni fields');
+    if (!firstName || !lastName) {
+        showAddAlumniModalError('First Name and Last Name are required.');
         return;
+    }
+    if (suffix === 'Other') {
+        if (!customSuffix) {
+            showAddAlumniModalError('Please enter a custom suffix or select None.');
+            return;
+        }
+        if (customSuffix.length > 20 || !/^[A-Za-z0-9.\-\s]{1,20}$/.test(customSuffix)) {
+            showAddAlumniModalError('Suffix must be 20 characters or fewer (letters, numbers, periods, hyphens, spaces).');
+            return;
+        }
+    }
+    if (!college) {
+        showAddAlumniModalError('Please select a College.');
+        return;
+    }
+    if (!course) {
+        showAddAlumniModalError('Please select a Department / Program.');
+        return;
+    }
+
+    const submitBtn = document.getElementById('submitAddAlumniBtn');
+    const origHtml = submitBtn ? submitBtn.innerHTML : '';
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
     }
 
     try {
         const formData = new FormData();
         formData.append('lastName', lastName);
         formData.append('firstName', firstName);
+        formData.append('suffix', suffix);
+        formData.append('custom_suffix', suffix === 'Other' ? customSuffix : '');
         formData.append('graduationYear', graduationYear);
         formData.append('status', status);
         formData.append('college', college);
@@ -2709,29 +2804,32 @@ async function addAlumni() {
 
         const result = await response.json();
         if (!response.ok || !result.success) {
-            alert(result.message || 'Unable to add alumni right now.');
+            showAddAlumniModalError(result.message || 'Unable to add alumni right now.');
             return;
         }
     } catch (error) {
-        alert('Unable to add alumni right now.');
+        showAddAlumniModalError('Unable to add alumni right now. Please try again.');
         return;
+    } finally {
+        if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = origHtml || '<i class="fas fa-user-plus"></i> Add Alumni';
+        }
     }
 
     closeAddAlumniModal();
 
-    document.getElementById('alumniLastName').value = '';
-    document.getElementById('alumniFirstName').value = '';
-    document.getElementById('alumniGraduationYear').value = graduationYear;
-    document.getElementById('alumniStatus').value = 'active';
-    document.getElementById('alumniCollege').value = college;
-    document.getElementById('alumniCourse').value = course;
-
+    if (window.AppCache) window.AppCache.invalidate(['batches', 'alumni', 'colleges', 'departments']);
     await loadAlumni(alumniSort);
-    if (window.AppCache) window.AppCache.invalidate(['batches']);
     await loadAlumniBatches(true);
+    if (typeof refreshBatchDetailsWithStructure === 'function') {
+        await refreshBatchDetailsWithStructure();
+    }
     renderAlumniBatchCards();
     renderSelectedBatchDetails();
-    void logRecentActivity(`${firstName} ${lastName} was added to alumni records`, 'alumni', { name: `${firstName} ${lastName}`, status, college, course });
+    const resolvedSuffix = suffix === 'Other' ? customSuffix : suffix;
+    const displayFullName = [firstName, lastName, resolvedSuffix].filter(Boolean).join(' ');
+    void logRecentActivity(`${displayFullName} was added to alumni records`, 'alumni', { name: displayFullName, status, college, course });
 }
 
 async function addBatch() {
@@ -6990,30 +7088,101 @@ function closeAddBatchModal() {
     modal.style.display = 'none';
 }
 
-function openAddAlumniModal() {
+async function openAddAlumniModal() {
     if (!selectedAlumniBatchYear) {
         alert('Please open a batch first.');
         return;
     }
-    if (!selectedAlumniCollege || !selectedAlumniCourse) {
-        alert('Please open a college and course before adding alumni.');
-        return;
-    }
     const modal = document.getElementById('addAlumniModal');
-    const batchYearInput = document.getElementById('alumniGraduationYear');
-    const collegeInput = document.getElementById('alumniCollege');
-    const courseInput = document.getElementById('alumniCourse');
     if (!modal) return;
+
+    showAddAlumniModalError('');
+    const firstEl = document.getElementById('alumniFirstName');
+    const lastEl = document.getElementById('alumniLastName');
+    const suffixEl = document.getElementById('alumniSuffix');
+    const customSuffixEl = document.getElementById('alumniCustomSuffix');
+    const customWrap = document.getElementById('alumniCustomSuffixWrap');
+    const statusEl = document.getElementById('alumniStatus');
+    const batchYearInput = document.getElementById('alumniGraduationYear');
+    const collegeEl = document.getElementById('alumniCollege');
+    const courseEl = document.getElementById('alumniCourse');
+
+    if (firstEl) firstEl.value = '';
+    if (lastEl) lastEl.value = '';
+    if (suffixEl) suffixEl.value = '';
+    if (customSuffixEl) customSuffixEl.value = '';
+    if (customWrap) customWrap.style.display = 'none';
+    if (statusEl) statusEl.value = 'pending';
     if (batchYearInput) batchYearInput.value = String(selectedAlumniBatchYear);
-    if (collegeInput) collegeInput.value = String(selectedAlumniCollege);
-    if (courseInput) courseInput.value = String(selectedAlumniCourse);
+
     modal.style.display = 'flex';
+
+    // Populate College & Department dropdowns from campus catalog
+    if (collegeEl && collegeEl.tagName === 'SELECT') {
+        collegeEl.innerHTML = '<option value="">Loading colleges...</option>';
+        collegeEl.disabled = true;
+    }
+    if (courseEl && courseEl.tagName === 'SELECT') {
+        courseEl.innerHTML = '<option value="">Select a college first...</option>';
+        courseEl.disabled = true;
+    }
+
+    try {
+        if (typeof fetchBatchCatalog === 'function') {
+            await fetchBatchCatalog(selectedAlumniBatchYear);
+        }
+    } catch (_) {
+        // fallback below
+    }
+
+    const catalog = Array.isArray(batchCatalogCache) ? batchCatalogCache : [];
+    if (collegeEl && collegeEl.tagName === 'SELECT') {
+        collegeEl.innerHTML = '<option value="">Select a college...</option>'
+            + catalog.map((c) => `<option value="${escapeHtml(c.college_name)}">${escapeHtml(c.college_name)}</option>`).join('');
+        if (selectedAlumniCollege) {
+            // Ensure current college is present even if not in catalog
+            const exists = Array.from(collegeEl.options).some((o) => o.value.toLowerCase() === String(selectedAlumniCollege).toLowerCase());
+            if (!exists) {
+                const opt = document.createElement('option');
+                opt.value = String(selectedAlumniCollege);
+                opt.textContent = String(selectedAlumniCollege);
+                collegeEl.appendChild(opt);
+            }
+            collegeEl.value = String(selectedAlumniCollege);
+            collegeEl.disabled = true;
+            onAddAlumniCollegeChange();
+        } else {
+            collegeEl.disabled = false;
+        }
+    } else if (collegeEl && selectedAlumniCollege) {
+        collegeEl.value = String(selectedAlumniCollege);
+    }
+
+    if (courseEl && courseEl.tagName === 'SELECT') {
+        if (selectedAlumniCourse) {
+            const exists = Array.from(courseEl.options).some((o) => o.value.toLowerCase() === String(selectedAlumniCourse).toLowerCase());
+            if (!exists) {
+                const opt = document.createElement('option');
+                opt.value = String(selectedAlumniCourse);
+                opt.textContent = String(selectedAlumniCourse);
+                courseEl.appendChild(opt);
+            }
+            courseEl.value = String(selectedAlumniCourse);
+            courseEl.disabled = true;
+        }
+    } else if (courseEl && selectedAlumniCourse) {
+        courseEl.value = String(selectedAlumniCourse);
+    }
+
+    updateAddAlumniPreview();
+    setTimeout(() => firstEl?.focus(), 40);
 }
 
 function closeAddAlumniModal() {
     const modal = document.getElementById('addAlumniModal');
     if (!modal) return;
     modal.style.display = 'none';
+    showAddAlumniModalError('');
 }
 
 function openImportAlumniModal() {

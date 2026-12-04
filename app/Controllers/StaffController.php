@@ -5225,6 +5225,7 @@ class StaffController extends BaseController
     }
 
     private static ?bool $coordinatorHasStatusColumn = null;
+    private static ?bool $coordinatorHasCreatedAtColumn = null;
 
     private function ensureCoordinatorStatusColumn(): bool
     {
@@ -5251,6 +5252,22 @@ class StaffController extends BaseController
         }
 
         return self::$coordinatorHasStatusColumn;
+    }
+
+    private function hasCoordinatorCreatedAtColumn(): bool
+    {
+        if (self::$coordinatorHasCreatedAtColumn !== null) {
+            return self::$coordinatorHasCreatedAtColumn;
+        }
+
+        $db = \Config\Database::connect();
+        try {
+            self::$coordinatorHasCreatedAtColumn = $db->fieldExists('created_at', 'user_accounts');
+        } catch (\Throwable $e) {
+            self::$coordinatorHasCreatedAtColumn = false;
+        }
+
+        return self::$coordinatorHasCreatedAtColumn;
     }
 
     private function normalizeCoordinatorStatusValue($raw): string
@@ -5343,6 +5360,7 @@ class StaffController extends BaseController
         }
 
         $hasStatusCol = $this->ensureCoordinatorStatusColumn();
+        $hasCreatedAtCol = $this->hasCoordinatorCreatedAtColumn();
 
         $campusQueryValues = $this->getHeadAdminCampusQueryValues();
         if (empty($campusQueryValues)) {
@@ -5394,9 +5412,14 @@ class StaffController extends BaseController
             $perPage = 10;
         }
 
-        $summarySelect = $hasStatusCol
-            ? 'First_Name, Last_Name, Email, College, Campus, status, created_at'
-            : 'First_Name, Last_Name, Email, College, Campus, created_at';
+        $summaryCols = ['id', 'First_Name', 'Last_Name', 'Email', 'College', 'Campus'];
+        if ($hasStatusCol) {
+            $summaryCols[] = 'status';
+        }
+        if ($hasCreatedAtCol) {
+            $summaryCols[] = 'created_at';
+        }
+        $summarySelect = implode(', ', $summaryCols);
 
         // Compute campus-wide summary counts from actual database records
         $allCampusCoords = $userAccountModel
@@ -5427,9 +5450,14 @@ class StaffController extends BaseController
         }
 
         // Build filtered query (server-side filtering, sorting, and pagination)
-        $listSelect = $hasStatusCol
-            ? 'First_Name, Last_Name, Email, College, Department, Campus, status, created_at'
-            : 'First_Name, Last_Name, Email, College, Department, Campus, created_at';
+        $listCols = ['id', 'First_Name', 'Last_Name', 'Email', 'College', 'Department', 'Campus'];
+        if ($hasStatusCol) {
+            $listCols[] = 'status';
+        }
+        if ($hasCreatedAtCol) {
+            $listCols[] = 'created_at';
+        }
+        $listSelect = implode(', ', $listCols);
 
         $builder = $userAccountModel->builder();
         $builder->select($listSelect)
@@ -5478,15 +5506,16 @@ class StaffController extends BaseController
         }
         $offset = ($page - 1) * $perPage;
 
+        $createdOrderCol = $hasCreatedAtCol ? 'created_at' : 'id';
         switch ($sort) {
             case 'name_desc':
                 $builder->orderBy('First_Name', 'DESC')->orderBy('Last_Name', 'DESC');
                 break;
             case 'created_desc':
-                $builder->orderBy('created_at', 'DESC')->orderBy('First_Name', 'ASC');
+                $builder->orderBy($createdOrderCol, 'DESC')->orderBy('First_Name', 'ASC');
                 break;
             case 'created_asc':
-                $builder->orderBy('created_at', 'ASC')->orderBy('First_Name', 'ASC');
+                $builder->orderBy($createdOrderCol, 'ASC')->orderBy('First_Name', 'ASC');
                 break;
             case 'name_asc':
             default:
@@ -5552,6 +5581,7 @@ class StaffController extends BaseController
         }
 
         $hasStatusCol = $this->ensureCoordinatorStatusColumn();
+        $hasCreatedAtCol = $this->hasCoordinatorCreatedAtColumn();
         $email = strtolower(trim((string) ($this->request->getGet('email') ?? '')));
         if ($email === '') {
             return $this->response->setStatusCode(422)->setJSON(['success' => false, 'message' => 'Coordinator email is required.']);
@@ -5562,9 +5592,14 @@ class StaffController extends BaseController
             return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Invalid campus assignment.']);
         }
 
-        $profileSelect = $hasStatusCol
-            ? 'First_Name, Last_Name, Email, College, Campus, status, created_at'
-            : 'First_Name, Last_Name, Email, College, Campus, created_at';
+        $profileCols = ['id', 'First_Name', 'Last_Name', 'Email', 'College', 'Campus'];
+        if ($hasStatusCol) {
+            $profileCols[] = 'status';
+        }
+        if ($hasCreatedAtCol) {
+            $profileCols[] = 'created_at';
+        }
+        $profileSelect = implode(', ', $profileCols);
 
         $userAccountModel = new \App\Models\UserAccountModel();
         $coordinator = $userAccountModel

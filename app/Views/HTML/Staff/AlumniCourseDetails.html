@@ -190,57 +190,93 @@
     </div>
 
     <div id="addAlumniModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="addAlumniModalTitle" onclick="if (event.target === this) closeAddAlumniModal();">
-        <div class="modal-content">
-            <div class="cm-header">
-                <div class="cm-header-text">
-                    <h3 id="addAlumniModalTitle">Add New Alumni</h3>
-                    <p class="cm-subtitle">Register an individual graduate record under the selected batch and program.</p>
+        <div class="modal-content aam-dialog">
+            <div class="aam-header">
+                <div class="aam-header-left">
+                    <span class="aam-header-icon"><i class="fas fa-user-graduate"></i></span>
+                    <div>
+                        <h3 id="addAlumniModalTitle">Add New Alumni</h3>
+                        <p>Register an individual graduate record under this department.</p>
+                    </div>
                 </div>
                 <button type="button" class="cm-close" onclick="closeAddAlumniModal()" aria-label="Close modal"><i class="fas fa-times"></i></button>
             </div>
-            <div class="cm-body">
-                <div class="cm-section">
-                    <h4 class="cm-section-title"><i class="fas fa-user-graduate"></i> Personal Information</h4>
-                    <div class="cm-grid-2">
-                        <div class="cm-field">
-                            <label class="cm-label" for="alumniLastName">Last Name <span class="cm-required">*</span></label>
-                            <input type="text" id="alumniLastName" placeholder="e.g. Reyes">
+            <div class="aam-body">
+                <div class="aam-preview-bar">
+                    <div class="aam-preview-identity">
+                        <span class="aam-preview-avatar" id="aamPreviewAvatar">AL</span>
+                        <div>
+                            <div class="aam-preview-name" id="aamPreviewName">New Graduate</div>
+                            <div class="aam-preview-meta" id="aamPreviewMeta">Batch · College · Department</div>
                         </div>
-                        <div class="cm-field">
-                            <label class="cm-label" for="alumniFirstName">First Name <span class="cm-required">*</span></label>
-                            <input type="text" id="alumniFirstName" placeholder="e.g. Carlo">
+                    </div>
+                </div>
+                <div id="addAlumniError" class="aam-error" role="alert"></div>
+                <div class="aam-section">
+                    <h4 class="aam-section-title"><i class="fas fa-id-card"></i> Personal Information</h4>
+                    <div class="aam-grid-2">
+                        <div class="aam-field">
+                            <label for="alumniFirstName">First Name <span class="cm-required">*</span></label>
+                            <input type="text" id="alumniFirstName" placeholder="e.g. Juan" oninput="updateAddAlumniPreview()">
                         </div>
-                        <div class="cm-field">
-                            <label class="cm-label" for="alumniGraduationYear">Graduation Year</label>
-                            <input type="text" id="alumniGraduationYear" placeholder="Graduation Year" readonly>
+                        <div class="aam-field">
+                            <label for="alumniLastName">Last Name <span class="cm-required">*</span></label>
+                            <input type="text" id="alumniLastName" placeholder="e.g. Dela Cruz" oninput="updateAddAlumniPreview()">
                         </div>
-                        <div class="cm-field">
-                            <label class="cm-label" for="alumniStatus">Account Status</label>
+                        <div class="aam-field">
+                            <label for="alumniSuffix">Suffix <span style="color:#64748b;font-weight:400;">(Optional)</span></label>
+                            <select id="alumniSuffix" onchange="onAddAlumniSuffixChange()">
+                                <option value="">None</option>
+                                <option value="Jr.">Jr.</option>
+                                <option value="Sr.">Sr.</option>
+                                <option value="II">II</option>
+                                <option value="III">III</option>
+                                <option value="IV">IV</option>
+                                <option value="V">V</option>
+                                <option value="Other">Other</option>
+                            </select>
+                        </div>
+                        <div class="aam-field" id="alumniCustomSuffixWrap" style="display:none;">
+                            <label for="alumniCustomSuffix">Custom Suffix</label>
+                            <input type="text" id="alumniCustomSuffix" maxlength="20" placeholder="e.g. VI, PhD" oninput="updateAddAlumniPreview()">
+                        </div>
+                        <div class="aam-field">
+                            <label for="alumniStatus">Account Status</label>
                             <select id="alumniStatus">
+                                <option value="pending" selected>Pending (Unregistered)</option>
                                 <option value="active">Active</option>
-                                <option value="pending">Pending</option>
                                 <option value="inactive">Inactive</option>
                             </select>
                         </div>
                     </div>
                 </div>
-                <div class="cm-section">
-                    <h4 class="cm-section-title"><i class="fas fa-building-columns"></i> Academic Program</h4>
-                    <div class="cm-grid-2">
-                        <div class="cm-field">
-                            <label class="cm-label" for="alumniCollege">College</label>
-                            <input type="text" id="alumniCollege" placeholder="College" readonly>
+                <div class="aam-section">
+                    <h4 class="aam-section-title"><i class="fas fa-building-columns"></i> Academic Assignment</h4>
+                    <div class="aam-grid-2">
+                        <div class="aam-field">
+                            <label for="alumniGraduationYear">Graduation Year</label>
+                            <input type="text" id="alumniGraduationYear" placeholder="Graduation Year" readonly>
                         </div>
-                        <div class="cm-field">
-                            <label class="cm-label" for="alumniCourse">Department / Program</label>
-                            <input type="text" id="alumniCourse" placeholder="Department" readonly>
+                        <div class="aam-field">
+                            <label for="alumniCollege">College <span class="cm-required">*</span></label>
+                            <select id="alumniCollege" onchange="onAddAlumniCollegeChange()">
+                                <option value="">Select a college...</option>
+                            </select>
+                        </div>
+                        <div class="aam-field" style="grid-column: 1 / -1;">
+                            <label for="alumniCourse">Department / Program <span class="cm-required">*</span></label>
+                            <select id="alumniCourse" onchange="updateAddAlumniPreview()">
+                                <option value="">Select a department...</option>
+                            </select>
                         </div>
                     </div>
                 </div>
             </div>
-            <div class="cm-footer modal-buttons">
+            <div class="aam-footer">
                 <button class="alumni-btn alumni-btn-secondary" type="button" onclick="closeAddAlumniModal()">Cancel</button>
-                <button class="alumni-btn alumni-btn-primary" type="button" onclick="addAlumni()">Add Alumni</button>
+                <button class="alumni-btn alumni-btn-primary" id="submitAddAlumniBtn" type="button" onclick="addAlumni()">
+                    <i class="fas fa-user-plus"></i> Add Alumni
+                </button>
             </div>
         </div>
     </div>

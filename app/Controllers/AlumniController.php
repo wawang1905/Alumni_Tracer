@@ -1130,6 +1130,16 @@ class AlumniController extends BaseController
             'College'        => trim((string) $this->request->getPost('college')),
             'Course'         => trim((string) $this->request->getPost('course')),
         ];
+        $rawSuffix = (string) $this->request->getPost('suffix');
+        $rawCustomSuffix = (string) $this->request->getPost('custom_suffix');
+
+        $suffixCheck = \App\Models\AlumniModel::normalizeSuffix($rawSuffix, $rawCustomSuffix);
+        if (! $suffixCheck['ok']) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => (string) ($suffixCheck['error'] ?? 'Please provide a valid suffix.'),
+            ]);
+        }
 
         foreach ($payload as $field => $value) {
             if ($field === 'Email') {
@@ -1196,10 +1206,27 @@ class AlumniController extends BaseController
         unset($insertPayload['College'], $insertPayload['Course']);
         $insertPayload['College_ID'] = (int) $college['id'];
         $insertPayload['Department_ID'] = (int) $department['id'];
+        if (\App\Models\AlumniModel::hasSuffixColumn()) {
+            $insertPayload['suffix'] = $suffixCheck['value'];
+        }
 
         $this->alumniModel->insert($insertPayload);
 
         $alumniId = $this->alumniModel->getInsertID();
+
+        // Ensure batch-college and batch-department registry links exist
+        try {
+            $scope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
+            $campusId = (int) ($scope['campus_id'] ?? 0);
+            if ($campusId > 0) {
+                $db = \Config\Database::connect();
+                $svc = new \App\Services\BatchStructureImportService();
+                $svc->linkBatchCollege($db, $campusId, (int) $payload['GraduationYear'], (int) $college['id']);
+                $svc->linkBatchDepartment($db, (int) $payload['GraduationYear'], (int) $college['id'], (int) $department['id']);
+            }
+        } catch (\Throwable $e) {
+            log_message('debug', 'AlumniController::create batch link notice: {msg}', ['msg' => $e->getMessage()]);
+        }
 
         return $this->response->setJSON([
             'success' => true,
