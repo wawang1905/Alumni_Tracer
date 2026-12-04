@@ -243,18 +243,6 @@
                                 <i class="fas fa-graduation-cap" aria-hidden="true"></i>
                                 <span>Educational Background</span>
                             </button>
-                            <button type="button" class="ap-tab-btn" role="tab" aria-selected="false" data-section-tab="employment" onclick="selectProfileSection('employment')">
-                                <i class="fas fa-briefcase" aria-hidden="true"></i>
-                                <span>Employment Information</span>
-                            </button>
-                            <button type="button" class="ap-tab-btn" role="tab" aria-selected="false" data-section-tab="documents" onclick="selectProfileSection('documents')">
-                                <i class="fas fa-file-shield" aria-hidden="true"></i>
-                                <span>Documents &amp; Verification</span>
-                            </button>
-                            <button type="button" class="ap-tab-btn" role="tab" aria-selected="false" data-section-tab="account" onclick="selectProfileSection('account')">
-                                <i class="fas fa-shield-halved" aria-hidden="true"></i>
-                                <span>Account &amp; Surveys</span>
-                            </button>
                         </nav>
 
                         <!-- Content Panels (Desktop: active tab visible; Mobile: collapsible accordions) -->
@@ -538,92 +526,6 @@
                                 </div>
                             </section>
 
-                            <!-- 4. EMPLOYMENT INFORMATION PANEL -->
-                            <section class="ap-section-panel" id="panel-employment" data-section-panel="employment">
-                                <button type="button" class="ap-accordion-trigger" onclick="toggleMobileAccordion('employment')" aria-expanded="false">
-                                    <span class="ap-acc-left"><i class="fas fa-briefcase" aria-hidden="true"></i><span>Employment Information</span></span>
-                                    <i class="fas fa-chevron-down ap-acc-chevron" aria-hidden="true"></i>
-                                </button>
-                                <div class="ap-panel-body">
-                                    <div class="ap-panel-header">
-                                        <div>
-                                            <h3>Employment Information</h3>
-                                            <p class="ap-panel-sub"><span class="ap-gold-accent"></span> Career details recorded from your latest Alumni Tracer Survey.</p>
-                                        </div>
-                                        <a href="Surveys.html" class="ap-btn-outline-edit">
-                                            <i class="fas fa-clipboard-list" aria-hidden="true"></i>
-                                            <span>Update via Survey</span>
-                                        </a>
-                                    </div>
-
-                                    <div id="employmentDetailsMount"></div>
-                                </div>
-                            </section>
-
-                            <!-- 5. DOCUMENTS & VERIFICATION PANEL -->
-                            <section class="ap-section-panel" id="panel-documents" data-section-panel="documents">
-                                <button type="button" class="ap-accordion-trigger" onclick="toggleMobileAccordion('documents')" aria-expanded="false">
-                                    <span class="ap-acc-left"><i class="fas fa-file-shield" aria-hidden="true"></i><span>Documents &amp; Verification</span></span>
-                                    <i class="fas fa-chevron-down ap-acc-chevron" aria-hidden="true"></i>
-                                </button>
-                                <div class="ap-panel-body">
-                                    <div class="ap-panel-header">
-                                        <div>
-                                            <h3>Documents &amp; Verification</h3>
-                                            <p class="ap-panel-sub"><span class="ap-gold-accent"></span> Uploaded profile photos, employment proofs, and supporting files.</p>
-                                        </div>
-                                        <button type="button" class="ap-btn-outline-edit" id="uploadPhotoBtn" onclick="document.getElementById('profilePictureInput').click()">
-                                            <i class="fas fa-upload" aria-hidden="true"></i>
-                                            <span>Update Photo</span>
-                                        </button>
-                                    </div>
-                                    <div id="uploadFeedback" class="upload-feedback" aria-live="polite"></div>
-                                    <div id="documentsListMount"></div>
-                                </div>
-                            </section>
-
-                            <!-- 6. ACCOUNT & SURVEY HISTORY PANEL -->
-                            <section class="ap-section-panel" id="panel-account" data-section-panel="account">
-                                <button type="button" class="ap-accordion-trigger" onclick="toggleMobileAccordion('account')" aria-expanded="false">
-                                    <span class="ap-acc-left"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>Account &amp; Surveys</span></span>
-                                    <i class="fas fa-chevron-down ap-acc-chevron" aria-hidden="true"></i>
-                                </button>
-                                <div class="ap-panel-body">
-                                    <div class="ap-panel-header">
-                                        <div>
-                                            <h3>Account Information</h3>
-                                            <p class="ap-panel-sub"><span class="ap-gold-accent"></span> Your account status, timestamps, and tracer survey history.</p>
-                                        </div>
-                                    </div>
-
-                                    <div class="ap-info-list">
-                                        <div class="ap-info-row">
-                                            <span>Registered Email</span>
-                                            <strong id="accountRegisteredEmail">—</strong>
-                                        </div>
-                                        <div class="ap-info-row">
-                                            <span>Account Status</span>
-                                            <strong id="accountStatusValue">—</strong>
-                                        </div>
-                                        <div class="ap-info-row">
-                                            <span>Account Created</span>
-                                            <strong id="accountCreatedAt">—</strong>
-                                        </div>
-                                        <div class="ap-info-row">
-                                            <span>Last Profile Update</span>
-                                            <strong id="accountUpdatedAt">—</strong>
-                                        </div>
-                                    </div>
-
-                                    <div class="profile-divider"></div>
-                                    <div class="ap-sub-block-head">
-                                        <h4><i class="fas fa-chart-column" aria-hidden="true"></i> Survey History</h4>
-                                        <a href="Surveys.html" class="ap-text-link">Browse Surveys <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
-                                    </div>
-                                    <div id="surveyHistoryMount"></div>
-                                </div>
-                            </section>
-
                         </div>
                     </div>
                 </div>
@@ -708,13 +610,25 @@
 
         function formatDateTimeDisplay(raw) {
             if (!raw) return 'Not available';
-            const dt = new Date(String(raw).replace(' ', 'T'));
+            let str = String(raw).trim();
+            if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(str)) {
+                str = str.replace(/\s+/, 'T');
+            }
+            if (/[+-]\d{2}$/.test(str)) {
+                str += ':00';
+            }
+            if (!/(Z|[+-]\d{2}:\d{2})$/i.test(str)) {
+                str += 'Z';
+            }
+            const dt = new Date(str);
             if (Number.isNaN(dt.getTime())) return String(raw);
-            return dt.toLocaleDateString('en-US', {
+            return dt.toLocaleDateString('en-PH', {
+                timeZone: 'Asia/Manila',
                 month: 'long',
                 day: 'numeric',
                 year: 'numeric',
-            }) + ' · ' + dt.toLocaleTimeString('en-US', {
+            }) + ' · ' + dt.toLocaleTimeString('en-PH', {
+                timeZone: 'Asia/Manila',
                 hour: 'numeric',
                 minute: '2-digit',
             });
@@ -804,14 +718,14 @@
         }
 
         function renderEmploymentSection(emp) {
-            const mount = document.getElementById('employmentDetailsMount');
             const overviewStatus = document.getElementById('overviewEmploymentStatus');
-            if (!mount) return;
-
-            const hasAny = emp && (emp.status || emp.company || emp.position || emp.industry || emp.location || emp.date_employed || emp.curriculum_alignment);
             if (overviewStatus) {
                 overviewStatus.textContent = (emp && emp.status) ? emp.status : 'Not yet reported';
             }
+            const mount = document.getElementById('employmentDetailsMount');
+            if (!mount) return;
+
+            const hasAny = emp && (emp.status || emp.company || emp.position || emp.industry || emp.location || emp.date_employed || emp.curriculum_alignment);
 
             if (!hasAny) {
                 mount.innerHTML = `
@@ -939,7 +853,10 @@
         }
 
         function loadProfileData() {
-            loadAlumniProfile();
+            if (window.AppCache) {
+                window.AppCache.invalidate(['profile']);
+            }
+            loadAlumniProfile(true);
         }
 
         function populateProfileBirthYears(selectedYear = '') {

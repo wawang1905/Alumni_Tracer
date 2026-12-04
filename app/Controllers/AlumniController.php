@@ -2479,57 +2479,82 @@ XML;
                 'source_survey'        => '',
                 'submitted_at'         => null,
             ];
-            if ($alumniDbId > 0) {
+            $lookupEmail = strtolower(trim((string) ($currentUser['email'] ?? $alumniData['Email'] ?? '')));
+            $lookupAccountId = trim((string) ($alumniData['alumni_id'] ?? $currentUser['account_id'] ?? ''));
+            if ($lookupEmail !== '' || $lookupAccountId !== '') {
                 try {
                     $db = \Config\Database::connect();
-                    $respRows = $db->table('responses r')
-                        ->select('r."Response_ID", r."Survey_ID", r."Submitted_At", s."Title" AS survey_title')
-                        ->join('surveys s', 's."Survey_ID" = r."Survey_ID"', 'left')
-                        ->where('r."Alumni_ID"', $alumniDbId)
-                        ->orderBy('r."Submitted_At"', 'DESC')
-                        ->limit(15)
+                    $respBuilder = $db->table('responses r')
+                        ->select('r.id AS response_id, r.survey_id, r.submitted_at, r.review_status, s.title AS survey_title')
+                        ->join('surveys s', 's.id = r.survey_id', 'left');
+
+                    $respBuilder->groupStart();
+                    if ($lookupEmail !== '') {
+                        $respBuilder->where('LOWER(r.user_email)', $lookupEmail);
+                    }
+                    if ($lookupAccountId !== '') {
+                        if ($lookupEmail !== '') {
+                            $respBuilder->orWhere('r.user_id', $lookupAccountId);
+                        } else {
+                            $respBuilder->where('r.user_id', $lookupAccountId);
+                        }
+                    }
+                    $respBuilder->groupEnd();
+
+                    $respRows = $respBuilder
+                        ->orderBy('r.submitted_at', 'DESC')
+                        ->orderBy('r.id', 'DESC')
                         ->get()
                         ->getResultArray();
 
                     foreach ($respRows as $rrow) {
                         $surveyHistory[] = [
-                            'response_id'  => (int) ($rrow['Response_ID'] ?? 0),
-                            'survey_id'    => (int) ($rrow['Survey_ID'] ?? 0),
-                            'title'        => (string) ($rrow['survey_title'] ?? 'Alumni Tracer Survey'),
-                            'submitted_at' => $rrow['Submitted_At'] ?? null,
+                            'response_id'   => (int) ($rrow['response_id'] ?? 0),
+                            'survey_id'     => (int) ($rrow['survey_id'] ?? 0),
+                            'title'         => (string) ($rrow['survey_title'] ?? 'Alumni Tracer Survey'),
+                            'submitted_at'  => $rrow['submitted_at'] ?? null,
+                            'review_status' => (string) ($rrow['review_status'] ?? 'completed'),
                         ];
                     }
 
                     if (! empty($respRows)) {
-                        $latestRespId = (int) ($respRows[0]['Response_ID'] ?? 0);
+                        $latestRespId = (int) ($respRows[0]['response_id'] ?? 0);
                         $employmentInfo['source_survey'] = (string) ($respRows[0]['survey_title'] ?? '');
-                        $employmentInfo['submitted_at'] = $respRows[0]['Submitted_At'] ?? null;
+                        $employmentInfo['submitted_at'] = $respRows[0]['submitted_at'] ?? null;
 
                         if ($latestRespId > 0) {
                             $ansRows = $db->table('answers a')
-                                ->select('q."Question_Text", a."Answer_Text", ch."Choice_Text"')
-                                ->join('questions q', 'q."Question_ID" = a."Question_ID"', 'left')
-                                ->join('choices ch', 'ch."Choice_ID" = a."Choice_ID"', 'left')
-                                ->where('a."Response_ID"', $latestRespId)
+                                ->select('q.question_text, q.analytics_key, a.answer_text, ch.choice_text')
+                                ->join('questions q', 'q.id = a.question_id', 'left')
+                                ->join('choices ch', 'ch.id = a.choice_id', 'left')
+                                ->where('a.response_id', $latestRespId)
                                 ->get()
                                 ->getResultArray();
 
                             foreach ($ansRows as $arow) {
-                                $qText = strtolower(trim((string) ($arow['Question_Text'] ?? '')));
-                                $val = trim((string) ($arow['Answer_Text'] ?? ''));
+                                $qText = strtolower(trim((string) ($arow['question_text'] ?? '')));
+                                $aKey  = strtolower(trim((string) ($arow['analytics_key'] ?? '')));
+                                $val   = trim((string) ($arow['answer_text'] ?? ''));
                                 if ($val === '') {
-                                    $val = trim((string) ($arow['Choice_Text'] ?? ''));
+                                    $val = trim((string) ($arow['choice_text'] ?? ''));
                                 }
-                                if ($qText === '' || $val === '') {
+                                if (($qText === '' && $aKey === '') || $val === '') {
                                     continue;
                                 }
-                                if ($employmentInfo['status'] === '' && (str_contains($qText, 'employment status') || str_contains($qText, 'currently employed') || str_contains($qText, 'presently employed'))) {
-                                    $employmentInfo['status'] = $val;
-                                } elseif ($employmentInfo['company'] === '' && (str_contains($qText, 'company') || str_contains($qText, 'employer') || str_contains($qText, 'organization'))) {
+                                if ($employmentInfo['status'] === '' && ($aKey === 'employment_status' || str_contains($qText, 'employment status') || str_contains($qText, 'currently employed') || str_contains($qText, 'presently employed') || str_contains($qText, 'are you employed'))) {
+                                    $lowerVal = strtolower($val);
+                                    if ($lowerVal === 'yes') {
+                                        $employmentInfo['status'] = 'Employed';
+                                    } elseif ($lowerVal === 'no') {
+                                        $employmentInfo['status'] = 'Unemployed';
+                                    } else {
+                                        $employmentInfo['status'] = $val;
+                                    }
+                                } elseif ($employmentInfo['company'] === '' && ($aKey === 'company' || str_contains($qText, 'company') || str_contains($qText, 'employer') || str_contains($qText, 'organization'))) {
                                     $employmentInfo['company'] = $val;
-                                } elseif ($employmentInfo['position'] === '' && (str_contains($qText, 'position') || str_contains($qText, 'job title') || str_contains($qText, 'occupation') || str_contains($qText, 'designation'))) {
+                                } elseif ($employmentInfo['position'] === '' && ($aKey === 'position' || str_contains($qText, 'position') || str_contains($qText, 'job title') || str_contains($qText, 'occupation') || str_contains($qText, 'designation'))) {
                                     $employmentInfo['position'] = $val;
-                                } elseif ($employmentInfo['industry'] === '' && (str_contains($qText, 'industry') || str_contains($qText, 'sector') || str_contains($qText, 'line of business'))) {
+                                } elseif ($employmentInfo['industry'] === '' && ($aKey === 'industry' || str_contains($qText, 'industry') || str_contains($qText, 'sector') || str_contains($qText, 'line of business'))) {
                                     $employmentInfo['industry'] = $val;
                                 } elseif ($employmentInfo['location'] === '' && (str_contains($qText, 'work location') || str_contains($qText, 'place of work') || str_contains($qText, 'employment location'))) {
                                     $employmentInfo['location'] = $val;
@@ -2542,7 +2567,7 @@ XML;
                         }
                     }
                 } catch (\Throwable $histErr) {
-                    log_message('debug', 'AlumniController::profile survey history lookup skipped: {msg}', ['msg' => $histErr->getMessage()]);
+                    log_message('error', 'AlumniController::profile survey history lookup failed: {msg}', ['msg' => $histErr->getMessage()]);
                 }
             }
 
@@ -3404,7 +3429,8 @@ XML;
 
         return $this->response->setJSON([
             'success'               => true,
-            'message'               => 'Alumni ID photo uploaded successfully.',
+            'ai_checked'            => (bool) ($photoCheck['ai_checked'] ?? false),
+            'message'               => (string) ($photoCheck['message'] ?? 'Alumni ID photo uploaded successfully.'),
             'alumni_id_picture_url' => $publicUrl,
         ]);
     }

@@ -11,12 +11,30 @@ class AlumniIdPhotoValidatorService
 
     public function __construct()
     {
-        $this->apiKey = trim((string) (
+        $key = trim((string) (
             env('GEMINI_API_KEY')
             ?? env('GEMINI.API.KEY')
             ?? getenv('GEMINI_API_KEY')
             ?: ''
         ));
+
+        // Direct .env fallback in case Apache/PHP-FPM did not reload newly added keys
+        if ($key === '' && defined('ROOTPATH') && is_file(ROOTPATH . '.env')) {
+            foreach ((array) @file(ROOTPATH . '.env', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $line) {
+                $trimmed = trim((string) $line);
+                if ($trimmed === '' || $trimmed[0] === '#' || strpos($trimmed, '=') === false) {
+                    continue;
+                }
+                [$k, $v] = explode('=', $trimmed, 2);
+                $k = trim($k);
+                if ($k === 'GEMINI_API_KEY' || $k === 'GEMINI.API.KEY') {
+                    $key = trim($v, " \t\r\n'\"");
+                    break;
+                }
+            }
+        }
+
+        $this->apiKey = $key;
         $this->model  = trim((string) (
             env('GEMINI_MODEL')
             ?? env('GEMINI.MODEL')
@@ -112,15 +130,16 @@ class AlumniIdPhotoValidatorService
         $base64   = base64_encode($rawBytes);
 
         $prompt = <<<'PROMPT'
-You are a strict yet fair university Alumni ID photo reviewer for USTP (University of Science and Technology of Southern Philippines).
-Inspect the uploaded image and decide whether it is suitable as a professional, formal Alumni ID photo.
+You are a strict university Alumni ID photo reviewer for USTP (University of Science and Technology of Southern Philippines).
+Inspect the uploaded image and decide whether it is suitable as a professional, formal Alumni ID photo (like a passport, 2x2 ID, or corporate headshot).
 
-Check these criteria:
-1. Single real human person: Must be a real photograph of ONE person (reject cartoons, anime, avatars, pets, objects, memes, landscapes, or group photos with multiple people).
-2. Clear front-facing headshot: Face must be clearly visible, facing forward, eyes open, not covered by sunglasses, face masks, hands, or heavy novelty filters/stickers.
-3. Appropriate formal or smart-casual attire: Collared shirt, polo, blouse, dress shirt, blazer, suit, or neat graduation/professional attire is acceptable. Reject sleeveless/tank tops, swimwear, shirtless photos, or overly casual/inappropriate clothing.
-4. Acceptable photo quality & background: Good lighting, reasonably sharp (not heavily blurred), and a reasonably neat/uncluttered background (plain wall, studio, or clean neutral backdrop preferred).
+Check ALL criteria STRICTLY:
+1. Single real human person: Must be a real photograph of ONE person only (reject cartoons, anime, avatars, pets, objects, memes, landscapes, screenshots, or group photos with multiple people).
+2. Clear front-facing headshot: Face must be clearly visible, centered, facing directly forward, eyes open, no sunglasses, masks, hats, hands near face, peace signs, mirror selfies, tilted/candid poses, or filters/stickers.
+3. Strict formal or business attire: Collared shirt, polo, blouse, dress shirt, blazer, suit, or academic/graduation attire ONLY. Reject casual t-shirts, hoodies, sleeveless/tank tops, jerseys, swimwear, or loungewear.
+4. Clean, plain ID background & good lighting: Solid, studio, or very neat neutral background ONLY. Reject messy rooms, bedrooms, outdoor scenes, crowds, vehicles, dim/dark lighting, or blurry photos.
 
+If ANY criterion fails, set approved to false.
 Respond ONLY with valid JSON matching this exact schema:
 {
   "approved": boolean,
@@ -138,14 +157,14 @@ PROMPT;
             $result = $this->callGemini('gemini-2.5-flash-lite', $mimeType, $base64, $prompt);
         }
 
-        // If Gemini API is temporarily unreachable / rate-limited, fail-open so alumni are not blocked
+        // Do not silently accept unverified photos when Gemini is configured
         if ($result === null) {
-            log_message('warning', 'AlumniIdPhotoValidatorService: Gemini API unavailable; falling back to basic validation.');
+            log_message('error', 'AlumniIdPhotoValidatorService: Gemini API call failed for Alumni ID photo.');
             return [
-                'approved'   => true,
+                'approved'   => false,
                 'ai_checked' => false,
-                'message'    => 'Photo passed basic checks.',
-                'issues'     => [],
+                'message'    => 'Unable to verify your Alumni ID photo right now. Please try again in a moment.',
+                'issues'     => ['Ensure your photo is a clear formal headshot (under 5 MB) and try uploading again.'],
             ];
         }
 
@@ -231,9 +250,9 @@ PROMPT;
         curl_close($ch);
 
         if ($responseBody === false || $httpCode < 200 || $httpCode >= 300) {
-            log_message('warning', 'AlumniIdPhotoValidatorService: Gemini HTTP {code} ({err})', [
+            log_message('error', 'AlumniIdPhotoValidatorService: Gemini HTTP {code} ({err})', [
                 'code' => $httpCode,
-                'err'  => $curlErr !== '' ? $curlErr : substr((string) $responseBody, 0, 240),
+                'err'  => $curlErr !== '' ? $curlErr : substr((string) $responseBody, 0, 300),
             ]);
             return null;
         }
@@ -243,8 +262,19 @@ PROMPT;
             return null;
         }
 
-        $text = (string) ($decoded['candidates'][0]['content']['parts'][0]['text'] ?? '');
-        $text = trim($text);
+        $parts = $decoded['candidates'][0]['content']['parts'] ?? [];
+        $text = '';
+        if (is_array($parts)) {
+            foreach ($parts as $part) {
+                if (! is_array($part) || ! empty($part['thought'])) {
+                    continue;
+                }
+                if (isset($part['text']) && is_string($part['text']) && trim($part['text']) !== '') {
+                    $text = trim($part['text']);
+                    break;
+                }
+            }
+        }
         if ($text === '') {
             return null;
         }
