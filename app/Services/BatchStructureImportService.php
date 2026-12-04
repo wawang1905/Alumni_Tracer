@@ -270,7 +270,7 @@ class BatchStructureImportService
                 }
             }
 
-            if ($hasAlumniName && $dKey !== '') {
+            if ($hasAlumniName) {
                 $alumniEntries[] = [
                     'collegeKey'    => $cKey,
                     'departmentKey' => $dKey,
@@ -402,8 +402,9 @@ class BatchStructureImportService
             // Automatically import Alumni records included in the same file (email skipped for registration)
             foreach (($analysis['alumni'] ?? []) as $aItem) {
                 $cId = (int) ($resolvedCollegeIds[$aItem['collegeKey']] ?? 0);
-                $dId = (int) ($resolvedDeptIds[$aItem['collegeKey'] . '|' . $aItem['departmentKey']] ?? 0);
-                if ($cId <= 0 || $dId <= 0) {
+                $dKey = (string) ($aItem['departmentKey'] ?? '');
+                $dId = $dKey !== '' ? (int) ($resolvedDeptIds[$aItem['collegeKey'] . '|' . $dKey] ?? 0) : 0;
+                if ($cId <= 0) {
                     continue;
                 }
                 $firstName = trim((string) ($aItem['firstName'] ?? ''));
@@ -411,7 +412,18 @@ class BatchStructureImportService
                 if ($firstName === '' || $lastName === '') {
                     continue;
                 }
-                if ($alumniModel->findDuplicateProfile($firstName, $lastName, null, $cId, $dId)) {
+                $existingQuery = $db->table('alumni')
+                    ->select('id')
+                    ->where('LOWER("FirstName")', strtolower($firstName))
+                    ->where('LOWER("LastName")', strtolower($lastName))
+                    ->where('"College_ID"', $cId)
+                    ->where('"GraduationYear"', $graduationYear);
+                if ($dId > 0) {
+                    $existingQuery->where('"Department_ID"', $dId);
+                } else {
+                    $existingQuery->where('"Department_ID" IS NULL', null, false);
+                }
+                if (is_array($existingQuery->limit(1)->get()->getRowArray())) {
                     $summary['alumni_reused']++;
                     continue;
                 }
@@ -423,7 +435,7 @@ class BatchStructureImportService
                     'GraduationYear' => $graduationYear,
                     'Status'         => 'pending',
                     'College_ID'     => $cId,
-                    'Department_ID'  => $dId,
+                    'Department_ID'  => $dId > 0 ? $dId : null,
                 ]);
                 $summary['alumni_created']++;
             }
