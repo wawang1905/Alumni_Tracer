@@ -3658,6 +3658,194 @@ XML;
     }
 
     /**
+     * Alumni ONLY: Export a print-ready Front & Back CR80 PDF copy of the
+     * currently authenticated alumnus's own Digital ID (strictly session-scoped).
+     */
+    public function downloadMyDigitalId(): ResponseInterface
+    {
+        if (! $this->isAlumniAuthorized()) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Unauthorized. Please log in as an alumni account.',
+            ]);
+        }
+
+        $currentUser = session('auth_user');
+        $sessionEmail = strtolower(trim((string) ($currentUser['email'] ?? '')));
+        $sessionAccountId = trim((string) ($currentUser['account_id'] ?? ''));
+
+        if ($sessionEmail === '' && $sessionAccountId === '') {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Unable to verify your alumni session. Please log in again.',
+            ]);
+        }
+
+        $db = \Config\Database::connect();
+        $suffixSelect = \App\Models\AlumniModel::hasSuffixColumn() ? 'a.suffix, ' : '';
+        $row = null;
+
+        if ($sessionEmail !== '') {
+            $row = $db->table('alumni a')
+                ->select('a.id, a.alumni_id, a."FirstName", a."LastName", ' . $suffixSelect . 'a."Email", a."GraduationYear", a."Status", a."College_ID", a."Department_ID", a."Province", a."Municipality", a."Barangay", a."Contact_Number", a.sex, a.birth_month, a.birth_date, a.birth_year, a.emergency_contact, a.emergency_contact_name, c."College_Name", c."Campus_ID", d."Department_Name", cmp."Campus" AS "Campus_Name"')
+                ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
+                ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left')
+                ->join('campuses cmp', 'cmp."Campus_ID" = c."Campus_ID"', 'left')
+                ->where('LOWER(a."Email")', $sessionEmail)
+                ->get()
+                ->getRowArray();
+        }
+
+        if (! is_array($row) && $sessionAccountId !== '') {
+            $row = $db->table('alumni a')
+                ->select('a.id, a.alumni_id, a."FirstName", a."LastName", ' . $suffixSelect . 'a."Email", a."GraduationYear", a."Status", a."College_ID", a."Department_ID", a."Province", a."Municipality", a."Barangay", a."Contact_Number", a.sex, a.birth_month, a.birth_date, a.birth_year, a.emergency_contact, a.emergency_contact_name, c."College_Name", c."Campus_ID", d."Department_Name", cmp."Campus" AS "Campus_Name"')
+                ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
+                ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left')
+                ->join('campuses cmp', 'cmp."Campus_ID" = c."Campus_ID"', 'left')
+                ->where('a.alumni_id', $sessionAccountId)
+                ->get()
+                ->getRowArray();
+        }
+
+        $alumniIdNum = is_array($row) ? trim((string) ($row['alumni_id'] ?? '')) : '';
+        if (! is_array($row) || $alumniIdNum === '') {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Your Digital ID is not yet available for export.',
+            ]);
+        }
+
+        $alumniDbId = (int) ($row['id'] ?? 0);
+        $firstName = trim((string) ($row['FirstName'] ?? ''));
+        $lastName = trim((string) ($row['LastName'] ?? ''));
+        $suffix = trim((string) ($row['suffix'] ?? ''));
+        $fullName = \App\Models\AlumniModel::formatFullName($firstName, $lastName, $suffix);
+        $initials = strtoupper(
+            ($firstName !== '' ? mb_substr($firstName, 0, 1) : '') .
+            ($lastName !== '' ? mb_substr($lastName, 0, 1) : '')
+        ) ?: 'GV';
+
+        $addressParts = array_values(array_filter([
+            trim((string) ($row['Barangay'] ?? '')),
+            trim((string) ($row['Municipality'] ?? '')),
+            trim((string) ($row['Province'] ?? '')),
+        ], static fn (string $part): bool => $part !== ''));
+        $homeAddress = $addressParts !== [] ? implode(', ', $addressParts) : '';
+
+        $extra = $this->extractOptionalSurveyPersonalDetails(trim((string) ($row['Email'] ?? '')));
+        $dbSex = trim((string) ($row['sex'] ?? ''));
+        $dbBirthMonth = (int) ($row['birth_month'] ?? 0);
+        $dbBirthDate = (int) ($row['birth_date'] ?? 0);
+        $dbBirthYear = (int) ($row['birth_year'] ?? 0);
+        $dbBirthdateFormatted = ($dbBirthMonth >= 1 && $dbBirthMonth <= 12 && $dbBirthDate >= 1 && $dbBirthDate <= 31 && $dbBirthYear >= 1920 && checkdate($dbBirthMonth, $dbBirthDate, $dbBirthYear))
+            ? ($dbBirthMonth . '/' . $dbBirthDate . '/' . $dbBirthYear)
+            : '';
+        $dbEmName = trim((string) ($row['emergency_contact_name'] ?? ''));
+        $dbEmContact = trim((string) ($row['emergency_contact'] ?? ''));
+
+        // Strictly embed the dedicated Alumni ID card photo (AlumniCardPicture/)
+        $activePhoto = $alumniDbId > 0 ? $this->alumniFilesModel->getActiveAlumniIdPhoto($alumniDbId) : null;
+        $hasPhoto = is_array($activePhoto);
+        $photoUrl = null;
+        $photoDataUri = null;
+        if ($hasPhoto) {
+            $storedPath = (string) ($activePhoto['File_Path'] ?? '');
+            $mimeType = (string) ($activePhoto['Mime_Type'] ?? 'image/jpeg');
+            if ($this->storage->isSupabaseReference($storedPath)) {
+                $photoUrl = $this->storage->resolvePublicUrl($storedPath);
+                if ($photoUrl !== null) {
+                    $photoDataUri = $this->fetchImageAsDataUri($photoUrl, $mimeType);
+                }
+            } else {
+                $photoUrl = base_url('alumni/id-picture');
+                $localPath = WRITEPATH . str_replace('/', DIRECTORY_SEPARATOR, $storedPath);
+                if (is_file($localPath)) {
+                    $bytes = @file_get_contents($localPath);
+                    if (is_string($bytes) && $bytes !== '') {
+                        $photoDataUri = 'data:' . $mimeType . ';base64,' . base64_encode($bytes);
+                    }
+                }
+            }
+        }
+
+        // Embed official USTP Alumni Association logo
+        $logoDataUri = null;
+        $logoPath = FCPATH . 'images' . DIRECTORY_SEPARATOR . 'ustp-alumni-logo.jpg';
+        if (is_file($logoPath)) {
+            $logoBytes = @file_get_contents($logoPath);
+            if (is_string($logoBytes) && $logoBytes !== '') {
+                $logoDataUri = 'data:image/jpeg;base64,' . base64_encode($logoBytes);
+            }
+        }
+
+        $data = [
+            'id'                       => $alumniDbId,
+            'alumni_id'                => $alumniIdNum,
+            'first_name'               => $firstName,
+            'last_name'                => $lastName,
+            'suffix'                   => $suffix,
+            'full_name'                => $fullName,
+            'initials'                 => $initials,
+            'email'                    => trim((string) ($row['Email'] ?? '')),
+            'graduation_year'          => trim((string) ($row['GraduationYear'] ?? '')),
+            'status'                   => trim((string) ($row['Status'] ?? 'active')),
+            'college'                  => trim((string) ($row['College_Name'] ?? '')),
+            'course'                   => trim((string) ($row['Department_Name'] ?? '')),
+            'campus'                   => trim((string) ($row['Campus_Name'] ?? '')),
+            'contact_number'           => trim((string) ($row['Contact_Number'] ?? '')),
+            'home_address'             => $homeAddress,
+            'sex'                      => $dbSex !== '' ? $dbSex : $extra['sex'],
+            'birthdate'                => $dbBirthdateFormatted !== '' ? $dbBirthdateFormatted : $extra['birthdate'],
+            'emergency_contact_name'   => $dbEmName !== '' ? $dbEmName : $extra['emergency_contact_name'],
+            'emergency_contact_number' => $dbEmContact !== '' ? $dbEmContact : $extra['emergency_contact_number'],
+            'membership_label'         => 'LIFETIME MEMBER',
+            'has_profile_picture'      => $hasPhoto,
+            'profile_picture_url'      => $photoUrl,
+            'profile_picture_data_uri' => $photoDataUri,
+            'logo_url'                 => base_url('images/ustp-alumni-logo.jpg'),
+            'logo_data_uri'            => $logoDataUri,
+        ];
+
+        $mode = strtolower(trim((string) ($this->request->getGet('mode') ?? 'sheet')));
+        if (! in_array($mode, ['sheet', 'duplex'], true)) {
+            $mode = 'sheet';
+        }
+
+        $html = $this->buildDigitalIdPdfHtml($data, $mode);
+
+        $options = new \Dompdf\Options();
+        $options->set('isRemoteEnabled', true);
+        $options->set('isHtml5ParserEnabled', true);
+        $options->set('defaultFont', 'DejaVu Sans');
+        $options->set('dpi', 300);
+
+        $dompdf = new \Dompdf\Dompdf($options);
+        $dompdf->loadHtml($html, 'UTF-8');
+        $dompdf->setPaper('A4', 'portrait');
+        $dompdf->render();
+
+        \App\Models\Activity_Model::record(
+            'Exported Digital Alumni ID',
+            'digital_alumni_id',
+            "{$fullName} exported their Digital Alumni ID ({$alumniIdNum}) as PDF.",
+            [
+                'affected_record_id' => $alumniIdNum,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
+
+        $safeId = preg_replace('/[^A-Za-z0-9_-]+/', '_', $alumniIdNum);
+        $filename = 'Alumni_Digital_ID_' . $safeId . '_' . ($mode === 'duplex' ? 'Duplex' : 'Front_Back') . '.pdf';
+
+        return $this->response
+            ->setHeader('Content-Type', 'application/pdf')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->setBody((string) $dompdf->output());
+    }
+
+    /**
      * Head Admin ONLY: Download print-ready Back-to-Back Digital ID PDF (Front & Back at CR80 85.6mm x 53.98mm).
      * Supports ?mode=sheet (both sides on one sheet) and ?mode=duplex (2-page centered duplex layout).
      */
@@ -3807,10 +3995,8 @@ XML;
         $resolvedEmName = $dbEmName !== '' ? $dbEmName : $extra['emergency_contact_name'];
         $resolvedEmNumber = $dbEmContact !== '' ? $dbEmContact : $extra['emergency_contact_number'];
 
-        // Resolve dedicated Alumni ID card photo first (AlumniCardPicture/), falling back to profile_picture
-        $activeIdPhoto = $this->alumniFilesModel->getActiveAlumniIdPhoto($alumniDbId);
-        $isDedicatedIdPhoto = is_array($activeIdPhoto);
-        $activePhoto = $isDedicatedIdPhoto ? $activeIdPhoto : $this->alumniFilesModel->getActiveProfilePicture($alumniDbId);
+        // Strictly use dedicated Alumni ID card photo (AlumniCardPicture/) so mobile, desktop, and PDF export are always identical
+        $activePhoto = $this->alumniFilesModel->getActiveAlumniIdPhoto($alumniDbId);
         $hasProfilePicture = is_array($activePhoto);
         $profilePictureUrl = null;
         $profilePictureDataUri = null;
@@ -3825,7 +4011,7 @@ XML;
                     $profilePictureDataUri = $this->fetchImageAsDataUri($profilePictureUrl, $mimeType);
                 }
             } else {
-                $profilePictureUrl = base_url(($isDedicatedIdPhoto ? 'alumni/id-picture' : 'alumni/profile-picture') . '?alumni_id=' . $alumniDbId);
+                $profilePictureUrl = base_url('alumni/id-picture?alumni_id=' . $alumniDbId);
                 if ($embedImagesForPdf) {
                     $localPath = WRITEPATH . str_replace('/', DIRECTORY_SEPARATOR, $storedPath);
                     if (is_file($localPath)) {
@@ -4035,6 +4221,69 @@ XML;
      *
      * @param array<string, mixed> $data
      */
+    /**
+     * Center-top cover-crop an embedded photo data URI using PHP GD so Dompdf
+     * renders the exact same aspect-preserving framing as CSS `object-fit: cover; object-position: center top;`.
+     */
+    private function cropImageDataUriForIdCard(string $dataUri, int $targetW = 480, int $targetH = 500): string
+    {
+        if ($dataUri === '' || ! function_exists('imagecreatefromstring') || ! str_starts_with($dataUri, 'data:')) {
+            return $dataUri;
+        }
+        $commaPos = strpos($dataUri, ',');
+        if ($commaPos === false) {
+            return $dataUri;
+        }
+        $raw = base64_decode(substr($dataUri, $commaPos + 1), true);
+        if (! is_string($raw) || $raw === '') {
+            return $dataUri;
+        }
+        $src = @imagecreatefromstring($raw);
+        if (! $src) {
+            return $dataUri;
+        }
+        $srcW = imagesx($src);
+        $srcH = imagesy($src);
+        if ($srcW <= 0 || $srcH <= 0) {
+            imagedestroy($src);
+            return $dataUri;
+        }
+
+        $targetRatio = $targetW / $targetH;
+        $srcRatio = $srcW / $srcH;
+
+        if ($srcRatio > $targetRatio) {
+            // Wider than target: crop left/right equally (center)
+            $cropH = $srcH;
+            $cropW = (int) round($srcH * $targetRatio);
+            $srcX  = (int) floor(($srcW - $cropW) / 2);
+            $srcY  = 0;
+        } else {
+            // Taller than target: keep top (center top framing for headshots)
+            $cropW = $srcW;
+            $cropH = (int) round($srcW / $targetRatio);
+            $srcX  = 0;
+            $srcY  = 0;
+        }
+
+        $dst = imagecreatetruecolor($targetW, $targetH);
+        $white = imagecolorallocate($dst, 255, 255, 255);
+        imagefill($dst, 0, 0, $white);
+        imagecopyresampled($dst, $src, 0, 0, $srcX, $srcY, $targetW, $targetH, $cropW, $cropH);
+
+        ob_start();
+        imagejpeg($dst, null, 92);
+        $jpegBytes = ob_get_clean();
+
+        imagedestroy($src);
+        imagedestroy($dst);
+
+        if (! is_string($jpegBytes) || $jpegBytes === '') {
+            return $dataUri;
+        }
+        return 'data:image/jpeg;base64,' . base64_encode($jpegBytes);
+    }
+
     private function buildDigitalIdPdfHtml(array $data, string $mode = 'sheet'): string
     {
         $esc = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -4051,12 +4300,12 @@ XML;
         $emName = $esc((string) ($data['emergency_contact_name'] ?: '—'));
         $emNum = $esc((string) ($data['emergency_contact_number'] ?: '—'));
 
-        $photoSrc = (string) ($data['profile_picture_data_uri'] ?? '');
+        $photoSrc = $this->cropImageDataUriForIdCard((string) ($data['profile_picture_data_uri'] ?? ''), 480, 500);
         $logoSrc = (string) ($data['logo_data_uri'] ?? '');
 
         $photoHtml = $photoSrc !== ''
-            ? '<img src="' . $photoSrc . '" alt="Alumni Photo" style="width:24mm;height:25mm;object-fit:cover;display:block;border-radius:2.2mm;">'
-            : '<div style="width:24mm;height:25mm;line-height:25mm;text-align:center;font-size:16pt;font-weight:bold;color:#475569;background:#e2e8f0;border-radius:2.2mm;">' . $initials . '</div>';
+            ? '<img src="' . $photoSrc . '" alt="Alumni Photo" style="width:24.48mm;height:25.58mm;display:block;">'
+            : '<div style="width:24.48mm;height:25.58mm;line-height:25.58mm;text-align:center;font-size:16pt;font-weight:bold;color:#475569;background:#e2e8f0;">' . $initials . '</div>';
 
         $logoHtml = $logoSrc !== ''
             ? '<img src="' . $logoSrc . '" alt="USTP Alumni Association Logo" style="width:17.5mm;height:17.5mm;object-fit:contain;display:block;">'
@@ -4131,7 +4380,7 @@ XML;
     * { box-sizing: border-box; }
     body { margin: 0; padding: 0; font-family: "DejaVu Sans", Arial, sans-serif; background: #ffffff; }
     .sheet-wrap { width: 100%; text-align: center; padding-top: 8mm; }
-    .sheet-slot { display: inline-block; padding: 0; border: 0.2mm dashed #cbd5e1; border-radius: 3.4mm; }
+    .sheet-slot { display: inline-block; padding: 0; border: 0.2mm dashed #cbd5e1; border-radius: 2.6mm; }
     .sheet-gap { height: 12mm; }
     .duplex-page { width: 100%; text-align: center; padding-top: 20mm; }
     .page-break { page-break-before: always; }
@@ -4141,199 +4390,213 @@ XML;
         width: 85.6mm;
         height: 53.98mm;
         background: #ffffff;
-        border: 0.25mm solid #d8dee6;
-        border-radius: 3.18mm;
+        border: 0.25mm solid #d5dde7;
+        border-radius: 2.5mm;
         overflow: hidden;
         text-align: left;
         margin: 0 auto;
     }
 
-    /* Front Card Elements */
+    /* Front Card Elements (exact CR80 match to .alumni-ustp-card) */
     .front-blob-bl {
         position: absolute;
-        left: -10mm;
-        bottom: -8mm;
-        width: 34mm;
-        height: 36mm;
+        left: -9.42mm;
+        bottom: -8.1mm;
+        width: 34.24mm;
+        height: 36.17mm;
         background: #f9ebaa;
         border-radius: 50%;
+        z-index: 0;
     }
     .front-dot-yellow {
         position: absolute;
-        left: 25.5mm;
-        top: 1.8mm;
-        width: 5.5mm;
-        height: 5.5mm;
+        left: 25.68mm;
+        top: 1.89mm;
+        width: 5.48mm;
+        height: 5.51mm;
         background: #f7e69b;
         border-radius: 50%;
+        z-index: 0;
     }
     .front-dot-slate {
         position: absolute;
-        left: 28.5mm;
-        top: 5.2mm;
-        width: 4.2mm;
-        height: 4.2mm;
+        left: 28.59mm;
+        top: 5.29mm;
+        width: 4.19mm;
+        height: 4.21mm;
         background: #92a1b6;
         border-radius: 50%;
+        z-index: 0;
     }
     .front-slate-shape {
         position: absolute;
-        left: 34mm;
-        top: -9mm;
-        width: 32mm;
-        height: 29mm;
+        left: 33.81mm;
+        top: -9.18mm;
+        width: 32.1mm;
+        height: 29.15mm;
         background: #8f9fb4;
-        border-radius: 6.5mm;
+        border-radius: 5.56mm;
         transform: rotate(-16deg);
+        z-index: 0;
     }
     .front-corner-br {
         position: absolute;
-        right: -8mm;
-        bottom: -8mm;
-        width: 22mm;
-        height: 20mm;
+        right: -7.7mm;
+        bottom: -8.1mm;
+        width: 22.26mm;
+        height: 19.97mm;
         background: #f1d86e;
         border-radius: 50%;
+        z-index: 0;
     }
     .front-photo-frame {
         position: absolute;
-        left: 5.2mm;
-        top: 7.5mm;
-        width: 24.6mm;
-        height: 25.6mm;
+        left: 5.14mm;
+        top: 7.45mm;
+        width: 24.48mm;
+        height: 25.58mm;
         border: 0.35mm solid #8f9db1;
-        border-radius: 2.5mm;
+        border-radius: 2.14mm;
         background: #ffffff;
-        padding: 0.25mm;
+        padding: 0;
         overflow: hidden;
+        z-index: 2;
     }
     .front-logo-wrap {
         position: absolute;
-        right: 4.5mm;
-        top: 4.8mm;
-        width: 17.5mm;
-        height: 17.5mm;
+        right: 4.45mm;
+        top: 4.86mm;
+        width: 17.46mm;
+        height: 17.46mm;
         background: #ffffff;
+        z-index: 2;
     }
     .front-text-block {
         position: absolute;
-        left: 26mm;
-        right: 5mm;
-        bottom: 6.2mm;
+        left: 25.68mm;
+        right: 5.14mm;
+        top: 26.8mm;
         text-align: center;
         color: #4f5763;
+        z-index: 2;
     }
     .front-name {
-        font-size: 7.8pt;
+        font-size: 7.4pt;
         font-weight: bold;
-        letter-spacing: 0.25pt;
+        letter-spacing: 0.2pt;
         line-height: 1.2;
-        margin-bottom: 1.2mm;
+        margin-bottom: 0.85mm;
     }
     .front-id-num {
-        font-size: 6.8pt;
-        font-weight: bold;
-        letter-spacing: 0.4pt;
-        margin-bottom: 1.4mm;
-    }
-    .front-member {
-        font-size: 7.6pt;
-        font-weight: bold;
-        letter-spacing: 0.35pt;
-        margin-bottom: 1mm;
-    }
-    .front-batch {
-        font-size: 6.4pt;
+        font-size: 6.6pt;
         font-weight: bold;
         letter-spacing: 0.3pt;
+        margin-bottom: 0.85mm;
+    }
+    .front-member {
+        font-size: 7.1pt;
+        font-weight: bold;
+        letter-spacing: 0.25pt;
+        margin-bottom: 0.65mm;
+    }
+    .front-batch {
+        font-size: 6.1pt;
+        font-weight: bold;
+        letter-spacing: 0.22pt;
     }
 
-    /* Back Card Elements */
+    /* Back Card Elements (exact CR80 match to .alumni-ustp-card) */
     .back-accent-tl {
         position: absolute;
-        left: -7mm;
-        top: -7mm;
-        width: 18mm;
-        height: 18mm;
+        left: -6.85mm;
+        top: -7.02mm;
+        width: 17.98mm;
+        height: 17.81mm;
         background: #b5c1d0;
         border-radius: 50%;
+        z-index: 0;
     }
     .back-accent-br {
         position: absolute;
-        right: -7mm;
-        bottom: 7mm;
-        width: 14mm;
-        height: 18mm;
+        right: -6.85mm;
+        bottom: 7.02mm;
+        width: 13.7mm;
+        height: 17.81mm;
         background: #8a95a0;
         border-radius: 50%;
+        z-index: 0;
     }
     .back-header-left {
         position: absolute;
-        left: 7mm;
-        top: 5.2mm;
-        font-size: 7.6pt;
+        left: 6.85mm;
+        top: 4.97mm;
+        font-size: 7.2pt;
         font-weight: bold;
-        letter-spacing: 1.4pt;
+        letter-spacing: 1.1pt;
         color: #5a6470;
+        z-index: 2;
     }
     .back-header-right {
         position: absolute;
-        right: 4.5mm;
-        top: 4.2mm;
+        right: 4.28mm;
+        top: 4.05mm;
         text-align: right;
-        font-size: 4.3pt;
+        font-size: 4.1pt;
         font-weight: bold;
-        line-height: 1.35;
+        line-height: 1.38;
         color: #5f6975;
+        z-index: 2;
     }
     .back-details {
         position: absolute;
-        left: 7mm;
-        right: 30mm;
-        top: 11.2mm;
+        left: 6.85mm;
+        right: 29.1mm;
+        top: 11.07mm;
         color: #55606d;
-        font-size: 5.5pt;
-        line-height: 1.42;
+        font-size: 5.2pt;
+        line-height: 1.4;
+        z-index: 2;
     }
     .back-row {
-        margin-bottom: 0.85mm;
+        margin-bottom: 0.55mm;
         font-weight: bold;
         word-wrap: break-word;
     }
     .back-lbl {
-        color: #4f5966;
+        color: #4b5563;
     }
     .back-indent {
-        padding-left: 2.2mm;
+        padding-left: 1.97mm;
         font-weight: bold;
     }
     .back-em-lbl {
-        margin-top: 1.2mm;
-        font-size: 4.8pt;
-        letter-spacing: 0.2pt;
+        margin-top: 0.85mm;
+        font-size: 4.5pt;
+        letter-spacing: 0.15pt;
     }
     .back-em-val {
-        padding-left: 2.2mm;
-        font-size: 5.5pt;
+        padding-left: 1.97mm;
+        font-size: 5.2pt;
     }
     .back-sig-block {
         position: absolute;
-        right: 5mm;
-        bottom: 4.8mm;
-        width: 28mm;
+        right: 4.71mm;
+        bottom: 4.59mm;
+        width: 28.25mm;
         text-align: center;
         color: #4f5966;
+        z-index: 2;
     }
     .back-sig-name {
-        font-size: 5.5pt;
-        font-weight: bold;
-        letter-spacing: 0.2pt;
-    }
-    .back-sig-title {
-        font-size: 4.2pt;
+        font-size: 5.2pt;
         font-weight: bold;
         letter-spacing: 0.15pt;
-        margin-top: 0.3mm;
+    }
+    .back-sig-title {
+        font-size: 3.9pt;
+        font-weight: bold;
+        letter-spacing: 0.1pt;
+        margin-top: 0.22mm;
     }
 </style>
 </head>

@@ -50,6 +50,10 @@ class App extends BaseConfig
             $scheme = $isHttps ? 'https' : 'http';
             $scriptDir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/')));
             $basePath = rtrim($scriptDir, '/');
+            $reqUriPath = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
+            if ($basePath !== '' && stripos($reqUriPath, $basePath) === 0) {
+                $basePath = substr($reqUriPath, 0, strlen($basePath));
+            }
             $this->baseURL = $scheme . '://' . $host . ($basePath !== '' ? $basePath . '/' : '/');
         } elseif ($isHttps && str_starts_with($this->baseURL, 'http://')) {
             $this->baseURL = preg_replace('/^http:/i', 'https:', $this->baseURL);

@@ -4250,27 +4250,26 @@ select.minimal-input:disabled {
     display: none;
 }
 
-/* Desktop: show BOTH Front and Back side-by-side */
+/* Desktop: show BOTH Front and Back side-by-side with exact CR80 proportions */
 .alumni-my-id-stage {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 396px));
     gap: 20px;
     align-items: start;
-    justify-items: center;
+    justify-content: center;
 }
 
 .alumni-my-id-face {
+    display: block;
     width: 100%;
     max-width: 396px;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
 }
 
 .alumni-my-id-side-label {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    margin-bottom: 8px;
 }
 
 .alumni-my-id-side-pill {
@@ -4293,17 +4292,19 @@ select.minimal-input:disabled {
    Uses container-type: inline-size + cqw units so the exact layout and typography
    scale identically across mobile, tablet, and desktop screens. */
 .alumni-ustp-card {
+    display: block;
     position: relative;
     width: 100%;
     aspect-ratio: 85.6 / 53.98;
     container-type: inline-size;
     background: #ffffff;
     border: 1px solid #d5dde7;
-    border-radius: 3.5cqw;
+    border-radius: 10px;
     overflow: hidden;
     box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
     font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
     user-select: none;
+    box-sizing: border-box;
 }
 
 .alumni-ustp-front-blob-bl {
@@ -8076,4 +8077,68 @@ select.minimal-input:disabled {
 
 .alumni-id-prompt-issues li + li {
     margin-top: 3px;
+}
+
+.alumni-my-id-footer {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.alumni-my-id-footer-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.alumni-my-id-export-btn {
+    height: 38px;
+    padding: 0 15px;
+    border-radius: 10px;
+    border: none;
+    background: #0c1f3d;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: background 0.16s ease, opacity 0.16s ease;
+}
+
+.alumni-my-id-export-btn:hover:not(:disabled) {
+    background: #163767;
+}
+
+.alumni-my-id-export-btn:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+@media (max-width: 640px) {
+    .alumni-my-id-footer {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .alumni-my-id-photo-btn {
+        margin-right: 0;
+        justify-content: center;
+        width: 100%;
+    }
+
+    .alumni-my-id-footer-right {
+        margin-left: 0;
+        width: 100%;
+    }
+
+    .alumni-my-id-export-btn,
+    .alumni-my-id-close-btn {
+        flex: 1;
+        justify-content: center;
+        height: 40px;
+    }
 }

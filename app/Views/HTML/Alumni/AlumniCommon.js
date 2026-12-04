@@ -64,6 +64,10 @@ function getMyDigitalIdUrl() {
     return alumniUrl('../alumni/my-digital-id');
 }
 
+function getDownloadMyDigitalIdUrl(mode = 'sheet') {
+    return alumniUrl(`../alumni/my-digital-id/download?mode=${encodeURIComponent(mode)}`);
+}
+
 function getUpdateProfileUrl() {
     return alumniUrl('../alumni/update');
 }
@@ -538,7 +542,13 @@ function ensureMyAlumniDigitalIdModal() {
                     <i class="fas fa-camera" aria-hidden="true"></i>
                     <span>Update ID Photo</span>
                 </button>
-                <button type="button" class="alumni-my-id-close-btn" onclick="closeMyAlumniDigitalIdModal()">Close</button>
+                <div class="alumni-my-id-footer-right">
+                    <button type="button" class="alumni-my-id-export-btn" id="myAlumniIdExportBtn" onclick="exportMyAlumniDigitalIdPdf()" hidden>
+                        <i class="fas fa-file-pdf" aria-hidden="true"></i>
+                        <span>Export ID (PDF)</span>
+                    </button>
+                    <button type="button" class="alumni-my-id-close-btn" onclick="closeMyAlumniDigitalIdModal()">Close</button>
+                </div>
             </div>
         </div>
     `;
@@ -634,6 +644,8 @@ function openAlumniIdPhotoPrompt(isUpdateMode = false) {
 
     if (contentEl) contentEl.hidden = true;
     if (changeBtn) changeBtn.hidden = true;
+    const exportBtn = document.getElementById('myAlumniIdExportBtn');
+    if (exportBtn) exportBtn.hidden = true;
     if (promptEl) promptEl.hidden = false;
 }
 
@@ -641,10 +653,54 @@ function skipAlumniIdPhotoPrompt() {
     const promptEl = document.getElementById('myAlumniIdPhotoPrompt');
     const contentEl = document.getElementById('myAlumniIdContent');
     const changeBtn = document.getElementById('myAlumniIdChangePhotoBtn');
+    const exportBtn = document.getElementById('myAlumniIdExportBtn');
     if (promptEl) promptEl.hidden = true;
     if (contentEl) contentEl.hidden = false;
     if (changeBtn) changeBtn.hidden = false;
+    if (exportBtn) exportBtn.hidden = false;
 }
+
+async function exportMyAlumniDigitalIdPdf() {
+    const btn = document.getElementById('myAlumniIdExportBtn');
+    const originalHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Exporting…</span>';
+    }
+    try {
+        const res = await fetch(getDownloadMyDigitalIdUrl('sheet'), {
+            method: 'GET',
+            credentials: 'same-origin',
+            cache: 'no-store',
+        });
+        if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            alert(errJson.message || 'Unable to export your Digital ID right now. Please try again.');
+            return;
+        }
+        const blob = await res.blob();
+        const cd = res.headers.get('content-disposition') || '';
+        const match = cd.match(/filename="?([^"]+)"?/i);
+        const filename = match ? match[1] : `Alumni_Digital_ID_${__currentDigitalIdData?.alumni_id || 'Copy'}.pdf`;
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+    } catch {
+        alert('Network error while exporting your Digital ID. Please try again.');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = originalHtml || '<i class="fas fa-file-pdf" aria-hidden="true"></i><span>Export ID (PDF)</span>';
+        }
+    }
+}
+window.exportMyAlumniDigitalIdPdf = exportMyAlumniDigitalIdPdf;
 
 function handleAlumniIdPhotoFileSelect(event) {
     const file = event.target.files && event.target.files[0];
@@ -775,11 +831,13 @@ async function openMyAlumniDigitalIdModal(forceRefresh = false) {
 
     const promptEl = document.getElementById('myAlumniIdPhotoPrompt');
     const changeBtn = document.getElementById('myAlumniIdChangePhotoBtn');
+    const exportBtn = document.getElementById('myAlumniIdExportBtn');
 
     toggleMyAlumniIdFlip(false);
     if (unavailableEl) unavailableEl.hidden = true;
     if (promptEl) promptEl.hidden = true;
     if (changeBtn) changeBtn.hidden = true;
+    if (exportBtn) exportBtn.hidden = true;
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
 
@@ -792,6 +850,7 @@ async function openMyAlumniDigitalIdModal(forceRefresh = false) {
             if (promptEl) promptEl.hidden = true;
             if (contentEl) contentEl.hidden = false;
             if (changeBtn) changeBtn.hidden = false;
+            if (exportBtn) exportBtn.hidden = false;
         }
     };
 
@@ -1496,7 +1555,6 @@ function openAlumniNewsDetailModal(postId) {
             campusName ? `<p class="alumni-news-meta-line"><i class="fas fa-university" aria-hidden="true"></i> <span>Campus:</span> <strong>${escapeHtml(campusName)}</strong></p>` : '',
             exactTime ? `<p class="alumni-news-meta-line"><i class="fas fa-calendar-day" aria-hidden="true"></i> <span>Published:</span> <strong>${escapeHtml(exactTime)}</strong></p>` : '',
             `<p class="alumni-news-meta-line"><i class="fas fa-tag" aria-hidden="true"></i> <span>Category:</span> <strong>${escapeHtml(cat.label)}</strong></p>`,
-            `<p class="alumni-news-meta-line"><i class="fas fa-user-shield" aria-hidden="true"></i> <span>Posted by:</span> <strong>${escapeHtml(authorName)} (${escapeHtml(roleMeta.label)})</strong></p>`,
         ].filter(Boolean).join('');
 
         bodyEl.innerHTML = `
