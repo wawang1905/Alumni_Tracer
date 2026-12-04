@@ -9,7 +9,7 @@ class EventModel extends Model
     protected $table = 'events';
     protected $primaryKey = 'id';
     protected $returnType = 'array';
-    protected $allowedFields = ['Name', 'Date', 'time', 'Location', 'Status'];
+    protected $allowedFields = ['Name', 'Date', 'time', 'Location', 'Status', 'created_at'];
 
     private function baseSelect()
     {
@@ -20,6 +20,7 @@ class EventModel extends Model
             'time AS time',
             'Location AS location',
             'Status AS status',
+            'created_at',
             'CONCAT("Date", \'T\', time) AS datetime',
         ]);
     }

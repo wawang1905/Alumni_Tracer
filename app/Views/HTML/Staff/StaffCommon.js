@@ -2418,7 +2418,7 @@ function renderStaffNewsList() {
                     <h4 class="staff-news-card-title">${escapeHtml(post.title || 'Untitled post')}</h4>
                     <div class="staff-news-card-meta">
                         <div>${escapeHtml(post.author || 'Staff Office')}</div>
-                        <div>${escapeHtml(formatReadableDateTime(post.created_at || ''))}</div>
+                        <div>${window.TimeAgo ? window.TimeAgo.render(post.created_at || '', { prefix: 'Posted ' }) : escapeHtml(formatReadableDateTime(post.created_at || ''))}</div>
                     </div>
                 </div>
                 <div class="staff-news-toolbar">

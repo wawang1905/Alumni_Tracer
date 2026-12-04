@@ -141,6 +141,10 @@ class NewsController extends BaseController
 
         $this->newsModel->insert($payload);
         $id = (int) $this->newsModel->getInsertID();
+        $savedPost = $this->newsModel->find($id);
+        $publishedAt = is_array($savedPost) && ! empty($savedPost['created_at'])
+            ? (string) $savedPost['created_at']
+            : (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format(\DateTimeInterface::ATOM);
 
         return $this->response->setStatusCode(201)->setJSON([
             'success' => true,
@@ -153,7 +157,7 @@ class NewsController extends BaseController
                 'image_url' => $this->storage->resolvePublicUrl($imagePath),
                 'author' => $authorName,
                 'author_role' => (string) ($user['role'] ?? 'staff'),
-                'created_at' => date('Y-m-d H:i:s'),
+                'created_at' => $publishedAt,
             ],
         ]);
     }

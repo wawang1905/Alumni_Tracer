@@ -7399,12 +7399,13 @@ class StaffController extends BaseController
     {
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
+        $timeAgo = is_file(FCPATH . 'JS/TimeAgo.js') ? (string) file_get_contents(FCPATH . 'JS/TimeAgo.js') : '';
         $highRiskModal = is_file(FCPATH . 'JS/HighRiskDeleteModal.js') ? (string) file_get_contents(FCPATH . 'JS/HighRiskDeleteModal.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Staff/StaffCommon.js');
 
         return $this->response
             ->setContentType('application/javascript')
-            ->setBody($cache . "\n" . $skeleton . "\n" . $highRiskModal . "\n" . ($js === false ? '' : $js));
+            ->setBody($cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . $highRiskModal . "\n" . ($js === false ? '' : $js));
     }
 
     private function renderProtectedView(string $view): ResponseInterface

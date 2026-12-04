@@ -133,6 +133,7 @@ class EventManager {
                         <i class="fas fa-map-marker-alt"></i>
                         <span>${this.escapeHtml(eventData.location || '')}</span>
                     </div>
+                    ${eventData.created_at && window.TimeAgo ? `<div class="event-detail"><i class="fas fa-history"></i>${window.TimeAgo.render(eventData.created_at, { prefix: 'Posted ' })}</div>` : ''}
                 </div>
                 <div class="event-meta">
                     <span class="event-chip">

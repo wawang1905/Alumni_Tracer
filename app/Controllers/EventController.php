@@ -12,6 +12,7 @@ class EventController extends BaseController
     public function __construct()
     {
         $this->eventModel = new EventModel();
+        try { \Config\Database::connect()->query('ALTER TABLE public.events ADD COLUMN IF NOT EXISTS created_at timestamptz NULL DEFAULT NOW()'); } catch (\Throwable) {}
     }
 
     public function list(): ResponseInterface
@@ -85,6 +86,7 @@ class EventController extends BaseController
             'time' => $payload['time'],
             'Location' => $payload['location'],
             'Status' => $payload['status'] !== '' ? $payload['status'] : 'Active',
+            'created_at' => (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format(\DateTimeInterface::ATOM),
         ];
 
         $this->eventModel->insert($insertData);
@@ -101,6 +103,7 @@ class EventController extends BaseController
                 'location' => $insertData['Location'],
                 'status' => $insertData['Status'],
                 'datetime' => $insertData['Date'] . 'T' . $insertData['time'],
+                'created_at' => $insertData['created_at'],
             ],
         ]);
     }
@@ -146,6 +149,7 @@ class EventController extends BaseController
             'time' => $payload['time'],
             'Location' => $payload['location'],
             'Status' => $payload['status'] !== '' ? $payload['status'] : 'Active',
+            'created_at' => (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format(\DateTimeInterface::ATOM),
         ];
 
         $this->eventModel->update($id, $updateData);

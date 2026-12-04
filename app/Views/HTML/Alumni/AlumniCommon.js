@@ -801,6 +801,9 @@ function formatRelativeLabel(isoString) {
 }
 
 function formatTimeAgo(isoString) {
+    if (window.TimeAgo) {
+        return window.TimeAgo.format(isoString) || 'Just now';
+    }
     const date = new Date(isoString);
     if (Number.isNaN(date.getTime())) {
         return 'Just now';
@@ -812,9 +815,9 @@ function formatTimeAgo(isoString) {
     const day = 86400000;
 
     if (diffMs < minute) return 'Just now';
-    if (diffMs < hour) return `${Math.max(1, Math.floor(diffMs / minute))}m`;
-    if (diffMs < day) return `${Math.max(1, Math.floor(diffMs / hour))}h`;
-    if (diffMs < day * 7) return `${Math.max(1, Math.floor(diffMs / day))}d`;
+    if (diffMs < hour) return `${Math.max(1, Math.floor(diffMs / minute))} minutes ago`;
+    if (diffMs < day) return `${Math.max(1, Math.floor(diffMs / hour))} hours ago`;
+    if (diffMs < day * 7) return `${Math.max(1, Math.floor(diffMs / day))} days ago`;
     return formatDateTime(isoString);
 }
 
@@ -989,6 +992,10 @@ function renderEventCards(targetId, events, limit = null) {
             ? '--'
             : date.toLocaleDateString('en-PH', { day: '2-digit' });
 
+        const postedAtHtml = event.created_at && window.TimeAgo
+            ? `<div><i class="fas fa-clock"></i>${window.TimeAgo.render(event.created_at, { prefix: 'Posted ' })}</div>`
+            : '';
+
         return `
             <article class="event-card">
                 <div class="event-head">
@@ -1005,6 +1012,7 @@ function renderEventCards(targetId, events, limit = null) {
                 <div class="event-meta">
                     <div><i class="fas fa-calendar-day"></i><span>${escapeHtml(formatDateTime(iso))}</span></div>
                     <div><i class="fas fa-map-marker-alt"></i><span>${escapeHtml(event.location || 'Location to follow')}</span></div>
+                    ${postedAtHtml}
                 </div>
             </article>
         `;
@@ -1131,7 +1139,7 @@ function renderNewsCards(targetId, newsItems, limit = null) {
                     <div class="facebook-post-meta">
                         <span>${escapeHtml((item.author_role || 'staff').replaceAll('_', ' '))}</span>
                         <span class="facebook-post-dot"></span>
-                        <span>${escapeHtml(formatTimeAgo(item.created_at || ''))}</span>
+                        <span>${window.TimeAgo ? window.TimeAgo.render(item.created_at || '', { prefix: 'Posted ' }) : escapeHtml(formatTimeAgo(item.created_at || ''))}</span>
                     </div>
                 </div>
                 <span class="post-category-tag ${cat.slug}"><i class="fas ${cat.icon}"></i> ${escapeHtml(cat.label)}</span>
