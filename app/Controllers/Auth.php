@@ -269,18 +269,66 @@ class Auth extends BaseController
         ]);
     }
 
-    public function signup(): ResponseInterface
+    private function logRegistrationAttempt(string $stage, string $status, string $reason, array $context = []): void
     {
-        $signupLockout = $this->getRateLimitLockoutRemaining('register_submit');
-        if ($signupLockout > 0) {
-            return $this->buildRateLimitResponse(
-                "Too many registration attempts. Please wait {$signupLockout} seconds before trying again.",
-                $signupLockout
-            );
+        $firstName = trim((string) ($context['first_name'] ?? ''));
+        $lastName = trim((string) ($context['last_name'] ?? ''));
+        $email = strtolower(trim((string) ($context['email'] ?? '')));
+        $campusId = (int) ($context['campus_id'] ?? 0);
+        $fullName = trim($firstName . ' ' . $lastName);
+
+        $actionLabel = match ($stage) {
+            'record_lookup' => match ($status) {
+                'success' => 'Alumni registration lookup verified',
+                'blocked' => 'Alumni registration lookup blocked',
+                default   => 'Alumni registration lookup failed',
+            },
+            default => match ($status) {
+                'success' => 'Alumni registration completed',
+                'blocked' => 'Alumni registration attempt blocked',
+                default   => 'Alumni registration attempt failed',
+            },
+        };
+
+        $actor = [
+            'name'      => $fullName !== '' ? $fullName : ($email !== '' ? $email : 'Registration Applicant'),
+            'role'      => 'alumni',
+            'campus_id' => $campusId > 0 ? $campusId : null,
+        ];
+
+        $details = array_merge([
+            'stage'  => $stage,
+            'status' => $status,
+            'reason' => $reason,
+        ], $context);
+
+        if ($campusId > 0) {
+            $details['campus_id'] = $campusId;
+        } else {
+            unset($details['campus_id']);
         }
 
+        try {
+            $this->activityModel->logActivity(
+                $actor,
+                $actionLabel,
+                'auth',
+                $details,
+                'alumni',
+                (string) $this->request->getIPAddress(),
+                (string) $this->request->getUserAgent()
+            );
+        } catch (\Throwable $e) {
+            log_message('warning', 'Auth::logRegistrationAttempt failed: {msg}', ['msg' => $e->getMessage()]);
+        }
+    }
+
+    public function signup(): ResponseInterface
+    {
         $firstName = trim((string) $this->request->getPost('first_name'));
         $lastName = trim((string) $this->request->getPost('last_name'));
+        $campusId = (int) $this->request->getPost('campus_id');
+        $campusName = trim((string) $this->request->getPost('campus_name'));
         $college = trim((string) $this->request->getPost('college'));
         $course = trim((string) $this->request->getPost('course'));
         $graduationYear = trim((string) $this->request->getPost('graduation_year'));
@@ -292,9 +340,30 @@ class Auth extends BaseController
         $password = (string) $this->request->getPost('password');
         $confirmPassword = (string) $this->request->getPost('confirm_password');
 
+        $attemptContext = [
+            'first_name'      => $firstName,
+            'last_name'       => $lastName,
+            'email'           => $email,
+            'campus_id'       => $campusId,
+            'campus_name'     => $campusName,
+            'college'         => $college,
+            'course'          => $course,
+            'graduation_year' => $graduationYear,
+        ];
+
+        $signupLockout = $this->getRateLimitLockoutRemaining('register_submit');
+        if ($signupLockout > 0) {
+            $this->logRegistrationAttempt('signup_submit', 'blocked', "Rate limited ({$signupLockout}s remaining)", $attemptContext);
+            return $this->buildRateLimitResponse(
+                "Too many registration attempts. Please wait {$signupLockout} seconds before trying again.",
+                $signupLockout
+            );
+        }
+
         if (
             $firstName === ''
             || $lastName === ''
+            || $campusId <= 0
             || $college === ''
             || $course === ''
             || $graduationYear === ''
@@ -306,6 +375,7 @@ class Auth extends BaseController
             || $password === ''
             || $confirmPassword === ''
         ) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Incomplete registration fields', $attemptContext);
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Please complete all sign up fields.',
@@ -313,6 +383,7 @@ class Auth extends BaseController
         }
 
         if (! preg_match('/^\d{4}$/', $graduationYear)) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Invalid graduation year', $attemptContext);
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Please provide a valid graduation year.',
@@ -320,6 +391,7 @@ class Auth extends BaseController
         }
 
         if (! preg_match('/^09\d{9}$/', $contactNumber)) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Invalid contact number', $attemptContext);
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Please provide a valid contact number.',
@@ -327,6 +399,7 @@ class Auth extends BaseController
         }
 
         if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Invalid email address', $attemptContext);
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Please provide a valid email address.',
@@ -334,6 +407,7 @@ class Auth extends BaseController
         }
 
         if ($password !== $confirmPassword) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Passwords do not match', $attemptContext);
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Passwords do not match.',
@@ -341,6 +415,7 @@ class Auth extends BaseController
         }
 
         if (strlen($password) < 6) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Password too short', $attemptContext);
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Password must be at least 6 characters long.',
@@ -349,6 +424,7 @@ class Auth extends BaseController
 
         $verifiedEmail = (string) (session('email_verified_email') ?? '');
         if ($verifiedEmail === '' || strtolower($verifiedEmail) !== $email) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Email OTP not verified', $attemptContext);
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Please verify your email address with the 6-digit OTP code before proceeding.',
@@ -356,29 +432,37 @@ class Auth extends BaseController
         }
 
         $alumni = $this->alumniModel->builder()
-            ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, alumni.Email, alumni.GraduationYear, c.College_Name AS College, d.Department_Name AS Course')
-            ->join('colleges c', 'c.College_ID = alumni.College_ID', 'inner')
-            ->join('departments d', 'd.Department_ID = alumni.Department_ID', 'inner')
-            ->where('LOWER("FirstName")', strtolower($firstName))
-            ->where('LOWER("LastName")', strtolower($lastName))
+            ->select('alumni.id, alumni.alumni_id, alumni."FirstName", alumni."LastName", alumni."Email", alumni."GraduationYear", c."Campus_ID", cam."Campus" AS CampusName, c."College_Name" AS College, d."Department_Name" AS Course')
+            ->join('colleges c', 'c."College_ID" = alumni."College_ID"', 'inner')
+            ->join('campuses cam', 'cam."Campus_ID" = c."Campus_ID"', 'left')
+            ->join('departments d', 'd."Department_ID" = alumni."Department_ID"', 'inner')
+            ->where('c."Campus_ID"', $campusId)
+            ->where('LOWER(alumni."FirstName")', strtolower($firstName))
+            ->where('LOWER(alumni."LastName")', strtolower($lastName))
             ->where('LOWER(c."College_Name")', strtolower($college))
             ->where('LOWER(d."Department_Name")', strtolower($course))
-            ->where('GraduationYear', $graduationYear)
+            ->where('alumni."GraduationYear"', $graduationYear)
             ->get()
             ->getRowArray();
 
         if (! is_array($alumni) || empty($alumni)) {
             $state = $this->recordRateLimitAttempt('register_submit', self::REGISTER_MAX_ATTEMPTS, self::REGISTER_WINDOW_SECONDS, self::REGISTER_LOCKOUT_SECONDS);
             if ($state['locked_remaining'] > 0) {
+                $this->logRegistrationAttempt('signup_submit', 'blocked', "No matching alumni record; locked for {$state['locked_remaining']}s", $attemptContext);
                 return $this->buildRateLimitResponse(
                     "Too many failed registration attempts. Please wait {$state['locked_remaining']} seconds before trying again.",
                     $state['locked_remaining']
                 );
             }
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'No matching alumni record found', $attemptContext);
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
                 'message' => 'No matching alumni record was found for the provided signup details.',
             ]);
+        }
+
+        if ($campusName === '' && ! empty($alumni['CampusName'])) {
+            $attemptContext['campus_name'] = (string) $alumni['CampusName'];
         }
 
         $existingByEmail = $this->userAccounts->findByEmail($email);
@@ -387,6 +471,7 @@ class Auth extends BaseController
         $currentAlumniAccountId = trim((string) ($alumni['alumni_id'] ?? ''));
 
         if ($currentAlumniEmail !== '') {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Alumni record already has an email on file', array_merge($attemptContext, ['alumni_record_id' => $currentAlumniId]));
             return $this->response->setStatusCode(409)->setJSON([
                 'success' => false,
                 'message' => 'This alumni record already has an email on file. Please use that account to log in.',
@@ -398,6 +483,7 @@ class Auth extends BaseController
             $sameMatchedAccount = $currentAlumniAccountId !== '' && $existingByEmailAccountId === $currentAlumniAccountId;
 
             if (! $sameMatchedAccount && strtolower(trim((string) ($existingByEmail['Email'] ?? ''))) !== $currentAlumniEmail) {
+                $this->logRegistrationAttempt('signup_submit', 'failed', 'Email already exists in user accounts', array_merge($attemptContext, ['alumni_record_id' => $currentAlumniId]));
                 return $this->response->setStatusCode(409)->setJSON([
                     'success' => false,
                     'message' => 'An account with this email already exists.',
@@ -407,6 +493,7 @@ class Auth extends BaseController
 
         $existingAlumniByEmail = $this->alumniModel->findByEmail($email);
         if (is_array($existingAlumniByEmail) && (int) ($existingAlumniByEmail['id'] ?? 0) !== $currentAlumniId) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Email already exists on another alumni record', array_merge($attemptContext, ['alumni_record_id' => $currentAlumniId]));
             return $this->response->setStatusCode(409)->setJSON([
                 'success' => false,
                 'message' => 'An account with this email already exists.',
@@ -455,6 +542,7 @@ class Auth extends BaseController
         }
 
         if ($saved === false) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Failed to save user account record', array_merge($attemptContext, ['alumni_record_id' => $currentAlumniId]));
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to update your account right now.',
@@ -473,6 +561,11 @@ class Auth extends BaseController
         $this->clearRateLimit('register_otp_verify');
         session()->remove(['email_otp_data', 'email_verified_email']);
 
+        $this->logRegistrationAttempt('signup_submit', 'success', 'Alumni account registered successfully', array_merge($attemptContext, [
+            'alumni_record_id' => $currentAlumniId,
+            'alumni_id'        => $currentAlumniAccountId,
+        ]));
+
         return $this->response->setJSON([
             'success' => true,
             'message' => 'Account updated successfully. You can log in now.',
@@ -481,34 +574,52 @@ class Auth extends BaseController
 
     public function checkSignupRecord(): ResponseInterface
     {
+        $firstName = trim((string) $this->request->getPost('first_name'));
+        $lastName = trim((string) $this->request->getPost('last_name'));
+        $campusId = (int) $this->request->getPost('campus_id');
+        $campusName = trim((string) $this->request->getPost('campus_name'));
+        $college = trim((string) $this->request->getPost('college'));
+        $course = trim((string) $this->request->getPost('course'));
+        $graduationYear = trim((string) $this->request->getPost('graduation_year'));
+
+        $attemptContext = [
+            'first_name'      => $firstName,
+            'last_name'       => $lastName,
+            'campus_id'       => $campusId,
+            'campus_name'     => $campusName,
+            'college'         => $college,
+            'course'          => $course,
+            'graduation_year' => $graduationYear,
+        ];
+
         $lookupLockout = $this->getRateLimitLockoutRemaining('register_lookup');
         if ($lookupLockout > 0) {
+            $this->logRegistrationAttempt('record_lookup', 'blocked', "Rate limited ({$lookupLockout}s remaining)", $attemptContext);
             return $this->buildRateLimitResponse(
                 "Too many record verification attempts. Please wait {$lookupLockout} seconds before trying again.",
                 $lookupLockout
             );
         }
 
-        $firstName = trim((string) $this->request->getPost('first_name'));
-        $lastName = trim((string) $this->request->getPost('last_name'));
-        $college = trim((string) $this->request->getPost('college'));
-        $course = trim((string) $this->request->getPost('course'));
-        $graduationYear = trim((string) $this->request->getPost('graduation_year'));
-
         if (
             $firstName === ''
             || $lastName === ''
+            || $campusId <= 0
             || $college === ''
             || $course === ''
             || $graduationYear === ''
         ) {
+            $this->logRegistrationAttempt('record_lookup', 'failed', 'Incomplete basic information fields', $attemptContext);
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Please complete all basic information fields.',
+                'message' => $campusId <= 0
+                    ? 'Please select your campus before proceeding.'
+                    : 'Please complete all basic information fields.',
             ]);
         }
 
         if (! preg_match('/^\d{4}$/', $graduationYear)) {
+            $this->logRegistrationAttempt('record_lookup', 'failed', 'Invalid graduation year', $attemptContext);
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Please provide a valid graduation year.',
@@ -516,25 +627,31 @@ class Auth extends BaseController
         }
 
         $alumni = $this->alumniModel->builder()
-            ->select('alumni.id, alumni.Email')
-            ->join('colleges c', 'c.College_ID = alumni.College_ID', 'inner')
-            ->join('departments d', 'd.Department_ID = alumni.Department_ID', 'inner')
-            ->where('LOWER("FirstName")', strtolower($firstName))
-            ->where('LOWER("LastName")', strtolower($lastName))
+            ->select('alumni.id, alumni."Email", cam."Campus" AS CampusName')
+            ->join('colleges c', 'c."College_ID" = alumni."College_ID"', 'inner')
+            ->join('campuses cam', 'cam."Campus_ID" = c."Campus_ID"', 'left')
+            ->join('departments d', 'd."Department_ID" = alumni."Department_ID"', 'inner')
+            ->where('c."Campus_ID"', $campusId)
+            ->where('LOWER(alumni."FirstName")', strtolower($firstName))
+            ->where('LOWER(alumni."LastName")', strtolower($lastName))
             ->where('LOWER(c."College_Name")', strtolower($college))
             ->where('LOWER(d."Department_Name")', strtolower($course))
-            ->where('GraduationYear', $graduationYear)
+            ->where('alumni."GraduationYear"', $graduationYear)
             ->get()
             ->getRowArray();
 
         if (! is_array($alumni) || empty($alumni)) {
             $state = $this->recordRateLimitAttempt('register_lookup', self::REGISTER_MAX_ATTEMPTS, self::REGISTER_WINDOW_SECONDS, self::REGISTER_LOCKOUT_SECONDS);
             if ($state['locked_remaining'] > 0) {
+                $this->logRegistrationAttempt('record_lookup', 'blocked', "No matching alumni record; locked for {$state['locked_remaining']}s", $attemptContext);
                 return $this->buildRateLimitResponse(
                     "Too many failed record lookup attempts. Please wait {$state['locked_remaining']} seconds before trying again.",
                     $state['locked_remaining']
                 );
             }
+            $this->logRegistrationAttempt('record_lookup', 'failed', 'No matching alumni record found', array_merge($attemptContext, [
+                'remaining_attempts' => $state['remaining_attempts'],
+            ]));
             return $this->response->setStatusCode(404)->setJSON([
                 'success'            => false,
                 'remaining_attempts' => $state['remaining_attempts'],
@@ -542,14 +659,22 @@ class Auth extends BaseController
             ]);
         }
 
+        if ($campusName === '' && ! empty($alumni['CampusName'])) {
+            $attemptContext['campus_name'] = (string) $alumni['CampusName'];
+        }
+
         if (trim((string) ($alumni['Email'] ?? '')) !== '') {
             $state = $this->recordRateLimitAttempt('register_lookup', self::REGISTER_MAX_ATTEMPTS, self::REGISTER_WINDOW_SECONDS, self::REGISTER_LOCKOUT_SECONDS);
             if ($state['locked_remaining'] > 0) {
+                $this->logRegistrationAttempt('record_lookup', 'blocked', "Alumni already registered; locked for {$state['locked_remaining']}s", $attemptContext);
                 return $this->buildRateLimitResponse(
                     "Too many record lookup attempts. Please wait {$state['locked_remaining']} seconds before trying again.",
                     $state['locked_remaining']
                 );
             }
+            $this->logRegistrationAttempt('record_lookup', 'failed', 'Alumni record already has an email on file', array_merge($attemptContext, [
+                'alumni_record_id' => (int) ($alumni['id'] ?? 0),
+            ]));
             return $this->response->setStatusCode(409)->setJSON([
                 'success' => false,
                 'message' => 'This alumni record already has an email on file. Please use that account to log in.',
@@ -557,6 +682,9 @@ class Auth extends BaseController
         }
 
         $this->clearRateLimit('register_lookup');
+        $this->logRegistrationAttempt('record_lookup', 'success', 'Matching alumni record verified for registration', array_merge($attemptContext, [
+            'alumni_record_id' => (int) ($alumni['id'] ?? 0),
+        ]));
 
         return $this->response->setJSON([
             'success' => true,

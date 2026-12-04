@@ -24,6 +24,8 @@ const psgcData = {
 const signupState = {
   firstName: '',
   lastName: '',
+  campusId: '',
+  campusName: '',
   college: '',
   course: '',
   graduationYear: '',
@@ -371,8 +373,32 @@ function renderObjectOptions(items, selectedValue, placeholder) {
   return options.join('');
 }
 
-function getCourses(college) {
-  return Array.isArray(signupOptions[college]) ? signupOptions[college] : [];
+function getCampuses() {
+  const list = Array.isArray(signupOptions?.campuses) ? signupOptions.campuses : [];
+  return list.map((c) => ({
+    value: String(c.id),
+    label: String(c.name || ''),
+  }));
+}
+
+function getCampusNameById(campusId) {
+  const found = (Array.isArray(signupOptions?.campuses) ? signupOptions.campuses : [])
+    .find((c) => String(c.id) === String(campusId));
+  return found ? String(found.name || '') : '';
+}
+
+function getColleges(campusId) {
+  if (!campusId) return [];
+  const byCampus = signupOptions?.byCampus || {};
+  const map = byCampus[String(campusId)];
+  return map && typeof map === 'object' ? Object.keys(map) : [];
+}
+
+function getCourses(campusId, college) {
+  if (!campusId || !college) return [];
+  const byCampus = signupOptions?.byCampus || {};
+  const map = byCampus[String(campusId)];
+  return map && Array.isArray(map[college]) ? map[college] : [];
 }
 
 function sortByName(items) {
@@ -530,16 +556,23 @@ function renderStep(errors = {}) {
           ${renderFieldError('lastName', errors)}
         </div>
         <div class="form-group">
+          <label>Campus</label>
+          <select id="signupCampus" data-signup-field="campusId" class="${invalidClass('campusId', errors)}">
+            ${renderObjectOptions(getCampuses(), signupState.campusId, 'Select your campus')}
+          </select>
+          ${renderFieldError('campusId', errors)}
+        </div>
+        <div class="form-group">
           <label>College</label>
-          <select id="signupCollege" data-signup-field="college" autocomplete="organization" class="${invalidClass('college', errors)}">
-            ${renderOptions(Object.keys(signupOptions), signupState.college, 'Select your college')}
+          <select id="signupCollege" data-signup-field="college" autocomplete="organization" ${getColleges(signupState.campusId).length ? '' : 'disabled'} class="${invalidClass('college', errors)}">
+            ${renderOptions(getColleges(signupState.campusId), signupState.college, signupState.campusId ? 'Select your college' : 'Select your campus first')}
           </select>
           ${renderFieldError('college', errors)}
         </div>
         <div class="form-group">
           <label>Course</label>
-          <select id="signupCourse" data-signup-field="course" autocomplete="organization-title" ${getCourses(signupState.college).length ? '' : 'disabled'} class="${invalidClass('course', errors)}">
-            ${renderOptions(getCourses(signupState.college), signupState.course, 'Select your course')}
+          <select id="signupCourse" data-signup-field="course" autocomplete="organization-title" ${getCourses(signupState.campusId, signupState.college).length ? '' : 'disabled'} class="${invalidClass('course', errors)}">
+            ${renderOptions(getCourses(signupState.campusId, signupState.college), signupState.course, signupState.college ? 'Select your course' : 'Select your college first')}
           </select>
           ${renderFieldError('course', errors)}
         </div>
@@ -690,6 +723,7 @@ function validateStep(step) {
     const year = Number(signupState.graduationYear);
     if (!signupState.firstName) errors.firstName = 'First name is required.';
     if (!signupState.lastName) errors.lastName = 'Last name is required.';
+    if (!signupState.campusId) errors.campusId = 'Campus is required.';
     if (!signupState.college) errors.college = 'College is required.';
     if (!signupState.course) errors.course = 'Course is required.';
     if (!signupState.graduationYear) {
@@ -750,6 +784,8 @@ async function checkSignupRecordExists() {
     const response = await postForm('auth/check-signup-record', {
       first_name: signupState.firstName,
       last_name: signupState.lastName,
+      campus_id: signupState.campusId,
+      campus_name: signupState.campusName || getCampusNameById(signupState.campusId),
       college: signupState.college,
       course: signupState.course,
       graduation_year: signupState.graduationYear,
@@ -792,6 +828,8 @@ async function handleSignup() {
     const response = await postForm('auth/signup', {
       first_name: signupState.firstName,
       last_name: signupState.lastName,
+      campus_id: signupState.campusId,
+      campus_name: signupState.campusName || getCampusNameById(signupState.campusId),
       college: signupState.college,
       course: signupState.course,
       graduation_year: signupState.graduationYear,
@@ -1194,6 +1232,13 @@ function attachSignupStepEvents() {
 
     field.addEventListener('change', (event) => {
       syncSignupState();
+
+      if (event.target.dataset.signupField === 'campusId') {
+        signupState.campusName = getCampusNameById(signupState.campusId);
+        signupState.college = '';
+        signupState.course = '';
+        renderStep();
+      }
 
       if (event.target.dataset.signupField === 'college') {
         signupState.course = '';

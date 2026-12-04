@@ -169,39 +169,67 @@ class AlumniModel extends Model
     public function getSignupOptions(): array
     {
         $rows = $this->builder()
-            ->select('c.College_Name AS College, d.Department_Name AS Course')
-            ->join('colleges c', 'c.College_ID = alumni.College_ID', 'inner')
-            ->join('departments d', 'd.Department_ID = alumni.Department_ID', 'inner')
+            ->select('cam."Campus_ID", cam."Campus", cam."School_Name", c."College_Name" AS College, d."Department_Name" AS Course')
+            ->join('colleges c', 'c."College_ID" = alumni."College_ID"', 'inner')
+            ->join('campuses cam', 'cam."Campus_ID" = c."Campus_ID"', 'inner')
+            ->join('departments d', 'd."Department_ID" = alumni."Department_ID"', 'inner')
             ->where('alumni."College_ID" IS NOT NULL', null, false)
             ->where('alumni."Department_ID" IS NOT NULL', null, false)
             ->get()
             ->getResultArray();
 
-        $options = [];
+        $campusesById = [];
+        $byCampus = [];
         foreach ($rows as $row) {
+            $campusId = (int) ($row['Campus_ID'] ?? 0);
+            $campusName = trim((string) ($row['Campus'] ?? ''));
+            if ($campusName === '') {
+                $campusName = trim((string) ($row['School_Name'] ?? ''));
+            }
             $college = trim((string) ($row['College'] ?? ''));
             $course = trim((string) ($row['Course'] ?? ''));
 
-            if ($college === '' || $course === '') {
+            if ($campusId <= 0 || $campusName === '' || $college === '' || $course === '') {
                 continue;
             }
 
-            if (! array_key_exists($college, $options)) {
-                $options[$college] = [];
+            $campusKey = (string) $campusId;
+            if (! isset($campusesById[$campusKey])) {
+                $campusesById[$campusKey] = [
+                    'id'   => $campusId,
+                    'name' => $campusName,
+                ];
             }
 
-            if (! in_array($course, $options[$college], true)) {
-                $options[$college][] = $course;
+            if (! isset($byCampus[$campusKey])) {
+                $byCampus[$campusKey] = [];
+            }
+
+            if (! array_key_exists($college, $byCampus[$campusKey])) {
+                $byCampus[$campusKey][$college] = [];
+            }
+
+            if (! in_array($course, $byCampus[$campusKey][$college], true)) {
+                $byCampus[$campusKey][$college][] = $course;
             }
         }
 
-        ksort($options, SORT_NATURAL | SORT_FLAG_CASE);
-        foreach ($options as &$courses) {
-            sort($courses, SORT_NATURAL | SORT_FLAG_CASE);
-        }
-        unset($courses);
+        $campuses = array_values($campusesById);
+        usort($campuses, static fn (array $a, array $b): int => strnatcasecmp($a['name'], $b['name']));
 
-        return $options;
+        foreach ($byCampus as &$collegesMap) {
+            ksort($collegesMap, SORT_NATURAL | SORT_FLAG_CASE);
+            foreach ($collegesMap as &$courses) {
+                sort($courses, SORT_NATURAL | SORT_FLAG_CASE);
+            }
+            unset($courses);
+        }
+        unset($collegesMap);
+
+        return [
+            'campuses' => $campuses,
+            'byCampus' => $byCampus,
+        ];
     }
 
     private function mapSort(string $sort): array
