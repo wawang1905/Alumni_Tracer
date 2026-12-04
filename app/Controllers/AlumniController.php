@@ -1237,30 +1237,43 @@ class AlumniController extends BaseController
             ]);
         }
 
-        if (strtolower((string) $file->getExtension()) !== 'xlsx') {
+        $ext = strtolower((string) ($file->getClientExtension() ?: $file->getExtension()));
+        if (! in_array($ext, ['xlsx', 'csv'], true)) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Only .xlsx Excel files are supported for import.',
+                'message' => 'Only .xlsx Excel or .csv files are supported for import.',
             ]);
         }
 
         try {
-            $rows = $this->readXlsxRows($file->getTempName());
+            if ($ext === 'csv') {
+                $rows = [];
+                $handle = fopen($file->getTempName(), 'rb');
+                if ($handle === false) {
+                    throw new \RuntimeException('Unable to open CSV file.');
+                }
+                while (($csvRow = fgetcsv($handle)) !== false) {
+                    $rows[] = array_map(static fn ($cell): string => trim((string) ($cell ?? '')), $csvRow);
+                }
+                fclose($handle);
+            } else {
+                $rows = $this->readXlsxRows($file->getTempName());
+            }
         } catch (\Throwable $exception) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Unable to read the uploaded Excel file.',
+                'message' => 'Unable to read the uploaded file.',
             ]);
         }
 
         if ($rows === []) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'The uploaded Excel file is empty.',
+                'message' => 'The uploaded file is empty.',
             ]);
         }
 
-        $headers = array_map(static fn ($value) => strtolower(trim((string) $value)), array_shift($rows));
+        $headers = array_map(static fn ($value) => strtolower(trim(preg_replace('/^\x{FEFF}/u', '', (string) $value) ?? (string) $value)), array_shift($rows));
         $normalizedHeaders = array_map(static function (string $header): string {
             return str_replace([' ', '_'], '', $header);
         }, $headers);
