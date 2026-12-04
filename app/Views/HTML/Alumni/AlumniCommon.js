@@ -72,6 +72,10 @@ function getUploadProfilePictureUrl() {
     return alumniUrl('../alumni/profile-picture');
 }
 
+function getUploadAlumniIdPictureUrl() {
+    return alumniUrl('../alumni/id-picture');
+}
+
 function getServeProfilePictureUrl(alumniId) {
     if (alumniId) {
         return alumniUrl(`../alumni/profile-picture?alumni_id=${encodeURIComponent(alumniId)}`);
@@ -415,6 +419,43 @@ function ensureMyAlumniDigitalIdModal() {
                     <p id="myAlumniIdUnavailableMsg">Your Digital ID is not yet available. Please contact the Alumni Office.</p>
                 </div>
 
+                <!-- Professional Alumni ID Photo Prompt (stored separately in AlumniCardPicture) -->
+                <div id="myAlumniIdPhotoPrompt" class="alumni-id-prompt" hidden>
+                    <div class="alumni-id-prompt-icon">
+                        <i class="fas fa-id-badge" aria-hidden="true"></i>
+                    </div>
+                    <h4 id="myAlumniIdPromptHeading">Upload a Professional Photo for Your Alumni ID</h4>
+                    <p class="alumni-id-prompt-desc">
+                        Your Alumni ID uses a dedicated formal photo stored separately from your regular profile picture, so you can freely change your profile picture anytime without affecting your Alumni ID.
+                    </p>
+                    <div class="alumni-id-prompt-tips">
+                        <span><i class="fas fa-check-circle" aria-hidden="true"></i> Clear front-facing headshot</span>
+                        <span><i class="fas fa-check-circle" aria-hidden="true"></i> Plain / neat background</span>
+                        <span><i class="fas fa-check-circle" aria-hidden="true"></i> Formal or smart attire</span>
+                    </div>
+                    <div class="alumni-id-prompt-preview-box" id="myAlumniIdPromptPreviewBox" onclick="document.getElementById('myAlumniIdPhotoInput').click()" role="button" tabindex="0">
+                        <img id="myAlumniIdPromptPreviewImg" src="" alt="Selected Alumni ID Photo Preview" hidden>
+                        <div id="myAlumniIdPromptPlaceholder" class="alumni-id-prompt-placeholder">
+                            <i class="fas fa-camera" aria-hidden="true"></i>
+                            <span>Tap to select a professional photo</span>
+                            <small>JPG, PNG, or WEBP · Max 5 MB</small>
+                        </div>
+                    </div>
+                    <input type="file" id="myAlumniIdPhotoInput" accept="image/jpeg,image/png,image/webp" hidden>
+                    <div id="myAlumniIdPhotoFeedback" class="alumni-id-prompt-feedback" hidden></div>
+                    <div class="alumni-id-prompt-actions">
+                        <button type="button" class="alumni-id-prompt-btn is-secondary" id="myAlumniIdSkipBtn" onclick="skipAlumniIdPhotoPrompt()">
+                            Skip for Now
+                        </button>
+                        <button type="button" class="alumni-id-prompt-btn is-outline" id="myAlumniIdChooseBtn" onclick="document.getElementById('myAlumniIdPhotoInput').click()">
+                            <i class="fas fa-image" aria-hidden="true"></i> Choose Photo
+                        </button>
+                        <button type="button" class="alumni-id-prompt-btn is-primary" id="myAlumniIdUploadBtn" onclick="uploadSelectedAlumniIdPhoto()" disabled>
+                            <i class="fas fa-cloud-arrow-up" aria-hidden="true"></i> Save &amp; View Alumni ID
+                        </button>
+                    </div>
+                </div>
+
                 <div id="myAlumniIdContent" class="alumni-my-id-content" hidden>
                     <div id="myAlumniIdStage" class="alumni-my-id-stage" tabindex="0" role="button" aria-label="Alumni Digital ID Card (tap to flip on mobile)">
                         <!-- FRONT SIDE -->
@@ -493,6 +534,10 @@ function ensureMyAlumniDigitalIdModal() {
                 </div>
             </div>
             <div class="alumni-my-id-footer">
+                <button type="button" class="alumni-my-id-photo-btn" id="myAlumniIdChangePhotoBtn" onclick="openAlumniIdPhotoPrompt(true)" hidden>
+                    <i class="fas fa-camera" aria-hidden="true"></i>
+                    <span>Update ID Photo</span>
+                </button>
                 <button type="button" class="alumni-my-id-close-btn" onclick="closeMyAlumniDigitalIdModal()">Close</button>
             </div>
         </div>
@@ -519,9 +564,189 @@ function ensureMyAlumniDigitalIdModal() {
         });
     }
 
+    const photoInput = modal.querySelector('#myAlumniIdPhotoInput');
+    if (photoInput) {
+        photoInput.addEventListener('change', handleAlumniIdPhotoFileSelect);
+    }
+
     document.body.appendChild(modal);
     return modal;
 }
+
+let __pendingAlumniIdPhotoFile = null;
+let __currentDigitalIdData = null;
+
+function setAlumniIdPromptFeedback(message, type = 'error', issues = []) {
+    const el = document.getElementById('myAlumniIdPhotoFeedback');
+    if (!el) return;
+    if (!message) {
+        el.hidden = true;
+        el.innerHTML = '';
+        return;
+    }
+    el.className = 'alumni-id-prompt-feedback is-' + type;
+    const cleanIssues = Array.isArray(issues) ? issues.filter((i) => String(i || '').trim() !== '') : [];
+    const issuesHtml = cleanIssues.length > 0
+        ? `<ul class="alumni-id-prompt-issues">${cleanIssues.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`
+        : '';
+    el.innerHTML = `<div class="alumni-id-prompt-fb-msg">${escapeHtml(message)}</div>${issuesHtml}`;
+    el.hidden = false;
+}
+
+function openAlumniIdPhotoPrompt(isUpdateMode = false) {
+    const promptEl = document.getElementById('myAlumniIdPhotoPrompt');
+    const contentEl = document.getElementById('myAlumniIdContent');
+    const changeBtn = document.getElementById('myAlumniIdChangePhotoBtn');
+    const headingEl = document.getElementById('myAlumniIdPromptHeading');
+    const skipBtn = document.getElementById('myAlumniIdSkipBtn');
+    const uploadBtn = document.getElementById('myAlumniIdUploadBtn');
+    const previewImg = document.getElementById('myAlumniIdPromptPreviewImg');
+    const placeholder = document.getElementById('myAlumniIdPromptPlaceholder');
+    const input = document.getElementById('myAlumniIdPhotoInput');
+
+    __pendingAlumniIdPhotoFile = null;
+    if (input) input.value = '';
+    if (uploadBtn) {
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = '<i class="fas fa-cloud-arrow-up" aria-hidden="true"></i> Save &amp; View Alumni ID';
+    }
+    setAlumniIdPromptFeedback('');
+
+    const existingUrl = __currentDigitalIdData?.id_picture_url || '';
+    if (isUpdateMode && existingUrl && previewImg && placeholder) {
+        previewImg.src = existingUrl;
+        previewImg.hidden = false;
+        placeholder.hidden = true;
+    } else if (previewImg && placeholder) {
+        previewImg.removeAttribute('src');
+        previewImg.hidden = true;
+        placeholder.hidden = false;
+    }
+
+    if (headingEl) {
+        headingEl.textContent = isUpdateMode
+            ? 'Update Your Professional Alumni ID Photo'
+            : 'Upload a Professional Photo for Your Alumni ID';
+    }
+    if (skipBtn) {
+        skipBtn.textContent = isUpdateMode ? 'Back to Alumni ID' : 'Skip for Now';
+    }
+
+    if (contentEl) contentEl.hidden = true;
+    if (changeBtn) changeBtn.hidden = true;
+    if (promptEl) promptEl.hidden = false;
+}
+
+function skipAlumniIdPhotoPrompt() {
+    const promptEl = document.getElementById('myAlumniIdPhotoPrompt');
+    const contentEl = document.getElementById('myAlumniIdContent');
+    const changeBtn = document.getElementById('myAlumniIdChangePhotoBtn');
+    if (promptEl) promptEl.hidden = true;
+    if (contentEl) contentEl.hidden = false;
+    if (changeBtn) changeBtn.hidden = false;
+}
+
+function handleAlumniIdPhotoFileSelect(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+    if (!allowed.includes(file.type)) {
+        setAlumniIdPromptFeedback('Please select a JPG, PNG, or WEBP image.', 'error');
+        event.target.value = '';
+        return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+        setAlumniIdPromptFeedback('Image file must be 5 MB or smaller.', 'error');
+        event.target.value = '';
+        return;
+    }
+
+    __pendingAlumniIdPhotoFile = file;
+    setAlumniIdPromptFeedback('');
+
+    const previewImg = document.getElementById('myAlumniIdPromptPreviewImg');
+    const placeholder = document.getElementById('myAlumniIdPromptPlaceholder');
+    const uploadBtn = document.getElementById('myAlumniIdUploadBtn');
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        if (previewImg) {
+            previewImg.src = e.target.result;
+            previewImg.hidden = false;
+        }
+        if (placeholder) placeholder.hidden = true;
+    };
+    reader.readAsDataURL(file);
+
+    if (uploadBtn) uploadBtn.disabled = false;
+}
+
+async function uploadSelectedAlumniIdPhoto() {
+    if (!__pendingAlumniIdPhotoFile) {
+        setAlumniIdPromptFeedback('Please choose a professional photo first.', 'error');
+        return;
+    }
+
+    const uploadBtn = document.getElementById('myAlumniIdUploadBtn');
+    if (uploadBtn) {
+        uploadBtn.disabled = true;
+        uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Checking &amp; Uploading…';
+    }
+    setAlumniIdPromptFeedback('');
+
+    const formData = new FormData();
+    formData.append('alumni_id_picture', __pendingAlumniIdPhotoFile);
+
+    try {
+        const res = await fetch(getUploadAlumniIdPictureUrl(), {
+            method: 'POST',
+            credentials: 'same-origin',
+            body: formData,
+        });
+        const result = await res.json().catch(() => ({}));
+        if (!res.ok || !result.success) {
+            setAlumniIdPromptFeedback(
+                result.message || 'Unable to upload Alumni ID photo. Please try again.',
+                'error',
+                result.issues || []
+            );
+            if (uploadBtn) {
+                uploadBtn.disabled = false;
+                uploadBtn.innerHTML = '<i class="fas fa-cloud-arrow-up" aria-hidden="true"></i> Save &amp; View Alumni ID';
+            }
+            return;
+        }
+
+        const freshUrl = (result.alumni_id_picture_url || alumniUrl('../alumni/id-picture')) + '?_t=' + Date.now();
+        if (window.AppCache) {
+            window.AppCache.invalidate(['digital_id', 'profile']);
+        }
+        if (__currentDigitalIdData) {
+            __currentDigitalIdData = {
+                ...__currentDigitalIdData,
+                has_id_picture: true,
+                id_picture_url: freshUrl,
+                has_profile_picture: true,
+                profile_picture_url: freshUrl,
+            };
+            populateMyAlumniDigitalId(__currentDigitalIdData);
+        }
+
+        __pendingAlumniIdPhotoFile = null;
+        skipAlumniIdPhotoPrompt();
+    } catch {
+        setAlumniIdPromptFeedback('Network error while uploading. Please try again.', 'error');
+        if (uploadBtn) {
+            uploadBtn.disabled = false;
+            uploadBtn.innerHTML = '<i class="fas fa-cloud-arrow-up" aria-hidden="true"></i> Save &amp; View Alumni ID';
+        }
+    }
+}
+
+window.openAlumniIdPhotoPrompt = openAlumniIdPhotoPrompt;
+window.skipAlumniIdPhotoPrompt = skipAlumniIdPhotoPrompt;
+window.uploadSelectedAlumniIdPhoto = uploadSelectedAlumniIdPhoto;
 
 function toggleMyAlumniIdFlip(forceFlipped) {
     const stage = document.getElementById('myAlumniIdStage');
@@ -548,16 +773,32 @@ async function openMyAlumniDigitalIdModal(forceRefresh = false) {
     const contentEl = document.getElementById('myAlumniIdContent');
     const cache = window.AppCache;
 
+    const promptEl = document.getElementById('myAlumniIdPhotoPrompt');
+    const changeBtn = document.getElementById('myAlumniIdChangePhotoBtn');
+
     toggleMyAlumniIdFlip(false);
     if (unavailableEl) unavailableEl.hidden = true;
+    if (promptEl) promptEl.hidden = true;
+    if (changeBtn) changeBtn.hidden = true;
     modal.hidden = false;
     document.body.style.overflow = 'hidden';
+
+    const showDigitalIdOrPrompt = (alumniData) => {
+        __currentDigitalIdData = alumniData;
+        populateMyAlumniDigitalId(alumniData);
+        if (!alumniData.has_id_picture) {
+            openAlumniIdPhotoPrompt(false);
+        } else {
+            if (promptEl) promptEl.hidden = true;
+            if (contentEl) contentEl.hidden = false;
+            if (changeBtn) changeBtn.hidden = false;
+        }
+    };
 
     const cachedId = (!forceRefresh && cache) ? cache.get('digital_id') : null;
     if (cachedId) {
         if (loadingEl) loadingEl.hidden = true;
-        populateMyAlumniDigitalId(cachedId);
-        if (contentEl) contentEl.hidden = false;
+        showDigitalIdOrPrompt(cachedId);
         return;
     }
 
@@ -597,8 +838,7 @@ async function openMyAlumniDigitalIdModal(forceRefresh = false) {
         }
 
         if (cache) cache.set('digital_id', payload.alumni, 5 * 60 * 1000);
-        populateMyAlumniDigitalId(payload.alumni);
-        if (contentEl) contentEl.hidden = false;
+        showDigitalIdOrPrompt(payload.alumni);
     } catch (err) {
         if (loadingEl) loadingEl.hidden = true;
         if (unavailableMsg) {
@@ -692,6 +932,32 @@ function setupSidebarMenu() {
     const menuToggle = document.getElementById('menuToggleButton');
     const sidebar = document.getElementById('alumniSidebar');
     const overlay = document.getElementById('alumniSidebarOverlay');
+    const closeBtn = document.getElementById('alumniSidebarCloseBtn');
+    const collapseBtn = document.getElementById('alumniSidebarCollapseBtn');
+
+    if (collapseBtn && collapseBtn.dataset.bound !== 'true') {
+        const syncCollapseUi = () => {
+            const isCollapsed = document.documentElement.classList.contains('alumni-sidebar-collapsed');
+            collapseBtn.setAttribute('aria-pressed', isCollapsed ? 'true' : 'false');
+            collapseBtn.title = isCollapsed ? 'Expand sidebar' : 'Collapse sidebar';
+            collapseBtn.setAttribute('aria-label', isCollapsed ? 'Expand sidebar' : 'Collapse sidebar');
+            const icon = collapseBtn.querySelector('i');
+            if (icon) {
+                icon.className = isCollapsed ? 'fas fa-angles-right' : 'fas fa-angles-left';
+            }
+        };
+        syncCollapseUi();
+        collapseBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const next = !document.documentElement.classList.contains('alumni-sidebar-collapsed');
+            document.documentElement.classList.toggle('alumni-sidebar-collapsed', next);
+            try {
+                localStorage.setItem('alumniSidebarCollapsed', next ? 'true' : 'false');
+            } catch (_) {}
+            syncCollapseUi();
+        });
+        collapseBtn.dataset.bound = 'true';
+    }
 
     if (!shell || !menuToggle || !sidebar || !overlay) return;
     if (menuToggle.dataset.bound === 'true') return;
@@ -707,18 +973,31 @@ function setupSidebarMenu() {
         syncState(!shell.classList.contains('menu-open'));
     });
 
+    if (closeBtn) {
+        closeBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            syncState(false);
+        });
+    }
+
     overlay.addEventListener('click', () => {
         syncState(false);
     });
 
-    sidebar.querySelectorAll('.alumni-menu-item').forEach((link) => {
-        link.addEventListener('click', () => {
+    sidebar.querySelectorAll('.alumni-menu-item, .alumni-sidebar-logout-btn').forEach((item) => {
+        item.addEventListener('click', () => {
             syncState(false);
         });
     });
 
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
+            syncState(false);
+        }
+    });
+
+    window.addEventListener('resize', () => {
+        if (window.innerWidth > 860 && shell.classList.contains('menu-open')) {
             syncState(false);
         }
     });
@@ -779,12 +1058,29 @@ function escapeHtml(value) {
 }
 
 function formatDateTime(isoString) {
-    const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) {
+    if (!isoString) return '';
+    let date = (window.TimeAgo && typeof window.TimeAgo.parse === 'function')
+        ? window.TimeAgo.parse(isoString)
+        : null;
+    if (!date) {
+        let str = String(isoString).trim();
+        if (/^\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}/.test(str)) {
+            str = str.replace(/\s+/, 'T');
+        }
+        if (/[+-]\d{2}$/.test(str)) {
+            str += ':00';
+        }
+        if (!/(Z|[+-]\d{2}:\d{2})$/i.test(str)) {
+            str += 'Z';
+        }
+        date = new Date(str);
+    }
+    if (!date || Number.isNaN(date.getTime())) {
         return escapeHtml(isoString);
     }
 
     return date.toLocaleString('en-PH', {
+        timeZone: 'Asia/Manila',
         year: 'numeric',
         month: 'long',
         day: 'numeric',
@@ -1107,6 +1403,184 @@ function setupImageLightbox() {
     });
 }
 
+function formatNewsAuthorRole(rawRole) {
+    const clean = String(rawRole || 'staff').trim().toLowerCase().replace(/[\s\-]+/g, '_');
+    const map = {
+        head_admin: { label: 'Head Admin', cls: 'is-head-admin', icon: 'fa-shield-halved' },
+        coordinator: { label: 'Coordinator', cls: 'is-coordinator', icon: 'fa-user-tie' },
+        department_staff: { label: 'Department Staff', cls: 'is-staff', icon: 'fa-building-user' },
+        developer: { label: 'System Admin', cls: 'is-dev', icon: 'fa-code' },
+        system_admin: { label: 'System Admin', cls: 'is-dev', icon: 'fa-code' },
+        admin: { label: 'Administrator', cls: 'is-head-admin', icon: 'fa-shield-halved' },
+        staff: { label: 'Alumni Office', cls: 'is-staff', icon: 'fa-university' },
+    };
+    if (map[clean]) return map[clean];
+    const titled = String(rawRole || 'Alumni Office')
+        .replaceAll('_', ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    return { label: titled, cls: 'is-staff', icon: 'fa-university' };
+}
+
+function getNewsAuthorInitials(name) {
+    const parts = String(name || 'AO').trim().split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    return (parts[0] || 'AO').slice(0, 2).toUpperCase();
+}
+
+function ensureAlumniNewsDetailModal() {
+    let modal = document.getElementById('alumniNewsDetailModal');
+    if (modal) return modal;
+
+    modal = document.createElement('div');
+    modal.id = 'alumniNewsDetailModal';
+    modal.className = 'alumni-news-modal-backdrop';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-labelledby', 'alumniNewsModalTitle');
+    modal.hidden = true;
+    modal.innerHTML = `
+        <div class="alumni-news-modal-dialog" onclick="event.stopPropagation()">
+            <div class="alumni-news-modal-topbar">
+                <div class="alumni-news-modal-badges" id="alumniNewsModalBadges"></div>
+                <button type="button" class="alumni-news-modal-close" onclick="closeAlumniNewsDetailModal()" aria-label="Close post details">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="alumni-news-modal-body" id="alumniNewsModalBody"></div>
+            <div class="alumni-news-modal-footer" id="alumniNewsModalFooter"></div>
+        </div>
+    `;
+    modal.addEventListener('click', () => closeAlumniNewsDetailModal());
+    document.body.appendChild(modal);
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.hidden) {
+            closeAlumniNewsDetailModal();
+        }
+    });
+    return modal;
+}
+
+function openAlumniNewsDetailModal(postId) {
+    const post = (Array.isArray(allFeedPosts) ? allFeedPosts : []).find((p) => String(p.id) === String(postId));
+    if (!post) return;
+
+    const modal = ensureAlumniNewsDetailModal();
+    const badgesEl = document.getElementById('alumniNewsModalBadges');
+    const bodyEl = document.getElementById('alumniNewsModalBody');
+    const footerEl = document.getElementById('alumniNewsModalFooter');
+
+    const cat = getPostCategory(post);
+    const authorName = String(post.author || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
+    const roleMeta = formatNewsAuthorRole(post.author_role);
+    const initials = getNewsAuthorInitials(authorName);
+    const bodyText = String(post.content || post.description || post.title || 'No additional description provided.').trim();
+    const campusName = String(post.campus || '').trim();
+    const linkUrl = String(post.link_url || '').trim();
+    const relTime = window.TimeAgo
+        ? window.TimeAgo.render(post.created_at || '', { prefix: 'Posted ' })
+        : escapeHtml(formatTimeAgo(post.created_at || ''));
+    const exactTime = formatDateTime(post.created_at || '');
+
+    if (badgesEl) {
+        badgesEl.innerHTML = `
+            <span class="post-category-tag ${cat.slug}" style="margin-left:0;">
+                <i class="fas ${cat.icon}" aria-hidden="true"></i> ${escapeHtml(cat.label)}
+            </span>
+            <span class="alumni-news-modal-reltime">${relTime}</span>
+        `;
+    }
+
+    if (bodyEl) {
+        const metaLines = [
+            campusName ? `<p class="alumni-news-meta-line"><i class="fas fa-university" aria-hidden="true"></i> <span>Campus:</span> <strong>${escapeHtml(campusName)}</strong></p>` : '',
+            exactTime ? `<p class="alumni-news-meta-line"><i class="fas fa-calendar-day" aria-hidden="true"></i> <span>Published:</span> <strong>${escapeHtml(exactTime)}</strong></p>` : '',
+            `<p class="alumni-news-meta-line"><i class="fas fa-tag" aria-hidden="true"></i> <span>Category:</span> <strong>${escapeHtml(cat.label)}</strong></p>`,
+            `<p class="alumni-news-meta-line"><i class="fas fa-user-shield" aria-hidden="true"></i> <span>Posted by:</span> <strong>${escapeHtml(authorName)} (${escapeHtml(roleMeta.label)})</strong></p>`,
+        ].filter(Boolean).join('');
+
+        bodyEl.innerHTML = `
+            <h2 id="alumniNewsModalTitle" class="alumni-news-modal-title">${escapeHtml(post.title || 'Update')}</h2>
+
+            <div class="alumni-news-modal-author">
+                <span class="news-author-avatar ${roleMeta.cls}" aria-hidden="true">${escapeHtml(initials)}</span>
+                <div class="alumni-news-modal-author-copy">
+                    <strong>${escapeHtml(authorName)}</strong>
+                    <span class="news-role-pill ${roleMeta.cls}">
+                        <i class="fas ${roleMeta.icon}" aria-hidden="true"></i> ${escapeHtml(roleMeta.label)}
+                    </span>
+                </div>
+            </div>
+
+            <div class="alumni-news-modal-meta-text">
+                ${metaLines}
+            </div>
+
+            ${post.image_url ? `
+                <div class="alumni-news-modal-cover" onclick="window.openFeedLightbox && window.openFeedLightbox('${escapeHtml(post.image_url)}', '${escapeHtml(post.title || '')}')">
+                    <img src="${escapeHtml(post.image_url)}" alt="${escapeHtml(post.title || 'News image')}">
+                    <span class="news-media-zoom-hint" aria-hidden="true"><i class="fas fa-expand"></i></span>
+                </div>
+            ` : ''}
+
+            <div class="alumni-news-modal-content-block">
+                <div class="alumni-news-modal-section-label">Post Details</div>
+                <p class="alumni-news-modal-text">${escapeHtml(bodyText)}</p>
+            </div>
+
+            ${linkUrl ? `
+                <div class="alumni-news-modal-link-box">
+                    <div class="alumni-news-modal-link-info">
+                        <small><i class="fas fa-link" aria-hidden="true"></i> Attached Link</small>
+                        <a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(linkUrl)}</a>
+                    </div>
+                    <a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer" class="news-external-link">
+                        <span>Visit Link</span>
+                        <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                    </a>
+                </div>
+            ` : ''}
+        `;
+    }
+
+    if (footerEl) {
+        footerEl.innerHTML = `
+            <button type="button" class="alumni-event-modal-btn" onclick="closeAlumniNewsDetailModal()">Close</button>
+            ${linkUrl ? `
+                <a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer" class="news-external-link">
+                    <span>Open Link</span>
+                    <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                </a>
+            ` : ''}
+        `;
+    }
+
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+}
+
+function closeAlumniNewsDetailModal() {
+    const modal = document.getElementById('alumniNewsDetailModal');
+    if (!modal) return;
+    modal.hidden = true;
+    document.body.style.overflow = '';
+}
+
+window.openAlumniNewsDetailModal = openAlumniNewsDetailModal;
+window.closeAlumniNewsDetailModal = closeAlumniNewsDetailModal;
+
+function toggleNewsPostExpand(postId, btn) {
+    const copyEl = document.getElementById(`news-copy-${postId}`);
+    if (!copyEl) return;
+    const expanded = copyEl.classList.toggle('is-expanded');
+    if (btn) {
+        btn.innerHTML = expanded
+            ? '<span>Show less</span> <i class="fas fa-chevron-up" aria-hidden="true"></i>'
+            : '<span>Read more</span> <i class="fas fa-chevron-down" aria-hidden="true"></i>';
+    }
+}
+window.toggleNewsPostExpand = toggleNewsPostExpand;
+
 function renderNewsCards(targetId, newsItems, limit = null) {
     const container = document.getElementById(targetId);
     if (!container) return;
@@ -1115,12 +1589,10 @@ function renderNewsCards(targetId, newsItems, limit = null) {
 
     if (allFeedPosts.length === 0) {
         container.innerHTML = `
-            <div class="empty-state" style="padding: 48px 24px; text-align: center; background: #fff; border-radius: 24px; border: 1px dashed #cbd5e1;">
-                <div style="width: 56px; height: 56px; border-radius: 50%; background: #f1f5f9; color: #64748b; display: inline-flex; align-items: center; justify-content: center; font-size: 24px; margin-bottom: 14px;">
-                    <i class="fas fa-newspaper"></i>
-                </div>
-                <h3 style="color: #0a2240; font-size: 18px; margin-bottom: 6px;">No posts published yet</h3>
-                <p style="color: #64748b; font-size: 14px; max-width: 420px; margin: 0 auto;">Campus news and official staff announcements will appear here once published.</p>
+            <div class="news-empty-card">
+                <div class="news-empty-icon"><i class="fas fa-newspaper" aria-hidden="true"></i></div>
+                <h3>No news posts published yet</h3>
+                <p>Official campus notices and alumni updates will appear here once published.</p>
             </div>
         `;
         return;
@@ -1128,12 +1600,10 @@ function renderNewsCards(targetId, newsItems, limit = null) {
 
     if (list.length === 0) {
         container.innerHTML = `
-            <div class="empty-state" style="padding: 48px 24px; text-align: center; background: #fff; border-radius: 24px; border: 1px dashed #cbd5e1;">
-                <div style="width: 56px; height: 56px; border-radius: 50%; background: #fef3c7; color: #d97706; display: inline-flex; align-items: center; justify-content: center; font-size: 22px; margin-bottom: 14px;">
-                    <i class="fas fa-bullhorn"></i>
-                </div>
-                <h3 style="color: #0a2240; font-size: 18px; margin-bottom: 6px;">No posts match your filter</h3>
-                <p style="color: #64748b; font-size: 14px; max-width: 420px; margin: 0 auto;">No updates match your selected filter or search term. Try selecting "All Posts" or clearing the search box.</p>
+            <div class="news-empty-card">
+                <div class="news-empty-icon is-warn"><i class="fas fa-bullhorn" aria-hidden="true"></i></div>
+                <h3>No posts match your filter</h3>
+                <p>Try selecting "All Posts" to view all published campus news and announcements.</p>
             </div>
         `;
         return;
@@ -1141,36 +1611,80 @@ function renderNewsCards(targetId, newsItems, limit = null) {
 
     container.innerHTML = list.map((item) => {
         const cat = getPostCategory(item);
+        const authorName = String(item.author || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
+        const roleMeta = formatNewsAuthorRole(item.author_role);
+        const initials = getNewsAuthorInitials(authorName);
+        const bodyText = String(item.content || item.description || item.title || 'New campus update available.').trim();
+        const isLong = bodyText.length > 260;
+        const hasMedia = Boolean(item.image_url);
+        const relTime = window.TimeAgo
+            ? window.TimeAgo.render(item.created_at || '', { prefix: 'Posted ' })
+            : escapeHtml(formatTimeAgo(item.created_at || ''));
+        const exactTime = formatDateTime(item.created_at || '');
 
         return `
-        <article class="facebook-post" id="post-${item.id}">
-            <div class="facebook-post-header">
-                <div class="facebook-post-avatar">
-                    <i class="fas fa-university"></i>
-                </div>
-                <div class="facebook-post-author">
-                    <strong>${escapeHtml(item.author || 'Staff Office')}</strong>
-                    <div class="facebook-post-meta">
-                        <span>${escapeHtml((item.author_role || 'staff').replaceAll('_', ' '))}</span>
-                        <span class="facebook-post-dot"></span>
-                        <span>${window.TimeAgo ? window.TimeAgo.render(item.created_at || '', { prefix: 'Posted ' }) : escapeHtml(formatTimeAgo(item.created_at || ''))}</span>
+        <article class="news-article-card ${hasMedia ? 'has-media' : 'no-media'}" id="post-${item.id}" role="button" tabindex="0"
+                 onclick="openAlumniNewsDetailModal(${item.id})"
+                 onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAlumniNewsDetailModal(${item.id});}">
+            <!-- Header: Author Name + Role/Time (Left) & Category Badge (Right; icon-only on mobile) -->
+            <header class="news-article-header">
+                <div class="news-author-block">
+                    <span class="news-author-avatar ${roleMeta.cls}" aria-hidden="true">${escapeHtml(initials)}</span>
+                    <div class="news-author-info">
+                        <div class="news-author-line">
+                            <strong class="news-author-name">${escapeHtml(authorName)}</strong>
+                            <span class="news-role-pill news-role-pill--desktop ${roleMeta.cls}">
+                                <i class="fas ${roleMeta.icon}" aria-hidden="true"></i>
+                                ${escapeHtml(roleMeta.label)}
+                            </span>
+                        </div>
+                        <div class="news-time-line">
+                            <span class="news-role-pill news-role-pill--mobile news-role-pill--sm ${roleMeta.cls}">${escapeHtml(roleMeta.label)}</span>
+                            <span class="news-time-sep news-mobile-sep" aria-hidden="true">&middot;</span>
+                            <span class="news-rel-time">${relTime}</span>
+                            ${exactTime ? `<span class="news-time-sep news-desktop-exact" aria-hidden="true">&middot;</span><span class="news-exact-time news-desktop-exact">${escapeHtml(exactTime)}</span>` : ''}
+                        </div>
                     </div>
                 </div>
-                <span class="post-category-tag ${cat.slug}"><i class="fas ${cat.icon}"></i> ${escapeHtml(cat.label)}</span>
-            </div>
-            <div class="facebook-post-body">
-                <h2 class="facebook-post-title">${escapeHtml(item.title || 'Update')}</h2>
-                <p class="facebook-post-copy">${escapeHtml(item.content || item.description || item.title || 'New campus update available.')}</p>
-            </div>
-            ${item.image_url ? `
-                <div class="facebook-post-image-wrap">
-                    <img class="facebook-post-image lightbox-trigger" src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title || 'News image')}" onclick="window.openFeedLightbox && window.openFeedLightbox('${escapeHtml(item.image_url)}', '${escapeHtml(item.title || '')}')">
+                <div class="news-header-right">
+                    <span class="post-category-tag ${cat.slug}" title="${escapeHtml(cat.label)}" aria-label="${escapeHtml(cat.label)}">
+                        <i class="fas ${cat.icon}" aria-hidden="true"></i>
+                        <span class="post-category-label">${escapeHtml(cat.label)}</span>
+                    </span>
                 </div>
-            ` : ''}
-            <div class="facebook-post-actions">
-                <span><i class="fas fa-clock"></i> ${escapeHtml(formatDateTime(item.created_at || ''))}</span>
-                <span><i class="fas fa-tag"></i> ${escapeHtml(cat.label)}</span>
-                ${item.link_url ? `<a class="facebook-post-link" href="${escapeHtml(item.link_url)}" target="_blank" rel="noopener noreferrer"><i class="fas fa-arrow-up-right-from-square"></i><span>Open Link</span></a>` : ''}
+            </header>
+
+            <!-- Main Content Grid (Side-by-side on Desktop, Caption-then-Image on Mobile) -->
+            <div class="news-article-main">
+                <div class="news-article-content">
+                    <h2 class="news-article-title">${escapeHtml(item.title || 'Update')}</h2>
+                    <p class="news-article-copy ${isLong ? 'is-clamped' : ''}" id="news-copy-${item.id}">${escapeHtml(bodyText)}</p>
+
+                    ${hasMedia ? `
+                        <div class="news-article-media news-article-media--mobile">
+                            <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title || 'News image')}" loading="lazy"
+                                 onclick="event.stopPropagation(); window.openFeedLightbox && window.openFeedLightbox('${escapeHtml(item.image_url)}', '${escapeHtml(item.title || '')}')">
+                            <span class="news-media-zoom-hint" aria-hidden="true"><i class="fas fa-expand"></i></span>
+                        </div>
+                    ` : ''}
+
+                    ${item.link_url ? `
+                        <footer class="news-article-footer">
+                            <a class="news-external-link" href="${escapeHtml(item.link_url)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()">
+                                <span>Open Link</span>
+                                <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i>
+                            </a>
+                        </footer>
+                    ` : ''}
+                </div>
+
+                ${hasMedia ? `
+                    <div class="news-article-media news-article-media--desktop">
+                        <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title || 'News image')}" loading="lazy"
+                             onclick="event.stopPropagation(); window.openFeedLightbox && window.openFeedLightbox('${escapeHtml(item.image_url)}', '${escapeHtml(item.title || '')}')">
+                        <span class="news-media-zoom-hint" aria-hidden="true"><i class="fas fa-expand"></i></span>
+                    </div>
+                ` : ''}
             </div>
         </article>
         `;

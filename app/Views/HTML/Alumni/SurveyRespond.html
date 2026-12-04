@@ -6,45 +6,48 @@
     <title>Respond to Survey - GradVision</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="AlumniCommon.css">
+    <link rel="stylesheet" href="AlumniCommon.css?v=20261204b">
+    <script>
+        (function() {
+            if (localStorage.getItem('alumniSidebarCollapsed') === 'true') {
+                document.documentElement.classList.add('alumni-sidebar-collapsed');
+            }
+        })();
+    </script>
 </head>
 <body>
     <div class="alumni-shell">
         <div class="alumni-sidebar-overlay" id="alumniSidebarOverlay"></div>
-        <aside class="alumni-sidebar" id="alumniSidebar">
-            <div class="alumni-brand">
-                <div class="alumni-brand-mark">
-                    <img src="../images/gradvision-logo.ico" alt="GradVision Logo" class="alumni-brand-logo">
+        <aside class="alumni-sidebar" id="alumniSidebar" aria-label="Alumni Navigation">
+            <div class="alumni-sidebar-top">
+                <div class="alumni-brand">
+                    <div class="alumni-brand-mark">
+                        <img src="../images/ustp-alumni-logo.jpg" onerror="this.onerror=null;this.src='../images/gradvision-logo.ico';" alt="USTP Alumni Tracer Logo" class="alumni-brand-logo">
+                    </div>
+                    <div class="alumni-brand-text">
+                        <h2>USTP</h2>
+                        <p>Alumni Tracer</p>
+                    </div>
                 </div>
-                <div class="alumni-brand-text">
-                    <h2>GradVision</h2>
-                    <p>Alumni Portal</p>
-                </div>
+                <button class="alumni-sidebar-collapse-btn" id="alumniSidebarCollapseBtn" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">
+                    <i class="fas fa-angles-left" aria-hidden="true"></i>
+                </button>
+                <button class="alumni-sidebar-close-btn" id="alumniSidebarCloseBtn" type="button" title="Close menu" aria-label="Close navigation menu">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
             </div>
             <nav class="alumni-menu">
-                <a class="alumni-menu-item" href="Main.html"><i class="fas fa-newspaper"></i><span>News Feed</span></a>
-                <a class="alumni-menu-item" href="Events.html"><i class="fas fa-calendar-alt"></i><span>Events</span></a>
-                <a class="alumni-menu-item active" href="Surveys.html" data-nav-survey><i class="fas fa-clipboard-list"></i><span>Surveys</span><span class="alumni-menu-dot" id="surveyNavNotificationDot" aria-hidden="true"></span></a>
+                <a class="alumni-menu-item" href="Main.html" data-tooltip="News &amp; Announcements"><i class="fas fa-newspaper" aria-hidden="true"></i><span>News &amp; Feed</span></a>
+                <a class="alumni-menu-item" href="Profile.html" data-tooltip="My Profile"><i class="fas fa-user" aria-hidden="true"></i><span>My Profile</span></a>
+                <button class="alumni-menu-item alumni-menu-item--btn" type="button" onclick="openMyAlumniDigitalIdModal()" data-tooltip="Alumni ID"><i class="fas fa-id-card" aria-hidden="true"></i><span>Alumni ID</span></button>
+                <a class="alumni-menu-item active" href="Surveys.html" data-nav-survey data-tooltip="Surveys"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span>Surveys</span><span class="alumni-menu-dot" id="surveyNavNotificationDot" aria-hidden="true"></span></a>
+                <a class="alumni-menu-item" href="Events.html" data-tooltip="Events"><i class="fas fa-calendar-alt" aria-hidden="true"></i><span>Events</span></a>
             </nav>
-            <div class="alumni-sidebar-profile" data-profile-menu>
-                <button class="alumni-profile-trigger" data-profile-trigger type="button" aria-expanded="false">
-                    <span class="alumni-avatar"><i class="fas fa-user"></i></span>
-                    <span class="alumni-profile-copy">
-                        <strong data-alumni-user-name>Alumni User</strong>
-                        <small data-alumni-user-role>alumni</small>
-                    </span>
-                    <i class="fas fa-chevron-down"></i>
+            <div class="alumni-sidebar-footer">
+                <button class="alumni-sidebar-logout-btn" data-logout-button type="button" data-tooltip="Logout">
+                    <i class="fas fa-right-from-bracket" aria-hidden="true"></i>
+                    <span>Logout</span>
                 </button>
-                <div class="alumni-profile-dropdown" data-profile-dropdown>
-                    <a class="alumni-dropdown-item" href="Profile.html">
-                        <i class="fas fa-user"></i>
-                        <span>Profile</span>
-                    </a>
-                    <button class="alumni-dropdown-item danger" data-logout-button type="button">
-                        <i class="fas fa-right-from-bracket"></i>
-                        <span>Log Out</span>
-                    </button>
-                </div>
             </div>
         </aside>
 
@@ -57,14 +60,16 @@
                     </button>
                     <div class="alumni-topbar-brand">
                         <span class="alumni-topbar-brand-mark">
-                            <img src="../images/gradvision-logo.ico" alt="GradVision Logo" class="alumni-brand-logo">
+                            <img src="../images/ustp-alumni-logo.jpg" onerror="this.onerror=null;this.src='../images/gradvision-logo.ico';" alt="USTP Logo" class="alumni-brand-logo">
                         </span>
-                        <span class="alumni-topbar-brand-name">GradVision</span>
+                        <span class="alumni-topbar-brand-name">USTP Alumni Tracer</span>
                     </div>
                 </div>
                 <div class="alumni-topbar-actions" data-profile-menu>
-                    <button class="alumni-profile-trigger alumni-profile-trigger--icon" data-profile-trigger type="button" aria-label="Open profile menu" aria-expanded="false">
+                    <button class="alumni-profile-trigger alumni-topbar-user-btn" data-profile-trigger type="button" aria-label="Open profile menu" aria-expanded="false">
                         <span class="alumni-avatar"><i class="fas fa-user"></i></span>
+                        <span class="alumni-topbar-user-name" data-alumni-user-name>Alumni User</span>
+                        <i class="fas fa-chevron-down alumni-topbar-chevron" aria-hidden="true"></i>
                     </button>
                     <div class="alumni-profile-dropdown" data-profile-dropdown>
                         <div class="alumni-dropdown-user">
@@ -73,8 +78,12 @@
                         </div>
                         <a class="alumni-dropdown-item" href="Profile.html">
                             <i class="fas fa-user"></i>
-                            <span>Profile</span>
+                            <span>My Profile</span>
                         </a>
+                        <button class="alumni-dropdown-item" type="button" onclick="openMyAlumniDigitalIdModal()">
+                            <i class="fas fa-id-card"></i>
+                            <span>Digital Alumni ID</span>
+                        </button>
                         <button class="alumni-dropdown-item danger" data-logout-button type="button">
                             <i class="fas fa-right-from-bracket"></i>
                             <span>Log Out</span>

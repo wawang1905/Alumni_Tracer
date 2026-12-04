@@ -52,6 +52,7 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
 
     // Shared Profile Picture Viewer (supports ?alumni_id= for Staff/Coordinator & own session for Alumni)
     $routes->get('alumni/profile-picture', 'AlumniController::serveProfilePicture');
+    $routes->get('alumni/id-picture', 'AlumniController::serveAlumniIdPicture');
 
     // Shared CSS/JS Assets for Authenticated Views
     $routes->get('staff/StaffCommon.css', 'StaffController::commonCss');
@@ -231,4 +232,5 @@ $routes->group('', ['filter' => 'role:alumni'], static function (RouteCollection
     $routes->post('alumni/update', 'AlumniController::update');
     $routes->post('alumni/complete-personal-info', 'AlumniController::completePersonalInfo');
     $routes->post('alumni/profile-picture', 'AlumniController::uploadProfilePicture');
+    $routes->post('alumni/id-picture', 'AlumniController::uploadAlumniIdPicture');
 });

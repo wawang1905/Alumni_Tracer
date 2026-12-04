@@ -81,7 +81,39 @@ class AlumniController extends BaseController
             ]);
         }
 
-        $newsItems = array_map(function (array $item): array {
+        // Resolve real campus name for the current user's campus as fallback
+        $defaultCampus = '';
+        $currentUser = session('auth_user');
+        $campusId = (int) ($currentUser['campus_id'] ?? 0);
+        try {
+            $db = \Config\Database::connect();
+            if ($campusId > 0) {
+                $camRow = $db->table('campuses')
+                    ->select('Campus, School_Name')
+                    ->where('Campus_ID', $campusId)
+                    ->get()
+                    ->getRowArray();
+                if (is_array($camRow)) {
+                    $cName = trim((string) ($camRow['Campus'] ?? ''));
+                    $sName = trim((string) ($camRow['School_Name'] ?? ''));
+                    $defaultCampus = $sName !== '' && $cName !== '' && stripos($sName, $cName) === false
+                        ? "{$sName} - {$cName}"
+                        : ($cName !== '' ? $cName : $sName);
+                }
+            }
+            if ($defaultCampus === '') {
+                $firstCam = $db->table('campuses')->select('Campus, School_Name')->limit(1)->get()->getRowArray();
+                if (is_array($firstCam)) {
+                    $cName = trim((string) ($firstCam['Campus'] ?? ''));
+                    $sName = trim((string) ($firstCam['School_Name'] ?? ''));
+                    $defaultCampus = $cName !== '' ? $cName : $sName;
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('debug', 'AlumniController::news campus lookup skipped: {msg}', ['msg' => $e->getMessage()]);
+        }
+
+        $newsItems = array_map(function (array $item) use ($defaultCampus): array {
             return [
                 'id' => (int) ($item['id'] ?? 0),
                 'title' => (string) ($item['title'] ?? 'Update'),
@@ -91,6 +123,7 @@ class AlumniController extends BaseController
                 'created_at' => (string) ($item['created_at'] ?? ''),
                 'author' => (string) ($item['author_name'] ?? 'Staff Office'),
                 'author_role' => (string) ($item['author_role'] ?? 'staff'),
+                'campus' => (string) ($item['campus_name'] ?? $defaultCampus),
                 'image_url' => $this->storage->resolvePublicUrl($item['image_path'] ?? null),
                 'category' => 'campus news',
             ];
@@ -2392,6 +2425,155 @@ XML;
                 && checkdate($birthMonth, $birthDate, $birthYear);
 
             $suffixVal = trim((string) ($alumniData['suffix'] ?? ''));
+            $campusName = trim((string) ($alumniData['Campus'] ?? ''));
+            if ($campusName === '') {
+                $campusName = trim((string) ($alumniData['School_Name'] ?? ''));
+            }
+            $statusVal = trim((string) ($alumniData['Status'] ?? 'active'));
+
+            // Fetch real uploaded documents belonging strictly to this authenticated alumnus
+            $documents = [];
+            if ($alumniDbId > 0) {
+                try {
+                    $fileRows = $this->alumniFilesModel->builder()
+                        ->where('Alumni_ID', $alumniDbId)
+                        ->orderBy('Uploaded_At', 'DESC')
+                        ->get()
+                        ->getResultArray();
+                    foreach ($fileRows as $frow) {
+                        $fPath = (string) ($frow['File_Path'] ?? '');
+                        $fType = (string) ($frow['File_Type'] ?? '');
+                        $docUrl = null;
+                        if ($fPath !== '') {
+                            if ($this->storage->isSupabaseReference($fPath)) {
+                                $docUrl = $this->storage->resolvePublicUrl($fPath);
+                            } elseif ($fType === 'profile_picture') {
+                                $docUrl = base_url('alumni/profile-picture');
+                            }
+                        }
+                        $documents[] = [
+                            'file_id'       => (int) ($frow['File_ID'] ?? 0),
+                            'file_type'     => $fType,
+                            'original_name' => (string) ($frow['Original_Name'] ?? ''),
+                            'mime_type'     => (string) ($frow['Mime_Type'] ?? ''),
+                            'file_size'     => (int) ($frow['File_Size'] ?? 0),
+                            'uploaded_at'   => $frow['Uploaded_At'] ?? null,
+                            'url'           => $docUrl,
+                        ];
+                    }
+                } catch (\Throwable $docErr) {
+                    log_message('debug', 'AlumniController::profile documents lookup skipped: {msg}', ['msg' => $docErr->getMessage()]);
+                }
+            }
+
+            // Fetch real survey submission history & latest employment answers for this alumnus
+            $surveyHistory = [];
+            $employmentInfo = [
+                'status'               => '',
+                'company'              => '',
+                'position'             => '',
+                'industry'             => '',
+                'location'             => '',
+                'date_employed'        => '',
+                'curriculum_alignment' => '',
+                'source_survey'        => '',
+                'submitted_at'         => null,
+            ];
+            if ($alumniDbId > 0) {
+                try {
+                    $db = \Config\Database::connect();
+                    $respRows = $db->table('responses r')
+                        ->select('r."Response_ID", r."Survey_ID", r."Submitted_At", s."Title" AS survey_title')
+                        ->join('surveys s', 's."Survey_ID" = r."Survey_ID"', 'left')
+                        ->where('r."Alumni_ID"', $alumniDbId)
+                        ->orderBy('r."Submitted_At"', 'DESC')
+                        ->limit(15)
+                        ->get()
+                        ->getResultArray();
+
+                    foreach ($respRows as $rrow) {
+                        $surveyHistory[] = [
+                            'response_id'  => (int) ($rrow['Response_ID'] ?? 0),
+                            'survey_id'    => (int) ($rrow['Survey_ID'] ?? 0),
+                            'title'        => (string) ($rrow['survey_title'] ?? 'Alumni Tracer Survey'),
+                            'submitted_at' => $rrow['Submitted_At'] ?? null,
+                        ];
+                    }
+
+                    if (! empty($respRows)) {
+                        $latestRespId = (int) ($respRows[0]['Response_ID'] ?? 0);
+                        $employmentInfo['source_survey'] = (string) ($respRows[0]['survey_title'] ?? '');
+                        $employmentInfo['submitted_at'] = $respRows[0]['Submitted_At'] ?? null;
+
+                        if ($latestRespId > 0) {
+                            $ansRows = $db->table('answers a')
+                                ->select('q."Question_Text", a."Answer_Text", ch."Choice_Text"')
+                                ->join('questions q', 'q."Question_ID" = a."Question_ID"', 'left')
+                                ->join('choices ch', 'ch."Choice_ID" = a."Choice_ID"', 'left')
+                                ->where('a."Response_ID"', $latestRespId)
+                                ->get()
+                                ->getResultArray();
+
+                            foreach ($ansRows as $arow) {
+                                $qText = strtolower(trim((string) ($arow['Question_Text'] ?? '')));
+                                $val = trim((string) ($arow['Answer_Text'] ?? ''));
+                                if ($val === '') {
+                                    $val = trim((string) ($arow['Choice_Text'] ?? ''));
+                                }
+                                if ($qText === '' || $val === '') {
+                                    continue;
+                                }
+                                if ($employmentInfo['status'] === '' && (str_contains($qText, 'employment status') || str_contains($qText, 'currently employed') || str_contains($qText, 'presently employed'))) {
+                                    $employmentInfo['status'] = $val;
+                                } elseif ($employmentInfo['company'] === '' && (str_contains($qText, 'company') || str_contains($qText, 'employer') || str_contains($qText, 'organization'))) {
+                                    $employmentInfo['company'] = $val;
+                                } elseif ($employmentInfo['position'] === '' && (str_contains($qText, 'position') || str_contains($qText, 'job title') || str_contains($qText, 'occupation') || str_contains($qText, 'designation'))) {
+                                    $employmentInfo['position'] = $val;
+                                } elseif ($employmentInfo['industry'] === '' && (str_contains($qText, 'industry') || str_contains($qText, 'sector') || str_contains($qText, 'line of business'))) {
+                                    $employmentInfo['industry'] = $val;
+                                } elseif ($employmentInfo['location'] === '' && (str_contains($qText, 'work location') || str_contains($qText, 'place of work') || str_contains($qText, 'employment location'))) {
+                                    $employmentInfo['location'] = $val;
+                                } elseif ($employmentInfo['date_employed'] === '' && (str_contains($qText, 'date employed') || str_contains($qText, 'when did you start') || str_contains($qText, 'year employed'))) {
+                                    $employmentInfo['date_employed'] = $val;
+                                } elseif ($employmentInfo['curriculum_alignment'] === '' && (str_contains($qText, 'relevant') || str_contains($qText, 'related to your') || str_contains($qText, 'curriculum') || str_contains($qText, 'aligned'))) {
+                                    $employmentInfo['curriculum_alignment'] = $val;
+                                }
+                            }
+                        }
+                    }
+                } catch (\Throwable $histErr) {
+                    log_message('debug', 'AlumniController::profile survey history lookup skipped: {msg}', ['msg' => $histErr->getMessage()]);
+                }
+            }
+
+            // Compute actual profile completeness from real fields
+            $addressFilled = trim((string) ($alumniData['Province'] ?? '')) !== ''
+                || trim((string) ($alumniData['Municipality'] ?? '')) !== ''
+                || trim((string) ($alumniData['Barangay'] ?? '')) !== '';
+            $completionChecks = [
+                'First Name'             => trim((string) ($currentUser['first_name'] ?? '')) !== '',
+                'Last Name'              => trim((string) ($currentUser['last_name'] ?? '')) !== '',
+                'Email Address'          => trim((string) ($currentUser['email'] ?? '')) !== '',
+                'Contact Number'         => trim((string) ($alumniData['Contact_Number'] ?? '')) !== '',
+                'Sex'                    => $sexVal !== '',
+                'Birth Date'             => $validDob,
+                'Address'                => $addressFilled,
+                'Emergency Contact Name' => $emName !== '',
+                'Emergency Contact No.'  => $emContact !== '',
+                'Profile Picture'        => $hasProfilePicture,
+            ];
+            $completedCount = 0;
+            $missingFields = [];
+            foreach ($completionChecks as $label => $isDone) {
+                if ($isDone) {
+                    $completedCount++;
+                } else {
+                    $missingFields[] = $label;
+                }
+            }
+            $totalChecks = count($completionChecks);
+            $completionPct = $totalChecks > 0 ? (int) round(($completedCount / $totalChecks) * 100) : 0;
+
             $profileData = [
                 'alumni_id'              => $alumniData['alumni_id'] ?? '',
                 'firstName'              => $currentUser['first_name'] ?? '',
@@ -2404,8 +2586,10 @@ XML;
                 ),
                 'email'                  => $currentUser['email'] ?? '',
                 'graduationYear'         => $alumniData['GraduationYear'] ?? '',
+                'campus'                 => $campusName,
                 'college'                => $alumniData['College'] ?? '',
                 'course'                 => $alumniData['Course'] ?? '',
+                'status'                 => $statusVal,
                 'province'               => $alumniData['Province'] ?? '',
                 'municipality'           => $alumniData['Municipality'] ?? '',
                 'barangay'               => $alumniData['Barangay'] ?? '',
@@ -2416,9 +2600,20 @@ XML;
                 'birth_year'             => $birthYear,
                 'emergency_contact'      => $emContact,
                 'emergency_contact_name' => $emName,
+                'created_at'             => $alumniData['created_at'] ?? null,
+                'updated_at'             => $alumniData['updated_at'] ?? null,
                 'profile_incomplete'     => ($sexVal === '' || ! $validDob || $emContact === '' || $emName === ''),
                 'has_profile_picture'    => $hasProfilePicture,
                 'profile_picture_url'    => $profilePictureUrl,
+                'documents'              => $documents,
+                'survey_history'         => $surveyHistory,
+                'employment'             => $employmentInfo,
+                'completion'             => [
+                    'percentage'      => $completionPct,
+                    'completed_count' => $completedCount,
+                    'total_count'     => $totalChecks,
+                    'missing_fields'  => $missingFields,
+                ],
             ];
 
             log_message('info', 'Profile data prepared: ' . print_r($profileData, true));
@@ -2489,7 +2684,37 @@ XML;
                 ]);
             }
 
-            $alumniUpdate = ['Email' => $email];
+            $alumniUpdate = [
+                'Email'      => $email,
+                'updated_at' => date('Y-m-d H:i:s'),
+            ];
+            if (array_key_exists('contact_number', $jsonData)) {
+                $contactNum = trim((string) ($jsonData['contact_number'] ?? ''));
+                if ($contactNum !== '') {
+                    $cleanedPhone = preg_replace('/[\s\-().]+/', '', $contactNum) ?? '';
+                    if (strlen($cleanedPhone) > 20 || ! preg_match('/^(\+?[0-9]{7,16})$/', $cleanedPhone)) {
+                        return $this->response->setStatusCode(422)->setJSON([
+                            'success' => false,
+                            'message' => 'Please enter a valid contact number.',
+                        ]);
+                    }
+                    $alumniUpdate['Contact_Number'] = $contactNum;
+                }
+            }
+            foreach (['province' => 'Province', 'municipality' => 'Municipality', 'barangay' => 'Barangay'] as $inKey => $colName) {
+                if (array_key_exists($inKey, $jsonData)) {
+                    $addrVal = trim((string) ($jsonData[$inKey] ?? ''));
+                    if ($addrVal !== '') {
+                        if (mb_strlen($addrVal) > 100) {
+                            return $this->response->setStatusCode(422)->setJSON([
+                                'success' => false,
+                                'message' => ucfirst($inKey) . ' must be 100 characters or fewer.',
+                            ]);
+                        }
+                        $alumniUpdate[$colName] = $addrVal;
+                    }
+                }
+            }
             $resolvedSuffix = trim((string) ($existingAlumni['suffix'] ?? ''));
             if (array_key_exists('suffix', $jsonData)) {
                 $suffixCheck = \App\Models\AlumniModel::normalizeSuffix(
@@ -3047,6 +3272,203 @@ XML;
             ->setBody((string) file_get_contents($filePath));
     }
 
+    // ── Dedicated Alumni ID Card Picture Upload (Supabase folder: AlumniCardPicture/) ──
+
+    public function uploadAlumniIdPicture(): ResponseInterface
+    {
+        if (! $this->isAlumniAuthorized()) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Unauthorized.',
+            ]);
+        }
+
+        $file = $this->request->getFile('alumni_id_picture');
+
+        if (! $file || ! $file->isValid() || $file->hasMoved()) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Please select a valid image file for your Alumni ID.',
+            ]);
+        }
+
+        $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
+        if (! in_array($file->getMimeType(), $allowedMimes, true)) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Only JPG, PNG, and WEBP images are allowed for your Alumni ID photo.',
+            ]);
+        }
+
+        $maxBytes = 5 * 1024 * 1024; // 5 MB
+        if ($file->getSize() > $maxBytes) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'File size must not exceed 5 MB.',
+            ]);
+        }
+
+        // Run local resolution/aspect checks + Gemini Vision formal ID photo verification
+        $validator = new \App\Services\AlumniIdPhotoValidatorService();
+        $photoCheck = $validator->validate($file);
+        if (($photoCheck['approved'] ?? false) !== true) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success'    => false,
+                'ai_checked' => (bool) ($photoCheck['ai_checked'] ?? false),
+                'message'    => (string) ($photoCheck['message'] ?? 'This photo does not meet the formal Alumni ID requirements.'),
+                'issues'     => $photoCheck['issues'] ?? [],
+            ]);
+        }
+
+        $currentUser = session('auth_user');
+        $alumniData  = $this->alumniModel->findByEmail((string) ($currentUser['email'] ?? ''));
+
+        if (! is_array($alumniData)) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Alumni record not found.',
+            ]);
+        }
+
+        $alumniDbId = (int) ($alumniData['id'] ?? 0);
+
+        $storedName   = $file->getRandomName();
+        $originalName = $file->getClientName();
+        $mimeType     = $file->getMimeType();
+        $fileSize     = $file->getSize();
+
+        if ($this->storage->isConfigured()) {
+            // Upload into the dedicated AlumniCardPicture folder inside the same Supabase bucket
+            $uploadedRef = $this->storage->uploadUploadedFile($file, 'AlumniCardPicture/' . $storedName);
+            if ($uploadedRef === null) {
+                return $this->response->setStatusCode(500)->setJSON([
+                    'success' => false,
+                    'message' => 'Unable to upload Alumni ID photo to Supabase Storage. Please try again.',
+                ]);
+            }
+            $storedPath = $uploadedRef;
+        } else {
+            $uploadDir = WRITEPATH . 'uploads' . DIRECTORY_SEPARATOR . 'AlumniCardPicture';
+            if (! is_dir($uploadDir)) {
+                mkdir($uploadDir, 0750, true);
+            }
+            $file->move($uploadDir, $storedName);
+            $storedPath = 'uploads/AlumniCardPicture/' . $storedName;
+        }
+
+        // Delete ONLY previous Alumni ID card photo (never touches regular profile_picture)
+        $previous = $this->alumniFilesModel->getActiveAlumniIdPhoto($alumniDbId);
+        if (is_array($previous) && ! empty($previous['File_Path'])) {
+            $oldPath = (string) $previous['File_Path'];
+            if ($this->storage->isSupabaseReference($oldPath)) {
+                $this->storage->deleteReference($oldPath);
+            } else {
+                $oldFile = WRITEPATH . str_replace('/', DIRECTORY_SEPARATOR, $oldPath);
+                if (is_file($oldFile)) {
+                    @unlink($oldFile);
+                }
+            }
+            $this->alumniFilesModel->delete($previous['File_ID']);
+        }
+
+        $this->alumniFilesModel->insert([
+            'Alumni_ID'     => $alumniDbId,
+            'File_Type'     => 'alumni_id_photo',
+            'Original_Name' => $originalName,
+            'Stored_Name'   => $storedName,
+            'File_Path'     => $storedPath,
+            'Mime_Type'     => $mimeType,
+            'File_Size'     => $fileSize,
+        ]);
+
+        $publicUrl = $this->storage->isSupabaseReference($storedPath)
+            ? $this->storage->resolvePublicUrl($storedPath)
+            : base_url('alumni/id-picture');
+
+        $actorName = \App\Models\AlumniModel::formatFullName(
+            (string) ($alumniData['FirstName'] ?? ''),
+            (string) ($alumniData['LastName'] ?? ''),
+            (string) ($alumniData['suffix'] ?? '')
+        ) ?: 'Alumni User';
+
+        \App\Models\Activity_Model::record(
+            'Uploaded Alumni ID Photo',
+            'digital_alumni_id',
+            "{$actorName} uploaded a professional photo for their Digital Alumni ID.",
+            [
+                'affected_record_id' => (string) ($alumniData['alumni_id'] ?? $alumniDbId),
+                'status'             => 'success',
+            ],
+            $this->request
+        );
+
+        return $this->response->setJSON([
+            'success'               => true,
+            'message'               => 'Alumni ID photo uploaded successfully.',
+            'alumni_id_picture_url' => $publicUrl,
+        ]);
+    }
+
+    public function serveAlumniIdPicture(): ResponseInterface
+    {
+        if (! $this->isAuthorized()) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Unauthorized.',
+            ]);
+        }
+
+        $currentUser = session('auth_user');
+        $role = strtolower((string) ($currentUser['role'] ?? ''));
+        $requestedAlumniId = (int) ($this->request->getGet('alumni_id') ?? 0);
+
+        $alumniDbId = 0;
+        if ($role === 'alumni') {
+            $alumniData = $this->alumniModel->findByEmail((string) ($currentUser['email'] ?? ''));
+            $alumniDbId = is_array($alumniData) ? (int) ($alumniData['id'] ?? 0) : 0;
+        } elseif ($requestedAlumniId > 0) {
+            $alumniDbId = $requestedAlumniId;
+        }
+
+        if ($alumniDbId <= 0) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Alumni ID photo not found.',
+            ]);
+        }
+
+        $row = $this->alumniFilesModel->getActiveAlumniIdPhoto($alumniDbId);
+        if (! is_array($row) || empty($row['File_Path'])) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Alumni ID photo not found.',
+            ]);
+        }
+
+        $storedPath = (string) $row['File_Path'];
+        if ($this->storage->isSupabaseReference($storedPath)) {
+            $publicUrl = $this->storage->resolvePublicUrl($storedPath);
+            if ($publicUrl !== null) {
+                return $this->response->redirect($publicUrl);
+            }
+        }
+
+        $filePath = WRITEPATH . str_replace('/', DIRECTORY_SEPARATOR, $storedPath);
+        if (! is_file($filePath)) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Alumni ID photo file is missing.',
+            ]);
+        }
+
+        $mimeType = (string) ($row['Mime_Type'] ?? 'image/jpeg');
+
+        return $this->response
+            ->setHeader('Content-Type', $mimeType)
+            ->setHeader('Cache-Control', 'private, max-age=3600')
+            ->setBody((string) file_get_contents($filePath));
+    }
+
     /**
      * Head Admin ONLY: Return campus-scoped alumni Digital ID data (Front & Back).
      */
@@ -3155,14 +3577,15 @@ XML;
         $dbEmName = trim((string) ($row['emergency_contact_name'] ?? ''));
         $dbEmContact = trim((string) ($row['emergency_contact'] ?? ''));
 
-        $activePhoto = $alumniDbId > 0 ? $this->alumniFilesModel->getActiveProfilePicture($alumniDbId) : null;
-        $hasProfilePicture = is_array($activePhoto);
-        $profilePictureUrl = null;
-        if ($hasProfilePicture) {
-            $storedPath = (string) ($activePhoto['File_Path'] ?? '');
-            $profilePictureUrl = $this->storage->isSupabaseReference($storedPath)
+        // Use dedicated Alumni ID photo (AlumniCardPicture folder) strictly separate from profile_picture
+        $activeIdPhoto = $alumniDbId > 0 ? $this->alumniFilesModel->getActiveAlumniIdPhoto($alumniDbId) : null;
+        $hasIdPicture = is_array($activeIdPhoto);
+        $idPictureUrl = null;
+        if ($hasIdPicture) {
+            $storedPath = (string) ($activeIdPhoto['File_Path'] ?? '');
+            $idPictureUrl = $this->storage->isSupabaseReference($storedPath)
                 ? $this->storage->resolvePublicUrl($storedPath)
-                : base_url('alumni/profile-picture');
+                : base_url('alumni/id-picture');
         }
 
         \App\Models\Activity_Model::record(
@@ -3199,8 +3622,10 @@ XML;
                 'emergency_contact_name'   => $dbEmName !== '' ? $dbEmName : $extra['emergency_contact_name'],
                 'emergency_contact_number' => $dbEmContact !== '' ? $dbEmContact : $extra['emergency_contact_number'],
                 'membership_label'         => 'LIFETIME MEMBER',
-                'has_profile_picture'      => $hasProfilePicture,
-                'profile_picture_url'      => $profilePictureUrl,
+                'has_id_picture'           => $hasIdPicture,
+                'id_picture_url'           => $idPictureUrl,
+                'has_profile_picture'      => $hasIdPicture,
+                'profile_picture_url'      => $idPictureUrl,
                 'logo_url'                 => base_url('images/ustp-alumni-logo.jpg'),
             ],
         ]);
@@ -3356,8 +3781,10 @@ XML;
         $resolvedEmName = $dbEmName !== '' ? $dbEmName : $extra['emergency_contact_name'];
         $resolvedEmNumber = $dbEmContact !== '' ? $dbEmContact : $extra['emergency_contact_number'];
 
-        // Resolve alumni photograph via existing AlumniFilesModel + SupabaseStorageService
-        $activePhoto = $this->alumniFilesModel->getActiveProfilePicture($alumniDbId);
+        // Resolve dedicated Alumni ID card photo first (AlumniCardPicture/), falling back to profile_picture
+        $activeIdPhoto = $this->alumniFilesModel->getActiveAlumniIdPhoto($alumniDbId);
+        $isDedicatedIdPhoto = is_array($activeIdPhoto);
+        $activePhoto = $isDedicatedIdPhoto ? $activeIdPhoto : $this->alumniFilesModel->getActiveProfilePicture($alumniDbId);
         $hasProfilePicture = is_array($activePhoto);
         $profilePictureUrl = null;
         $profilePictureDataUri = null;
@@ -3372,7 +3799,7 @@ XML;
                     $profilePictureDataUri = $this->fetchImageAsDataUri($profilePictureUrl, $mimeType);
                 }
             } else {
-                $profilePictureUrl = base_url('alumni/profile-picture?alumni_id=' . $alumniDbId);
+                $profilePictureUrl = base_url(($isDedicatedIdPhoto ? 'alumni/id-picture' : 'alumni/profile-picture') . '?alumni_id=' . $alumniDbId);
                 if ($embedImagesForPdf) {
                     $localPath = WRITEPATH . str_replace('/', DIRECTORY_SEPARATOR, $storedPath);
                     if (is_file($localPath)) {

@@ -37,4 +37,21 @@ class AlumniFilesModel extends Model
 
         return is_array($row) ? $row : null;
     }
+
+    /**
+     * Returns the most-recently uploaded dedicated Alumni ID card photo
+     * (stored separately in the AlumniCardPicture folder), or null if none exists.
+     */
+    public function getActiveAlumniIdPhoto(int $alumniId): ?array
+    {
+        $row = $this->builder()
+            ->where('Alumni_ID', $alumniId)
+            ->where('File_Type', 'alumni_id_photo')
+            ->orderBy('Uploaded_At', 'DESC')
+            ->limit(1)
+            ->get()
+            ->getRowArray();
+
+        return is_array($row) ? $row : null;
+    }
 }

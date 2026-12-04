@@ -193,10 +193,12 @@ class AlumniModel extends Model
 
     public function findByEmail(string $email): ?array
     {
+        $suffixSelect = self::hasSuffixColumn() ? 'alumni.suffix, ' : '';
         $record = $this->builder()
-            ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, alumni.Email, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, alumni.Province, alumni.Municipality, alumni.Barangay, alumni.Contact_Number, alumni.sex, alumni.birth_month, alumni.birth_date, alumni.birth_year, alumni.emergency_contact, alumni.emergency_contact_name, c.College_Name AS College, d.Department_Name AS Course')
+            ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, ' . $suffixSelect . 'alumni.Email, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, alumni.Province, alumni.Municipality, alumni.Barangay, alumni.Contact_Number, alumni.sex, alumni.birth_month, alumni.birth_date, alumni.birth_year, alumni.emergency_contact, alumni.emergency_contact_name, alumni.created_at, alumni.updated_at, c.College_Name AS College, d.Department_Name AS Course, cam.Campus AS Campus, cam.School_Name AS School_Name')
             ->join('colleges c', 'c.College_ID = alumni.College_ID', 'left')
             ->join('departments d', 'd.Department_ID = alumni.Department_ID', 'left')
+            ->join('campuses cam', 'cam.Campus_ID = c.Campus_ID', 'left')
             ->where('LOWER(alumni."Email")', strtolower(trim($email)))
             ->get()
             ->getRowArray();

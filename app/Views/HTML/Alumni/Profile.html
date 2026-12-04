@@ -3,48 +3,51 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Profile - GradVision</title>
+    <title>My Profile - USTP Alumni Tracer</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="AlumniCommon.css">
+    <link rel="stylesheet" href="AlumniCommon.css?v=20261204v">
+    <script>
+        (function() {
+            if (localStorage.getItem('alumniSidebarCollapsed') === 'true') {
+                document.documentElement.classList.add('alumni-sidebar-collapsed');
+            }
+        })();
+    </script>
 </head>
-<body>
+<body class="alumni-profile-page">
     <div class="alumni-shell">
         <div class="alumni-sidebar-overlay" id="alumniSidebarOverlay"></div>
-        <aside class="alumni-sidebar" id="alumniSidebar">
-            <div class="alumni-brand">
-                <div class="alumni-brand-mark">
-                    <img src="../images/gradvision-logo.ico" alt="GradVision Logo" class="alumni-brand-logo">
+        <aside class="alumni-sidebar" id="alumniSidebar" aria-label="Alumni Navigation">
+            <div class="alumni-sidebar-top">
+                <div class="alumni-brand">
+                    <div class="alumni-brand-mark">
+                        <img src="../images/ustp-alumni-logo.jpg" onerror="this.onerror=null;this.src='../images/gradvision-logo.ico';" alt="USTP Alumni Tracer Logo" class="alumni-brand-logo">
+                    </div>
+                    <div class="alumni-brand-text">
+                        <h2>USTP</h2>
+                        <p>Alumni Tracer</p>
+                    </div>
                 </div>
-                <div class="alumni-brand-text">
-                    <h2>GradVision</h2>
-                    <p>Alumni Portal</p>
-                </div>
+                <button class="alumni-sidebar-collapse-btn" id="alumniSidebarCollapseBtn" type="button" title="Collapse sidebar" aria-label="Collapse sidebar">
+                    <i class="fas fa-angles-left" aria-hidden="true"></i>
+                </button>
+                <button class="alumni-sidebar-close-btn" id="alumniSidebarCloseBtn" type="button" title="Close menu" aria-label="Close navigation menu">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
             </div>
             <nav class="alumni-menu">
-                <a class="alumni-menu-item" href="Main.html"><i class="fas fa-newspaper"></i><span>News Feed</span></a>
-                <a class="alumni-menu-item" href="Events.html"><i class="fas fa-calendar-alt"></i><span>Events</span></a>
-                <a class="alumni-menu-item" href="Surveys.html" data-nav-survey><i class="fas fa-clipboard-list"></i><span>Surveys</span><span class="alumni-menu-dot" id="surveyNavNotificationDot" aria-hidden="true"></span></a>
+                <a class="alumni-menu-item" href="Main.html" data-tooltip="News &amp; Announcements"><i class="fas fa-newspaper" aria-hidden="true"></i><span>News &amp; Feed</span></a>
+                <a class="alumni-menu-item active" href="Profile.html" data-tooltip="My Profile"><i class="fas fa-user" aria-hidden="true"></i><span>My Profile</span></a>
+                <button class="alumni-menu-item alumni-menu-item--btn" type="button" onclick="openMyAlumniDigitalIdModal()" data-tooltip="Alumni ID"><i class="fas fa-id-card" aria-hidden="true"></i><span>Alumni ID</span></button>
+                <a class="alumni-menu-item" href="Surveys.html" data-nav-survey data-tooltip="Surveys"><i class="fas fa-clipboard-list" aria-hidden="true"></i><span>Surveys</span><span class="alumni-menu-dot" id="surveyNavNotificationDot" aria-hidden="true"></span></a>
+                <a class="alumni-menu-item" href="Events.html" data-tooltip="Events"><i class="fas fa-calendar-alt" aria-hidden="true"></i><span>Events</span></a>
             </nav>
-            <div class="alumni-sidebar-profile" data-profile-menu>
-                <button class="alumni-profile-trigger" data-profile-trigger type="button" aria-expanded="false">
-                    <span class="alumni-avatar"><i class="fas fa-user"></i></span>
-                    <span class="alumni-profile-copy">
-                        <strong data-alumni-user-name>Alumni User</strong>
-                        <small data-alumni-user-role>alumni</small>
-                    </span>
-                    <i class="fas fa-chevron-down"></i>
+            <div class="alumni-sidebar-footer">
+                <button class="alumni-sidebar-logout-btn" data-logout-button type="button" data-tooltip="Logout">
+                    <i class="fas fa-right-from-bracket" aria-hidden="true"></i>
+                    <span>Logout</span>
                 </button>
-                <div class="alumni-profile-dropdown" data-profile-dropdown>
-                    <a class="alumni-dropdown-item" href="Profile.html">
-                        <i class="fas fa-user"></i>
-                        <span>Profile</span>
-                    </a>
-                    <button class="alumni-dropdown-item danger" data-logout-button type="button">
-                        <i class="fas fa-right-from-bracket"></i>
-                        <span>Log Out</span>
-                    </button>
-                </div>
             </div>
         </aside>
 
@@ -57,14 +60,16 @@
                     </button>
                     <div class="alumni-topbar-brand">
                         <span class="alumni-topbar-brand-mark">
-                            <img src="../images/gradvision-logo.ico" alt="GradVision Logo" class="alumni-brand-logo">
+                            <img src="../images/ustp-alumni-logo.jpg" onerror="this.onerror=null;this.src='../images/gradvision-logo.ico';" alt="USTP Logo" class="alumni-brand-logo">
                         </span>
-                        <span class="alumni-topbar-brand-name">GradVision</span>
+                        <span class="alumni-topbar-brand-name">USTP Alumni Tracer</span>
                     </div>
                 </div>
                 <div class="alumni-topbar-actions" data-profile-menu>
-                    <button class="alumni-profile-trigger alumni-profile-trigger--icon" data-profile-trigger type="button" aria-label="Open profile menu" aria-expanded="false">
+                    <button class="alumni-profile-trigger alumni-topbar-user-btn" data-profile-trigger type="button" aria-label="Open profile menu" aria-expanded="false">
                         <span class="alumni-avatar"><i class="fas fa-user"></i></span>
+                        <span class="alumni-topbar-user-name" data-alumni-user-name>Alumni User</span>
+                        <i class="fas fa-chevron-down alumni-topbar-chevron" aria-hidden="true"></i>
                     </button>
                     <div class="alumni-profile-dropdown" data-profile-dropdown>
                         <div class="alumni-dropdown-user">
@@ -73,8 +78,12 @@
                         </div>
                         <a class="alumni-dropdown-item" href="Profile.html">
                             <i class="fas fa-user"></i>
-                            <span>Profile</span>
+                            <span>My Profile</span>
                         </a>
+                        <button class="alumni-dropdown-item" type="button" onclick="openMyAlumniDigitalIdModal()">
+                            <i class="fas fa-id-card"></i>
+                            <span>Digital Alumni ID</span>
+                        </button>
                         <button class="alumni-dropdown-item danger" data-logout-button type="button">
                             <i class="fas fa-right-from-bracket"></i>
                             <span>Log Out</span>
@@ -83,272 +92,853 @@
                 </div>
             </header>
 
-            <section class="profile-container profile-container--minimal">
-                <!-- Top Identity Card (Minimalist Hero) -->
-                <div class="profile-hero-card">
-                    <div class="profile-hero-avatar-wrap">
-                        <div class="profile-avatar-circle" id="profileAvatarCircle" onclick="openProfilePictureLightbox()" title="View photo" role="button" tabindex="0">
-                            <i class="fas fa-user profile-avatar-placeholder" id="profileAvatarPlaceholder" aria-hidden="true"></i>
-                            <img class="profile-avatar-img" id="profileAvatarImg" src="" alt="Profile picture" style="display:none;">
-                        </div>
-                        <button class="profile-avatar-overlay" type="button" title="Change photo"
-                                onclick="document.getElementById('profilePictureInput').click()" aria-label="Change profile picture">
-                            <i class="fas fa-camera" aria-hidden="true"></i>
-                        </button>
-                        <input type="file" id="profilePictureInput" accept="image/jpeg,image/png,image/webp,image/gif"
-                               onchange="handleProfilePictureSelect(event)" aria-label="Select profile picture">
+            <div class="ap-page-wrap">
+                <!-- University Campus Hero Banner -->
+                <section class="ap-hero-banner" aria-label="Profile header">
+                    <div class="ap-hero-banner-inner">
+                        <h1>My Profile</h1>
+                        <p>View and manage your alumni information, credentials, and tracer profile.</p>
                     </div>
+                </section>
 
-                    <div class="profile-hero-body">
-                        <div class="profile-hero-top">
-                            <div class="profile-hero-title-group">
-                                <input type="text" id="profileCardName" class="profile-hero-name"
-                                       readonly aria-label="Full name" placeholder="Alumni User" value="Alumni User">
-                                <div class="profile-hero-badges">
-                                    <span class="profile-pill profile-pill--id">
-                                        <i class="fas fa-id-badge"></i>
-                                        <input type="text" id="profileCardAlumniId" class="profile-pill-input"
-                                               readonly aria-label="Alumni ID" placeholder="Alumni ID">
-                                    </span>
-                                    <span class="profile-pill profile-pill--status">
-                                        <span class="status-dot"></span> Verified Alumni
+                <!-- Feedback Toast Banner -->
+                <div id="profileFeedbackBanner" class="ap-feedback-banner" role="status" aria-live="polite" hidden>
+                    <i class="fas fa-circle-check" id="profileFeedbackIcon" aria-hidden="true"></i>
+                    <span id="profileFeedbackText"></span>
+                    <button type="button" class="ap-feedback-close" onclick="hideProfileFeedback()" aria-label="Dismiss notification">
+                        <i class="fas fa-times" aria-hidden="true"></i>
+                    </button>
+                </div>
+
+                <!-- Loading Skeleton -->
+                <div id="profileLoadingSkeleton" class="ap-skeleton-wrap" aria-busy="true" aria-label="Loading profile information">
+                    <div class="ap-summary-card ap-skeleton-card">
+                        <div class="ap-skel-avatar skeleton"></div>
+                        <div class="ap-skel-lines">
+                            <div class="skeleton ap-skel-line lg"></div>
+                            <div class="skeleton ap-skel-line md"></div>
+                            <div class="skeleton ap-skel-line sm"></div>
+                        </div>
+                        <div class="ap-skel-right">
+                            <div class="skeleton ap-skel-line md"></div>
+                            <div class="skeleton ap-skel-bar"></div>
+                        </div>
+                    </div>
+                    <div class="ap-workspace-grid">
+                        <div class="ap-skel-tabs">
+                            <div class="skeleton ap-skel-tab"></div>
+                            <div class="skeleton ap-skel-tab"></div>
+                            <div class="skeleton ap-skel-tab"></div>
+                            <div class="skeleton ap-skel-tab"></div>
+                        </div>
+                        <div class="ap-skel-panel">
+                            <div class="skeleton ap-skel-line lg"></div>
+                            <div class="skeleton ap-skel-line md"></div>
+                            <div class="skeleton ap-skel-block"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Loaded Profile Content -->
+                <div id="profileLoadedContent" hidden>
+                    <!-- Profile Summary Card -->
+                    <section class="ap-summary-card" aria-label="Alumni Summary">
+                        <div class="ap-summary-main">
+                            <div class="ap-avatar-wrap">
+                                <div class="profile-avatar-circle ap-avatar-circle" id="profileAvatarCircle" onclick="openProfilePictureLightbox()" title="View photo" role="button" tabindex="0">
+                                    <span class="ap-avatar-initials" id="profileAvatarInitials" aria-hidden="true">AU</span>
+                                    <i class="fas fa-user profile-avatar-placeholder" id="profileAvatarPlaceholder" style="display:none;" aria-hidden="true"></i>
+                                    <img class="profile-avatar-img" id="profileAvatarImg" src="" alt="Profile picture" style="display:none;">
+                                </div>
+                                <button class="profile-avatar-overlay ap-avatar-cam-btn" type="button" title="Change profile photo"
+                                        onclick="document.getElementById('profilePictureInput').click()" aria-label="Change profile picture">
+                                    <i class="fas fa-camera" aria-hidden="true"></i>
+                                </button>
+                                <input type="file" id="profilePictureInput" accept="image/jpeg,image/png,image/webp,image/gif"
+                                       onchange="handleProfilePictureSelect(event)" aria-label="Select profile picture" style="display:none;">
+                            </div>
+
+                            <div class="ap-identity-col">
+                                <div class="ap-name-row">
+                                    <h2 id="profileDisplayFullName" class="ap-full-name">Alumni User</h2>
+                                    <input type="hidden" id="profileCardName" value="">
+                                    <input type="hidden" id="profileCardAlumniId" value="">
+                                    <input type="hidden" id="profileCardEmail" value="">
+                                    <input type="hidden" id="profileCardContact" value="">
+                                </div>
+
+                                <div class="ap-id-status-row">
+                                    <span class="ap-alumni-id-text">Alumni ID: <strong id="profileDisplayAlumniId">—</strong></span>
+                                    <span class="ap-status-badge" id="profileStatusBadge">
+                                        <span class="ap-status-dot"></span>
+                                        <span id="profileStatusLabel">Active Alumni</span>
                                     </span>
                                 </div>
+
+                                <div class="ap-meta-grid">
+                                    <div class="ap-meta-item">
+                                        <span class="ap-meta-icon"><i class="fas fa-graduation-cap" aria-hidden="true"></i></span>
+                                        <div>
+                                            <small>Graduation Year</small>
+                                            <strong id="profileDisplayGradYear">—</strong>
+                                        </div>
+                                    </div>
+                                    <div class="ap-meta-item">
+                                        <span class="ap-meta-icon"><i class="fas fa-university" aria-hidden="true"></i></span>
+                                        <div>
+                                            <small>College</small>
+                                            <strong id="profileDisplayCollege">—</strong>
+                                        </div>
+                                    </div>
+                                    <div class="ap-meta-item">
+                                        <span class="ap-meta-icon"><i class="fas fa-location-dot" aria-hidden="true"></i></span>
+                                        <div>
+                                            <small>Campus</small>
+                                            <strong id="profileDisplayCampus">—</strong>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="ap-summary-actions">
+                                    <button type="button" class="ap-btn-digital-id" id="profileViewMyAlumniIdBtn" onclick="openMyAlumniDigitalIdModal()">
+                                        <i class="fas fa-id-card" aria-hidden="true"></i>
+                                        <span>View Alumni ID</span>
+                                        <i class="fas fa-arrow-up-right-from-square ap-btn-ext" aria-hidden="true"></i>
+                                    </button>
+                                    <button type="button" class="ap-btn-edit-primary" id="heroEditProfileBtn" onclick="jumpToEditPersonal()">
+                                        <i class="fas fa-pen" aria-hidden="true"></i>
+                                        <span>Edit Profile</span>
+                                    </button>
+                                </div>
                             </div>
-                            <button type="button" class="btn-view-my-alumni-id" id="profileViewMyAlumniIdBtn" onclick="openMyAlumniDigitalIdModal()">
-                                <i class="fas fa-id-card"></i>
-                                <span>View My Alumni ID</span>
+                        </div>
+
+                        <!-- Profile Completion Widget -->
+                        <div class="ap-completion-box" aria-label="Profile completion">
+                            <div class="ap-completion-head">
+                                <span class="ap-completion-title">Profile Completion</span>
+                                <strong class="ap-completion-pct" id="profileCompletionPct">0%</strong>
+                            </div>
+                            <div class="ap-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="profileCompletionBarWrap">
+                                <div class="ap-progress-fill" id="profileCompletionBar" style="width: 0%;"></div>
+                            </div>
+                            <p class="ap-completion-note" id="profileCompletionNote">Loading profile completeness…</p>
+                            <div class="ap-missing-chips" id="profileMissingChips"></div>
+                        </div>
+                    </section>
+
+                    <!-- Profile Workspace: Left Tabs (Desktop) / Stacked Accordions (Mobile) -->
+                    <div class="ap-workspace-grid">
+                        <!-- Desktop Vertical Tab Navigation -->
+                        <nav class="ap-tab-rail" role="tablist" aria-label="Profile sections">
+                            <button type="button" class="ap-tab-btn active" role="tab" aria-selected="true" data-section-tab="overview" onclick="selectProfileSection('overview')">
+                                <i class="fas fa-table-cells-large" aria-hidden="true"></i>
+                                <span>Overview</span>
                             </button>
-                        </div>
+                            <button type="button" class="ap-tab-btn" role="tab" aria-selected="false" data-section-tab="personal" onclick="selectProfileSection('personal')">
+                                <i class="fas fa-user" aria-hidden="true"></i>
+                                <span>Personal Information</span>
+                            </button>
+                            <button type="button" class="ap-tab-btn" role="tab" aria-selected="false" data-section-tab="education" onclick="selectProfileSection('education')">
+                                <i class="fas fa-graduation-cap" aria-hidden="true"></i>
+                                <span>Educational Background</span>
+                            </button>
+                            <button type="button" class="ap-tab-btn" role="tab" aria-selected="false" data-section-tab="employment" onclick="selectProfileSection('employment')">
+                                <i class="fas fa-briefcase" aria-hidden="true"></i>
+                                <span>Employment Information</span>
+                            </button>
+                            <button type="button" class="ap-tab-btn" role="tab" aria-selected="false" data-section-tab="documents" onclick="selectProfileSection('documents')">
+                                <i class="fas fa-file-shield" aria-hidden="true"></i>
+                                <span>Documents &amp; Verification</span>
+                            </button>
+                            <button type="button" class="ap-tab-btn" role="tab" aria-selected="false" data-section-tab="account" onclick="selectProfileSection('account')">
+                                <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                                <span>Account &amp; Surveys</span>
+                            </button>
+                        </nav>
 
-                        <div class="profile-hero-meta">
-                            <div class="profile-meta-item">
-                                <i class="fas fa-envelope"></i>
-                                <input type="email" id="profileCardEmail" class="profile-meta-input"
-                                       readonly aria-label="Email address" placeholder="No email set">
-                            </div>
-                            <div class="profile-meta-item">
-                                <i class="fas fa-phone"></i>
-                                <input type="text" id="profileCardContact" class="profile-meta-input"
-                                       readonly aria-label="Contact number" placeholder="No contact number">
-                            </div>
+                        <!-- Content Panels (Desktop: active tab visible; Mobile: collapsible accordions) -->
+                        <div class="ap-panels-col">
+
+                            <!-- 1. OVERVIEW PANEL -->
+                            <section class="ap-section-panel is-active is-open" id="panel-overview" data-section-panel="overview">
+                                <button type="button" class="ap-accordion-trigger" onclick="toggleMobileAccordion('overview')" aria-expanded="true">
+                                    <span class="ap-acc-left"><i class="fas fa-table-cells-large" aria-hidden="true"></i><span>Overview</span></span>
+                                    <i class="fas fa-chevron-down ap-acc-chevron" aria-hidden="true"></i>
+                                </button>
+                                <div class="ap-panel-body">
+                                    <div class="ap-panel-header">
+                                        <div>
+                                            <h3>Overview</h3>
+                                            <p class="ap-panel-sub"><span class="ap-gold-accent"></span> A quick summary of your alumni profile.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="ap-overview-stats">
+                                        <div class="ap-stat-tile">
+                                            <span class="ap-stat-icon"><i class="fas fa-briefcase" aria-hidden="true"></i></span>
+                                            <div>
+                                                <small>Employment Status</small>
+                                                <strong id="overviewEmploymentStatus">Not yet reported</strong>
+                                            </div>
+                                        </div>
+                                        <div class="ap-stat-tile">
+                                            <span class="ap-stat-icon"><i class="fas fa-calendar-check" aria-hidden="true"></i></span>
+                                            <div>
+                                                <small>Last Updated</small>
+                                                <strong id="overviewLastUpdated">—</strong>
+                                            </div>
+                                        </div>
+                                        <div class="ap-stat-tile">
+                                            <span class="ap-stat-icon"><i class="fas fa-book-open" aria-hidden="true"></i></span>
+                                            <div>
+                                                <small>Degree Program</small>
+                                                <strong id="overviewCourse">—</strong>
+                                            </div>
+                                        </div>
+                                        <div class="ap-stat-tile">
+                                            <span class="ap-stat-icon"><i class="fas fa-clipboard-check" aria-hidden="true"></i></span>
+                                            <div>
+                                                <small>Tracer Surveys Completed</small>
+                                                <strong id="overviewSurveyCount">0</strong>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="ap-contact-strip">
+                                        <div class="ap-contact-chip">
+                                            <i class="fas fa-envelope" aria-hidden="true"></i>
+                                            <span id="overviewEmail">—</span>
+                                        </div>
+                                        <div class="ap-contact-chip">
+                                            <i class="fas fa-phone" aria-hidden="true"></i>
+                                            <span id="overviewPhone">No contact number</span>
+                                        </div>
+                                        <div class="ap-contact-chip">
+                                            <i class="fas fa-map-pin" aria-hidden="true"></i>
+                                            <span id="overviewAddress">No address on file</span>
+                                        </div>
+                                    </div>
+
+                                    <div class="ap-cta-banner">
+                                        <div>
+                                            <h4>Need to update your information?</h4>
+                                            <p>Keep your contact details, emergency contact, and profile photo up to date.</p>
+                                        </div>
+                                        <button type="button" class="ap-btn-edit-primary" onclick="jumpToEditPersonal()">
+                                            <i class="fas fa-pen" aria-hidden="true"></i>
+                                            <span>Edit Profile</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- 2. PERSONAL INFORMATION PANEL -->
+                            <section class="ap-section-panel" id="panel-personal" data-section-panel="personal">
+                                <button type="button" class="ap-accordion-trigger" onclick="toggleMobileAccordion('personal')" aria-expanded="false">
+                                    <span class="ap-acc-left"><i class="fas fa-user" aria-hidden="true"></i><span>Personal Information</span></span>
+                                    <i class="fas fa-chevron-down ap-acc-chevron" aria-hidden="true"></i>
+                                </button>
+                                <div class="ap-panel-body">
+                                    <div class="ap-panel-header">
+                                        <div>
+                                            <h3>Personal Information</h3>
+                                            <p class="ap-panel-sub"><span class="ap-gold-accent"></span> Your personal identity, contact, address, and emergency details.</p>
+                                        </div>
+                                        <button class="ap-btn-outline-edit" id="editPersonalBtn" onclick="enablePersonalEdit()" type="button">
+                                            <i class="fas fa-pen-to-square" aria-hidden="true"></i>
+                                            <span>Edit</span>
+                                        </button>
+                                    </div>
+
+                                    <div class="ap-form-group-label">Identity <span class="ap-locked-hint"><i class="fas fa-lock" aria-hidden="true"></i> Official record</span></div>
+                                    <div class="profile-form-grid profile-form-grid--4">
+                                        <div class="profile-form-field">
+                                            <label for="profileAlumniId">Alumni ID</label>
+                                            <input type="text" id="profileAlumniId" class="minimal-input is-locked" disabled tabindex="-1" aria-readonly="true">
+                                        </div>
+                                        <div class="profile-form-field">
+                                            <label for="profileFirstName">First Name</label>
+                                            <input type="text" id="profileFirstName" class="minimal-input is-locked" disabled tabindex="-1" aria-readonly="true">
+                                        </div>
+                                        <div class="profile-form-field">
+                                            <label for="profileLastName">Last Name</label>
+                                            <input type="text" id="profileLastName" class="minimal-input is-locked" disabled tabindex="-1" aria-readonly="true">
+                                        </div>
+                                        <div class="profile-form-field">
+                                            <label for="profileSuffix">Suffix</label>
+                                            <input type="text" id="profileSuffix" class="minimal-input is-locked" value="None" disabled tabindex="-1" aria-readonly="true">
+                                        </div>
+                                    </div>
+
+                                    <div class="profile-divider"></div>
+                                    <div class="ap-form-group-label">Demographics &amp; Birth Date</div>
+                                    <div class="profile-form-grid profile-form-grid--4">
+                                        <div class="profile-form-field">
+                                            <label for="profileSex">
+                                                Sex
+                                                <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
+                                            </label>
+                                            <select id="profileSex" class="minimal-input" disabled>
+                                                <option value="">Select Sex</option>
+                                                <option value="Male">Male</option>
+                                                <option value="Female">Female</option>
+                                            </select>
+                                        </div>
+                                        <div class="profile-form-field">
+                                            <label for="profileBirthMonth">
+                                                Birth Month
+                                                <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
+                                            </label>
+                                            <select id="profileBirthMonth" class="minimal-input" disabled onchange="syncProfileBirthDateOptions()">
+                                                <option value="">Month</option>
+                                                <option value="1">January</option>
+                                                <option value="2">February</option>
+                                                <option value="3">March</option>
+                                                <option value="4">April</option>
+                                                <option value="5">May</option>
+                                                <option value="6">June</option>
+                                                <option value="7">July</option>
+                                                <option value="8">August</option>
+                                                <option value="9">September</option>
+                                                <option value="10">October</option>
+                                                <option value="11">November</option>
+                                                <option value="12">December</option>
+                                            </select>
+                                        </div>
+                                        <div class="profile-form-field">
+                                            <label for="profileBirthDate">
+                                                Birth Date
+                                                <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
+                                            </label>
+                                            <select id="profileBirthDate" class="minimal-input" disabled>
+                                                <option value="">Day</option>
+                                            </select>
+                                        </div>
+                                        <div class="profile-form-field">
+                                            <label for="profileBirthYear">
+                                                Birth Year
+                                                <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
+                                            </label>
+                                            <select id="profileBirthYear" class="minimal-input" disabled onchange="syncProfileBirthDateOptions()">
+                                                <option value="">Year</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="profile-divider"></div>
+                                    <div class="ap-form-group-label">Contact &amp; Address</div>
+                                    <div class="profile-form-grid profile-form-grid--2">
+                                        <div class="profile-form-field">
+                                            <label for="profileEmail">
+                                                Email Address
+                                                <span class="minimal-badge-edit" id="emailEditableTag" style="display:none;">Editable</span>
+                                            </label>
+                                            <input type="email" id="profileEmail" class="minimal-input" readonly>
+                                        </div>
+                                        <div class="profile-form-field">
+                                            <label for="profileContactNumber">
+                                                Contact Number
+                                                <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
+                                            </label>
+                                            <input type="tel" id="profileContactNumber" class="minimal-input" placeholder="e.g. 09171234567" maxlength="20" readonly>
+                                        </div>
+                                    </div>
+                                    <div class="profile-form-grid profile-form-grid--3" style="margin-top: 12px;">
+                                        <div class="profile-form-field">
+                                            <label for="profileProvince">
+                                                Province
+                                                <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
+                                            </label>
+                                            <select id="profileProvince" class="minimal-input" disabled onchange="onProfileProvinceChange()">
+                                                <option value="">Select Province</option>
+                                            </select>
+                                        </div>
+                                        <div class="profile-form-field">
+                                            <label for="profileMunicipality">
+                                                Municipality / City
+                                                <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
+                                            </label>
+                                            <select id="profileMunicipality" class="minimal-input" disabled onchange="onProfileMunicipalityChange()">
+                                                <option value="">Select Municipality / City</option>
+                                            </select>
+                                        </div>
+                                        <div class="profile-form-field">
+                                            <label for="profileBarangay">
+                                                Barangay
+                                                <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
+                                            </label>
+                                            <select id="profileBarangay" class="minimal-input" disabled>
+                                                <option value="">Select Barangay</option>
+                                            </select>
+                                        </div>
+                                    </div>
+
+                                    <div class="profile-divider"></div>
+                                    <div class="ap-form-group-label">Emergency Contact</div>
+                                    <div class="profile-form-grid profile-form-grid--2">
+                                        <div class="profile-form-field">
+                                            <label for="profileEmergencyContactName">
+                                                Emergency Contact Name
+                                                <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
+                                            </label>
+                                            <input type="text" id="profileEmergencyContactName" class="minimal-input" placeholder="Not set" maxlength="30" readonly>
+                                        </div>
+                                        <div class="profile-form-field">
+                                            <label for="profileEmergencyContact">
+                                                Emergency Contact Number
+                                                <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
+                                            </label>
+                                            <input type="tel" id="profileEmergencyContact" class="minimal-input" placeholder="e.g. 09171234567 or +639171234567" maxlength="16" readonly>
+                                        </div>
+                                    </div>
+
+                                    <div class="profile-actions ap-form-actions" id="personalActions" style="display: none;">
+                                        <button class="btn-minimal-cancel" onclick="cancelPersonalEdit()" type="button">Cancel</button>
+                                        <button class="btn-minimal-save" id="savePersonalBtn" onclick="savePersonalInfo()" type="button">
+                                            <i class="fas fa-check" aria-hidden="true"></i> Save Changes
+                                        </button>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- 3. EDUCATIONAL BACKGROUND PANEL -->
+                            <section class="ap-section-panel" id="panel-education" data-section-panel="education">
+                                <button type="button" class="ap-accordion-trigger" onclick="toggleMobileAccordion('education')" aria-expanded="false">
+                                    <span class="ap-acc-left"><i class="fas fa-graduation-cap" aria-hidden="true"></i><span>Educational Background</span></span>
+                                    <i class="fas fa-chevron-down ap-acc-chevron" aria-hidden="true"></i>
+                                </button>
+                                <div class="ap-panel-body">
+                                    <div class="ap-panel-header">
+                                        <div>
+                                            <h3>Educational Background</h3>
+                                            <p class="ap-panel-sub"><span class="ap-gold-accent"></span> Official university credentials and academic record.</p>
+                                        </div>
+                                        <span class="ap-official-pill"><i class="fas fa-certificate" aria-hidden="true"></i> Official Record</span>
+                                    </div>
+
+                                    <div class="profile-form-grid profile-form-grid--2">
+                                        <div class="profile-form-field">
+                                            <label for="profileCampus">Campus</label>
+                                            <input type="text" id="profileCampus" class="minimal-input" readonly>
+                                        </div>
+                                        <div class="profile-form-field">
+                                            <label for="profileGraduationYear">Graduation Year</label>
+                                            <input type="text" id="profileGraduationYear" class="minimal-input" readonly>
+                                        </div>
+                                        <div class="profile-form-field profile-form-field--full">
+                                            <label for="profileCollege">College</label>
+                                            <input type="text" id="profileCollege" class="minimal-input" readonly>
+                                        </div>
+                                        <div class="profile-form-field profile-form-field--full">
+                                            <label for="profileCourse">Department / Degree Program</label>
+                                            <input type="text" id="profileCourse" class="minimal-input" readonly>
+                                        </div>
+                                    </div>
+                                </div>
+                            </section>
+
+                            <!-- 4. EMPLOYMENT INFORMATION PANEL -->
+                            <section class="ap-section-panel" id="panel-employment" data-section-panel="employment">
+                                <button type="button" class="ap-accordion-trigger" onclick="toggleMobileAccordion('employment')" aria-expanded="false">
+                                    <span class="ap-acc-left"><i class="fas fa-briefcase" aria-hidden="true"></i><span>Employment Information</span></span>
+                                    <i class="fas fa-chevron-down ap-acc-chevron" aria-hidden="true"></i>
+                                </button>
+                                <div class="ap-panel-body">
+                                    <div class="ap-panel-header">
+                                        <div>
+                                            <h3>Employment Information</h3>
+                                            <p class="ap-panel-sub"><span class="ap-gold-accent"></span> Career details recorded from your latest Alumni Tracer Survey.</p>
+                                        </div>
+                                        <a href="Surveys.html" class="ap-btn-outline-edit">
+                                            <i class="fas fa-clipboard-list" aria-hidden="true"></i>
+                                            <span>Update via Survey</span>
+                                        </a>
+                                    </div>
+
+                                    <div id="employmentDetailsMount"></div>
+                                </div>
+                            </section>
+
+                            <!-- 5. DOCUMENTS & VERIFICATION PANEL -->
+                            <section class="ap-section-panel" id="panel-documents" data-section-panel="documents">
+                                <button type="button" class="ap-accordion-trigger" onclick="toggleMobileAccordion('documents')" aria-expanded="false">
+                                    <span class="ap-acc-left"><i class="fas fa-file-shield" aria-hidden="true"></i><span>Documents &amp; Verification</span></span>
+                                    <i class="fas fa-chevron-down ap-acc-chevron" aria-hidden="true"></i>
+                                </button>
+                                <div class="ap-panel-body">
+                                    <div class="ap-panel-header">
+                                        <div>
+                                            <h3>Documents &amp; Verification</h3>
+                                            <p class="ap-panel-sub"><span class="ap-gold-accent"></span> Uploaded profile photos, employment proofs, and supporting files.</p>
+                                        </div>
+                                        <button type="button" class="ap-btn-outline-edit" id="uploadPhotoBtn" onclick="document.getElementById('profilePictureInput').click()">
+                                            <i class="fas fa-upload" aria-hidden="true"></i>
+                                            <span>Update Photo</span>
+                                        </button>
+                                    </div>
+                                    <div id="uploadFeedback" class="upload-feedback" aria-live="polite"></div>
+                                    <div id="documentsListMount"></div>
+                                </div>
+                            </section>
+
+                            <!-- 6. ACCOUNT & SURVEY HISTORY PANEL -->
+                            <section class="ap-section-panel" id="panel-account" data-section-panel="account">
+                                <button type="button" class="ap-accordion-trigger" onclick="toggleMobileAccordion('account')" aria-expanded="false">
+                                    <span class="ap-acc-left"><i class="fas fa-shield-halved" aria-hidden="true"></i><span>Account &amp; Surveys</span></span>
+                                    <i class="fas fa-chevron-down ap-acc-chevron" aria-hidden="true"></i>
+                                </button>
+                                <div class="ap-panel-body">
+                                    <div class="ap-panel-header">
+                                        <div>
+                                            <h3>Account Information</h3>
+                                            <p class="ap-panel-sub"><span class="ap-gold-accent"></span> Your account status, timestamps, and tracer survey history.</p>
+                                        </div>
+                                    </div>
+
+                                    <div class="ap-info-list">
+                                        <div class="ap-info-row">
+                                            <span>Registered Email</span>
+                                            <strong id="accountRegisteredEmail">—</strong>
+                                        </div>
+                                        <div class="ap-info-row">
+                                            <span>Account Status</span>
+                                            <strong id="accountStatusValue">—</strong>
+                                        </div>
+                                        <div class="ap-info-row">
+                                            <span>Account Created</span>
+                                            <strong id="accountCreatedAt">—</strong>
+                                        </div>
+                                        <div class="ap-info-row">
+                                            <span>Last Profile Update</span>
+                                            <strong id="accountUpdatedAt">—</strong>
+                                        </div>
+                                    </div>
+
+                                    <div class="profile-divider"></div>
+                                    <div class="ap-sub-block-head">
+                                        <h4><i class="fas fa-chart-column" aria-hidden="true"></i> Survey History</h4>
+                                        <a href="Surveys.html" class="ap-text-link">Browse Surveys <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
+                                    </div>
+                                    <div id="surveyHistoryMount"></div>
+                                </div>
+                            </section>
+
                         </div>
                     </div>
                 </div>
-
-                <!-- Personal Information Section -->
-                <div class="profile-card">
-                    <div class="profile-card-header">
-                        <div>
-                            <h3 class="profile-card-heading">Personal Information</h3>
-                            <p class="profile-card-subheading">Your personal and contact details</p>
-                        </div>
-                        <button class="btn-minimal-edit" id="editPersonalBtn" onclick="enablePersonalEdit()" type="button">
-                            <i class="fas fa-pen-to-square"></i> Edit
-                        </button>
-                    </div>
-
-                    <div class="profile-card-body">
-                        <!-- Identity Block -->
-                        <div class="profile-form-grid profile-form-grid--3">
-                            <div class="profile-form-field">
-                                <label for="profileAlumniId">Alumni ID</label>
-                                <input type="text" id="profileAlumniId" class="minimal-input" readonly>
-                            </div>
-                            <div class="profile-form-field">
-                                <label for="profileFirstName">First Name</label>
-                                <input type="text" id="profileFirstName" class="minimal-input" readonly>
-                            </div>
-                            <div class="profile-form-field">
-                                <label for="profileLastName">Last Name</label>
-                                <input type="text" id="profileLastName" class="minimal-input" readonly>
-                            </div>
-                        </div>
-                        <div class="profile-form-grid profile-form-grid--2" style="margin-top: 12px;">
-                            <div class="profile-form-field">
-                                <label for="profileSuffix">
-                                    Suffix (Optional)
-                                    <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
-                                </label>
-                                <select id="profileSuffix" class="minimal-input" disabled onchange="onProfileSuffixChange()">
-                                    <option value="">None</option>
-                                    <option value="Jr.">Jr.</option>
-                                    <option value="Sr.">Sr.</option>
-                                    <option value="II">II</option>
-                                    <option value="III">III</option>
-                                    <option value="IV">IV</option>
-                                    <option value="V">V</option>
-                                    <option value="Other">Other</option>
-                                </select>
-                            </div>
-                            <div class="profile-form-field" id="profileCustomSuffixWrap" style="display:none;">
-                                <label for="profileCustomSuffix">Custom Suffix</label>
-                                <input type="text" id="profileCustomSuffix" class="minimal-input" maxlength="20" placeholder="e.g. VI, PhD" readonly>
-                            </div>
-                        </div>
-
-                        <div class="profile-divider"></div>
-
-                        <!-- Contact Block -->
-                        <div class="profile-form-grid profile-form-grid--2">
-                            <div class="profile-form-field">
-                                <label for="profileEmail">
-                                    Email Address
-                                    <span class="minimal-badge-edit" id="emailEditableTag" style="display:none;">Editable</span>
-                                </label>
-                                <input type="email" id="profileEmail" class="minimal-input" readonly>
-                            </div>
-                            <div class="profile-form-field">
-                                <label for="profileContactNumber">Contact Number</label>
-                                <input type="text" id="profileContactNumber" class="minimal-input" readonly>
-                            </div>
-                        </div>
-
-                        <div class="profile-divider"></div>
-
-                        <!-- Address Block -->
-                        <div class="profile-form-grid profile-form-grid--3">
-                            <div class="profile-form-field">
-                                <label for="profileProvince">Province</label>
-                                <input type="text" id="profileProvince" class="minimal-input" readonly>
-                            </div>
-                            <div class="profile-form-field">
-                                <label for="profileMunicipality">Municipality / City</label>
-                                <input type="text" id="profileMunicipality" class="minimal-input" readonly>
-                            </div>
-                            <div class="profile-form-field">
-                                <label for="profileBarangay">Barangay</label>
-                                <input type="text" id="profileBarangay" class="minimal-input" readonly>
-                            </div>
-                        </div>
-
-                        <div class="profile-divider"></div>
-
-                        <!-- Personal & Birthdate Block -->
-                        <div class="profile-form-grid profile-form-grid--4">
-                            <div class="profile-form-field">
-                                <label for="profileSex">
-                                    Sex
-                                    <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
-                                </label>
-                                <select id="profileSex" class="minimal-input" disabled>
-                                    <option value="">Select Sex</option>
-                                    <option value="Male">Male</option>
-                                    <option value="Female">Female</option>
-                                </select>
-                            </div>
-                            <div class="profile-form-field">
-                                <label for="profileBirthMonth">
-                                    Birth Month
-                                    <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
-                                </label>
-                                <select id="profileBirthMonth" class="minimal-input" disabled onchange="syncProfileBirthDateOptions()">
-                                    <option value="">Month</option>
-                                    <option value="1">January</option>
-                                    <option value="2">February</option>
-                                    <option value="3">March</option>
-                                    <option value="4">April</option>
-                                    <option value="5">May</option>
-                                    <option value="6">June</option>
-                                    <option value="7">July</option>
-                                    <option value="8">August</option>
-                                    <option value="9">September</option>
-                                    <option value="10">October</option>
-                                    <option value="11">November</option>
-                                    <option value="12">December</option>
-                                </select>
-                            </div>
-                            <div class="profile-form-field">
-                                <label for="profileBirthDate">
-                                    Birth Date
-                                    <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
-                                </label>
-                                <select id="profileBirthDate" class="minimal-input" disabled>
-                                    <option value="">Day</option>
-                                </select>
-                            </div>
-                            <div class="profile-form-field">
-                                <label for="profileBirthYear">
-                                    Birth Year
-                                    <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
-                                </label>
-                                <select id="profileBirthYear" class="minimal-input" disabled onchange="syncProfileBirthDateOptions()">
-                                    <option value="">Year</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <div class="profile-divider"></div>
-
-                        <!-- Emergency Contact Block -->
-                        <div class="profile-form-grid profile-form-grid--2">
-                            <div class="profile-form-field">
-                                <label for="profileEmergencyContactName">
-                                    Emergency Contact Name
-                                    <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
-                                </label>
-                                <input type="text" id="profileEmergencyContactName" class="minimal-input" placeholder="Not set" maxlength="30" readonly>
-                            </div>
-                            <div class="profile-form-field">
-                                <label for="profileEmergencyContact">
-                                    Emergency Contact Number
-                                    <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
-                                </label>
-                                <input type="tel" id="profileEmergencyContact" class="minimal-input" placeholder="e.g. 09171234567 or +639171234567" maxlength="16" readonly>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="profile-actions" id="personalActions" style="display: none;">
-                        <button class="btn-minimal-cancel" onclick="cancelPersonalEdit()" type="button">
-                            Cancel
-                        </button>
-                        <button class="btn-minimal-save" onclick="savePersonalInfo()" type="button">
-                            Save Changes
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Academic Information Section -->
-                <div class="profile-card">
-                    <div class="profile-card-header">
-                        <div>
-                            <h3 class="profile-card-heading">Academic Record</h3>
-                            <p class="profile-card-subheading">University credentials and program history</p>
-                        </div>
-                        <span class="profile-pill profile-pill--verified">Official</span>
-                    </div>
-
-                    <div class="profile-card-body">
-                        <div class="profile-form-grid profile-form-grid--2">
-                            <div class="profile-form-field">
-                                <label for="profileGraduationYear">Graduation Year</label>
-                                <input type="text" id="profileGraduationYear" class="minimal-input" readonly>
-                            </div>
-                            <div class="profile-form-field">
-                                <label for="profileCollege">College</label>
-                                <input type="text" id="profileCollege" class="minimal-input" readonly>
-                            </div>
-                            <div class="profile-form-field profile-form-field--full">
-                                <label for="profileCourse">Degree Program / Course</label>
-                                <input type="text" id="profileCourse" class="minimal-input" readonly>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
+            </div>
         </main>
     </div>
 
-    <script src="AlumniCommon.js"></script>
+    <script src="AlumniCommon.js?v=20261204v"></script></script>
     <script>
-        // Profile specific functionality
         let isEditingPersonal = false;
         let originalPersonalData = {};
+        let currentProfileData = null;
+        let activeDesktopSection = 'overview';
+
+        function escapeProfileHtml(str) {
+            return String(str ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function showProfileFeedback(message, type = 'success') {
+            const banner = document.getElementById('profileFeedbackBanner');
+            const textEl = document.getElementById('profileFeedbackText');
+            const iconEl = document.getElementById('profileFeedbackIcon');
+            if (!banner || !textEl) return;
+            banner.className = 'ap-feedback-banner is-' + (type === 'error' ? 'error' : 'success');
+            if (iconEl) {
+                iconEl.className = type === 'error' ? 'fas fa-circle-exclamation' : 'fas fa-circle-check';
+            }
+            textEl.textContent = message;
+            banner.hidden = false;
+            clearTimeout(window.__apFeedbackTimer);
+            window.__apFeedbackTimer = setTimeout(() => { banner.hidden = true; }, 6000);
+        }
+
+        function hideProfileFeedback() {
+            const banner = document.getElementById('profileFeedbackBanner');
+            if (banner) banner.hidden = true;
+        }
+
+        function selectProfileSection(sectionKey) {
+            activeDesktopSection = sectionKey;
+            document.querySelectorAll('[data-section-tab]').forEach((btn) => {
+                const isActive = btn.dataset.sectionTab === sectionKey;
+                btn.classList.toggle('active', isActive);
+                btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                if (isActive && typeof btn.scrollIntoView === 'function') {
+                    btn.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+                }
+            });
+            document.querySelectorAll('[data-section-panel]').forEach((panel) => {
+                const isActive = panel.dataset.sectionPanel === sectionKey;
+                panel.classList.toggle('is-active', isActive);
+            });
+        }
+
+        function toggleMobileAccordion(sectionKey) {
+            const panel = document.getElementById('panel-' + sectionKey);
+            if (!panel) return;
+            const willOpen = !panel.classList.contains('is-open');
+            panel.classList.toggle('is-open', willOpen);
+            const trig = panel.querySelector('.ap-accordion-trigger');
+            if (trig) trig.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        }
+
+        function jumpToEditPersonal() {
+            selectProfileSection('personal');
+            const panel = document.getElementById('panel-personal');
+            if (panel) {
+                panel.classList.add('is-open');
+                const trig = panel.querySelector('.ap-accordion-trigger');
+                if (trig) trig.setAttribute('aria-expanded', 'true');
+                panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+            if (!isEditingPersonal) {
+                enablePersonalEdit();
+            }
+        }
+
+        function formatDateTimeDisplay(raw) {
+            if (!raw) return 'Not available';
+            const dt = new Date(String(raw).replace(' ', 'T'));
+            if (Number.isNaN(dt.getTime())) return String(raw);
+            return dt.toLocaleDateString('en-US', {
+                month: 'long',
+                day: 'numeric',
+                year: 'numeric',
+            }) + ' · ' + dt.toLocaleTimeString('en-US', {
+                hour: 'numeric',
+                minute: '2-digit',
+            });
+        }
+
+        function formatFileSize(bytes) {
+            const n = Number(bytes || 0);
+            if (!n) return '';
+            if (n < 1024) return n + ' B';
+            if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+            return (n / (1024 * 1024)).toFixed(2) + ' MB';
+        }
+
+        function getInitials(firstName, lastName, fullName) {
+            const f = String(firstName || '').trim();
+            const l = String(lastName || '').trim();
+            if (f && l) return (f[0] + l[0]).toUpperCase();
+            const parts = String(fullName || 'AU').trim().split(/\s+/).filter(Boolean);
+            if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+            return (parts[0] || 'AU').slice(0, 2).toUpperCase();
+        }
+
+        function computeCompletionMetrics(data) {
+            if (!data) return { percentage: 0, missing_fields: [] };
+            const validDob = Boolean(data.birth_month && data.birth_date && data.birth_year);
+            const hasAddress = Boolean(
+                String(data.province || '').trim()
+                || String(data.municipality || '').trim()
+                || String(data.barangay || '').trim()
+            );
+            const checks = [
+                ['First Name', Boolean(String(data.firstName || '').trim())],
+                ['Last Name', Boolean(String(data.lastName || '').trim())],
+                ['Email Address', Boolean(String(data.email || '').trim())],
+                ['Contact Number', Boolean(String(data.contactNumber || '').trim())],
+                ['Sex', Boolean(String(data.sex || '').trim())],
+                ['Birth Date', validDob],
+                ['Address', hasAddress],
+                ['Emergency Contact Name', Boolean(String(data.emergency_contact_name || '').trim())],
+                ['Emergency Contact No.', Boolean(String(data.emergency_contact || '').trim())],
+                ['Profile Picture', Boolean(data.has_profile_picture)],
+            ];
+            let done = 0;
+            const missing = [];
+            checks.forEach(([label, ok]) => {
+                if (ok) done++;
+                else missing.push(label);
+            });
+            return {
+                percentage: Math.round((done / checks.length) * 100),
+                completed_count: done,
+                total_count: checks.length,
+                missing_fields: missing,
+            };
+        }
+
+        function renderCompletionWidget(data) {
+            const metrics = computeCompletionMetrics(data);
+            const pct = metrics.percentage;
+            const pctEl = document.getElementById('profileCompletionPct');
+            const barEl = document.getElementById('profileCompletionBar');
+            const barWrap = document.getElementById('profileCompletionBarWrap');
+            const noteEl = document.getElementById('profileCompletionNote');
+            const chipsEl = document.getElementById('profileMissingChips');
+
+            if (pctEl) pctEl.textContent = pct + '%';
+            if (barEl) {
+                barEl.style.width = pct + '%';
+                barEl.classList.remove('is-low', 'is-mid', 'is-high');
+                barEl.classList.add(pct >= 80 ? 'is-high' : (pct >= 50 ? 'is-mid' : 'is-low'));
+            }
+            if (barWrap) barWrap.setAttribute('aria-valuenow', String(pct));
+
+            if (metrics.missing_fields.length === 0) {
+                if (noteEl) noteEl.textContent = 'Your alumni profile is complete and up to date.';
+                if (chipsEl) chipsEl.innerHTML = '<span class="ap-complete-chip"><i class="fas fa-circle-check"></i> All key fields completed</span>';
+            } else {
+                if (noteEl) noteEl.textContent = 'Complete your profile to keep your alumni record updated.';
+                if (chipsEl) {
+                    const shown = metrics.missing_fields.slice(0, 4);
+                    const more = metrics.missing_fields.length - shown.length;
+                    chipsEl.innerHTML = shown.map((m) =>
+                        `<button type="button" class="ap-missing-chip" onclick="${m === 'Profile Picture' ? "document.getElementById('profilePictureInput').click()" : 'jumpToEditPersonal()'}"><i class="fas fa-plus"></i> ${escapeProfileHtml(m)}</button>`
+                    ).join('') + (more > 0 ? `<span class="ap-missing-more">+${more} more</span>` : '');
+                }
+            }
+        }
+
+        function renderEmploymentSection(emp) {
+            const mount = document.getElementById('employmentDetailsMount');
+            const overviewStatus = document.getElementById('overviewEmploymentStatus');
+            if (!mount) return;
+
+            const hasAny = emp && (emp.status || emp.company || emp.position || emp.industry || emp.location || emp.date_employed || emp.curriculum_alignment);
+            if (overviewStatus) {
+                overviewStatus.textContent = (emp && emp.status) ? emp.status : 'Not yet reported';
+            }
+
+            if (!hasAny) {
+                mount.innerHTML = `
+                    <div class="ap-empty-state">
+                        <div class="ap-empty-icon"><i class="fas fa-briefcase" aria-hidden="true"></i></div>
+                        <h4>No employment information recorded yet</h4>
+                        <p>Employment details are collected through the official USTP Alumni Tracer Surveys. Complete an available survey to record your career status.</p>
+                        <a href="Surveys.html" class="ap-btn-edit-primary">
+                            <i class="fas fa-clipboard-list" aria-hidden="true"></i>
+                            <span>Go to Tracer Surveys</span>
+                        </a>
+                    </div>
+                `;
+                return;
+            }
+
+            const fields = [
+                { label: 'Employment Status', value: emp.status, icon: 'fa-briefcase' },
+                { label: 'Company / Employer', value: emp.company, icon: 'fa-building' },
+                { label: 'Job Position', value: emp.position, icon: 'fa-user-tie' },
+                { label: 'Industry', value: emp.industry, icon: 'fa-industry' },
+                { label: 'Employment Location', value: emp.location, icon: 'fa-location-dot' },
+                { label: 'Date Employed', value: emp.date_employed, icon: 'fa-calendar-day' },
+                { label: 'Curriculum Alignment', value: emp.curriculum_alignment, icon: 'fa-graduation-cap' },
+            ].filter((f) => String(f.value || '').trim() !== '');
+
+            mount.innerHTML = `
+                <div class="ap-detail-cards-grid">
+                    ${fields.map((f) => `
+                        <div class="ap-detail-card">
+                            <span class="ap-detail-card-icon"><i class="fas ${f.icon}" aria-hidden="true"></i></span>
+                            <div>
+                                <small>${escapeProfileHtml(f.label)}</small>
+                                <strong>${escapeProfileHtml(f.value)}</strong>
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+                ${emp.source_survey ? `<p class="ap-source-note"><i class="fas fa-circle-info" aria-hidden="true"></i> Sourced from <strong>${escapeProfileHtml(emp.source_survey)}</strong>${emp.submitted_at ? ' (' + escapeProfileHtml(formatDateTimeDisplay(emp.submitted_at)) + ')' : ''}.</p>` : ''}
+            `;
+        }
+
+        function renderDocumentsSection(docs) {
+            const mount = document.getElementById('documentsListMount');
+            if (!mount) return;
+            const list = Array.isArray(docs) ? docs : [];
+
+            if (list.length === 0) {
+                mount.innerHTML = `
+                    <div class="ap-empty-state">
+                        <div class="ap-empty-icon"><i class="fas fa-folder-open" aria-hidden="true"></i></div>
+                        <h4>No documents uploaded yet</h4>
+                        <p>Upload your profile photo or submit supporting employment verification documents when answering tracer surveys.</p>
+                        <button type="button" class="ap-btn-edit-primary" onclick="document.getElementById('profilePictureInput').click()">
+                            <i class="fas fa-camera" aria-hidden="true"></i>
+                            <span>Upload Profile Photo</span>
+                        </button>
+                    </div>
+                `;
+                return;
+            }
+
+            const typeLabels = {
+                profile_picture: { label: 'Profile Picture', icon: 'fa-image', badge: 'Uploaded' },
+                employment_proof: { label: 'Employment Certificate / Proof', icon: 'fa-file-contract', badge: 'Submitted' },
+                alumni_id_photo: { label: 'Alumni ID Photo', icon: 'fa-id-badge', badge: 'Uploaded' },
+            };
+
+            mount.innerHTML = `
+                <div class="ap-doc-list">
+                    ${list.map((doc) => {
+                        const meta = typeLabels[doc.file_type] || { label: doc.file_type || 'Document', icon: 'fa-file-lines', badge: 'Uploaded' };
+                        const sizeText = formatFileSize(doc.file_size);
+                        const dateText = doc.uploaded_at ? formatDateTimeDisplay(doc.uploaded_at) : '';
+                        return `
+                            <div class="ap-doc-item">
+                                <div class="ap-doc-icon"><i class="fas ${meta.icon}" aria-hidden="true"></i></div>
+                                <div class="ap-doc-info">
+                                    <strong>${escapeProfileHtml(meta.label)}</strong>
+                                    <span class="ap-doc-filename">${escapeProfileHtml(doc.original_name || 'Uploaded file')}</span>
+                                    <small>${[sizeText, dateText].filter(Boolean).join(' · ')}</small>
+                                </div>
+                                <div class="ap-doc-actions">
+                                    <span class="ap-doc-status">${escapeProfileHtml(meta.badge)}</span>
+                                    ${doc.url ? `<a href="${escapeProfileHtml(doc.url)}" target="_blank" rel="noopener noreferrer" class="ap-doc-view-btn"><i class="fas fa-eye" aria-hidden="true"></i> View</a>` : ''}
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            `;
+        }
+
+        function renderSurveyHistorySection(history) {
+            const mount = document.getElementById('surveyHistoryMount');
+            const countEl = document.getElementById('overviewSurveyCount');
+            const list = Array.isArray(history) ? history : [];
+            if (countEl) countEl.textContent = String(list.length);
+            if (!mount) return;
+
+            if (list.length === 0) {
+                mount.innerHTML = `
+                    <div class="ap-empty-state ap-empty-state--compact">
+                        <p>You haven't submitted any tracer surveys yet.</p>
+                        <a href="Surveys.html" class="ap-btn-outline-edit"><i class="fas fa-clipboard-list"></i> View Available Surveys</a>
+                    </div>
+                `;
+                return;
+            }
+
+            mount.innerHTML = `
+                <div class="ap-history-list">
+                    ${list.map((item) => `
+                        <div class="ap-history-item">
+                            <div class="ap-history-icon"><i class="fas fa-check" aria-hidden="true"></i></div>
+                            <div class="ap-history-copy">
+                                <strong>${escapeProfileHtml(item.title || 'Alumni Tracer Survey')}</strong>
+                                <small>Submitted ${escapeProfileHtml(formatDateTimeDisplay(item.submitted_at))}</small>
+                            </div>
+                            <span class="ap-doc-status">Completed</span>
+                        </div>
+                    `).join('')}
+                </div>
+            `;
+        }
 
         function loadProfileData() {
-            // Load profile data from server regardless of session status
-            // The server will handle authorization
             loadAlumniProfile();
         }
 
@@ -391,132 +981,282 @@
             return /^09\d{9}$/.test(cleaned) || /^\+?639\d{9}$/.test(cleaned) || /^\+[1-9]\d{7,14}$/.test(cleaned);
         }
 
+        function validateOptionalContactPhone(raw) {
+            const trimmed = String(raw || '').trim();
+            if (!trimmed) return true;
+            const cleaned = trimmed.replace(/[\s\-().]+/g, '');
+            return cleaned.length <= 20 && /^(\+?[0-9]{7,16})$/.test(cleaned);
+        }
+
+        // ── Philippine Address (PSGC API) Dependent Dropdowns ──────────────
+        const PSGC_BASE = 'https://psgc.gitlab.io/api';
+        const profilePsgcCache = {
+            provinces: null,
+            municipalitiesByProv: new Map(),
+            barangaysByMun: new Map(),
+        };
+
+        function sortPsgcItems(items) {
+            return (Array.isArray(items) ? items : [])
+                .slice()
+                .sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')));
+        }
+
+        function setSimpleSelectValue(selectId, placeholder, value) {
+            const el = document.getElementById(selectId);
+            if (!el) return;
+            const clean = String(value || '').trim();
+            let html = `<option value="">${escapeProfileHtml(placeholder)}</option>`;
+            if (clean) {
+                html += `<option value="${escapeProfileHtml(clean)}" selected>${escapeProfileHtml(clean)}</option>`;
+            }
+            el.innerHTML = html;
+            el.value = clean;
+        }
+
+        async function fetchProfileProvinces() {
+            if (profilePsgcCache.provinces) return profilePsgcCache.provinces;
+            const res = await fetch(`${PSGC_BASE}/provinces.json`, { cache: 'force-cache' });
+            if (!res.ok) throw new Error('Unable to load provinces');
+            const list = sortPsgcItems(await res.json());
+            profilePsgcCache.provinces = list;
+            return list;
+        }
+
+        async function fetchProfileMunicipalities(provinceCode) {
+            if (!provinceCode) return [];
+            if (profilePsgcCache.municipalitiesByProv.has(provinceCode)) {
+                return profilePsgcCache.municipalitiesByProv.get(provinceCode);
+            }
+            const res = await fetch(`${PSGC_BASE}/provinces/${encodeURIComponent(provinceCode)}/cities-municipalities.json`, { cache: 'force-cache' });
+            if (!res.ok) throw new Error('Unable to load municipalities');
+            const list = sortPsgcItems(await res.json());
+            profilePsgcCache.municipalitiesByProv.set(provinceCode, list);
+            return list;
+        }
+
+        async function fetchProfileBarangays(munCode) {
+            if (!munCode) return [];
+            if (profilePsgcCache.barangaysByMun.has(munCode)) {
+                return profilePsgcCache.barangaysByMun.get(munCode);
+            }
+            const res = await fetch(`${PSGC_BASE}/cities-municipalities/${encodeURIComponent(munCode)}/barangays.json`, { cache: 'force-cache' });
+            if (!res.ok) throw new Error('Unable to load barangays');
+            const list = sortPsgcItems(await res.json());
+            profilePsgcCache.barangaysByMun.set(munCode, list);
+            return list;
+        }
+
+        function populatePsgcSelect(selectEl, placeholder, items, preferredName = '') {
+            if (!selectEl) return null;
+            const targetLower = String(preferredName || '').trim().toLowerCase();
+            let matchedItem = null;
+            let html = `<option value="">${escapeProfileHtml(placeholder)}</option>`;
+            items.forEach((item) => {
+                const name = String(item.name || '').trim();
+                const code = String(item.code || '').trim();
+                const isMatch = targetLower !== '' && name.toLowerCase() === targetLower;
+                if (isMatch) matchedItem = item;
+                html += `<option value="${escapeProfileHtml(name)}" data-code="${escapeProfileHtml(code)}"${isMatch ? ' selected' : ''}>${escapeProfileHtml(name)}</option>`;
+            });
+            if (preferredName && !matchedItem) {
+                html += `<option value="${escapeProfileHtml(preferredName)}" selected>${escapeProfileHtml(preferredName)}</option>`;
+            }
+            selectEl.innerHTML = html;
+            if (matchedItem) {
+                selectEl.value = String(matchedItem.name || '').trim();
+            } else if (preferredName) {
+                selectEl.value = String(preferredName).trim();
+            }
+            return matchedItem;
+        }
+
+        async function hydrateProfileAddressSelects(prefProv = '', prefMun = '', prefBrgy = '') {
+            const provEl = document.getElementById('profileProvince');
+            const munEl = document.getElementById('profileMunicipality');
+            const brgyEl = document.getElementById('profileBarangay');
+            if (!provEl || !munEl || !brgyEl) return;
+
+            try {
+                const provinces = await fetchProfileProvinces();
+                const matchedProv = populatePsgcSelect(provEl, 'Select Province', provinces, prefProv);
+
+                if (matchedProv && matchedProv.code) {
+                    const municipalities = await fetchProfileMunicipalities(matchedProv.code);
+                    const matchedMun = populatePsgcSelect(munEl, 'Select Municipality / City', municipalities, prefMun);
+                    if (matchedMun && matchedMun.code) {
+                        const barangays = await fetchProfileBarangays(matchedMun.code);
+                        populatePsgcSelect(brgyEl, 'Select Barangay', barangays, prefBrgy);
+                    } else {
+                        setSimpleSelectValue('profileBarangay', 'Select Barangay', prefBrgy);
+                    }
+                } else {
+                    setSimpleSelectValue('profileMunicipality', 'Select Municipality / City', prefMun);
+                    setSimpleSelectValue('profileBarangay', 'Select Barangay', prefBrgy);
+                }
+            } catch (err) {
+                console.warn('PSGC address load failed:', err);
+                setSimpleSelectValue('profileProvince', 'Select Province', prefProv);
+                setSimpleSelectValue('profileMunicipality', 'Select Municipality / City', prefMun);
+                setSimpleSelectValue('profileBarangay', 'Select Barangay', prefBrgy);
+            }
+        }
+
+        async function onProfileProvinceChange() {
+            const provEl = document.getElementById('profileProvince');
+            const munEl = document.getElementById('profileMunicipality');
+            const brgyEl = document.getElementById('profileBarangay');
+            if (!provEl || !munEl || !brgyEl) return;
+
+            const selectedOpt = provEl.options[provEl.selectedIndex];
+            const provCode = selectedOpt ? (selectedOpt.dataset.code || '') : '';
+
+            setSimpleSelectValue('profileBarangay', 'Select Barangay', '');
+            if (!provCode) {
+                setSimpleSelectValue('profileMunicipality', 'Select Municipality / City', '');
+                return;
+            }
+
+            munEl.innerHTML = '<option value="">Loading municipalities…</option>';
+            munEl.disabled = true;
+            try {
+                const municipalities = await fetchProfileMunicipalities(provCode);
+                populatePsgcSelect(munEl, 'Select Municipality / City', municipalities, '');
+            } catch {
+                setSimpleSelectValue('profileMunicipality', 'Select Municipality / City', '');
+            } finally {
+                if (isEditingPersonal) munEl.disabled = false;
+            }
+        }
+
+        async function onProfileMunicipalityChange() {
+            const munEl = document.getElementById('profileMunicipality');
+            const brgyEl = document.getElementById('profileBarangay');
+            if (!munEl || !brgyEl) return;
+
+            const selectedOpt = munEl.options[munEl.selectedIndex];
+            const munCode = selectedOpt ? (selectedOpt.dataset.code || '') : '';
+            if (!munCode) {
+                setSimpleSelectValue('profileBarangay', 'Select Barangay', '');
+                return;
+            }
+
+            brgyEl.innerHTML = '<option value="">Loading barangays…</option>';
+            brgyEl.disabled = true;
+            try {
+                const barangays = await fetchProfileBarangays(munCode);
+                populatePsgcSelect(brgyEl, 'Select Barangay', barangays, '');
+            } catch {
+                setSimpleSelectValue('profileBarangay', 'Select Barangay', '');
+            } finally {
+                if (isEditingPersonal) brgyEl.disabled = false;
+            }
+        }
+
         function enablePersonalEdit() {
             isEditingPersonal = true;
-            
-            // Store original values
+
             originalPersonalData = {
                 email: document.getElementById('profileEmail').value,
+                contact_number: document.getElementById('profileContactNumber').value,
+                province: document.getElementById('profileProvince').value,
+                municipality: document.getElementById('profileMunicipality').value,
+                barangay: document.getElementById('profileBarangay').value,
                 sex: document.getElementById('profileSex').value,
                 birth_month: document.getElementById('profileBirthMonth').value,
                 birth_date: document.getElementById('profileBirthDate').value,
                 birth_year: document.getElementById('profileBirthYear').value,
                 emergency_contact_name: document.getElementById('profileEmergencyContactName').value,
-                emergency_contact: document.getElementById('profileEmergencyContact').value
+                emergency_contact: document.getElementById('profileEmergencyContact').value,
             };
 
-            // Enable editable fields
-            const suffixSelect = document.getElementById('profileSuffix');
-            const customSuffixInput = document.getElementById('profileCustomSuffix');
-            const emailInput = document.getElementById('profileEmail');
-            const sexSelect = document.getElementById('profileSex');
-            const monthSelect = document.getElementById('profileBirthMonth');
-            const dateSelect = document.getElementById('profileBirthDate');
-            const yearSelect = document.getElementById('profileBirthYear');
-            const emNameInput = document.getElementById('profileEmergencyContactName');
-            const emContactInput = document.getElementById('profileEmergencyContact');
+            const editableSelects = [
+                'profileProvince', 'profileMunicipality', 'profileBarangay',
+                'profileSex', 'profileBirthMonth', 'profileBirthDate', 'profileBirthYear'
+            ];
+            const editableInputs = [
+                'profileEmail', 'profileContactNumber',
+                'profileEmergencyContactName', 'profileEmergencyContact'
+            ];
 
-            if (suffixSelect) suffixSelect.disabled = false;
-            if (customSuffixInput) customSuffixInput.readOnly = false;
-            emailInput.readOnly = false;
-            sexSelect.disabled = false;
-            monthSelect.disabled = false;
-            dateSelect.disabled = false;
-            yearSelect.disabled = false;
-            emNameInput.readOnly = false;
-            emContactInput.readOnly = false;
+            editableSelects.forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) { el.disabled = false; el.classList.add('editable'); }
+            });
+            editableInputs.forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) { el.readOnly = false; el.classList.add('editable'); }
+            });
 
-            // Show/hide buttons & tags
+            // Load PSGC dropdown options and pre-select current address
+            hydrateProfileAddressSelects(
+                originalPersonalData.province,
+                originalPersonalData.municipality,
+                originalPersonalData.barangay
+            );
+
             document.getElementById('editPersonalBtn').style.display = 'none';
             document.getElementById('personalActions').style.display = 'flex';
             const editableTag = document.getElementById('emailEditableTag');
             if (editableTag) editableTag.style.display = 'inline-flex';
-            document.querySelectorAll('.personal-editable-tag').forEach(el => { el.style.display = 'inline-flex'; });
+            document.querySelectorAll('.personal-editable-tag').forEach((el) => { el.style.display = 'inline-flex'; });
 
-            // Add edit styling and focus
-            [suffixSelect, customSuffixInput, emailInput, sexSelect, monthSelect, dateSelect, yearSelect, emNameInput, emContactInput].forEach(el => {
-                if (el) el.classList.add('editable');
-            });
-            emailInput.focus();
-        }
-
-        function onProfileSuffixChange() {
-            const suffixSelect = document.getElementById('profileSuffix');
-            const wrap = document.getElementById('profileCustomSuffixWrap');
-            const customInput = document.getElementById('profileCustomSuffix');
-            if (!suffixSelect || !wrap) return;
-            const isOther = suffixSelect.value === 'Other';
-            wrap.style.display = isOther ? '' : 'none';
-            if (!isOther && customInput) customInput.value = '';
+            document.getElementById('profileEmail')?.focus();
         }
 
         function applyProfileSuffixField(suffixValue) {
-            const suffixSelect = document.getElementById('profileSuffix');
-            const customInput = document.getElementById('profileCustomSuffix');
-            const presets = ['', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
+            const suffixEl = document.getElementById('profileSuffix');
+            if (!suffixEl) return;
             const clean = String(suffixValue || '').trim();
-            if (!suffixSelect) return;
-            if (presets.includes(clean)) {
-                suffixSelect.value = clean;
-                if (customInput) customInput.value = '';
-            } else {
-                suffixSelect.value = 'Other';
-                if (customInput) customInput.value = clean;
-            }
-            onProfileSuffixChange();
+            suffixEl.value = clean || 'None';
         }
 
         function cancelPersonalEdit() {
             isEditingPersonal = false;
 
-            const suffixSelect = document.getElementById('profileSuffix');
-            const customSuffixInput = document.getElementById('profileCustomSuffix');
-            const emailInput = document.getElementById('profileEmail');
-            const sexSelect = document.getElementById('profileSex');
-            const monthSelect = document.getElementById('profileBirthMonth');
-            const dateSelect = document.getElementById('profileBirthDate');
-            const yearSelect = document.getElementById('profileBirthYear');
-            const emNameInput = document.getElementById('profileEmergencyContactName');
-            const emContactInput = document.getElementById('profileEmergencyContact');
-
-            // Restore original values
-            applyProfileSuffixField(originalPersonalData.suffix ?? '');
-            emailInput.value = originalPersonalData.email ?? '';
-            sexSelect.value = originalPersonalData.sex ?? '';
-            monthSelect.value = originalPersonalData.birth_month ?? '';
-            yearSelect.value = originalPersonalData.birth_year ?? '';
+            document.getElementById('profileEmail').value = originalPersonalData.email ?? '';
+            document.getElementById('profileContactNumber').value = originalPersonalData.contact_number ?? '';
+            setSimpleSelectValue('profileProvince', 'Select Province', originalPersonalData.province ?? '');
+            setSimpleSelectValue('profileMunicipality', 'Select Municipality / City', originalPersonalData.municipality ?? '');
+            setSimpleSelectValue('profileBarangay', 'Select Barangay', originalPersonalData.barangay ?? '');
+            document.getElementById('profileSex').value = originalPersonalData.sex ?? '';
+            document.getElementById('profileBirthMonth').value = originalPersonalData.birth_month ?? '';
+            document.getElementById('profileBirthYear').value = originalPersonalData.birth_year ?? '';
             syncProfileBirthDateOptions(originalPersonalData.birth_date ?? '');
-            emNameInput.value = originalPersonalData.emergency_contact_name ?? '';
-            emContactInput.value = originalPersonalData.emergency_contact ?? '';
+            document.getElementById('profileEmergencyContactName').value = originalPersonalData.emergency_contact_name ?? '';
+            document.getElementById('profileEmergencyContact').value = originalPersonalData.emergency_contact ?? '';
 
-            // Disable fields
-            if (suffixSelect) suffixSelect.disabled = true;
-            if (customSuffixInput) customSuffixInput.readOnly = true;
-            emailInput.readOnly = true;
-            sexSelect.disabled = true;
-            monthSelect.disabled = true;
-            dateSelect.disabled = true;
-            yearSelect.disabled = true;
-            emNameInput.readOnly = true;
-            emContactInput.readOnly = true;
+            const editableSelects = [
+                'profileProvince', 'profileMunicipality', 'profileBarangay',
+                'profileSex', 'profileBirthMonth', 'profileBirthDate', 'profileBirthYear'
+            ];
+            const editableInputs = [
+                'profileEmail', 'profileContactNumber',
+                'profileEmergencyContactName', 'profileEmergencyContact'
+            ];
 
-            // Show/hide buttons & tags
+            editableSelects.forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) { el.disabled = true; el.classList.remove('editable'); }
+            });
+            editableInputs.forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) { el.readOnly = true; el.classList.remove('editable'); }
+            });
+
             document.getElementById('editPersonalBtn').style.display = 'inline-flex';
             document.getElementById('personalActions').style.display = 'none';
             const editableTag = document.getElementById('emailEditableTag');
             if (editableTag) editableTag.style.display = 'none';
-            document.querySelectorAll('.personal-editable-tag').forEach(el => { el.style.display = 'none'; });
-
-            // Remove edit styling
-            [suffixSelect, customSuffixInput, emailInput, sexSelect, monthSelect, dateSelect, yearSelect, emNameInput, emContactInput].forEach(el => {
-                if (el) el.classList.remove('editable');
-            });
+            document.querySelectorAll('.personal-editable-tag').forEach((el) => { el.style.display = 'none'; });
         }
 
         async function savePersonalInfo() {
-            const suffix = document.getElementById('profileSuffix')?.value.trim() || '';
-            const customSuffix = document.getElementById('profileCustomSuffix')?.value.trim() || '';
             const email = document.getElementById('profileEmail').value.trim();
+            const contactNumber = document.getElementById('profileContactNumber').value.trim();
+            const province = document.getElementById('profileProvince').value.trim();
+            const municipality = document.getElementById('profileMunicipality').value.trim();
+            const barangay = document.getElementById('profileBarangay').value.trim();
             const sex = document.getElementById('profileSex').value.trim();
             const birthMonth = document.getElementById('profileBirthMonth').value.trim();
             const birthDate = document.getElementById('profileBirthDate').value.trim();
@@ -524,24 +1264,18 @@
             const emergencyContactName = document.getElementById('profileEmergencyContactName').value.trim();
             const emergencyContact = document.getElementById('profileEmergencyContact').value.trim();
 
-            if (suffix === 'Other') {
-                if (!customSuffix) {
-                    alert('Please enter a custom suffix or select None.');
-                    return;
-                }
-                if (customSuffix.length > 20 || !/^[A-Za-z0-9.\-\s]{1,20}$/.test(customSuffix)) {
-                    alert('Custom suffix must be 20 characters or fewer and contain only letters, numbers, periods, hyphens, and spaces.');
-                    return;
-                }
+            if (!email || !validateEmail(email)) {
+                showProfileFeedback('Please enter a valid email address.', 'error');
+                return;
             }
 
-            if (!email || !validateEmail(email)) {
-                alert('Please enter a valid email address.');
+            if (!validateOptionalContactPhone(contactNumber)) {
+                showProfileFeedback('Please enter a valid Contact Number (7–16 digits, e.g. 09171234567).', 'error');
                 return;
             }
 
             if (!['Male', 'Female'].includes(sex)) {
-                alert('Please select a valid Sex option (Male or Female).');
+                showProfileFeedback('Please select a valid Sex option (Male or Female).', 'error');
                 return;
             }
 
@@ -550,35 +1284,35 @@
             const y = Number(birthYear);
             const currentYear = new Date().getFullYear();
             if (!m || !d || !y || m < 1 || m > 12 || y < 1920 || y > currentYear) {
-                alert('Please select a valid Birth Month, Birth Date, and Birth Year.');
+                showProfileFeedback('Please select a valid Birth Month, Birth Date, and Birth Year.', 'error');
                 return;
             }
 
             const dobCheck = new Date(y, m - 1, d);
             if (dobCheck.getFullYear() !== y || dobCheck.getMonth() !== m - 1 || dobCheck.getDate() !== d) {
-                alert('The selected birthdate is not a valid calendar date.');
+                showProfileFeedback('The selected birthdate is not a valid calendar date.', 'error');
                 return;
             }
 
             const today = new Date();
             today.setHours(0, 0, 0, 0);
             if (dobCheck > today) {
-                alert('Birthdate cannot be in the future.');
+                showProfileFeedback('Birthdate cannot be in the future.', 'error');
                 return;
             }
 
             if (!emergencyContactName) {
-                alert('Please enter an Emergency Contact Name.');
+                showProfileFeedback('Please enter an Emergency Contact Name.', 'error');
                 return;
             }
 
             if (emergencyContactName.length > 30) {
-                alert('Emergency Contact Name must be 30 characters or fewer.');
+                showProfileFeedback('Emergency Contact Name must be 30 characters or fewer.', 'error');
                 return;
             }
 
             if (!validateEmergencyPhone(emergencyContact)) {
-                alert('Please enter a valid Emergency Contact Number (max 16 characters, e.g. 09171234567 or +639171234567).');
+                showProfileFeedback('Please enter a valid Emergency Contact Number (e.g. 09171234567 or +639171234567).', 'error');
                 return;
             }
 
@@ -587,7 +1321,7 @@
                 if (ac) {
                     const confirmed = await ac.basic({
                         title: 'Save Profile Changes?',
-                        message: 'Are you sure you want to update your personal and emergency contact information?',
+                        message: 'Are you sure you want to update your personal and contact information?',
                         record: email,
                         confirmText: 'Save Changes',
                         icon: 'fa-user-check'
@@ -596,49 +1330,59 @@
                 }
             }
 
+            const saveBtn = document.getElementById('savePersonalBtn');
+            if (saveBtn) {
+                saveBtn.disabled = true;
+                saveBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Saving…';
+            }
+
+            const payload = {
+                email: email,
+                sex: sex,
+                birth_month: m,
+                birth_date: d,
+                birth_year: y,
+                emergency_contact_name: emergencyContactName,
+                emergency_contact: emergencyContact,
+            };
+            if (contactNumber) payload.contact_number = contactNumber;
+            if (province) payload.province = province;
+            if (municipality) payload.municipality = municipality;
+            if (barangay) payload.barangay = barangay;
+
             try {
                 const response = await fetch(getUpdateProfileUrl(), {
                     method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                        suffix: suffix,
-                        custom_suffix: suffix === 'Other' ? customSuffix : '',
-                        email: email,
-                        sex: sex,
-                        birth_month: m,
-                        birth_date: d,
-                        birth_year: y,
-                        emergency_contact_name: emergencyContactName,
-                        emergency_contact: emergencyContact
-                    }),
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
                     credentials: 'same-origin'
                 });
 
                 const result = await response.json();
 
                 if (!response.ok || !result.success) {
-                    alert(result.message || 'Unable to update profile.');
+                    showProfileFeedback(result.message || 'Unable to update profile.', 'error');
                     return;
                 }
 
-                alert('Profile updated successfully!');
-                
-                // Invalidate cached alumni profile & display data so changes reflect immediately
+                showProfileFeedback('Profile updated successfully!', 'success');
+
                 if (window.AppCache) {
                     window.AppCache.invalidate(['profile', 'display', 'digital_id']);
                 }
 
-                // Update session data & original snapshot
                 if (result.user) {
                     updateSessionUser(result.user);
                 }
 
-                const savedSuffix = result.user?.suffix ?? (suffix === 'Other' ? customSuffix : suffix);
+                const savedSuffix = result.user?.suffix ?? (currentProfileData?.suffix || '');
                 originalPersonalData = {
                     suffix: savedSuffix,
                     email: email,
+                    contact_number: contactNumber || originalPersonalData.contact_number || '',
+                    province: province || originalPersonalData.province || '',
+                    municipality: municipality || originalPersonalData.municipality || '',
+                    barangay: barangay || originalPersonalData.barangay || '',
                     sex: sex,
                     birth_month: String(m),
                     birth_date: String(d),
@@ -648,63 +1392,156 @@
                 };
 
                 cancelPersonalEdit();
-                const cardEmail = document.getElementById('profileCardEmail');
-                if (cardEmail) cardEmail.value = email;
-                const cardName = document.getElementById('profileCardName');
-                if (cardName && result.user?.full_name) cardName.value = result.user.full_name;
+
+                if (currentProfileData) {
+                    currentProfileData = {
+                        ...currentProfileData,
+                        suffix: savedSuffix,
+                        fullName: result.user?.full_name || currentProfileData.fullName,
+                        email: email,
+                        contactNumber: originalPersonalData.contact_number,
+                        province: originalPersonalData.province,
+                        municipality: originalPersonalData.municipality,
+                        barangay: originalPersonalData.barangay,
+                        sex: sex,
+                        birth_month: m,
+                        birth_date: d,
+                        birth_year: y,
+                        emergency_contact_name: emergencyContactName,
+                        emergency_contact: originalPersonalData.emergency_contact,
+                        updated_at: new Date().toISOString(),
+                    };
+                    displayProfileData(currentProfileData);
+                }
             } catch (error) {
-                alert('Unable to update profile right now.');
+                showProfileFeedback('Unable to update profile right now. Please try again.', 'error');
+            } finally {
+                if (saveBtn) {
+                    saveBtn.disabled = false;
+                    saveBtn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> Save Changes';
+                }
             }
         }
 
         function validateEmail(email) {
-            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-            return emailRegex.test(email);
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
         }
 
         function displayProfileData(profileData) {
+            currentProfileData = profileData;
+
+            const skeleton = document.getElementById('profileLoadingSkeleton');
+            const content = document.getElementById('profileLoadedContent');
+            if (skeleton) skeleton.hidden = true;
+            if (content) content.hidden = false;
+
+            const fullName = profileData.fullName
+                || [profileData.firstName, profileData.lastName, profileData.suffix].filter(Boolean).join(' ')
+                || 'Alumni User';
+
+            // Summary Hero Card
+            const nameEl = document.getElementById('profileDisplayFullName');
+            if (nameEl) nameEl.textContent = fullName;
+            const idEl = document.getElementById('profileDisplayAlumniId');
+            if (idEl) idEl.textContent = profileData.alumni_id || 'Pending Assignment';
+            const gradEl = document.getElementById('profileDisplayGradYear');
+            if (gradEl) gradEl.textContent = profileData.graduationYear || '—';
+            const colEl = document.getElementById('profileDisplayCollege');
+            if (colEl) colEl.textContent = profileData.college || '—';
+            const camEl = document.getElementById('profileDisplayCampus');
+            if (camEl) camEl.textContent = profileData.campus || 'USTP';
+
+            // Initials fallback
+            const initialsEl = document.getElementById('profileAvatarInitials');
+            if (initialsEl) {
+                initialsEl.textContent = getInitials(profileData.firstName, profileData.lastName, fullName);
+            }
+
+            // Status Badge
+            const rawStatus = String(profileData.status || 'active').toLowerCase();
+            const statusBadge = document.getElementById('profileStatusBadge');
+            const statusLabel = document.getElementById('profileStatusLabel');
+            const statusMap = {
+                active: { text: 'Active Alumni', cls: 'is-active' },
+                pending: { text: 'Pending Verification', cls: 'is-pending' },
+                incomplete: { text: 'Profile Incomplete', cls: 'is-pending' },
+                inactive: { text: 'Inactive', cls: 'is-inactive' },
+            };
+            const st = statusMap[rawStatus] || { text: 'Active Alumni', cls: 'is-active' };
+            if (statusBadge) {
+                statusBadge.className = 'ap-status-badge ' + st.cls;
+            }
+            if (statusLabel) statusLabel.textContent = st.text;
+
+            // Hidden legacy fields for backwards compatibility
+            document.getElementById('profileCardAlumniId').value = profileData.alumni_id || '';
+            document.getElementById('profileCardName').value = fullName;
+            document.getElementById('profileCardEmail').value = profileData.email || '';
+            document.getElementById('profileCardContact').value = profileData.contactNumber || '';
+
+            // Personal Info Inputs
             document.getElementById('profileAlumniId').value = profileData.alumni_id || '';
             document.getElementById('profileFirstName').value = profileData.firstName || '';
             document.getElementById('profileLastName').value = profileData.lastName || '';
             applyProfileSuffixField(profileData.suffix || '');
-            originalPersonalData = {
-                ...originalPersonalData,
-                suffix: profileData.suffix || '',
-            };
             document.getElementById('profileEmail').value = profileData.email || '';
             document.getElementById('profileContactNumber').value = profileData.contactNumber || '';
-            document.getElementById('profileProvince').value = profileData.province || '';
-            document.getElementById('profileMunicipality').value = profileData.municipality || '';
-            document.getElementById('profileBarangay').value = profileData.barangay || '';
-            document.getElementById('profileGraduationYear').value = profileData.graduationYear || '';
-            document.getElementById('profileCollege').value = profileData.college || '';
-            document.getElementById('profileCourse').value = profileData.course || '';
+            setSimpleSelectValue('profileProvince', 'Select Province', profileData.province || '');
+            setSimpleSelectValue('profileMunicipality', 'Select Municipality / City', profileData.municipality || '');
+            setSimpleSelectValue('profileBarangay', 'Select Barangay', profileData.barangay || '');
 
-            // Populate Personal & Emergency Contact fields
             populateProfileBirthYears(profileData.birth_year || '');
             const sexEl = document.getElementById('profileSex');
             if (sexEl) sexEl.value = profileData.sex || '';
             const monthEl = document.getElementById('profileBirthMonth');
             if (monthEl) monthEl.value = profileData.birth_month ? String(profileData.birth_month) : '';
             syncProfileBirthDateOptions(profileData.birth_date ? String(profileData.birth_date) : '');
-            const emNameEl = document.getElementById('profileEmergencyContactName');
-            if (emNameEl) emNameEl.value = profileData.emergency_contact_name || '';
-            const emContactEl = document.getElementById('profileEmergencyContact');
-            if (emContactEl) emContactEl.value = profileData.emergency_contact || '';
+            document.getElementById('profileEmergencyContactName').value = profileData.emergency_contact_name || '';
+            document.getElementById('profileEmergencyContact').value = profileData.emergency_contact || '';
 
-            // Profile picture card summary
-            document.getElementById('profileCardAlumniId').value = profileData.alumni_id || '';
-            document.getElementById('profileCardName').value = profileData.fullName
-                || [profileData.firstName, profileData.lastName, profileData.suffix].filter(Boolean).join(' ');
-            document.getElementById('profileCardEmail').value = profileData.email || '';
-            document.getElementById('profileCardContact').value = profileData.contactNumber || '';
+            // Educational Background
+            const campusInput = document.getElementById('profileCampus');
+            if (campusInput) campusInput.value = profileData.campus || 'Not set';
+            document.getElementById('profileGraduationYear').value = profileData.graduationYear || '';
+            document.getElementById('profileCollege').value = profileData.college || '';
+            document.getElementById('profileCourse').value = profileData.course || '';
+
+            // Overview & Account Summary
+            const fullAddress = [profileData.barangay, profileData.municipality, profileData.province].filter(Boolean).join(', ');
+            const ovEmail = document.getElementById('overviewEmail');
+            if (ovEmail) ovEmail.textContent = profileData.email || 'No email set';
+            const ovPhone = document.getElementById('overviewPhone');
+            if (ovPhone) ovPhone.textContent = profileData.contactNumber || 'No contact number';
+            const ovAddr = document.getElementById('overviewAddress');
+            if (ovAddr) ovAddr.textContent = fullAddress || 'No address on file';
+            const ovCourse = document.getElementById('overviewCourse');
+            if (ovCourse) ovCourse.textContent = profileData.course || '—';
+            const ovUpdated = document.getElementById('overviewLastUpdated');
+            if (ovUpdated) ovUpdated.textContent = formatDateTimeDisplay(profileData.updated_at || profileData.created_at);
+
+            const accEmail = document.getElementById('accountRegisteredEmail');
+            if (accEmail) accEmail.textContent = profileData.email || '—';
+            const accStatus = document.getElementById('accountStatusValue');
+            if (accStatus) accStatus.textContent = st.text;
+            const accCreated = document.getElementById('accountCreatedAt');
+            if (accCreated) accCreated.textContent = formatDateTimeDisplay(profileData.created_at);
+            const accUpdated = document.getElementById('accountUpdatedAt');
+            if (accUpdated) accUpdated.textContent = formatDateTimeDisplay(profileData.updated_at || profileData.created_at);
+
+            // Profile Completion, Employment, Documents, Survey History
+            renderCompletionWidget(profileData);
+            renderEmploymentSection(profileData.employment || null);
+            renderDocumentsSection(profileData.documents || []);
+            renderSurveyHistorySection(profileData.survey_history || []);
 
             if (profileData.has_profile_picture && profileData.profile_picture_url) {
+                if (initialsEl) initialsEl.style.display = 'none';
                 updateAlumniAvatarElements(profileData.profile_picture_url + '?_t=' + Date.now());
+            } else {
+                if (initialsEl) initialsEl.style.display = 'flex';
             }
         }
 
-        // Load profile when page loads
         window.addEventListener('DOMContentLoaded', () => {
             loadProfileData();
             loadAlumniAvatars();
@@ -733,14 +1570,14 @@
                 }
             }
 
-            // Client-side preview across all avatar elements before upload
             const reader = new FileReader();
             reader.onload = (e) => {
+                const initialsEl = document.getElementById('profileAvatarInitials');
+                if (initialsEl) initialsEl.style.display = 'none';
                 updateAlumniAvatarElements(e.target.result);
             };
             reader.readAsDataURL(file);
 
-            // Auto-upload immediately after selection
             uploadProfilePicture(file);
         }
 
@@ -749,14 +1586,9 @@
             const feedback = document.getElementById('uploadFeedback');
             const input = document.getElementById('profilePictureInput');
 
-            // Loading state
             if (btn) {
                 btn.disabled = true;
-                btn.innerHTML = '<i class="fas fa-spinner" aria-hidden="true"></i><span>Uploading…</span>';
-            }
-            if (feedback) {
-                feedback.textContent = '';
-                feedback.className = 'upload-feedback';
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Uploading…</span>';
             }
 
             const formData = new FormData();
@@ -772,44 +1604,43 @@
                 const result = await response.json().catch(() => ({}));
 
                 if (!response.ok || !result.success) {
-                    // Revert preview on failure
                     loadAlumniAvatars();
-                    showUploadFeedback(feedback, result.message || 'Upload failed. Please try again.', 'error');
+                    showProfileFeedback(result.message || 'Upload failed. Please try again.', 'error');
                     return;
                 }
 
-                // Update all avatars on page with the newly served live URL
                 const liveUrl = (result.profile_picture_url || getServeProfilePictureUrl()) + '?_t=' + Date.now();
+                const initialsEl = document.getElementById('profileAvatarInitials');
+                if (initialsEl) initialsEl.style.display = 'none';
                 updateAlumniAvatarElements(liveUrl);
 
-                showUploadFeedback(feedback, 'Profile picture updated!', 'success');
+                if (window.AppCache) {
+                    window.AppCache.invalidate(['profile', 'digital_id']);
+                }
+                if (currentProfileData) {
+                    currentProfileData.has_profile_picture = true;
+                    currentProfileData.profile_picture_url = result.profile_picture_url || getServeProfilePictureUrl();
+                    renderCompletionWidget(currentProfileData);
+                }
+
+                showProfileFeedback('Profile picture updated successfully!', 'success');
+                // Refresh documents list in background
+                loadAlumniProfile(true);
             } catch {
-                showUploadFeedback(feedback, 'Network error. Please try again.', 'error');
+                showProfileFeedback('Network error while uploading photo. Please try again.', 'error');
             } finally {
                 if (btn) {
                     btn.disabled = false;
-                    btn.innerHTML = '<i class="fas fa-upload" aria-hidden="true"></i><span>Upload Photo</span>';
+                    btn.innerHTML = '<i class="fas fa-upload" aria-hidden="true"></i><span>Update Photo</span>';
                 }
-                input.value = ''; // reset so same file can be re-selected
+                if (input) input.value = '';
             }
-        }
-
-        function showUploadFeedback(el, message, type) {
-            if (!el) {
-                // No inline feedback element: only surface errors
-                if (type === 'error') alert(message);
-                return;
-            }
-            el.textContent = message;
-            el.className = 'upload-feedback ' + type + ' visible';
-            setTimeout(() => { el.classList.remove('visible'); }, 4000);
         }
 
         // ── Profile Picture Lightbox Viewer ──────────────────────────────────
 
         function openProfilePictureLightbox() {
             const img = document.getElementById('profileAvatarImg');
-            // If no photo is uploaded, trigger file upload picker
             if (!img || img.style.display === 'none' || !img.src) {
                 document.getElementById('profilePictureInput').click();
                 return;
@@ -818,7 +1649,7 @@
             const modal = document.getElementById('imageLightboxModal');
             const lightboxImg = document.getElementById('lightboxImage');
             const caption = document.getElementById('lightboxCaption');
-            const userName = document.querySelector('[data-alumni-user-name]')?.textContent || 'Profile Picture';
+            const userName = document.getElementById('profileDisplayFullName')?.textContent || 'Profile Picture';
 
             lightboxImg.src = img.src;
             if (caption) caption.textContent = userName;

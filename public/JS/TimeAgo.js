@@ -39,9 +39,9 @@
         if (/[+-]\d{2}$/.test(str)) {
             str += ':00';
         }
-        // If no timezone indicator at all, treat as Asia/Manila (+08:00)
+        // If no timezone indicator at all, treat as UTC (Supabase PostgreSQL stores CURRENT_TIMESTAMP in UTC)
         if (!/(Z|[+-]\d{2}:\d{2})$/i.test(str)) {
-            str += '+08:00';
+            str += 'Z';
         }
 
         const date = new Date(str);
