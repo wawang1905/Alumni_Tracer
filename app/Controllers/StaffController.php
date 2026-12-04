@@ -6102,34 +6102,59 @@ class StaffController extends BaseController
             }
             $colleges = $collegeBuilder->orderBy('College_Name', 'ASC')->findAll();
 
-            // Campuses list for filter
+            // Campuses list for filter (scoped to Head Admin / Coordinator campus)
             $campusModel = new \App\Models\CampusModel();
+            if ($campusId !== null && is_numeric($campusId) && (int) $campusId > 0) {
+                $campusModel = $campusModel->where('Campus_ID', (int) $campusId);
+            }
             $campuses = $campusModel->orderBy('Campus', 'ASC')->findAll();
 
-            // Alumni list strictly from user_accounts (Role = 'alumni') for modal selection
-            $alumniQuery = $db->table('user_accounts ua')
-                ->select('a.id AS id, ua.id AS user_account_id, COALESCE(NULLIF(ua.account_id, \'\'), a.alumni_id) AS alumni_id, ua."First_Name" AS "FirstName", ua."Last_Name" AS "LastName", ua."Email", COALESCE(a."College_ID", c."College_ID") AS "College_ID", ua."College", ua."Department"')
-                ->join('alumni a', 'LOWER(a."Email") = LOWER(ua."Email")', 'left')
-                ->join('colleges c', 'LOWER(c."College_Name") = LOWER(ua."College")', 'left')
-                ->where('LOWER(ua."Role"::text)', 'alumni');
+            // Alumni list strictly from user_accounts (Role = 'alumni') scoped to campus (and college for Coordinator)
+            $recentAlumni = [];
+            $hasCampusScope = ($campusId !== null && is_numeric($campusId) && (int) $campusId > 0);
+            if ($hasCampusScope || $isCoordinator) {
+                $campusIdInt = $hasCampusScope ? (int) $campusId : 0;
+                $collegeNameJoin = $hasCampusScope
+                    ? 'LOWER(c."College_Name") = LOWER(ua."College") AND c."Campus_ID" = ' . $campusIdInt
+                    : 'LOWER(c."College_Name") = LOWER(ua."College")';
 
-            if ($isCoordinator) {
-                $alumniQuery->groupStart();
-                if ($coordCollegeId > 0) {
-                    $alumniQuery->where('a."College_ID"', $coordCollegeId);
-                    $alumniQuery->orWhere('c."College_ID"', $coordCollegeId);
+                $alumniQuery = $db->table('user_accounts ua')
+                    ->select('a.id AS id, ua.id AS user_account_id, COALESCE(NULLIF(ua.account_id, \'\'), a.alumni_id) AS alumni_id, ua."First_Name" AS "FirstName", ua."Last_Name" AS "LastName", ua."Email", COALESCE(a."College_ID", c."College_ID") AS "College_ID", ua."College", ua."Department"')
+                    ->join('alumni a', 'LOWER(a."Email") = LOWER(ua."Email")', 'left')
+                    ->join('colleges ac', 'ac."College_ID" = a."College_ID"', 'left')
+                    ->join('colleges c', $collegeNameJoin, 'left')
+                    ->where('LOWER(ua."Role"::text)', 'alumni');
+
+                if ($hasCampusScope) {
+                    $alumniQuery->groupStart()
+                        ->where('ac."Campus_ID"', $campusIdInt)
+                        ->orWhere('ua."Campus"', $campusIdInt)
+                        ->orGroupStart()
+                            ->where('a."College_ID" IS NULL', null, false)
+                            ->where('ua."Campus" IS NULL', null, false)
+                            ->where('c."Campus_ID"', $campusIdInt)
+                        ->groupEnd()
+                        ->groupEnd();
                 }
-                if ($coordCollegeName !== '') {
-                    $alumniQuery->orWhere('LOWER(ua."College")', strtolower($coordCollegeName));
+
+                if ($isCoordinator) {
+                    $alumniQuery->groupStart();
+                    if ($coordCollegeId > 0) {
+                        $alumniQuery->where('a."College_ID"', $coordCollegeId);
+                        $alumniQuery->orWhere('c."College_ID"', $coordCollegeId);
+                    }
+                    if ($coordCollegeName !== '') {
+                        $alumniQuery->orWhere('LOWER(ua."College")', strtolower($coordCollegeName));
+                    }
+                    $alumniQuery->groupEnd();
                 }
-                $alumniQuery->groupEnd();
+
+                $recentAlumni = $alumniQuery
+                    ->orderBy('ua."Last_Name"', 'ASC')
+                    ->orderBy('ua."First_Name"', 'ASC')
+                    ->get()
+                    ->getResultArray();
             }
-
-            $recentAlumni = $alumniQuery
-                ->orderBy('ua."Last_Name"', 'ASC')
-                ->orderBy('ua."First_Name"', 'ASC')
-                ->get()
-                ->getResultArray();
 
             return $this->response->setJSON([
                 'success' => true,
