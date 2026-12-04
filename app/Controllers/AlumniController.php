@@ -789,10 +789,10 @@ class AlumniController extends BaseController
 
         $format = (string) ($this->request->getGet('format') ?? 'xlsx');
         $rows = [
-            ['College Name', 'College Abbreviation', 'Department Name', 'Department Abbreviation'],
-            ['College of Engineering', 'COE', 'BS Information Technology', 'BSIT'],
-            ['College of Engineering', 'COE', 'BS Computer Science', 'BSCS'],
-            ['College of Agriculture', 'COA', 'BS Agriculture', 'BSA'],
+            ['College Name', 'College Abbreviation', 'Department Name', 'Department Abbreviation', 'First Name', 'Last Name'],
+            ['College of Engineering', 'COE', 'BS Information Technology', 'BSIT', 'Juan', 'Dela Cruz'],
+            ['College of Engineering', 'COE', 'BS Computer Science', 'BSCS', 'Maria', 'Santos'],
+            ['College of Agriculture', 'COA', 'BS Agriculture', 'BSA', 'Pedro', 'Reyes'],
         ];
 
         $tpl = (new \App\Services\BatchStructureImportService())->buildTemplate($rows, $format);
@@ -983,10 +983,10 @@ class AlumniController extends BaseController
 
         $format = (string) ($this->request->getGet('format') ?? 'xlsx');
         $rows = [
-            ['Department Name', 'Department Abbreviation'],
-            ['BS Information Technology', 'BSIT'],
-            ['BS Computer Science', 'BSCS'],
-            ['BS Information Systems', 'BSIS'],
+            ['Department Name', 'Department Abbreviation', 'First Name', 'Last Name'],
+            ['BS Information Technology', 'BSIT', 'Juan', 'Dela Cruz'],
+            ['BS Computer Science', 'BSCS', 'Maria', 'Santos'],
+            ['BS Information Systems', 'BSIS', 'Pedro', 'Reyes'],
         ];
 
         $tpl = (new \App\Services\BatchStructureImportService())->buildTemplate($rows, $format);

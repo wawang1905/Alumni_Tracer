@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\AlumniModel;
 use App\Models\CollegeModel;
 use App\Models\DepartmentModel;
 use CodeIgniter\HTTP\Files\UploadedFile;
@@ -111,6 +112,8 @@ class BatchStructureImportService
         $colAbbrIdx = $this->findColumnIndex($headers, ['college abbreviation', 'college abbr', 'college code', 'collegeabbreviation']);
         $deptNameIdx = $this->findColumnIndex($headers, ['department name', 'department', 'course', 'program', 'departmentname']);
         $deptAbbrIdx = $this->findColumnIndex($headers, ['department abbreviation', 'department abbr', 'department code', 'dept abbreviation', 'dept abbr', 'departmentabbreviation']);
+        $firstNameIdx = $this->findColumnIndex($headers, ['first name', 'firstname', 'given name']);
+        $lastNameIdx = $this->findColumnIndex($headers, ['last name', 'lastname', 'surname', 'family name']);
 
         if ($colNameIdx === null) {
             return [
@@ -140,6 +143,8 @@ class BatchStructureImportService
         }
 
         $groupedColleges = [];
+        $alumniEntries = [];
+        $seenDeptInCollege = [];
         $seenPairKeys = [];
         $rowResults = [];
         $counts = [
@@ -151,6 +156,7 @@ class BatchStructureImportService
             'existing_colleges'   => 0,
             'new_departments'     => 0,
             'existing_departments'=> 0,
+            'alumni_rows'         => 0,
         ];
 
         for ($i = 1; $i < count($rows); $i++) {
@@ -162,6 +168,9 @@ class BatchStructureImportService
             $collegeAbbr = $colAbbrIdx !== null ? trim((string) ($row[$colAbbrIdx] ?? '')) : '';
             $deptName = $deptNameIdx !== null ? trim((string) ($row[$deptNameIdx] ?? '')) : '';
             $deptAbbr = $deptAbbrIdx !== null ? trim((string) ($row[$deptAbbrIdx] ?? '')) : '';
+            $firstName = $firstNameIdx !== null ? trim((string) ($row[$firstNameIdx] ?? '')) : '';
+            $lastName = $lastNameIdx !== null ? trim((string) ($row[$lastNameIdx] ?? '')) : '';
+            $hasAlumniName = ($firstName !== '' && $lastName !== '');
 
             $errors = [];
             if ($collegeName === '') {
@@ -195,7 +204,9 @@ class BatchStructureImportService
 
             $cKey = $this->normalizeName($collegeName);
             $dKey = $deptName !== '' ? $this->normalizeName($deptName) : '';
-            $pairKey = $cKey . '|' . $dKey;
+            $pairKey = $hasAlumniName
+                ? ($cKey . '|' . $dKey . '|' . strtolower($firstName) . '|' . strtolower($lastName))
+                : ($cKey . '|' . $dKey);
 
             if ($dKey !== '' && isset($seenPairKeys[$pairKey])) {
                 $counts['duplicate_rows']++;
@@ -206,11 +217,13 @@ class BatchStructureImportService
                     'departmentName'       => $deptName,
                     'departmentAbbreviation' => $deptAbbr,
                     'status'               => 'duplicate_in_file',
-                    'message'              => 'Duplicate college/department pair in this file (will be skipped).',
+                    'message'              => $hasAlumniName
+                        ? 'Duplicate alumni entry in this file (will be skipped).'
+                        : 'Duplicate college/department pair in this file (will be skipped).',
                 ];
                 continue;
             }
-            if ($dKey !== '') {
+            if ($dKey !== '' || $hasAlumniName) {
                 $seenPairKeys[$pairKey] = true;
             }
 
@@ -219,6 +232,7 @@ class BatchStructureImportService
 
             if (! isset($groupedColleges[$cKey])) {
                 $groupedColleges[$cKey] = [
+                    'collegeKey'          => $cKey,
                     'collegeName'         => is_array($existingCollege) ? (string) $existingCollege['College_Name'] : $collegeName,
                     'collegeAbbreviation' => is_array($existingCollege) ? (string) ($existingCollege['Abbreviation'] ?? '') : $collegeAbbr,
                     'collegeId'           => is_array($existingCollege) ? (int) $existingCollege['College_ID'] : null,
@@ -234,25 +248,40 @@ class BatchStructureImportService
 
             $deptStatus = 'none';
             if ($dKey !== '') {
+                $deptPairKey = $cKey . '|' . $dKey;
                 $existingDept = is_array($existingCollege)
                     ? ($existingDeptsByCollegeAndKey[(int) $existingCollege['College_ID']][$dKey] ?? null)
                     : null;
                 $deptStatus = is_array($existingDept) ? 'existing' : 'new';
-                $groupedColleges[$cKey]['departments'][] = [
-                    'departmentName'         => is_array($existingDept) ? (string) $existingDept['Department_Name'] : $deptName,
-                    'departmentAbbreviation' => is_array($existingDept) ? (string) ($existingDept['Abbreviation'] ?? '') : $deptAbbr,
-                    'departmentId'           => is_array($existingDept) ? (int) $existingDept['Department_ID'] : null,
-                    'status'                 => $deptStatus,
-                ];
-                if ($deptStatus === 'new') {
-                    $counts['new_departments']++;
-                } else {
-                    $counts['existing_departments']++;
+                if (! isset($seenDeptInCollege[$deptPairKey])) {
+                    $seenDeptInCollege[$deptPairKey] = true;
+                    $groupedColleges[$cKey]['departments'][] = [
+                        'departmentKey'          => $dKey,
+                        'departmentName'         => is_array($existingDept) ? (string) $existingDept['Department_Name'] : $deptName,
+                        'departmentAbbreviation' => is_array($existingDept) ? (string) ($existingDept['Abbreviation'] ?? '') : $deptAbbr,
+                        'departmentId'           => is_array($existingDept) ? (int) $existingDept['Department_ID'] : null,
+                        'status'                 => $deptStatus,
+                    ];
+                    if ($deptStatus === 'new') {
+                        $counts['new_departments']++;
+                    } else {
+                        $counts['existing_departments']++;
+                    }
                 }
             }
 
+            if ($hasAlumniName && $dKey !== '') {
+                $alumniEntries[] = [
+                    'collegeKey'    => $cKey,
+                    'departmentKey' => $dKey,
+                    'firstName'     => $firstName,
+                    'lastName'      => $lastName,
+                ];
+                $counts['alumni_rows']++;
+            }
+
             $counts['valid_rows']++;
-            $statusLabel = ($collegeStatus === 'existing' && ($deptStatus === 'existing' || $deptStatus === 'none'))
+            $statusLabel = ($collegeStatus === 'existing' && ($deptStatus === 'existing' || $deptStatus === 'none') && ! $hasAlumniName)
                 ? 'existing'
                 : 'new';
 
@@ -262,16 +291,20 @@ class BatchStructureImportService
                 'collegeAbbreviation'    => $collegeAbbr,
                 'departmentName'         => $deptName,
                 'departmentAbbreviation' => $deptAbbr,
+                'alumniName'             => $hasAlumniName ? trim($firstName . ' ' . $lastName) : '',
                 'status'                 => $statusLabel,
-                'message'                => $statusLabel === 'existing'
-                    ? 'Already exists in campus (will be linked to this batch without duplicating).'
-                    : 'Will be created and linked to this batch.',
+                'message'                => $hasAlumniName
+                    ? "Will import alumni ({$firstName} {$lastName}) and link college/department to this batch."
+                    : ($statusLabel === 'existing'
+                        ? 'Already exists in campus (will be linked to this batch without duplicating).'
+                        : 'Will be created and linked to this batch.'),
             ];
         }
 
         return [
             'ok'       => true,
             'colleges' => array_values($groupedColleges),
+            'alumni'   => $alumniEntries,
             'rows'     => $rowResults,
             'counts'   => $counts,
         ];
@@ -288,15 +321,21 @@ class BatchStructureImportService
         $db = \Config\Database::connect();
         $collegeModel = new CollegeModel();
         $departmentModel = new DepartmentModel();
+        $alumniModel = new AlumniModel();
 
         $summary = [
             'colleges_created'     => 0,
             'colleges_reused'      => 0,
             'departments_created'  => 0,
             'departments_reused'   => 0,
+            'alumni_created'       => 0,
+            'alumni_reused'        => 0,
             'invalid_rows'         => (int) ($analysis['counts']['invalid_rows'] ?? 0),
             'duplicate_rows'       => (int) ($analysis['counts']['duplicate_rows'] ?? 0),
         ];
+
+        $resolvedCollegeIds = [];
+        $resolvedDeptIds = [];
 
         $db->transBegin();
         try {
@@ -321,6 +360,9 @@ class BatchStructureImportService
                 } else {
                     $summary['colleges_reused']++;
                 }
+
+                $cKey = $cItem['collegeKey'] ?? $this->normalizeName((string) $cItem['collegeName']);
+                $resolvedCollegeIds[$cKey] = $collegeId;
 
                 // Link college to batch (idempotent)
                 $this->linkBatchCollege($db, $campusId, $graduationYear, $collegeId);
@@ -350,8 +392,40 @@ class BatchStructureImportService
                         $summary['departments_reused']++;
                     }
 
+                    $dKey = $dItem['departmentKey'] ?? $this->normalizeName((string) $dItem['departmentName']);
+                    $resolvedDeptIds[$cKey . '|' . $dKey] = $deptId;
+
                     $this->linkBatchDepartment($db, $graduationYear, $collegeId, $deptId);
                 }
+            }
+
+            // Automatically import Alumni records included in the same file (email skipped for registration)
+            foreach (($analysis['alumni'] ?? []) as $aItem) {
+                $cId = (int) ($resolvedCollegeIds[$aItem['collegeKey']] ?? 0);
+                $dId = (int) ($resolvedDeptIds[$aItem['collegeKey'] . '|' . $aItem['departmentKey']] ?? 0);
+                if ($cId <= 0 || $dId <= 0) {
+                    continue;
+                }
+                $firstName = trim((string) ($aItem['firstName'] ?? ''));
+                $lastName = trim((string) ($aItem['lastName'] ?? ''));
+                if ($firstName === '' || $lastName === '') {
+                    continue;
+                }
+                if ($alumniModel->findDuplicateProfile($firstName, $lastName, null, $cId, $dId)) {
+                    $summary['alumni_reused']++;
+                    continue;
+                }
+                $alumniModel->insert([
+                    'alumni_id'      => null,
+                    'FirstName'      => $firstName,
+                    'LastName'       => $lastName,
+                    'Email'          => null,
+                    'GraduationYear' => $graduationYear,
+                    'Status'         => 'pending',
+                    'College_ID'     => $cId,
+                    'Department_ID'  => $dId,
+                ]);
+                $summary['alumni_created']++;
             }
 
             if ($db->transStatus() === false) {
@@ -378,6 +452,8 @@ class BatchStructureImportService
         $headers = array_map([$this, 'normalizeHeader'], $rows[0] ?? []);
         $deptNameIdx = $this->findColumnIndex($headers, ['department name', 'department', 'course', 'program', 'departmentname']);
         $deptAbbrIdx = $this->findColumnIndex($headers, ['department abbreviation', 'department abbr', 'department code', 'abbreviation', 'abbr', 'code', 'departmentabbreviation']);
+        $firstNameIdx = $this->findColumnIndex($headers, ['first name', 'firstname', 'given name']);
+        $lastNameIdx = $this->findColumnIndex($headers, ['last name', 'lastname', 'surname', 'family name']);
 
         if ($deptNameIdx === null) {
             return [
@@ -396,6 +472,8 @@ class BatchStructureImportService
         }
 
         $departments = [];
+        $alumniEntries = [];
+        $seenDeptKeys = [];
         $seenKeys = [];
         $rowResults = [];
         $counts = [
@@ -405,6 +483,7 @@ class BatchStructureImportService
             'duplicate_rows'       => 0,
             'new_departments'      => 0,
             'existing_departments' => 0,
+            'alumni_rows'          => 0,
         ];
 
         for ($i = 1; $i < count($rows); $i++) {
@@ -414,6 +493,9 @@ class BatchStructureImportService
 
             $deptName = trim((string) ($row[$deptNameIdx] ?? ''));
             $deptAbbr = $deptAbbrIdx !== null ? trim((string) ($row[$deptAbbrIdx] ?? '')) : '';
+            $firstName = $firstNameIdx !== null ? trim((string) ($row[$firstNameIdx] ?? '')) : '';
+            $lastName = $lastNameIdx !== null ? trim((string) ($row[$lastNameIdx] ?? '')) : '';
+            $hasAlumniName = ($firstName !== '' && $lastName !== '');
 
             $errors = [];
             if ($deptName === '') {
@@ -437,7 +519,8 @@ class BatchStructureImportService
                 continue;
             }
 
-            $key = $this->normalizeName($deptName);
+            $dKey = $this->normalizeName($deptName);
+            $key = $hasAlumniName ? ($dKey . '|' . strtolower($firstName) . '|' . strtolower($lastName)) : $dKey;
             if (isset($seenKeys[$key])) {
                 $counts['duplicate_rows']++;
                 $rowResults[] = [
@@ -445,42 +528,61 @@ class BatchStructureImportService
                     'departmentName'         => $deptName,
                     'departmentAbbreviation' => $deptAbbr,
                     'status'                 => 'duplicate_in_file',
-                    'message'                => 'Duplicate department in this file (will be skipped).',
+                    'message'                => $hasAlumniName
+                        ? 'Duplicate alumni entry in this file (will be skipped).'
+                        : 'Duplicate department in this file (will be skipped).',
                 ];
                 continue;
             }
             $seenKeys[$key] = true;
 
-            $existing = $existingByKey[$key] ?? null;
+            $existing = $existingByKey[$dKey] ?? null;
             $status = is_array($existing) ? 'existing' : 'new';
-            if ($status === 'new') {
-                $counts['new_departments']++;
-            } else {
-                $counts['existing_departments']++;
+            if (! isset($seenDeptKeys[$dKey])) {
+                $seenDeptKeys[$dKey] = true;
+                if ($status === 'new') {
+                    $counts['new_departments']++;
+                } else {
+                    $counts['existing_departments']++;
+                }
+
+                $departments[] = [
+                    'departmentKey'          => $dKey,
+                    'departmentName'         => is_array($existing) ? (string) $existing['Department_Name'] : $deptName,
+                    'departmentAbbreviation' => is_array($existing) ? (string) ($existing['Abbreviation'] ?? '') : $deptAbbr,
+                    'departmentId'           => is_array($existing) ? (int) $existing['Department_ID'] : null,
+                    'status'                 => $status,
+                ];
             }
 
-            $departments[] = [
-                'departmentName'         => is_array($existing) ? (string) $existing['Department_Name'] : $deptName,
-                'departmentAbbreviation' => is_array($existing) ? (string) ($existing['Abbreviation'] ?? '') : $deptAbbr,
-                'departmentId'           => is_array($existing) ? (int) $existing['Department_ID'] : null,
-                'status'                 => $status,
-            ];
+            if ($hasAlumniName) {
+                $alumniEntries[] = [
+                    'departmentKey' => $dKey,
+                    'firstName'     => $firstName,
+                    'lastName'      => $lastName,
+                ];
+                $counts['alumni_rows']++;
+            }
 
             $counts['valid_rows']++;
             $rowResults[] = [
                 'row'                    => $rowNumber,
                 'departmentName'         => $deptName,
                 'departmentAbbreviation' => $deptAbbr,
-                'status'                 => $status,
-                'message'                => $status === 'existing'
-                    ? 'Already exists under this college (will be linked to this batch).'
-                    : 'Will be created under this college and linked to this batch.',
+                'alumniName'             => $hasAlumniName ? trim($firstName . ' ' . $lastName) : '',
+                'status'                 => $hasAlumniName ? 'new' : $status,
+                'message'                => $hasAlumniName
+                    ? "Will import alumni ({$firstName} {$lastName}) under this department and batch."
+                    : ($status === 'existing'
+                        ? 'Already exists under this college (will be linked to this batch).'
+                        : 'Will be created under this college and linked to this batch.'),
             ];
         }
 
         return [
             'ok'          => true,
             'departments' => $departments,
+            'alumni'      => $alumniEntries,
             'rows'        => $rowResults,
             'counts'      => $counts,
         ];
@@ -496,13 +598,18 @@ class BatchStructureImportService
     {
         $db = \Config\Database::connect();
         $departmentModel = new DepartmentModel();
+        $alumniModel = new AlumniModel();
 
         $summary = [
             'departments_created' => 0,
             'departments_reused'  => 0,
+            'alumni_created'      => 0,
+            'alumni_reused'       => 0,
             'invalid_rows'        => (int) ($analysis['counts']['invalid_rows'] ?? 0),
             'duplicate_rows'      => (int) ($analysis['counts']['duplicate_rows'] ?? 0),
         ];
+
+        $resolvedDeptIds = [];
 
         $db->transBegin();
         try {
@@ -533,7 +640,38 @@ class BatchStructureImportService
                     $summary['departments_reused']++;
                 }
 
+                $dKey = $dItem['departmentKey'] ?? $this->normalizeName((string) $dItem['departmentName']);
+                $resolvedDeptIds[$dKey] = $deptId;
+
                 $this->linkBatchDepartment($db, $graduationYear, $collegeId, $deptId);
+            }
+
+            // Automatically import Alumni records included in the file (email skipped for registration)
+            foreach (($analysis['alumni'] ?? []) as $aItem) {
+                $dId = (int) ($resolvedDeptIds[$aItem['departmentKey']] ?? 0);
+                if ($dId <= 0) {
+                    continue;
+                }
+                $firstName = trim((string) ($aItem['firstName'] ?? ''));
+                $lastName = trim((string) ($aItem['lastName'] ?? ''));
+                if ($firstName === '' || $lastName === '') {
+                    continue;
+                }
+                if ($alumniModel->findDuplicateProfile($firstName, $lastName, null, $collegeId, $dId)) {
+                    $summary['alumni_reused']++;
+                    continue;
+                }
+                $alumniModel->insert([
+                    'alumni_id'      => null,
+                    'FirstName'      => $firstName,
+                    'LastName'       => $lastName,
+                    'Email'          => null,
+                    'GraduationYear' => $graduationYear,
+                    'Status'         => 'pending',
+                    'College_ID'     => $collegeId,
+                    'Department_ID'  => $dId,
+                ]);
+                $summary['alumni_created']++;
             }
 
             if ($db->transStatus() === false) {

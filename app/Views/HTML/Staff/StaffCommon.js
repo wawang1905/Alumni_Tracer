@@ -1156,7 +1156,7 @@ function renderBatchCollegePage() {
     const addBtn = document.getElementById('addBatchAlumniBtn');
     const importBtn = document.getElementById('importBatchBtn');
     const exportBtn = document.getElementById('exportBatchBtn');
-    if (!state || !title || !copy || !collegeSection || !collegeGrid || !addBtn || !importBtn) return;
+    if (!state || !title || !copy || !collegeSection || !collegeGrid || !addBtn) return;
 
     if (selectedAlumniBatchYear === null) {
         title.textContent = 'Batch Colleges';
@@ -1168,7 +1168,7 @@ function renderBatchCollegePage() {
         state.innerHTML = '<div class="alumni-batch-empty">Choose a graduation year first, then open its colleges.</div>';
         collegeSection.hidden = true;
         addBtn.hidden = true;
-        importBtn.hidden = true;
+        if (importBtn) importBtn.hidden = true;
         if (exportBtn) exportBtn.hidden = true;
         return;
     }
@@ -1218,7 +1218,7 @@ function renderBatchCollegePage() {
     `).join('');
 
     addBtn.hidden = true;
-    importBtn.hidden = false;
+    if (importBtn) importBtn.hidden = false;
     if (exportBtn) exportBtn.hidden = false;
 
     updateBatchDetailPageStats();
@@ -1284,7 +1284,7 @@ function renderCollegeCoursePage() {
     const addBtn = document.getElementById('addBatchAlumniBtn');
     const importBtn = document.getElementById('importBatchBtn');
     const exportBtn = document.getElementById('exportBatchBtn');
-    if (!state || !title || !copy || !courseSection || !courseGrid || !backBtn || !addBtn || !importBtn) return;
+    if (!state || !title || !copy || !courseSection || !courseGrid || !backBtn || !addBtn) return;
 
     backBtn.onclick = () => {
         window.location.href = getAlumniBatchDetailsPageUrl(selectedAlumniBatchYear || '');
@@ -1300,7 +1300,7 @@ function renderCollegeCoursePage() {
         state.innerHTML = '<div class="alumni-batch-empty">Open a batch, then choose a college to view its departments.</div>';
         courseSection.hidden = true;
         addBtn.hidden = true;
-        importBtn.hidden = true;
+        if (importBtn) importBtn.hidden = true;
         if (exportBtn) exportBtn.hidden = true;
         return;
     }
@@ -1358,7 +1358,7 @@ function renderCollegeCoursePage() {
     `).join('');
 
     addBtn.hidden = true;
-    importBtn.hidden = false;
+    if (importBtn) importBtn.hidden = false;
     if (exportBtn) exportBtn.hidden = false;
 
     updateCollegeDetailPageStats();
@@ -1429,7 +1429,7 @@ function renderCourseAlumniPage() {
         : '';
     wrap.hidden = members.length === 0;
     addBtn.hidden = false;
-    importBtn.hidden = false;
+    if (importBtn) importBtn.hidden = false;
     if (exportBtn) exportBtn.hidden = false;
 
     if (!wrap.hidden) {
