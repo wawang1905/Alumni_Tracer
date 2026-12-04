@@ -3526,8 +3526,9 @@ class StaffController extends BaseController
         }
 
         // Fetch alumni joined with colleges and departments, strictly scoped to the logged-in user's campus/college/department
+        $suffixSelect = \App\Models\AlumniModel::hasSuffixColumn() ? 'alumni.suffix, ' : '';
         $alumniBuilder = $db->table('alumni')
-            ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, alumni.Email, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, c.College_Name AS College, c.Abbreviation AS College_Abbr, d.Department_Name AS Course, d.Abbreviation AS Course_Abbr')
+            ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, ' . $suffixSelect . 'alumni.Email, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, c.College_Name AS College, c.Abbreviation AS College_Abbr, d.Department_Name AS Course, d.Abbreviation AS Course_Abbr')
             ->join('colleges c', 'c.College_ID = alumni.College_ID', 'left')
             ->join('departments d', 'd.Department_ID = alumni.Department_ID', 'left');
 
@@ -3553,6 +3554,7 @@ class StaffController extends BaseController
         foreach ($alumniRows as $al) {
             $firstName = trim((string) ($al['FirstName'] ?? ''));
             $lastName = trim((string) ($al['LastName'] ?? ''));
+            $suffix = trim((string) ($al['suffix'] ?? ''));
             $email = strtolower(trim((string) ($al['Email'] ?? '')));
             $alumniRecordId = trim((string) ($al['alumni_id'] ?? ''));
             $college = trim((string) ($al['College'] ?? ''));
@@ -3571,7 +3573,7 @@ class StaffController extends BaseController
                 continue;
             }
             if ($filterSearch !== '') {
-                $searchable = strtolower($firstName . ' ' . $lastName . ' ' . $email . ' ' . $alumniRecordId . ' ' . $college . ' ' . $course);
+                $searchable = strtolower($firstName . ' ' . $lastName . ' ' . $suffix . ' ' . $email . ' ' . $alumniRecordId . ' ' . $college . ' ' . $course);
                 if (! str_contains($searchable, $filterSearch)) {
                     continue;
                 }
@@ -3584,9 +3586,9 @@ class StaffController extends BaseController
             $programAbbr = $this->deriveProgramAbbreviation($programName, $courseAbbr);
 
             if ($lastName !== '' && $firstName !== '') {
-                $formattedName = $lastName . ', ' . $firstName;
+                $formattedName = $lastName . ', ' . $firstName . ($suffix !== '' ? ' ' . $suffix : '');
             } else {
-                $formattedName = trim($lastName . ' ' . $firstName) ?: ($email ?: 'Unnamed Graduate');
+                $formattedName = \App\Models\AlumniModel::formatFullName($firstName, $lastName, $suffix) ?: ($email ?: 'Unnamed Graduate');
             }
 
             if (! isset($groupsByProgram[$programName])) {
@@ -5222,21 +5224,33 @@ class StaffController extends BaseController
         return array_values(array_unique(array_filter($values, fn ($v) => $v !== null && $v !== '')));
     }
 
-    private static bool $coordinatorStatusColumnChecked = false;
+    private static ?bool $coordinatorHasStatusColumn = null;
 
-    private function ensureCoordinatorStatusColumn(): void
+    private function ensureCoordinatorStatusColumn(): bool
     {
-        if (self::$coordinatorStatusColumnChecked) {
-            return;
+        if (self::$coordinatorHasStatusColumn !== null) {
+            return self::$coordinatorHasStatusColumn;
         }
-        self::$coordinatorStatusColumnChecked = true;
+
+        $db = \Config\Database::connect();
+        try {
+            if ($db->fieldExists('status', 'user_accounts')) {
+                self::$coordinatorHasStatusColumn = true;
+                return true;
+            }
+        } catch (\Throwable $e) {
+            // continue to attempt creation
+        }
 
         try {
-            $db = \Config\Database::connect();
             $db->query("ALTER TABLE public.user_accounts ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'Active'");
+            self::$coordinatorHasStatusColumn = $db->fieldExists('status', 'user_accounts');
         } catch (\Throwable $e) {
             log_message('debug', 'ensureCoordinatorStatusColumn notice: {msg}', ['msg' => $e->getMessage()]);
+            self::$coordinatorHasStatusColumn = false;
         }
+
+        return self::$coordinatorHasStatusColumn;
     }
 
     private function normalizeCoordinatorStatusValue($raw): string
@@ -5328,7 +5342,7 @@ class StaffController extends BaseController
             ]);
         }
 
-        $this->ensureCoordinatorStatusColumn();
+        $hasStatusCol = $this->ensureCoordinatorStatusColumn();
 
         $campusQueryValues = $this->getHeadAdminCampusQueryValues();
         if (empty($campusQueryValues)) {
@@ -5380,10 +5394,14 @@ class StaffController extends BaseController
             $perPage = 10;
         }
 
+        $summarySelect = $hasStatusCol
+            ? 'First_Name, Last_Name, Email, College, Campus, status, created_at'
+            : 'First_Name, Last_Name, Email, College, Campus, created_at';
+
         // Compute campus-wide summary counts from actual database records
         $allCampusCoords = $userAccountModel
-            ->select('"First_Name", "Last_Name", "Email", "College", "Campus", status, created_at')
-            ->whereIn('LOWER("Role")', ['coordinator'])
+            ->select($summarySelect)
+            ->where('LOWER("Role")', 'coordinator')
             ->whereIn('Campus', $campusQueryValues)
             ->findAll();
 
@@ -5409,17 +5427,21 @@ class StaffController extends BaseController
         }
 
         // Build filtered query (server-side filtering, sorting, and pagination)
+        $listSelect = $hasStatusCol
+            ? 'First_Name, Last_Name, Email, College, Department, Campus, status, created_at'
+            : 'First_Name, Last_Name, Email, College, Department, Campus, created_at';
+
         $builder = $userAccountModel->builder();
-        $builder->select('"First_Name", "Last_Name", "Email", "College", "Department", "Campus", status, created_at')
-            ->whereIn('LOWER("Role")', ['coordinator'])
-            ->whereIn('"Campus"', $campusQueryValues);
+        $builder->select($listSelect)
+            ->where('LOWER("Role")', 'coordinator')
+            ->whereIn('Campus', $campusQueryValues);
 
         if ($search !== '') {
             $like = '%' . strtolower($search) . '%';
             $builder->groupStart()
                 ->where('LOWER("First_Name") LIKE', $like)
                 ->orWhere('LOWER("Last_Name") LIKE', $like)
-                ->orWhere('LOWER(COALESCE("First_Name", \'\') || \' \' || COALESCE("Last_Name", \'\')) LIKE', $like)
+                ->orWhere("LOWER(COALESCE(\"First_Name\", '') || ' ' || COALESCE(\"Last_Name\", '')) LIKE", $like)
                 ->orWhere('LOWER("Email") LIKE', $like)
                 ->groupEnd();
         }
@@ -5435,13 +5457,18 @@ class StaffController extends BaseController
             }
         }
 
-        if ($statusFilter === 'active') {
-            $builder->groupStart()
-                ->where('status IS NULL', null, false)
-                ->orWhere('LOWER(TRIM(status))', 'active')
-                ->groupEnd();
+        if ($hasStatusCol) {
+            if ($statusFilter === 'active') {
+                $builder->groupStart()
+                    ->where('status IS NULL', null, false)
+                    ->orWhere('LOWER(TRIM(status))', 'active')
+                    ->groupEnd();
+            } elseif ($statusFilter === 'inactive') {
+                $builder->where("LOWER(TRIM(COALESCE(status, ''))) IN ('inactive', 'deactivated', 'disabled')", null, false);
+            }
         } elseif ($statusFilter === 'inactive') {
-            $builder->whereIn('LOWER(TRIM(status))', ['inactive', 'deactivated', 'disabled']);
+            // Without status column all accounts are Active
+            $builder->where('1 = 0', null, false);
         }
 
         $totalFiltered = (int) $builder->countAllResults(false);
@@ -5453,17 +5480,17 @@ class StaffController extends BaseController
 
         switch ($sort) {
             case 'name_desc':
-                $builder->orderBy('"First_Name"', 'DESC')->orderBy('"Last_Name"', 'DESC');
+                $builder->orderBy('First_Name', 'DESC')->orderBy('Last_Name', 'DESC');
                 break;
             case 'created_desc':
-                $builder->orderBy('created_at', 'DESC')->orderBy('"First_Name"', 'ASC');
+                $builder->orderBy('created_at', 'DESC')->orderBy('First_Name', 'ASC');
                 break;
             case 'created_asc':
-                $builder->orderBy('created_at', 'ASC')->orderBy('"First_Name"', 'ASC');
+                $builder->orderBy('created_at', 'ASC')->orderBy('First_Name', 'ASC');
                 break;
             case 'name_asc':
             default:
-                $builder->orderBy('"First_Name"', 'ASC')->orderBy('"Last_Name"', 'ASC');
+                $builder->orderBy('First_Name', 'ASC')->orderBy('Last_Name', 'ASC');
                 break;
         }
 
@@ -5524,7 +5551,7 @@ class StaffController extends BaseController
             return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Unauthorized.']);
         }
 
-        $this->ensureCoordinatorStatusColumn();
+        $hasStatusCol = $this->ensureCoordinatorStatusColumn();
         $email = strtolower(trim((string) ($this->request->getGet('email') ?? '')));
         if ($email === '') {
             return $this->response->setStatusCode(422)->setJSON(['success' => false, 'message' => 'Coordinator email is required.']);
@@ -5535,11 +5562,15 @@ class StaffController extends BaseController
             return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Invalid campus assignment.']);
         }
 
+        $profileSelect = $hasStatusCol
+            ? 'First_Name, Last_Name, Email, College, Campus, status, created_at'
+            : 'First_Name, Last_Name, Email, College, Campus, created_at';
+
         $userAccountModel = new \App\Models\UserAccountModel();
         $coordinator = $userAccountModel
-            ->select('"First_Name", "Last_Name", "Email", "College", "Campus", status, created_at')
+            ->select($profileSelect)
             ->where('LOWER("Email")', $email)
-            ->whereIn('LOWER("Role")', ['coordinator'])
+            ->where('LOWER("Role")', 'coordinator')
             ->whereIn('Campus', $campusQueryValues)
             ->first();
 
@@ -5621,7 +5652,7 @@ class StaffController extends BaseController
             ]);
         }
 
-        $this->ensureCoordinatorStatusColumn();
+        $hasStatusCol = $this->ensureCoordinatorStatusColumn();
 
         $input = $this->request->getJSON(true);
         if (! is_array($input)) {
@@ -5711,8 +5742,10 @@ class StaffController extends BaseController
             'Campus'     => $headAdminCampusId,
             'Department' => null,
             'College'    => (string) $collegeRow['College_Name'],
-            'status'     => $status,
         ];
+        if ($hasStatusCol) {
+            $coordinatorData['status'] = $status;
+        }
 
         try {
             $userAccountModel->insert($coordinatorData);
@@ -5753,7 +5786,7 @@ class StaffController extends BaseController
             return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Unauthorized.']);
         }
 
-        $this->ensureCoordinatorStatusColumn();
+        $hasStatusCol = $this->ensureCoordinatorStatusColumn();
 
         $scopeService = new \App\Services\AssignmentScopeService();
         $scope = $scopeService->resolveCurrentUserScope();
@@ -5793,7 +5826,7 @@ class StaffController extends BaseController
         $userAccountModel = new \App\Models\UserAccountModel();
         $existing = $userAccountModel
             ->where('LOWER("Email")', $originalEmail)
-            ->whereIn('LOWER("Role")', ['coordinator'])
+            ->where('LOWER("Role")', 'coordinator')
             ->where('Campus', $headAdminCampusId)
             ->first();
 
@@ -5802,15 +5835,18 @@ class StaffController extends BaseController
         }
 
         try {
+            $updatePayload = [
+                'First_Name' => $firstName,
+                'Last_Name'  => $lastName,
+                'College'    => (string) $collegeRow['College_Name'],
+                'Department' => null,
+            ];
+            if ($hasStatusCol) {
+                $updatePayload['status'] = $status;
+            }
             $userAccountModel
                 ->where('LOWER("Email")', $originalEmail)
-                ->set([
-                    'First_Name' => $firstName,
-                    'Last_Name'  => $lastName,
-                    'College'    => (string) $collegeRow['College_Name'],
-                    'Department' => null,
-                    'status'     => $status,
-                ])
+                ->set($updatePayload)
                 ->update();
 
             (new \App\Models\Activity_Model())->logActivity(
@@ -5844,7 +5880,7 @@ class StaffController extends BaseController
             return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Unauthorized.']);
         }
 
-        $this->ensureCoordinatorStatusColumn();
+        $hasStatusCol = $this->ensureCoordinatorStatusColumn();
 
         $scopeService = new \App\Services\AssignmentScopeService();
         $scope = $scopeService->resolveCurrentUserScope();
@@ -5868,12 +5904,19 @@ class StaffController extends BaseController
         $userAccountModel = new \App\Models\UserAccountModel();
         $existing = $userAccountModel
             ->where('LOWER("Email")', $email)
-            ->whereIn('LOWER("Role")', ['coordinator'])
+            ->where('LOWER("Role")', 'coordinator')
             ->where('Campus', $headAdminCampusId)
             ->first();
 
         if (! is_array($existing)) {
             return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Coordinator account not found in your campus.']);
+        }
+
+        if (! $this->ensureCoordinatorStatusColumn()) {
+            return $this->response->setStatusCode(503)->setJSON([
+                'success' => false,
+                'message' => 'Account status column is not yet configured in the database. Please run the status migration.',
+            ]);
         }
 
         try {
@@ -5941,7 +5984,7 @@ class StaffController extends BaseController
         $userAccountModel = new \App\Models\UserAccountModel();
         $coordinator = $userAccountModel
             ->where('LOWER("Email")', $email)
-            ->whereIn('LOWER("Role")', ['coordinator'])
+            ->where('LOWER("Role")', 'coordinator')
             ->where('Campus', $campusId)
             ->first();
 

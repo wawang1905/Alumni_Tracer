@@ -1553,11 +1553,17 @@ class AlumniController extends BaseController
 
     private function formatAlumnus(array $record): array
     {
+        $firstName = (string) ($record['FirstName'] ?? '');
+        $lastName = (string) ($record['LastName'] ?? '');
+        $suffix = trim((string) ($record['suffix'] ?? ''));
+
         return [
             'id'             => (int) ($record['id'] ?? 0),
             'alumniId'       => (string) ($record['alumni_id'] ?? ''),
-            'lastName'       => (string) ($record['LastName'] ?? ''),
-            'firstName'      => (string) ($record['FirstName'] ?? ''),
+            'lastName'       => $lastName,
+            'firstName'      => $firstName,
+            'suffix'         => $suffix,
+            'fullName'       => \App\Models\AlumniModel::formatFullName($firstName, $lastName, $suffix),
             'email'          => (string) ($record['Email'] ?? ''),
             'graduationYear' => (string) ($record['GraduationYear'] ?? ''),
             'status'         => (string) ($record['Status'] ?? ''),
@@ -2358,10 +2364,17 @@ XML;
                 && $birthYear >= 1920
                 && checkdate($birthMonth, $birthDate, $birthYear);
 
+            $suffixVal = trim((string) ($alumniData['suffix'] ?? ''));
             $profileData = [
                 'alumni_id'              => $alumniData['alumni_id'] ?? '',
                 'firstName'              => $currentUser['first_name'] ?? '',
                 'lastName'               => $currentUser['last_name'] ?? '',
+                'suffix'                 => $suffixVal,
+                'fullName'               => \App\Models\AlumniModel::formatFullName(
+                    (string) ($currentUser['first_name'] ?? ''),
+                    (string) ($currentUser['last_name'] ?? ''),
+                    $suffixVal
+                ),
                 'email'                  => $currentUser['email'] ?? '',
                 'graduationYear'         => $alumniData['GraduationYear'] ?? '',
                 'college'                => $alumniData['College'] ?? '',
@@ -2450,6 +2463,23 @@ XML;
             }
 
             $alumniUpdate = ['Email' => $email];
+            $resolvedSuffix = trim((string) ($existingAlumni['suffix'] ?? ''));
+            if (array_key_exists('suffix', $jsonData)) {
+                $suffixCheck = \App\Models\AlumniModel::normalizeSuffix(
+                    (string) ($jsonData['suffix'] ?? ''),
+                    isset($jsonData['custom_suffix']) ? (string) $jsonData['custom_suffix'] : null
+                );
+                if (! $suffixCheck['ok']) {
+                    return $this->response->setStatusCode(422)->setJSON([
+                        'success' => false,
+                        'message' => (string) ($suffixCheck['error'] ?? 'Invalid suffix.'),
+                    ]);
+                }
+                $resolvedSuffix = (string) ($suffixCheck['value'] ?? '');
+                if (\App\Models\AlumniModel::hasSuffixColumn()) {
+                    $alumniUpdate['suffix'] = $suffixCheck['value'];
+                }
+            }
 
             // Validate and merge personal & emergency contact fields if any were submitted
             $personalKeys = ['sex', 'birth_month', 'birth_date', 'birth_year', 'emergency_contact', 'emergency_contact_name'];
@@ -2486,14 +2516,16 @@ XML;
                 ->where('id', (int) $existingAlumni['id'])
                 ->update($alumniUpdate);
 
+            $formattedFullName = \App\Models\AlumniModel::formatFullName($currentFirstName, $currentLastName, $resolvedSuffix);
             session()->set('auth_user', array_merge($currentUser, [
                 'first_name' => $currentFirstName,
                 'last_name'  => $currentLastName,
+                'suffix'     => $resolvedSuffix,
                 'email'      => $email,
-                'name'       => trim($currentFirstName . ' ' . $currentLastName),
+                'name'       => $formattedFullName,
             ]));
 
-            $fullActorName = trim($currentFirstName . ' ' . $currentLastName) ?: 'Alumni User';
+            $fullActorName = $formattedFullName ?: 'Alumni User';
             \App\Models\Activity_Model::record(
                 'Updated Profile',
                 'alumni',
@@ -2513,6 +2545,8 @@ XML;
                 'user'    => [
                     'first_name' => $currentFirstName,
                     'last_name'  => $currentLastName,
+                    'suffix'     => $resolvedSuffix,
+                    'full_name'  => $formattedFullName,
                     'email'      => $email,
                     'name'       => trim($currentFirstName . ' ' . $currentLastName),
                 ],
@@ -3034,9 +3068,10 @@ XML;
         $db = \Config\Database::connect();
         $row = null;
 
+        $suffixSelect = \App\Models\AlumniModel::hasSuffixColumn() ? 'a.suffix, ' : '';
         if ($sessionEmail !== '') {
             $row = $db->table('alumni a')
-                ->select('a.id, a.alumni_id, a."FirstName", a."LastName", a."Email", a."GraduationYear", a."Status", a."College_ID", a."Department_ID", a."Province", a."Municipality", a."Barangay", a."Contact_Number", a.sex, a.birth_month, a.birth_date, a.birth_year, a.emergency_contact, a.emergency_contact_name, c."College_Name", c."Campus_ID", d."Department_Name", cmp."Campus" AS "Campus_Name"')
+                ->select('a.id, a.alumni_id, a."FirstName", a."LastName", ' . $suffixSelect . 'a."Email", a."GraduationYear", a."Status", a."College_ID", a."Department_ID", a."Province", a."Municipality", a."Barangay", a."Contact_Number", a.sex, a.birth_month, a.birth_date, a.birth_year, a.emergency_contact, a.emergency_contact_name, c."College_Name", c."Campus_ID", d."Department_Name", cmp."Campus" AS "Campus_Name"')
                 ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
                 ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left')
                 ->join('campuses cmp', 'cmp."Campus_ID" = c."Campus_ID"', 'left')
@@ -3047,7 +3082,7 @@ XML;
 
         if (! is_array($row) && $sessionAccountId !== '') {
             $row = $db->table('alumni a')
-                ->select('a.id, a.alumni_id, a."FirstName", a."LastName", a."Email", a."GraduationYear", a."Status", a."College_ID", a."Department_ID", a."Province", a."Municipality", a."Barangay", a."Contact_Number", a.sex, a.birth_month, a.birth_date, a.birth_year, a.emergency_contact, a.emergency_contact_name, c."College_Name", c."Campus_ID", d."Department_Name", cmp."Campus" AS "Campus_Name"')
+                ->select('a.id, a.alumni_id, a."FirstName", a."LastName", ' . $suffixSelect . 'a."Email", a."GraduationYear", a."Status", a."College_ID", a."Department_ID", a."Province", a."Municipality", a."Barangay", a."Contact_Number", a.sex, a.birth_month, a.birth_date, a.birth_year, a.emergency_contact, a.emergency_contact_name, c."College_Name", c."Campus_ID", d."Department_Name", cmp."Campus" AS "Campus_Name"')
                 ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
                 ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left')
                 ->join('campuses cmp', 'cmp."Campus_ID" = c."Campus_ID"', 'left')
@@ -3068,7 +3103,8 @@ XML;
         $alumniDbId = (int) ($row['id'] ?? 0);
         $firstName = trim((string) ($row['FirstName'] ?? ''));
         $lastName = trim((string) ($row['LastName'] ?? ''));
-        $fullName = trim($firstName . ' ' . $lastName);
+        $suffix = trim((string) ($row['suffix'] ?? ''));
+        $fullName = \App\Models\AlumniModel::formatFullName($firstName, $lastName, $suffix);
         $initials = strtoupper(
             ($firstName !== '' ? mb_substr($firstName, 0, 1) : '') .
             ($lastName !== '' ? mb_substr($lastName, 0, 1) : '')
@@ -3120,6 +3156,7 @@ XML;
                 'alumni_id'                => $alumniIdNum,
                 'first_name'               => $firstName,
                 'last_name'                => $lastName,
+                'suffix'                   => $suffix,
                 'full_name'                => $fullName,
                 'initials'                 => $initials,
                 'email'                    => trim((string) ($row['Email'] ?? '')),
@@ -3232,8 +3269,9 @@ XML;
         }
 
         $db = \Config\Database::connect();
+        $suffixSelect = \App\Models\AlumniModel::hasSuffixColumn() ? 'a.suffix, ' : '';
         $row = $db->table('alumni a')
-            ->select('a.id, a.alumni_id, a."FirstName", a."LastName", a."Email", a."GraduationYear", a."Status", a."College_ID", a."Department_ID", a."Province", a."Municipality", a."Barangay", a."Contact_Number", a.sex, a.birth_month, a.birth_date, a.birth_year, a.emergency_contact, a.emergency_contact_name, c."College_Name", c."Campus_ID", d."Department_Name", cmp."Campus" AS "Campus_Name"')
+            ->select('a.id, a.alumni_id, a."FirstName", a."LastName", ' . $suffixSelect . 'a."Email", a."GraduationYear", a."Status", a."College_ID", a."Department_ID", a."Province", a."Municipality", a."Barangay", a."Contact_Number", a.sex, a.birth_month, a.birth_date, a.birth_year, a.emergency_contact, a.emergency_contact_name, c."College_Name", c."Campus_ID", d."Department_Name", cmp."Campus" AS "Campus_Name"')
             ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
             ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left')
             ->join('campuses cmp', 'cmp."Campus_ID" = c."Campus_ID"', 'left')
@@ -3260,7 +3298,8 @@ XML;
 
         $firstName = trim((string) ($row['FirstName'] ?? ''));
         $lastName = trim((string) ($row['LastName'] ?? ''));
-        $fullName = trim($firstName . ' ' . $lastName);
+        $suffix = trim((string) ($row['suffix'] ?? ''));
+        $fullName = \App\Models\AlumniModel::formatFullName($firstName, $lastName, $suffix);
         $initials = strtoupper(
             ($firstName !== '' ? mb_substr($firstName, 0, 1) : '') .
             ($lastName !== '' ? mb_substr($lastName, 0, 1) : '')
@@ -3334,6 +3373,7 @@ XML;
             'alumni_id'                => trim((string) ($row['alumni_id'] ?? '')),
             'first_name'               => $firstName,
             'last_name'                => $lastName,
+            'suffix'                   => $suffix,
             'full_name'                => $fullName,
             'initials'                 => $initials,
             'email'                    => trim((string) ($row['Email'] ?? '')),

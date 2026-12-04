@@ -164,6 +164,28 @@
                                 <input type="text" id="profileLastName" class="minimal-input" readonly>
                             </div>
                         </div>
+                        <div class="profile-form-grid profile-form-grid--2" style="margin-top: 12px;">
+                            <div class="profile-form-field">
+                                <label for="profileSuffix">
+                                    Suffix (Optional)
+                                    <span class="minimal-badge-edit personal-editable-tag" style="display:none;">Editable</span>
+                                </label>
+                                <select id="profileSuffix" class="minimal-input" disabled onchange="onProfileSuffixChange()">
+                                    <option value="">None</option>
+                                    <option value="Jr.">Jr.</option>
+                                    <option value="Sr.">Sr.</option>
+                                    <option value="II">II</option>
+                                    <option value="III">III</option>
+                                    <option value="IV">IV</option>
+                                    <option value="V">V</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+                            <div class="profile-form-field" id="profileCustomSuffixWrap" style="display:none;">
+                                <label for="profileCustomSuffix">Custom Suffix</label>
+                                <input type="text" id="profileCustomSuffix" class="minimal-input" maxlength="20" placeholder="e.g. VI, PhD" readonly>
+                            </div>
+                        </div>
 
                         <div class="profile-divider"></div>
 
@@ -384,6 +406,8 @@
             };
 
             // Enable editable fields
+            const suffixSelect = document.getElementById('profileSuffix');
+            const customSuffixInput = document.getElementById('profileCustomSuffix');
             const emailInput = document.getElementById('profileEmail');
             const sexSelect = document.getElementById('profileSex');
             const monthSelect = document.getElementById('profileBirthMonth');
@@ -392,6 +416,8 @@
             const emNameInput = document.getElementById('profileEmergencyContactName');
             const emContactInput = document.getElementById('profileEmergencyContact');
 
+            if (suffixSelect) suffixSelect.disabled = false;
+            if (customSuffixInput) customSuffixInput.readOnly = false;
             emailInput.readOnly = false;
             sexSelect.disabled = false;
             monthSelect.disabled = false;
@@ -408,15 +434,43 @@
             document.querySelectorAll('.personal-editable-tag').forEach(el => { el.style.display = 'inline-flex'; });
 
             // Add edit styling and focus
-            [emailInput, sexSelect, monthSelect, dateSelect, yearSelect, emNameInput, emContactInput].forEach(el => {
+            [suffixSelect, customSuffixInput, emailInput, sexSelect, monthSelect, dateSelect, yearSelect, emNameInput, emContactInput].forEach(el => {
                 if (el) el.classList.add('editable');
             });
             emailInput.focus();
         }
 
+        function onProfileSuffixChange() {
+            const suffixSelect = document.getElementById('profileSuffix');
+            const wrap = document.getElementById('profileCustomSuffixWrap');
+            const customInput = document.getElementById('profileCustomSuffix');
+            if (!suffixSelect || !wrap) return;
+            const isOther = suffixSelect.value === 'Other';
+            wrap.style.display = isOther ? '' : 'none';
+            if (!isOther && customInput) customInput.value = '';
+        }
+
+        function applyProfileSuffixField(suffixValue) {
+            const suffixSelect = document.getElementById('profileSuffix');
+            const customInput = document.getElementById('profileCustomSuffix');
+            const presets = ['', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V'];
+            const clean = String(suffixValue || '').trim();
+            if (!suffixSelect) return;
+            if (presets.includes(clean)) {
+                suffixSelect.value = clean;
+                if (customInput) customInput.value = '';
+            } else {
+                suffixSelect.value = 'Other';
+                if (customInput) customInput.value = clean;
+            }
+            onProfileSuffixChange();
+        }
+
         function cancelPersonalEdit() {
             isEditingPersonal = false;
 
+            const suffixSelect = document.getElementById('profileSuffix');
+            const customSuffixInput = document.getElementById('profileCustomSuffix');
             const emailInput = document.getElementById('profileEmail');
             const sexSelect = document.getElementById('profileSex');
             const monthSelect = document.getElementById('profileBirthMonth');
@@ -426,6 +480,7 @@
             const emContactInput = document.getElementById('profileEmergencyContact');
 
             // Restore original values
+            applyProfileSuffixField(originalPersonalData.suffix ?? '');
             emailInput.value = originalPersonalData.email ?? '';
             sexSelect.value = originalPersonalData.sex ?? '';
             monthSelect.value = originalPersonalData.birth_month ?? '';
@@ -435,6 +490,8 @@
             emContactInput.value = originalPersonalData.emergency_contact ?? '';
 
             // Disable fields
+            if (suffixSelect) suffixSelect.disabled = true;
+            if (customSuffixInput) customSuffixInput.readOnly = true;
             emailInput.readOnly = true;
             sexSelect.disabled = true;
             monthSelect.disabled = true;
@@ -451,12 +508,14 @@
             document.querySelectorAll('.personal-editable-tag').forEach(el => { el.style.display = 'none'; });
 
             // Remove edit styling
-            [emailInput, sexSelect, monthSelect, dateSelect, yearSelect, emNameInput, emContactInput].forEach(el => {
+            [suffixSelect, customSuffixInput, emailInput, sexSelect, monthSelect, dateSelect, yearSelect, emNameInput, emContactInput].forEach(el => {
                 if (el) el.classList.remove('editable');
             });
         }
 
         async function savePersonalInfo() {
+            const suffix = document.getElementById('profileSuffix')?.value.trim() || '';
+            const customSuffix = document.getElementById('profileCustomSuffix')?.value.trim() || '';
             const email = document.getElementById('profileEmail').value.trim();
             const sex = document.getElementById('profileSex').value.trim();
             const birthMonth = document.getElementById('profileBirthMonth').value.trim();
@@ -464,6 +523,17 @@
             const birthYear = document.getElementById('profileBirthYear').value.trim();
             const emergencyContactName = document.getElementById('profileEmergencyContactName').value.trim();
             const emergencyContact = document.getElementById('profileEmergencyContact').value.trim();
+
+            if (suffix === 'Other') {
+                if (!customSuffix) {
+                    alert('Please enter a custom suffix or select None.');
+                    return;
+                }
+                if (customSuffix.length > 20 || !/^[A-Za-z0-9.\-\s]{1,20}$/.test(customSuffix)) {
+                    alert('Custom suffix must be 20 characters or fewer and contain only letters, numbers, periods, hyphens, and spaces.');
+                    return;
+                }
+            }
 
             if (!email || !validateEmail(email)) {
                 alert('Please enter a valid email address.');
@@ -533,6 +603,8 @@
                         'Content-Type': 'application/json',
                     },
                     body: JSON.stringify({
+                        suffix: suffix,
+                        custom_suffix: suffix === 'Other' ? customSuffix : '',
                         email: email,
                         sex: sex,
                         birth_month: m,
@@ -563,7 +635,9 @@
                     updateSessionUser(result.user);
                 }
 
+                const savedSuffix = result.user?.suffix ?? (suffix === 'Other' ? customSuffix : suffix);
                 originalPersonalData = {
+                    suffix: savedSuffix,
                     email: email,
                     sex: sex,
                     birth_month: String(m),
@@ -576,6 +650,8 @@
                 cancelPersonalEdit();
                 const cardEmail = document.getElementById('profileCardEmail');
                 if (cardEmail) cardEmail.value = email;
+                const cardName = document.getElementById('profileCardName');
+                if (cardName && result.user?.full_name) cardName.value = result.user.full_name;
             } catch (error) {
                 alert('Unable to update profile right now.');
             }
@@ -590,6 +666,11 @@
             document.getElementById('profileAlumniId').value = profileData.alumni_id || '';
             document.getElementById('profileFirstName').value = profileData.firstName || '';
             document.getElementById('profileLastName').value = profileData.lastName || '';
+            applyProfileSuffixField(profileData.suffix || '');
+            originalPersonalData = {
+                ...originalPersonalData,
+                suffix: profileData.suffix || '',
+            };
             document.getElementById('profileEmail').value = profileData.email || '';
             document.getElementById('profileContactNumber').value = profileData.contactNumber || '';
             document.getElementById('profileProvince').value = profileData.province || '';
@@ -613,8 +694,8 @@
 
             // Profile picture card summary
             document.getElementById('profileCardAlumniId').value = profileData.alumni_id || '';
-            document.getElementById('profileCardName').value =
-                [profileData.firstName, profileData.lastName].filter(Boolean).join(' ');
+            document.getElementById('profileCardName').value = profileData.fullName
+                || [profileData.firstName, profileData.lastName, profileData.suffix].filter(Boolean).join(' ');
             document.getElementById('profileCardEmail').value = profileData.email || '';
             document.getElementById('profileCardContact').value = profileData.contactNumber || '';
 

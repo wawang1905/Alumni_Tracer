@@ -14,6 +14,7 @@ class AlumniModel extends Model
         'alumni_id',
         'FirstName',
         'LastName',
+        'suffix',
         'Email',
         'GraduationYear',
         'Status',
@@ -31,6 +32,96 @@ class AlumniModel extends Model
         'emergency_contact_name',
     ];
 
+    private static ?bool $suffixColumnExists = null;
+
+    public static function hasSuffixColumn(): bool
+    {
+        if (self::$suffixColumnExists !== null) {
+            return self::$suffixColumnExists;
+        }
+        $db = \Config\Database::connect();
+        try {
+            if ($db->fieldExists('suffix', 'alumni')) {
+                self::$suffixColumnExists = true;
+                return true;
+            }
+        } catch (\Throwable $e) {
+            // attempt runtime add below
+        }
+        try {
+            $db->query('ALTER TABLE public.alumni ADD COLUMN IF NOT EXISTS suffix VARCHAR(20) DEFAULT NULL');
+            self::$suffixColumnExists = $db->fieldExists('suffix', 'alumni');
+        } catch (\Throwable $e) {
+            log_message('debug', 'AlumniModel::hasSuffixColumn notice: {msg}', ['msg' => $e->getMessage()]);
+            self::$suffixColumnExists = false;
+        }
+        return self::$suffixColumnExists;
+    }
+
+    /**
+     * Validate and normalize an optional alumni name suffix.
+     *
+     * @return array{ok: bool, value: ?string, error?: string}
+     */
+    public static function normalizeSuffix(?string $raw, ?string $custom = null): array
+    {
+        $val = trim((string) ($raw ?? ''));
+        if ($val === '' || strcasecmp($val, 'none') === 0) {
+            return ['ok' => true, 'value' => null];
+        }
+
+        if (strcasecmp($val, 'other') === 0) {
+            $val = trim((string) ($custom ?? ''));
+            if ($val === '') {
+                return ['ok' => false, 'value' => null, 'error' => 'Please enter a custom suffix or select None.'];
+            }
+        }
+
+        $val = preg_replace('/\s+/', ' ', $val) ?? $val;
+        if (mb_strlen($val) > 20) {
+            return ['ok' => false, 'value' => null, 'error' => 'Suffix must be 20 characters or fewer.'];
+        }
+        if (! preg_match('/^[\p{L}\p{N}.\-\s]{1,20}$/u', $val)) {
+            return ['ok' => false, 'value' => null, 'error' => 'Suffix may only contain letters, numbers, periods, hyphens, and spaces.'];
+        }
+
+        $presetMap = [
+            'jr'  => 'Jr.',
+            'jr.' => 'Jr.',
+            'sr'  => 'Sr.',
+            'sr.' => 'Sr.',
+            'ii'  => 'II',
+            'iii' => 'III',
+            'iv'  => 'IV',
+            'v'   => 'V',
+        ];
+        $lower = strtolower($val);
+        if (isset($presetMap[$lower])) {
+            $val = $presetMap[$lower];
+        }
+
+        return ['ok' => true, 'value' => $val];
+    }
+
+    /**
+     * Format full alumni name with optional suffix (avoids trailing spaces or duplicate suffixes).
+     */
+    public static function formatFullName(string $firstName, string $lastName, ?string $suffix = null): string
+    {
+        $base = trim(trim($firstName) . ' ' . trim($lastName));
+        $cleanSuffix = trim((string) ($suffix ?? ''));
+        if ($cleanSuffix === '' || strcasecmp($cleanSuffix, 'none') === 0) {
+            return $base;
+        }
+        if ($base === '') {
+            return $cleanSuffix;
+        }
+        if (preg_match('/\s+' . preg_quote($cleanSuffix, '/') . '$/i', $base)) {
+            return $base;
+        }
+        return $base . ' ' . $cleanSuffix;
+    }
+
     /**
      * @param array<string, mixed> $filters
      * @param array<string, mixed>|null $scope Verified scope from AssignmentScopeService
@@ -38,9 +129,10 @@ class AlumniModel extends Model
     public function getSortedList(string $sort = 'last_name_asc', array $filters = [], ?array $scope = null): array
     {
         [$column, $direction] = $this->mapSort($sort);
+        $suffixSelect = self::hasSuffixColumn() ? 'alumni.suffix, ' : '';
 
         $builder = $this->builder()
-            ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, alumni.Email, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, alumni.Province, alumni.Municipality, alumni.Barangay, alumni.Contact_Number, c.College_Name AS College, d.Department_Name AS Course')
+            ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, ' . $suffixSelect . 'alumni.Email, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, alumni.Province, alumni.Municipality, alumni.Barangay, alumni.Contact_Number, c.College_Name AS College, d.Department_Name AS Course')
             ->join('colleges c', 'c.College_ID = alumni.College_ID', 'left')
             ->join('departments d', 'd.Department_ID = alumni.Department_ID', 'left');
 

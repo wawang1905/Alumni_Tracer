@@ -4,6 +4,20 @@ function getCoordinatorLogoutUrl() {
 }
 
 async function coordinatorLogout() {
+    const ac = typeof ensureCoordinatorActionConfirm === 'function'
+        ? await ensureCoordinatorActionConfirm()
+        : null;
+    const confirmed = ac
+        ? await ac.medium({
+            title: 'Confirm Logout',
+            message: 'Are you sure you want to log out of your Coordinator account?',
+            confirmText: 'Yes, Log Out',
+            cancelText: 'Cancel',
+            icon: 'fa-right-from-bracket'
+        })
+        : window.confirm('Are you sure you want to log out?');
+    if (!confirmed) return;
+
     const btn = document.getElementById('coordinatorLogoutBtn');
     if (btn) {
         btn.disabled = true;

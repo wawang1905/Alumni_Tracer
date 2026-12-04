@@ -254,6 +254,20 @@ function displayProfileData(profileData) {
 }
 
 async function logoutAlumni() {
+    const ac = typeof ensureAlumniActionConfirm === 'function'
+        ? await ensureAlumniActionConfirm()
+        : null;
+    const confirmed = ac
+        ? await ac.medium({
+            title: 'Confirm Logout',
+            message: 'Are you sure you want to log out of your Alumni account?',
+            confirmText: 'Yes, Log Out',
+            cancelText: 'Cancel',
+            icon: 'fa-right-from-bracket'
+        })
+        : window.confirm('Are you sure you want to log out?');
+    if (!confirmed) return;
+
     try {
         await fetch(getLogoutUrl(), {
             method: 'POST',

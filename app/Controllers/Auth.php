@@ -229,6 +229,17 @@ class Auth extends BaseController
             }
 
             if (is_array($alumniRow)) {
+                $alumniSuffix = trim((string) ($alumniRow['suffix'] ?? ''));
+                if ($alumniSuffix !== '') {
+                    $sessionUser = session('auth_user') ?? [];
+                    $sessionUser['suffix'] = $alumniSuffix;
+                    $sessionUser['name'] = \App\Models\AlumniModel::formatFullName(
+                        (string) ($user['First_Name'] ?? ($alumniRow['FirstName'] ?? '')),
+                        (string) ($user['Last_Name'] ?? ($alumniRow['LastName'] ?? '')),
+                        $alumniSuffix
+                    );
+                    session()->set('auth_user', $sessionUser);
+                }
                 $sex = trim((string) ($alumniRow['sex'] ?? ''));
                 $birthMonth = (int) ($alumniRow['birth_month'] ?? 0);
                 $birthDate = (int) ($alumniRow['birth_date'] ?? 0);
@@ -348,6 +359,8 @@ class Auth extends BaseController
     {
         $firstName = trim((string) $this->request->getPost('first_name'));
         $lastName = trim((string) $this->request->getPost('last_name'));
+        $rawSuffix = (string) $this->request->getPost('suffix');
+        $rawCustomSuffix = (string) $this->request->getPost('custom_suffix');
         $campusId = (int) $this->request->getPost('campus_id');
         $campusName = trim((string) $this->request->getPost('campus_name'));
         $college = trim((string) $this->request->getPost('college'));
@@ -402,6 +415,16 @@ class Auth extends BaseController
                 'message' => 'Please complete all sign up fields.',
             ]);
         }
+
+        $suffixCheck = \App\Models\AlumniModel::normalizeSuffix($rawSuffix, $rawCustomSuffix);
+        if (! $suffixCheck['ok']) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', (string) ($suffixCheck['error'] ?? 'Invalid suffix'), $attemptContext);
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => (string) ($suffixCheck['error'] ?? 'Please provide a valid suffix.'),
+            ]);
+        }
+        $normalizedSuffix = $suffixCheck['value'];
 
         if (! preg_match('/^\d{4}$/', $graduationYear)) {
             $this->logRegistrationAttempt('signup_submit', 'failed', 'Invalid graduation year', $attemptContext);
@@ -521,13 +544,17 @@ class Auth extends BaseController
             ]);
         }
 
-        $this->alumniModel->update($currentAlumniId, [
+        $alumniUpdatePayload = [
             'Email'          => $email,
             'Province'       => $province,
             'Municipality'   => $municipality,
             'Barangay'       => $barangay,
             'Contact_Number' => $contactNumber,
-        ]);
+        ];
+        if (\App\Models\AlumniModel::hasSuffixColumn()) {
+            $alumniUpdatePayload['suffix'] = $normalizedSuffix;
+        }
+        $this->alumniModel->update($currentAlumniId, $alumniUpdatePayload);
 
         $existingAccount = null;
         if ($currentAlumniEmail !== '') {
@@ -597,6 +624,8 @@ class Auth extends BaseController
     {
         $firstName = trim((string) $this->request->getPost('first_name'));
         $lastName = trim((string) $this->request->getPost('last_name'));
+        $rawSuffix = (string) $this->request->getPost('suffix');
+        $rawCustomSuffix = (string) $this->request->getPost('custom_suffix');
         $campusId = (int) $this->request->getPost('campus_id');
         $campusName = trim((string) $this->request->getPost('campus_name'));
         $college = trim((string) $this->request->getPost('college'));
@@ -636,6 +665,15 @@ class Auth extends BaseController
                 'message' => $campusId <= 0
                     ? 'Please select your campus before proceeding.'
                     : 'Please complete all basic information fields.',
+            ]);
+        }
+
+        $suffixCheck = \App\Models\AlumniModel::normalizeSuffix($rawSuffix, $rawCustomSuffix);
+        if (! $suffixCheck['ok']) {
+            $this->logRegistrationAttempt('record_lookup', 'failed', (string) ($suffixCheck['error'] ?? 'Invalid suffix'), $attemptContext);
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => (string) ($suffixCheck['error'] ?? 'Please provide a valid suffix.'),
             ]);
         }
 

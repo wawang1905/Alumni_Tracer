@@ -28,6 +28,18 @@ function getLogoutUrl() {
 
 // ── Staff Logout ──
 async function staffLogout() {
+    const ac = await ensureStaffActionConfirm();
+    const confirmed = ac
+        ? await ac.medium({
+            title: 'Confirm Logout',
+            message: 'Are you sure you want to log out of your Head Admin account?',
+            confirmText: 'Yes, Log Out',
+            cancelText: 'Cancel',
+            icon: 'fa-right-from-bracket'
+        })
+        : window.confirm('Are you sure you want to log out?');
+    if (!confirmed) return;
+
     const btn = document.getElementById('staffLogoutBtn');
     if (btn) {
         btn.disabled = true;
@@ -709,7 +721,7 @@ function renderAlumniTable() {
         const row = tbody.insertRow();
         row.innerHTML = `
             <td><span class="alumni-id-code">${escapeHtml(alumni.alumniId || '—')}</span></td>
-            <td style="font-weight: 600; color: #0f172a;">${escapeHtml(alumni.lastName || '—')}</td>
+            <td style="font-weight: 600; color: #0f172a;">${escapeHtml([alumni.lastName, alumni.suffix].filter(Boolean).join(' ') || '—')}</td>
             <td>${escapeHtml(alumni.firstName || '—')}</td>
             <td style="color: #64748b;">${escapeHtml(alumni.email || '—')}</td>
             <td>${escapeHtml(alumni.college || '—')}</td>
@@ -1591,7 +1603,7 @@ function handleAlumniSortChange() {
 
 function getAlumniDisplayName(alumni) {
     if (!alumni || typeof alumni !== 'object') return 'Unknown Alumni';
-    const fullName = `${alumni.firstName ?? ''} ${alumni.lastName ?? ''}`.trim();
+    const fullName = alumni.fullName || [alumni.firstName, alumni.lastName, alumni.suffix].filter(Boolean).join(' ').trim();
     return fullName || alumni.name || alumni.email || 'Unknown Alumni';
 }
 
@@ -5288,7 +5300,7 @@ function wizardRenderCategories() {
         card.dataset.catId = category.id;
         card.innerHTML = `
             <div class="survey-wizard-category-bar">
-                <button type="button" class="survey-wizard-collapse-btn" title="${isCollapsed ? 'Expand category' : 'Collapse category'}" onclick="wizardToggleCategoryCollapse('${category.id}')">
+                <button type="button" class="survey-wizard-collapse-btn" title="${isCollapsed ? 'Expand category' : 'Collapse category'}" onclick="surveyWizardToggleCategoryCollapse('${category.id}')">
                     <i class="fas fa-chevron-down"></i>
                 </button>
                 <i class="fas fa-tag" style="color:#94a3b8;"></i>
@@ -5389,11 +5401,13 @@ function wizardRenderCategories() {
     });
 }
 
-function wizardToggleCategoryCollapse(catId) {
-    if (surveyWizardCollapsedCategories.has(catId)) {
+function surveyWizardToggleCategoryCollapse(catId) {
+    const key = String(catId);
+    if (surveyWizardCollapsedCategories.has(key) || surveyWizardCollapsedCategories.has(catId)) {
+        surveyWizardCollapsedCategories.delete(key);
         surveyWizardCollapsedCategories.delete(catId);
     } else {
-        surveyWizardCollapsedCategories.add(catId);
+        surveyWizardCollapsedCategories.add(key);
     }
     wizardRenderCategories();
 }
@@ -5412,18 +5426,102 @@ function wizardScrollToCategory(catId) {
     });
 }
 
-function wizardAddCategoryFromBuilder() {
-    const input = document.getElementById('wizardNewCategoryName');
-    const catName = input?.value.trim() || 'New Category';
+function wizardPromptCategoryName() {
+    return new Promise((resolve) => {
+        const existing = document.getElementById('wizardCategoryNamePromptModal');
+        if (existing) existing.remove();
+
+        const modal = document.createElement('div');
+        modal.id = 'wizardCategoryNamePromptModal';
+        modal.className = 'modal';
+        modal.setAttribute('role', 'dialog');
+        modal.setAttribute('aria-modal', 'true');
+        modal.style.display = 'flex';
+        modal.innerHTML = `
+            <div class="modal-content" style="max-width: 440px;">
+                <div class="modal-header">
+                    <div class="cm-header-text">
+                        <h3 style="margin:0; font-size:16px;"><i class="fas fa-folder-plus"></i> New Category</h3>
+                        <p class="cm-subtitle" style="margin:4px 0 0;">Enter a name for this survey category.</p>
+                    </div>
+                    <button type="button" class="modal-close" data-wcp-cancel aria-label="Close">&times;</button>
+                </div>
+                <div class="modal-body cm-body">
+                    <div class="form-group cm-field" style="margin-bottom:0;">
+                        <label class="cm-label" for="wizardPromptCategoryNameInput">Category Name <span class="cm-required">*</span></label>
+                        <input type="text" id="wizardPromptCategoryNameInput" maxlength="100" placeholder="e.g. Educational Background, Employment History">
+                        <div class="survey-wizard-field-error" id="wizardPromptCategoryNameError" style="margin-top:6px;"></div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-secondary" data-wcp-cancel>Cancel</button>
+                    <button type="button" class="btn-primary" id="wizardPromptCategoryConfirmBtn"><i class="fas fa-plus"></i> Add Category</button>
+                </div>
+            </div>
+        `;
+
+        const cleanup = (value) => {
+            document.removeEventListener('keydown', onKeyDown);
+            modal.remove();
+            resolve(value);
+        };
+
+        const input = modal.querySelector('#wizardPromptCategoryNameInput');
+        const errEl = modal.querySelector('#wizardPromptCategoryNameError');
+        const confirmBtn = modal.querySelector('#wizardPromptCategoryConfirmBtn');
+
+        const submit = () => {
+            const val = (input?.value || '').trim();
+            if (!val) {
+                if (input) input.classList.add('error');
+                if (errEl) {
+                    errEl.innerHTML = '<i class="fas fa-exclamation-circle"></i> <span>Please enter a category name.</span>';
+                    errEl.classList.add('show');
+                }
+                input?.focus();
+                return;
+            }
+            cleanup(val);
+        };
+
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') cleanup(null);
+        };
+
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) cleanup(null);
+        });
+        modal.querySelectorAll('[data-wcp-cancel]').forEach((btn) => btn.addEventListener('click', () => cleanup(null)));
+        confirmBtn?.addEventListener('click', submit);
+        input?.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                submit();
+            }
+        });
+        input?.addEventListener('input', () => {
+            input.classList.remove('error');
+            if (errEl) {
+                errEl.textContent = '';
+                errEl.classList.remove('show');
+            }
+        });
+
+        document.addEventListener('keydown', onKeyDown);
+        document.body.appendChild(modal);
+        setTimeout(() => input?.focus(), 30);
+    });
+}
+
+function wizardAppendCategoryWithName(catName) {
     if (!surveyWizardData) surveyWizardData = wizardDefaultData();
-    surveyWizardData.categories.forEach((category) => surveyWizardCollapsedCategories.add(category.id));
+    surveyWizardData.categories.forEach((category) => surveyWizardCollapsedCategories.add(String(category.id)));
     const newCatId = `cat_${Date.now()}`;
     surveyWizardData.categories.push({
         id: newCatId,
         name: catName,
         questions: [],
     });
-    if (input) input.value = '';
     wizardPersistData();
     wizardMarkChanged();
     wizardRenderCategories();
@@ -5440,9 +5538,21 @@ function wizardAddCategoryFromBuilder() {
     });
 }
 
+async function wizardAddCategoryFromBuilder() {
+    const input = document.getElementById('wizardNewCategoryName');
+    let catName = (input?.value || '').trim();
+    if (!catName) {
+        catName = await wizardPromptCategoryName();
+        if (!catName) return;
+    }
+    if (input) input.value = '';
+    wizardAppendCategoryWithName(catName);
+}
+
 function wizardDeleteCategory(catId) {
     if (!surveyWizardData?.categories) return;
-    const catIndex = surveyWizardData.categories.findIndex(c => c.id === catId);
+    const targetId = String(catId);
+    const catIndex = surveyWizardData.categories.findIndex(c => String(c.id) === targetId);
     if (catIndex === -1) return;
     if (wizardIsPreMadeCategory(surveyWizardData.categories[catIndex])) {
         wizardShowToast('Pre-made categories cannot be deleted.', 'warning');
@@ -5450,6 +5560,7 @@ function wizardDeleteCategory(catId) {
     }
     const catName = surveyWizardData.categories[catIndex].name || 'Category';
     surveyWizardData.categories.splice(catIndex, 1);
+    surveyWizardCollapsedCategories.delete(targetId);
     surveyWizardCollapsedCategories.delete(catId);
     wizardPersistData();
     wizardMarkChanged();
@@ -5457,26 +5568,10 @@ function wizardDeleteCategory(catId) {
     wizardShowToast(`Deleted "${catName}" from draft`, 'info');
 }
 
-function wizardAddCategory() {
-    if (!surveyWizardData) surveyWizardData = wizardDefaultData();
-    surveyWizardData.categories.forEach((category) => surveyWizardCollapsedCategories.add(category.id));
-    const newCatId = `cat_${Date.now()}`;
-    surveyWizardData.categories.push({
-        id: newCatId,
-        name: 'New Category',
-        questions: [],
-    });
-    wizardPersistData();
-    wizardMarkChanged();
-    wizardRenderCategories();
-    wizardShowToast('Category added to draft', 'success');
-
-    requestAnimationFrame(() => {
-        const newEl = document.querySelector(`.survey-wizard-category-card[data-cat-id="${newCatId}"]`);
-        if (newEl) {
-            newEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }
-    });
+async function wizardAddCategory() {
+    const catName = await wizardPromptCategoryName();
+    if (!catName) return;
+    wizardAppendCategoryWithName(catName);
 }
 
 function wizardToggleAnswerOptions(selectElement, catId) {
@@ -5522,9 +5617,9 @@ function wizardUpdateRatingRange(catId) {
 }
 
 function wizardAddAnswerOption(catId) {
-    if (surveyWizardEditingQuestion && surveyWizardEditingQuestion.catId === catId) {
-        const cat = surveyWizardData?.categories?.find(c => c.id === catId);
-        const editQ = cat?.questions?.find(q => q.id === surveyWizardEditingQuestion.qId);
+    if (surveyWizardEditingQuestion && String(surveyWizardEditingQuestion.catId) === String(catId)) {
+        const cat = surveyWizardData?.categories?.find(c => String(c.id) === String(catId));
+        const editQ = cat?.questions?.find(q => String(q.id) === String(surveyWizardEditingQuestion.qId));
         if (editQ && wizardIsPreMadeQuestion(editQ)) {
             wizardShowToast('Options for pre-made questions cannot be modified.', 'warning');
             return;
@@ -5548,9 +5643,9 @@ function wizardAddAnswerOption(catId) {
 }
 
 function wizardRemoveAnswerOption(button, catId) {
-    if (surveyWizardEditingQuestion && surveyWizardEditingQuestion.catId === catId) {
-        const cat = surveyWizardData?.categories?.find(c => c.id === catId);
-        const editQ = cat?.questions?.find(q => q.id === surveyWizardEditingQuestion.qId);
+    if (surveyWizardEditingQuestion && String(surveyWizardEditingQuestion.catId) === String(catId)) {
+        const cat = surveyWizardData?.categories?.find(c => String(c.id) === String(catId));
+        const editQ = cat?.questions?.find(q => String(q.id) === String(surveyWizardEditingQuestion.qId));
         if (editQ && wizardIsPreMadeQuestion(editQ)) {
             wizardShowToast('Options for pre-made questions cannot be removed.', 'warning');
             return;
@@ -5663,7 +5758,8 @@ function wizardBuildNewQuestion(catId, questionInput, typeSelect) {
 }
 
 function wizardAddQuestion(catId) {
-    const category = surveyWizardData?.categories?.find((item) => item.id === catId);
+    const targetCatId = String(catId);
+    const category = surveyWizardData?.categories?.find((item) => String(item.id) === targetCatId);
     const questionInput = document.querySelector(`.wizard-question-input[data-cat-id="${catId}"]`);
     const typeSelect = document.querySelector(`.wizard-type-select[data-cat-id="${catId}"]`);
     if (!category || !questionInput || !typeSelect) return;
@@ -5723,12 +5819,12 @@ function wizardAddQuestion(catId) {
         }
     }
 
-    const wasEditing = Boolean(surveyWizardEditingQuestion && surveyWizardEditingQuestion.catId === catId);
+    const wasEditing = Boolean(surveyWizardEditingQuestion && String(surveyWizardEditingQuestion.catId) === String(catId));
     const reqCheckbox = document.querySelector(`.wizard-required-checkbox[data-cat-id="${catId}"]`);
     const isRequired = reqCheckbox ? reqCheckbox.checked : true;
 
     if (wasEditing) {
-        const existing = category.questions.find((q) => q.id === surveyWizardEditingQuestion.qId);
+        const existing = category.questions.find((q) => String(q.id) === String(surveyWizardEditingQuestion.qId));
         if (existing) {
             const preMadeSpec = wizardGetPreMadeQuestionSpec(existing);
             if (preMadeSpec) {
@@ -5810,15 +5906,17 @@ function wizardAddQuestion(catId) {
 }
 
 function wizardDeleteQuestion(catId, qId) {
-    const category = surveyWizardData?.categories?.find((item) => item.id === catId);
+    const targetCatId = String(catId);
+    const targetQId = String(qId);
+    const category = surveyWizardData?.categories?.find((item) => String(item.id) === targetCatId);
     if (!category) return;
-    const targetQuestion = (category.questions || []).find((question) => question.id === qId);
+    const targetQuestion = (category.questions || []).find((question) => String(question.id) === targetQId);
     if (targetQuestion && wizardIsPreMadeQuestion(targetQuestion)) {
         wizardShowToast('Pre-made questions cannot be deleted.', 'warning');
         return;
     }
-    category.questions = (category.questions || []).filter((question) => question.id !== qId);
-    if (surveyWizardEditingQuestion && surveyWizardEditingQuestion.catId === catId && surveyWizardEditingQuestion.qId === qId) {
+    category.questions = (category.questions || []).filter((question) => String(question.id) !== targetQId);
+    if (surveyWizardEditingQuestion && String(surveyWizardEditingQuestion.catId) === targetCatId && String(surveyWizardEditingQuestion.qId) === targetQId) {
         surveyWizardEditingQuestion = null;
     }
     wizardPersistData();
@@ -5828,15 +5926,18 @@ function wizardDeleteQuestion(catId, qId) {
 }
 
 function wizardEditQuestion(catId, qId) {
-    const category = surveyWizardData?.categories?.find((item) => item.id === catId);
-    const question = category?.questions?.find((item) => item.id === qId);
+    const targetCatId = String(catId);
+    const targetQId = String(qId);
+    const category = surveyWizardData?.categories?.find((item) => String(item.id) === targetCatId);
+    const question = category?.questions?.find((item) => String(item.id) === targetQId);
     if (!category || !question) return;
 
-    surveyWizardCollapsedCategories.delete(catId);
+    surveyWizardCollapsedCategories.delete(targetCatId);
+    surveyWizardCollapsedCategories.delete(category.id);
     wizardRenderCategories();
 
-    const questionInput = document.querySelector(`.wizard-question-input[data-cat-id="${catId}"]`);
-    const typeSelect = document.querySelector(`.wizard-type-select[data-cat-id="${catId}"]`);
+    const questionInput = document.querySelector(`.wizard-question-input[data-cat-id="${targetCatId}"]`);
+    const typeSelect = document.querySelector(`.wizard-type-select[data-cat-id="${targetCatId}"]`);
     if (!questionInput || !typeSelect) return;
 
     const isPreMadeQ = wizardIsPreMadeQuestion(question);
@@ -5844,7 +5945,7 @@ function wizardEditQuestion(catId, qId) {
     questionInput.readOnly = isPreMadeQ;
     typeSelect.value = question.type;
     typeSelect.disabled = isPreMadeQ;
-    surveyWizardEditingQuestion = { catId, qId };
+    surveyWizardEditingQuestion = { catId: targetCatId, qId: targetQId };
 
     if (question.type === 'multiple_choice') {
         wizardToggleAnswerOptions(typeSelect, catId);
@@ -6192,8 +6293,8 @@ function wizardStep2Next() {
     wizardSyncStep1ToData();
     if (surveyWizardEditingQuestion) {
         const { catId, qId } = surveyWizardEditingQuestion;
-        const category = surveyWizardData?.categories?.find((item) => item.id === catId);
-        const existing = category?.questions?.find((q) => q.id === qId);
+        const category = surveyWizardData?.categories?.find((item) => String(item.id) === String(catId));
+        const existing = category?.questions?.find((q) => String(q.id) === String(qId));
         const questionInput = document.querySelector(`.wizard-question-input[data-cat-id="${catId}"]`);
         const typeSelect = document.querySelector(`.wizard-type-select[data-cat-id="${catId}"]`);
         if (existing && questionInput && typeSelect && questionInput.value.trim() && typeSelect.value) {
@@ -6526,10 +6627,10 @@ function wizardLoadDataFromSurvey(survey) {
         status: survey.status || 'open',
         categories: groups.length > 0
             ? groups.map((category) => ({
-                id: category.id || `cat_${Date.now()}_${Math.random()}`,
+                id: category.id !== undefined && category.id !== null ? String(category.id) : `cat_${Date.now()}_${Math.random()}`,
                 name: category.name || 'General',
                 questions: (category.questions || []).map((question) => ({
-                    id: question.id || `q_${Date.now()}_${Math.random()}`,
+                    id: question.id !== undefined && question.id !== null ? String(question.id) : `q_${Date.now()}_${Math.random()}`,
                     text: question.text || '',
                     type: question.type || 'text',
                     required: question.required !== false && question.required !== 0 && question.required !== '0',

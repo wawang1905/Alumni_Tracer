@@ -24,6 +24,8 @@ const psgcData = {
 const signupState = {
   firstName: '',
   lastName: '',
+  suffix: '',
+  customSuffix: '',
   campusId: '',
   campusName: '',
   college: '',
@@ -556,6 +558,24 @@ function renderStep(errors = {}) {
           ${renderFieldError('lastName', errors)}
         </div>
         <div class="form-group">
+          <label for="signupSuffix">Suffix <span style="color:#64748b;font-weight:400;font-size:12px;">(Optional)</span></label>
+          <select id="signupSuffix" data-signup-field="suffix" autocomplete="honorific-suffix" class="${invalidClass('suffix', errors)}">
+            ${['', 'Jr.', 'Sr.', 'II', 'III', 'IV', 'V', 'Other'].map((opt) => {
+              const label = opt === '' ? 'None' : opt;
+              const sel = signupState.suffix === opt ? ' selected' : '';
+              return `<option value="${escapeHtml(opt)}"${sel}>${escapeHtml(label)}</option>`;
+            }).join('')}
+          </select>
+          ${renderFieldError('suffix', errors)}
+        </div>
+        ${signupState.suffix === 'Other' ? `
+          <div class="form-group">
+            <label for="signupCustomSuffix">Custom Suffix</label>
+            <input type="text" id="signupCustomSuffix" data-signup-field="customSuffix" value="${escapeHtml(signupState.customSuffix)}" placeholder="Enter your suffix (e.g. VI, PhD)" maxlength="20" class="${invalidClass('customSuffix', errors)}">
+            ${renderFieldError('customSuffix', errors)}
+          </div>
+        ` : ''}
+        <div class="form-group">
           <label>Campus</label>
           <select id="signupCampus" data-signup-field="campusId" class="${invalidClass('campusId', errors)}">
             ${renderObjectOptions(getCampuses(), signupState.campusId, 'Select your campus')}
@@ -701,10 +721,12 @@ function renderStep(errors = {}) {
   }
 
   if (signupStep === 4) {
+    const resolvedSuffix = signupState.suffix === 'Other' ? signupState.customSuffix.trim() : signupState.suffix.trim();
+    const displayFullName = [signupState.firstName, signupState.lastName, resolvedSuffix].filter(Boolean).join(' ').trim();
     signupSteps.innerHTML = `
       <div class="signup-step signup-confirmation">
         <h2>Account created successfully!</h2>
-        <p>Welcome, ${escapeHtml(`${signupState.firstName} ${signupState.lastName}`.trim())}.</p>
+        <p>Welcome, ${escapeHtml(displayFullName)}.</p>
         <p id="signupCountdown">You will be redirected to the login page in 5 seconds...</p>
       </div>
     `;
@@ -723,6 +745,16 @@ function validateStep(step) {
     const year = Number(signupState.graduationYear);
     if (!signupState.firstName) errors.firstName = 'First name is required.';
     if (!signupState.lastName) errors.lastName = 'Last name is required.';
+    if (signupState.suffix === 'Other') {
+      const customVal = (signupState.customSuffix || '').trim();
+      if (!customVal) {
+        errors.customSuffix = 'Please enter your custom suffix or select None.';
+      } else if (customVal.length > 20) {
+        errors.customSuffix = 'Suffix must be 20 characters or fewer.';
+      } else if (!/^[A-Za-z0-9.\-\s]{1,20}$/.test(customVal)) {
+        errors.customSuffix = 'Suffix may only contain letters, numbers, periods, hyphens, and spaces.';
+      }
+    }
     if (!signupState.campusId) errors.campusId = 'Campus is required.';
     if (!signupState.college) errors.college = 'College is required.';
     if (!signupState.course) errors.course = 'Course is required.';
@@ -828,6 +860,8 @@ async function handleSignup() {
     const response = await postForm('auth/signup', {
       first_name: signupState.firstName,
       last_name: signupState.lastName,
+      suffix: signupState.suffix,
+      custom_suffix: signupState.suffix === 'Other' ? signupState.customSuffix : '',
       campus_id: signupState.campusId,
       campus_name: signupState.campusName || getCampusNameById(signupState.campusId),
       college: signupState.college,
@@ -1232,6 +1266,16 @@ function attachSignupStepEvents() {
 
     field.addEventListener('change', (event) => {
       syncSignupState();
+
+      if (event.target.dataset.signupField === 'suffix') {
+        if (signupState.suffix !== 'Other') {
+          signupState.customSuffix = '';
+        }
+        renderStep();
+        if (signupState.suffix === 'Other') {
+          document.getElementById('signupCustomSuffix')?.focus();
+        }
+      }
 
       if (event.target.dataset.signupField === 'campusId') {
         signupState.campusName = getCampusNameById(signupState.campusId);

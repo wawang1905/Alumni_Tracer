@@ -1736,7 +1736,8 @@ class SurveyController extends BaseController
 
             $firstName = trim((string) ($currentUser['first_name'] ?? ''));
             $lastName = trim((string) ($currentUser['last_name'] ?? ''));
-            $fullName = trim($firstName . ' ' . $lastName);
+            $suffix = trim((string) ($currentUser['suffix'] ?? ''));
+            $fullName = \App\Models\AlumniModel::formatFullName($firstName, $lastName, $suffix);
             if ($fullName !== '') {
                 return $fullName;
             }
@@ -2309,8 +2310,9 @@ class SurveyController extends BaseController
         // 1. Batch-load alumni records by email
         $alumniByEmail = [];
         if ($emailKeys !== []) {
+            $suffixSelect = \App\Models\AlumniModel::hasSuffixColumn() ? 'alumni.suffix, ' : '';
             $alumniRows = $this->alumniModel->builder()
-                ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, alumni.Email, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, alumni.Province, alumni.Municipality, alumni.Barangay, alumni.Contact_Number, c.College_Name AS College, d.Department_Name AS Course')
+                ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, ' . $suffixSelect . 'alumni.Email, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, alumni.Province, alumni.Municipality, alumni.Barangay, alumni.Contact_Number, c.College_Name AS College, d.Department_Name AS Course')
                 ->join('colleges c', 'c.College_ID = alumni.College_ID', 'left')
                 ->join('departments d', 'd.Department_ID = alumni.Department_ID', 'left')
                 ->whereIn('LOWER(alumni."Email")', $emailKeys)
@@ -2544,7 +2546,11 @@ class SurveyController extends BaseController
      */
     private function formatAlumniName(array $alumni): string
     {
-        return trim((string) (($alumni['FirstName'] ?? '') . ' ' . ($alumni['LastName'] ?? '')));
+        return \App\Models\AlumniModel::formatFullName(
+            (string) ($alumni['FirstName'] ?? ''),
+            (string) ($alumni['LastName'] ?? ''),
+            isset($alumni['suffix']) ? (string) $alumni['suffix'] : null
+        );
     }
 
     private function isSurveyOpenForResponses(array $survey): bool

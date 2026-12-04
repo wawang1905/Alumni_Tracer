@@ -79,8 +79,9 @@ class CoordinatorController extends BaseController
 
         [$column, $direction] = $this->mapSort($sort);
 
+        $suffixSelect = \App\Models\AlumniModel::hasSuffixColumn() ? 'alumni.suffix, ' : '';
         $builder = $this->alumniModel->builder()
-            ->select('alumni.id, alumni.alumni_id, alumni."FirstName", alumni."LastName", alumni."Email", alumni."GraduationYear", alumni."Status", alumni."Contact_Number", alumni."Province", alumni."Municipality", alumni."Barangay", c."College_Name" AS "College", d."Department_Name" AS "Course"')
+            ->select('alumni.id, alumni.alumni_id, alumni."FirstName", alumni."LastName", ' . $suffixSelect . 'alumni."Email", alumni."GraduationYear", alumni."Status", alumni."Contact_Number", alumni."Province", alumni."Municipality", alumni."Barangay", c."College_Name" AS "College", d."Department_Name" AS "Course"')
             ->join('colleges c', 'c."College_ID" = alumni."College_ID"', 'left')
             ->join('departments d', 'd."Department_ID" = alumni."Department_ID"', 'left');
 
@@ -500,12 +501,17 @@ class CoordinatorController extends BaseController
 
     private function formatAlumnus(array $row): array
     {
+        $firstName = (string) ($row['FirstName'] ?? '');
+        $lastName = (string) ($row['LastName'] ?? '');
+        $suffix = trim((string) ($row['suffix'] ?? ''));
+
         return [
             'id'             => (int) ($row['id'] ?? 0),
             'alumni_id'      => (string) ($row['alumni_id'] ?? ''),
-            'first_name'     => (string) ($row['FirstName'] ?? ''),
-            'last_name'      => (string) ($row['LastName'] ?? ''),
-            'full_name'      => trim(($row['FirstName'] ?? '') . ' ' . ($row['LastName'] ?? '')),
+            'first_name'     => $firstName,
+            'last_name'      => $lastName,
+            'suffix'         => $suffix,
+            'full_name'      => \App\Models\AlumniModel::formatFullName($firstName, $lastName, $suffix),
             'email'          => (string) ($row['Email'] ?? ''),
             'graduation_year'=> (string) ($row['GraduationYear'] ?? ''),
             'status'         => (string) ($row['Status'] ?? ''),
