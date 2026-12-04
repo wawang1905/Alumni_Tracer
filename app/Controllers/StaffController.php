@@ -105,9 +105,18 @@ class StaffController extends BaseController
         return $this->renderProtectedView('HTML/Staff/Reports.html');
     }
 
+    private function isReportAuthorized(): bool
+    {
+        if ($this->isCoordinatorAuthorized()) {
+            return true;
+        }
+        $role = normalize_role(session('auth_user.role') ?? '');
+        return is_developer_role($role);
+    }
+
     public function previewCount(): ResponseInterface
     {
-        if (! $this->isCoordinatorAuthorized()) {
+        if (! $this->isReportAuthorized()) {
             return $this->response->setStatusCode(401)->setJSON([
                 'success' => false,
                 'message' => 'Unauthorized.',
@@ -132,9 +141,33 @@ class StaffController extends BaseController
                 ]);
             }
 
+            // Enforce campus ownership on the selected survey for Head Admin / Coordinator
+            $db = \Config\Database::connect();
+            $surveyRow = $db->table('surveys')->where('id', $surveyId)->get()->getRowArray();
+            if (! is_array($surveyRow)) {
+                return $this->response->setStatusCode(404)->setJSON([
+                    'success' => false,
+                    'message' => 'Selected survey was not found.',
+                    'count' => 0,
+                ]);
+            }
+            $previewScope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
+            if ($previewScope !== null) {
+                $userCampusId = (int) ($previewScope['campus_id'] ?? 0);
+                $surveyCampusId = (int) ($surveyRow['campus_id'] ?? 0);
+                if (($previewScope['valid'] ?? false) !== true || $userCampusId <= 0 || $surveyCampusId !== $userCampusId) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'You do not have permission to access this survey.',
+                        'count' => 0,
+                    ]);
+                }
+            }
+
             $filters = is_array($raw['filters'] ?? null) ? $raw['filters'] : [];
             $filters = $this->applyCoordinatorReportScope($filters);
-            $programGroups = $this->getAlumniProgramGroups($filters, $surveyId);
+            $matchingResponses = $this->getMatchingSurveyResponses($surveyId, $filters);
+            $programGroups = $this->getAlumniProgramGroups($filters, $surveyId, $matchingResponses, true);
             $totalAlumni = array_sum(array_map(static fn (array $g): int => (int) ($g['total'] ?? 0), $programGroups));
 
             return $this->response->setJSON([
@@ -153,7 +186,7 @@ class StaffController extends BaseController
 
     public function generate(): ResponseInterface
     {
-        if (! $this->isCoordinatorAuthorized()) {
+        if (! $this->isReportAuthorized()) {
             return $this->response->setStatusCode(401)->setJSON([
                 'success' => false,
                 'message' => 'Unauthorized.',
@@ -305,7 +338,7 @@ class StaffController extends BaseController
         $filters = is_array($payload['filters'] ?? null) ? $payload['filters'] : [];
         $filters = $this->applyCoordinatorReportScope($filters);
         $matchingResponses = $this->getMatchingSurveyResponses($surveyId, $filters, array_column($selectedQuestions, 'id'));
-        $programGroups = $this->getAlumniProgramGroups($filters, $surveyId, $matchingResponses);
+        $programGroups = $this->getAlumniProgramGroups($filters, $surveyId, $matchingResponses, true);
 
         // Compile Choice & Response Statistics (Category -> Question -> Choices & number of responses)
         $selectedCategories = $this->buildCategoryQuestionChoiceStatistics(
@@ -329,7 +362,14 @@ class StaffController extends BaseController
             'raw_numbers' => 'Survey_Raw_Numbers_Report_',
         ];
         $prefix = $typePrefixMap[$reportType] ?? 'Survey_Report_';
-        $filename = $prefix . $cleanTitle . '_' . date('Y-m-d_His');
+        $campusSlug = '';
+        if ($reportScope !== null && ! empty($reportScope['campus_name'])) {
+            $cleanCampus = preg_replace('/[^a-zA-Z0-9_-]+/', '_', trim((string) $reportScope['campus_name']));
+            if ($cleanCampus !== '' && $cleanCampus !== '_') {
+                $campusSlug = trim($cleanCampus, '_') . '_';
+            }
+        }
+        $filename = $prefix . $campusSlug . $cleanTitle . '_' . date('Y-m-d_His');
 
         switch ($reportType) {
             case 'graphs':
@@ -420,10 +460,23 @@ class StaffController extends BaseController
     {
         $db = \Config\Database::connect();
 
-        // 1. Fetch raw responses for the survey
-        $responseRows = $db->table('responses')
-            ->where('survey_id', $surveyId)
-            ->orderBy('submitted_at', 'DESC')
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $userScope = $scopeService->resolveCurrentUserScope();
+
+        // 1. Fetch raw responses for the survey, enforcing survey campus ownership in SQL for scoped roles
+        $respQuery = $db->table('responses r')
+            ->select('r.*')
+            ->join('surveys s', 's.id = r.survey_id', 'inner')
+            ->where('r.survey_id', $surveyId);
+        if ($userScope !== null) {
+            $scopeCampusId = (int) ($userScope['campus_id'] ?? 0);
+            if (($userScope['valid'] ?? false) !== true || $scopeCampusId <= 0) {
+                return [];
+            }
+            $respQuery->where('s.campus_id', $scopeCampusId);
+        }
+        $responseRows = $respQuery
+            ->orderBy('r.submitted_at', 'DESC')
             ->get()
             ->getResultArray();
 
@@ -431,14 +484,12 @@ class StaffController extends BaseController
             return [];
         }
 
-        // 2. Fetch alumni indexed by lowercase email, strictly scoped to the logged-in user's assignment
+        // 2. Fetch alumni indexed by lowercase email and alumni_id, strictly scoped to the logged-in user's assignment
         $alumniBuilder = $db->table('alumni a')
             ->select('a.*, c.Abbreviation as college_abbr, c.College_Name, d.Department_Name, d.Abbreviation as dept_abbr')
             ->join('colleges c', 'c.College_ID = a.College_ID', 'left')
             ->join('departments d', 'd.Department_ID = a.Department_ID', 'left');
 
-        $scopeService = new \App\Services\AssignmentScopeService();
-        $userScope = $scopeService->resolveCurrentUserScope();
         if ($userScope !== null) {
             $scopeService->applyAlumniScope($alumniBuilder, $userScope, 'a', 'c', 'd');
         }
@@ -447,18 +498,25 @@ class StaffController extends BaseController
             ->get()
             ->getResultArray();
         $alumniByEmail = [];
+        $alumniByAccountId = [];
         foreach ($alumniRows as $al) {
             $emailKey = strtolower(trim((string) ($al['Email'] ?? '')));
             if ($emailKey !== '') {
                 $alumniByEmail[$emailKey] = $al;
             }
+            $accKey = strtolower(trim((string) ($al['alumni_id'] ?? '')));
+            if ($accKey !== '') {
+                $alumniByAccountId[$accKey] = $al;
+            }
         }
 
         // If scoped (Head Admin or Coordinator), drop any survey response from outside the user's verified scope
         if ($userScope !== null) {
-            $responseRows = array_values(array_filter($responseRows, static function (array $rr) use ($alumniByEmail): bool {
+            $responseRows = array_values(array_filter($responseRows, static function (array $rr) use ($alumniByEmail, $alumniByAccountId): bool {
                 $emailKey = strtolower(trim((string) ($rr['user_email'] ?? '')));
-                return $emailKey !== '' && isset($alumniByEmail[$emailKey]);
+                $accKey = strtolower(trim((string) ($rr['user_id'] ?? '')));
+                return ($emailKey !== '' && isset($alumniByEmail[$emailKey]))
+                    || ($accKey !== '' && isset($alumniByAccountId[$accKey]));
             }));
             if (empty($responseRows)) {
                 return [];
@@ -3306,7 +3364,7 @@ class StaffController extends BaseController
      * @param array<int, array<string, mixed>> $matchingResponses
      * @return array<int, array<string, mixed>>
      */
-    private function getAlumniProgramGroups(array $filters = [], int $surveyId = 0, array $matchingResponses = []): array
+    private function getAlumniProgramGroups(array $filters = [], int $surveyId = 0, array $matchingResponses = [], bool $responsesPreFiltered = false): array
     {
         $db = \Config\Database::connect();
 
@@ -3328,7 +3386,7 @@ class StaffController extends BaseController
 
         // Resolve survey responses and classify each respondent as Employed or Unemployed
         $responseRows = [];
-        if (! empty($matchingResponses)) {
+        if ($responsesPreFiltered || ! empty($matchingResponses)) {
             foreach ($matchingResponses as $mr) {
                 $responseRows[] = [
                     'id' => (int) ($mr['id'] ?? 0),
@@ -3337,14 +3395,27 @@ class StaffController extends BaseController
                 ];
             }
         } else {
-            $respBuilder = $db->table('responses')
-                ->select('id, survey_id, user_email, user_name, submitted_at')
-                ->orderBy('submitted_at', 'DESC')
-                ->orderBy('id', 'DESC');
+            $respBuilder = $db->table('responses r')
+                ->select('r.id, r.survey_id, r.user_email, r.user_name, r.submitted_at')
+                ->join('surveys s', 's.id = r.survey_id', 'inner')
+                ->orderBy('r.submitted_at', 'DESC')
+                ->orderBy('r.id', 'DESC');
             if ($surveyId > 0) {
-                $respBuilder->where('survey_id', $surveyId);
+                $respBuilder->where('r.survey_id', $surveyId);
             }
-            $responseRows = $respBuilder->get()->getResultArray();
+            $scopeSvc = new \App\Services\AssignmentScopeService();
+            $uScope = $scopeSvc->resolveCurrentUserScope();
+            if ($uScope !== null) {
+                $cId = (int) ($uScope['campus_id'] ?? 0);
+                if (($uScope['valid'] ?? false) !== true || $cId <= 0) {
+                    $responseRows = [];
+                } else {
+                    $respBuilder->where('s.campus_id', $cId);
+                    $responseRows = $respBuilder->get()->getResultArray();
+                }
+            } else {
+                $responseRows = $respBuilder->get()->getResultArray();
+            }
         }
 
         $responseIds = array_values(array_filter(array_map(static fn (array $r): int => (int) ($r['id'] ?? 0), $responseRows)));
