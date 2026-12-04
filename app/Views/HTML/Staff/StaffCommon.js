@@ -40,8 +40,10 @@ async function staffLogout() {
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         });
         const data = await response.json().catch(() => ({}));
+        if (window.AppCache) window.AppCache.clearAll();
         window.location.href = data.redirect || '../';
     } catch {
+        if (window.AppCache) window.AppCache.clearAll();
         window.location.href = '../';
     }
 }
@@ -455,12 +457,27 @@ async function requireAuth() {
     try {
         const result = await fetchSession();
         if (!result.loggedIn) {
+            if (window.AppCache) window.AppCache.clearAll();
             redirectToLogin();
             return null;
         }
 
+        if (window.AppCache && result.user) {
+            window.AppCache.setScope({
+                role: result.user.role || 'head_admin',
+                userId: result.user.id || result.user.email || 'staff',
+                campusId: result.user.campus_id ?? result.user.campusId ?? 0,
+                collegeId: 0
+            });
+            window.AppCache.set('profile', {
+                name: result.user.name || 'Head Admin',
+                role: result.user.role || 'head_admin'
+            }, 10 * 60 * 1000);
+        }
+
         return result.user;
     } catch (error) {
+        if (window.AppCache) window.AppCache.clearAll();
         redirectToLogin();
         return null;
     }
@@ -471,8 +488,9 @@ function updateStaffHeaderInfo(currentUser) {
     if (!staffInfo) return;
 
     const staffName = staffInfo.querySelector('.staff-name');
-    if (staffName && currentUser?.name) {
-        staffName.textContent = currentUser.name;
+    if (staffName) {
+        staffName.removeAttribute('aria-busy');
+        staffName.textContent = currentUser?.name || 'Head Admin';
     }
 }
 
@@ -1045,7 +1063,7 @@ function selectAlumniCourse(course) {
     window.location.href = getAlumniCourseDetailsPageUrl(selectedAlumniBatchYear, selectedAlumniCollege, normalizedCourse);
 }
 
-async function loadAlumniBatches() {
+async function loadAlumniBatches(forceRefresh = false) {
     const container = document.getElementById('alumniBatchGrid');
     const dashboardBatchFilter = document.getElementById('dashboardBatchFilter');
     const collegeFilter = document.getElementById('collegeBatchFilter');
@@ -1053,17 +1071,23 @@ async function loadAlumniBatches() {
     if (!container && !dashboardBatchFilter && !collegeFilter && !courseFilter) return;
 
     const requestUrl = getAlumniBatchesUrl();
+    const cache = window.AppCache;
     try {
-        const response = await fetch(requestUrl, {
-            credentials: 'include',
-            cache: 'no-store'
-        });
+        const fetcher = async () => {
+            const response = await fetch(requestUrl, {
+                credentials: 'include',
+                cache: 'no-store'
+            });
+            if (!response.ok) {
+                throw new Error(`Unable to load alumni batches (HTTP ${response.status}).`);
+            }
+            return response.json();
+        };
 
-        if (!response.ok) {
-            throw new Error(`Unable to load alumni batches (HTTP ${response.status}).`);
-        }
+        const result = cache
+            ? await cache.getOrFetch('batches', fetcher, { ttlMs: 3 * 60 * 1000, forceRefresh })
+            : await fetcher();
 
-        const result = await response.json();
         alumniBatches = Array.isArray(result.batches)
             ? result.batches
             : Array.isArray(result.data)
@@ -2730,7 +2754,8 @@ async function addAlumni() {
     document.getElementById('alumniCourse').value = course;
 
     await loadAlumni(alumniSort);
-    await loadAlumniBatches();
+    if (window.AppCache) window.AppCache.invalidate(['batches']);
+    await loadAlumniBatches(true);
     renderAlumniBatchCards();
     renderSelectedBatchDetails();
     void logRecentActivity(`${firstName} ${lastName} was added to alumni records`, 'alumni', { name: `${firstName} ${lastName}`, status, college, course });
@@ -2800,7 +2825,8 @@ async function addBatch() {
 
     closeAddBatchModal();
     input.value = '';
-    await loadAlumniBatches();
+    if (window.AppCache) window.AppCache.invalidate(['batches']);
+    await loadAlumniBatches(true);
     renderAlumniBatchCards();
     window.location.href = getAlumniBatchDetailsPageUrl(graduationYear);
 }
@@ -2929,7 +2955,8 @@ async function importAlumniExcel() {
     closeImportAlumniModal();
     if (fileInput) fileInput.value = '';
     await loadAlumni(alumniSort);
-    await loadAlumniBatches();
+    if (window.AppCache) window.AppCache.invalidate(['batches']);
+    await loadAlumniBatches(true);
     renderAlumniBatchCards();
     renderSelectedBatchDetails();
 }
@@ -6894,8 +6921,17 @@ window.onclick = function (event) {
 // Initial Render (page-specific; guards prevent errors on other pages)
 async function initStaffPage() {
     const sk = window.SkeletonLoader;
+    const cache = window.AppCache;
+    const cachedProfile = cache ? cache.getPeekForRole('head_admin', 'profile') : null;
+    if (cachedProfile) {
+        updateStaffHeaderInfo(cachedProfile);
+    } else if (sk) {
+        sk.setElementsLoading(['.staff-info .staff-name'], true, '116px');
+    }
+
     if (sk) {
-        if (document.getElementById('alumniBatchGrid')) {
+        const hasCachedBatches = cache && cache.get('batches') !== null;
+        if (document.getElementById('alumniBatchGrid') && !hasCachedBatches) {
             sk.mount('alumniBatchGrid', sk.cards(4, { variant: 'batch' }));
         }
         if (document.getElementById('alumniTableBody')) {
@@ -8702,11 +8738,13 @@ function generateCollegeAbbreviation(name) {
     return clean.slice(0, 4).toUpperCase();
 }
 
-async function loadCollegesPage() {
+async function loadCollegesPage(forceRefresh = false) {
     const tbody = document.getElementById('collegesTableBody');
     const statsContainer = document.getElementById('collegesStatsContainer');
+    const cache = window.AppCache;
+    const cached = (!forceRefresh && cache) ? cache.get('colleges') : null;
 
-    if (tbody) {
+    if (!cached && tbody) {
         if (window.SkeletonLoader) {
             window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(6, 5, { doubleLineCols: [0], badgeCols: [2], actionCol: true }));
         } else {
@@ -8720,7 +8758,7 @@ async function loadCollegesPage() {
             `;
         }
     }
-    if (statsContainer) {
+    if (!cached && statsContainer) {
         if (window.SkeletonLoader) {
             window.SkeletonLoader.mount(statsContainer, window.SkeletonLoader.kpiCards(3));
         } else {
@@ -8734,30 +8772,37 @@ async function loadCollegesPage() {
     }
 
     try {
-        let response = await fetch(getCollegesDataUrl(), {
-            credentials: 'include',
-            cache: 'no-store'
-        }).catch(() => null);
-
-        if (!response || !response.ok) {
-            response = await fetch(resolveStaffAppUrl('staff/colleges-data'), {
+        const fetcher = async () => {
+            let response = await fetch(getCollegesDataUrl(), {
                 credentials: 'include',
                 cache: 'no-store'
             }).catch(() => null);
-        }
 
-        if (!response || !response.ok) {
-            throw new Error(`Unable to load colleges (HTTP ${response ? response.status : 'error'}).`);
-        }
+            if (!response || !response.ok) {
+                response = await fetch(resolveStaffAppUrl('staff/colleges-data'), {
+                    credentials: 'include',
+                    cache: 'no-store'
+                }).catch(() => null);
+            }
 
-        const data = await response.json();
-        if (data.success && Array.isArray(data.colleges)) {
-            localCollegesData = data.colleges;
-            renderCollegesData(localCollegesData);
-            setupCollegesSearch();
-        } else {
-            throw new Error(data.message || 'Unable to load colleges.');
-        }
+            if (!response || !response.ok) {
+                throw new Error(`Unable to load colleges (HTTP ${response ? response.status : 'error'}).`);
+            }
+
+            const json = await response.json();
+            if (!json.success || !Array.isArray(json.colleges)) {
+                throw new Error(json.message || 'Unable to load colleges.');
+            }
+            return json;
+        };
+
+        const data = cache
+            ? await cache.getOrFetch('colleges', fetcher, { ttlMs: 5 * 60 * 1000, forceRefresh })
+            : await fetcher();
+
+        localCollegesData = data.colleges;
+        renderCollegesData(localCollegesData);
+        setupCollegesSearch();
     } catch (error) {
         console.error('Error loading colleges data:', error);
         if (tbody) {
@@ -9057,7 +9102,8 @@ async function submitCollegeForm() {
 
         if (result.success) {
             closeAddCollegeModal();
-            await loadCollegesPage();
+            if (window.AppCache) window.AppCache.invalidate(['colleges', 'departments', 'batches']);
+            await loadCollegesPage(true);
         } else {
             alert('Error: ' + (result.message || 'Failed to create college.'));
         }
@@ -9157,7 +9203,8 @@ async function submitDepartmentForm() {
             closeAddDepartmentModal();
             // Reload the departments data
             if (typeof loadDepartmentsPage === 'function') {
-                loadDepartmentsPage();
+                if (window.AppCache) window.AppCache.invalidate(['departments', 'colleges', 'batches']);
+                loadDepartmentsPage(true);
             }
         } else {
             alert('Error: ' + (result.message || 'Failed to create department'));
@@ -9170,24 +9217,25 @@ async function submitDepartmentForm() {
 
 // Departments Page Logic
 let localDepartmentsData = [];
-async function loadDepartmentsPage() {
+async function loadDepartmentsPage(forceRefresh = false) {
     const deptTbody = document.getElementById('departmentsTableBody');
-    if (deptTbody && window.SkeletonLoader) {
+    const cache = window.AppCache;
+    const cached = (!forceRefresh && cache) ? cache.get('departments') : null;
+    if (!cached && deptTbody && window.SkeletonLoader) {
         window.SkeletonLoader.mount(deptTbody, window.SkeletonLoader.tableRows(4, 5, { doubleLineCols: [0], actionCol: true }));
     }
     try {
         const departmentsUrl = resolveStaffAppUrl('staff/departments-data');
-        console.log('[DEBUG] Attempting to fetch from:', departmentsUrl);
-        console.log('[DEBUG] Current page URL:', window.location.href);
-        const response = await fetch(departmentsUrl);
-        console.log('[DEBUG] Response status:', response.status);
-        console.log('[DEBUG] Response ok:', response.ok);
-        console.log('[DEBUG] Response URL:', response.url);
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-        const data = await response.json();
-        console.log('[DEBUG] Response data:', data);
+        const fetcher = async () => {
+            const response = await fetch(departmentsUrl, { credentials: 'include', cache: 'no-store' });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            return response.json();
+        };
+        const data = cache
+            ? await cache.getOrFetch('departments', fetcher, { ttlMs: 5 * 60 * 1000, forceRefresh })
+            : await fetcher();
         if (data.success) {
             localDepartmentsData = Array.isArray(data.departments) ? data.departments : [];
             populateDepartmentCollegeFilter(localDepartmentsData);

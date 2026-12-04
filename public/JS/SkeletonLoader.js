@@ -362,6 +362,28 @@
     }
 
     /**
+     * Put inline shimmer placeholders into ALL elements matching one or more CSS selectors
+     * (ideal for top bar + sidebar user names, roles, and headers).
+     */
+    function setElementsLoading(selectors, isLoading, width = '110px', height = '0.95em') {
+        const list = Array.isArray(selectors) ? selectors : [selectors];
+        list.forEach((sel) => {
+            if (!sel) return;
+            const nodes = typeof sel === 'string'
+                ? document.querySelectorAll(sel)
+                : (sel instanceof Element ? [sel] : []);
+            nodes.forEach((el) => {
+                if (isLoading) {
+                    el.setAttribute('aria-busy', 'true');
+                    el.innerHTML = inline(width, height);
+                } else {
+                    el.removeAttribute('aria-busy');
+                }
+            });
+        });
+    }
+
+    /**
      * Put inline shimmer placeholders into KPI stat elements (never show fake 0s while loading)
      */
     function setStatLoading(targets, isLoading, width = '60px') {
@@ -484,6 +506,7 @@
         pagination,
         mount,
         clear,
+        setElementsLoading,
         setStatLoading,
         setChartLoading,
         setRefreshing,

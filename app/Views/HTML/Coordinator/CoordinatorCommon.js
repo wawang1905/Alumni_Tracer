@@ -16,8 +16,10 @@ async function coordinatorLogout() {
             headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
         });
         const data = await response.json().catch(() => ({}));
+        if (window.AppCache) window.AppCache.clearAll();
         window.location.href = data.redirect || '../';
     } catch {
+        if (window.AppCache) window.AppCache.clearAll();
         window.location.href = '../';
     }
 }
@@ -114,6 +116,64 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 async function loadCoordinatorSessionProfile() {
+    const sk = window.SkeletonLoader;
+    const cache = window.AppCache;
+    const cachedProfile = cache ? cache.getPeekForRole('coordinator', 'profile') : null;
+
+    const applyProfileUi = (data) => {
+        const name = String(data.name || '').trim() || 'Coordinator';
+        const college = String(data.college || '').trim();
+
+        document.querySelectorAll('.sidebar-user-name').forEach((el) => {
+            el.removeAttribute('aria-busy');
+            el.textContent = name;
+        });
+        document.querySelectorAll('.sidebar-user-role').forEach((el) => {
+            el.removeAttribute('aria-busy');
+            el.textContent = college || 'Unassigned College';
+            if (college) el.title = college;
+        });
+
+        const lockedDeptEl = document.getElementById('coordLockedDeptLabel');
+        if (lockedDeptEl) {
+            lockedDeptEl.removeAttribute('aria-busy');
+            lockedDeptEl.textContent = college || 'Unassigned College';
+        }
+
+        const topbarTitleEl = document.getElementById('topbarTitle');
+        const topbarCollegeEyebrow = document.getElementById('topbarCollegeEyebrow');
+        if (topbarCollegeEyebrow) {
+            topbarCollegeEyebrow.removeAttribute('aria-busy');
+            topbarCollegeEyebrow.textContent = college ? `${college} · Assigned College` : 'Assigned College';
+        }
+        if (topbarTitleEl && document.getElementById('graduatesYearChart')) {
+            topbarTitleEl.removeAttribute('aria-busy');
+            if (college) topbarTitleEl.textContent = college;
+        }
+
+        const topbarDeptEl = document.getElementById('topbarDept');
+        if (topbarDeptEl) {
+            topbarDeptEl.removeAttribute('aria-busy');
+            if (college) topbarDeptEl.textContent = college;
+        }
+
+        const topbarEyebrow = document.querySelector('.coordinator-main > .topbar .eyebrow');
+        if (topbarEyebrow && college && !topbarEyebrow.id) {
+            topbarEyebrow.textContent = college;
+        }
+    };
+
+    if (cachedProfile) {
+        applyProfileUi(cachedProfile);
+    } else if (sk) {
+        sk.setElementsLoading(['.sidebar-user-name'], true, '112px');
+        sk.setElementsLoading(['.sidebar-user-role', '#coordLockedDeptLabel', '#topbarDept'], true, '130px', '0.85em');
+        sk.setElementsLoading(['#topbarCollegeEyebrow'], true, '160px', '0.85em');
+        if (document.getElementById('graduatesYearChart')) {
+            sk.setElementsLoading(['#topbarTitle'], true, '200px', '1em');
+        }
+    }
+
     try {
         const res = await fetch(coordinatorApiUrl('coordinator/session'), {
             credentials: 'same-origin',
@@ -124,44 +184,35 @@ async function loadCoordinatorSessionProfile() {
         const data = await res.json();
         if (!data?.success) return null;
 
-        const name = String(data.name || '').trim() || 'Coordinator';
-        const dept = String(data.department || '').trim();
-        const college = String(data.college || '').trim();
-
-        document.querySelectorAll('.sidebar-user-name').forEach((el) => {
-            el.textContent = name;
-        });
-        document.querySelectorAll('.sidebar-user-role').forEach((el) => {
-            el.textContent = college || 'Unassigned College';
-            if (college) el.title = college;
-        });
-
-        const lockedDeptEl = document.getElementById('coordLockedDeptLabel');
-        if (lockedDeptEl) {
-            lockedDeptEl.textContent = college || 'Unassigned College';
+        if (cache) {
+            cache.setScope({
+                role: 'coordinator',
+                userId: data.email || data.name || 'coordinator',
+                campusId: 0,
+                collegeId: data.college_id || 0
+            });
+            cache.set('profile', {
+                name: data.name || 'Coordinator',
+                college: data.college || '',
+                college_id: data.college_id || 0,
+                department: data.department || '',
+                department_id: data.department_id || 0
+            }, 10 * 60 * 1000);
         }
 
-        const topbarTitleEl = document.getElementById('topbarTitle');
-        const topbarCollegeEyebrow = document.getElementById('topbarCollegeEyebrow');
-        if (topbarCollegeEyebrow) {
-            topbarCollegeEyebrow.textContent = college ? `${college} · Assigned College` : 'Assigned College';
-        }
-        if (topbarTitleEl && college && document.getElementById('graduatesYearChart')) {
-            topbarTitleEl.textContent = college;
-        }
-
-        const topbarDeptEl = document.getElementById('topbarDept');
-        if (topbarDeptEl && college) {
-            topbarDeptEl.textContent = college;
-        }
-
-        const topbarEyebrow = document.querySelector('.coordinator-main > .topbar .eyebrow');
-        if (topbarEyebrow && college && !topbarEyebrow.id) {
-            topbarEyebrow.textContent = college;
-        }
-
+        applyProfileUi(data);
         return data;
     } catch {
+        if (!cachedProfile) {
+            document.querySelectorAll('.sidebar-user-name').forEach((el) => {
+                el.removeAttribute('aria-busy');
+                el.textContent = 'Coordinator';
+            });
+            document.querySelectorAll('.sidebar-user-role').forEach((el) => {
+                el.removeAttribute('aria-busy');
+                el.textContent = 'Assigned College';
+            });
+        }
         return null;
     }
 }
@@ -785,9 +836,19 @@ function initCoordinatorDashboardCharts() {
     void loadCoordinatorDashboardData('all');
 }
 
-async function loadCoordinatorDashboardData(batch = 'all') {
+async function loadCoordinatorDashboardData(batch = 'all', forceRefresh = false) {
     currentBatchFilter = batch || 'all';
     const sk = window.SkeletonLoader;
+    const cache = window.AppCache;
+    const cacheKey = `dashboard:${currentBatchFilter}`;
+    const cached = (!forceRefresh && cache) ? cache.get(cacheKey) : null;
+    if (cached) {
+        coordDashboardPayload = cached;
+        renderCoordinatorBatchPills(Array.isArray(cached.batches) ? cached.batches : []);
+        applyDepartmentDashboardData(cached);
+        return;
+    }
+
     const isInitialLoad = !coordDashboardPayload;
     const mainHost = document.querySelector('.coordinator-content, .coordinator-main');
     const existingErr = document.getElementById('coordDashboardErrorBanner');
@@ -817,6 +878,7 @@ async function loadCoordinatorDashboardData(batch = 'all') {
         if (!data?.success) throw new Error(data?.message || 'Unable to load department dashboard data.');
 
         coordDashboardPayload = data;
+        if (cache) cache.set(cacheKey, data, 2 * 60 * 1000);
         renderCoordinatorBatchPills(Array.isArray(data.batches) ? data.batches : []);
         applyDepartmentDashboardData(data);
     } catch (err) {

@@ -473,17 +473,25 @@
             });
         });
 
-        function loadCoordinators() {
+        function loadCoordinators(forceRefresh = false) {
             const tbody = document.getElementById('coordinatorsTableBody');
-            if (tbody && window.SkeletonLoader) {
+            const cache = window.AppCache;
+            const cached = (!forceRefresh && cache) ? cache.get('coordinators') : null;
+            if (!cached && tbody && window.SkeletonLoader) {
                 window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 5, { doubleLineCols: [0], badgeCols: [4], actionCol: true }));
             }
             const coordinatorsUrl = new URL('../staff/coordinators', window.location.href).toString();
-            fetch(coordinatorsUrl)
+            const fetcher = () => fetch(coordinatorsUrl, { credentials: 'same-origin', cache: 'no-store' })
                 .then(response => {
                     if (!response.ok) throw new Error('HTTP ' + response.status);
                     return response.json();
-                })
+                });
+
+            const promise = cache
+                ? cache.getOrFetch('coordinators', fetcher, { ttlMs: 3 * 60 * 1000, forceRefresh })
+                : fetcher();
+
+            promise
                 .then(data => {
                     if (data.success) {
                         renderCoordinators(data.coordinators);
@@ -496,7 +504,7 @@
                             colspan: 7,
                             title: 'Error loading coordinators',
                             message: data.message || 'Unable to load coordinator accounts.',
-                            onRetry: loadCoordinators
+                            onRetry: () => loadCoordinators(true)
                         });
                     } else if (tbody) {
                         tbody.innerHTML = '<tr><td colspan="7" class="text-center">Error loading coordinators</td></tr>';
@@ -509,7 +517,7 @@
                             colspan: 7,
                             title: 'Error loading coordinators',
                             message: error.message || 'Could not reach the server.',
-                            onRetry: loadCoordinators
+                            onRetry: () => loadCoordinators(true)
                         });
                     } else if (tbody) {
                         tbody.innerHTML = '<tr><td colspan="7" class="text-center">Error loading coordinators</td></tr>';

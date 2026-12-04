@@ -471,6 +471,20 @@ async function loadCampusAddressData() {
 }
 
 async function loadCurrentUser() {
+    const sk = window.SkeletonLoader;
+    const cache = window.AppCache;
+    const cachedProfile = cache ? cache.getPeekForRole('developer', 'profile') : null;
+    if (cachedProfile) {
+        document.querySelectorAll('[data-developer-name]').forEach((el) => {
+            el.textContent = cachedProfile.name || 'System Administrator';
+        });
+        document.querySelectorAll('[data-developer-role]').forEach((el) => {
+            el.textContent = String(cachedProfile.role || 'developer').replaceAll('_', ' ');
+        });
+    } else if (sk) {
+        sk.setElementsLoading(['[data-developer-name]'], true, '124px');
+        sk.setElementsLoading(['[data-developer-role]'], true, '76px', '0.85em');
+    }
     try {
         const response = await fetch(getSessionUrl(), {
             credentials: 'include',
@@ -479,18 +493,31 @@ async function loadCurrentUser() {
         if (!response.ok) throw new Error('Session unavailable');
         const session = await response.json();
         if (!session.loggedIn) {
+            if (cache) cache.clearAll();
             window.location.replace(getLoginUrl());
             return;
         }
         const user = session.user || {};
         const role = String(user.role || '').toLowerCase();
         if (!DEVELOPER_ROLES.includes(role)) {
+            if (cache) cache.clearAll();
             window.location.replace(role === 'head_admin' ? '../staff/Dashboard.html' : '../alumni/Main.html');
             return;
         }
-        document.querySelector('[data-developer-name]').textContent = user.name || 'System Administrator';
-        document.querySelector('[data-developer-role]').textContent = String(user.role || 'developer').replaceAll('_', ' ');
+        if (cache) {
+            cache.setScope({ role: 'developer', userId: user.id || user.email || 'dev', campusId: 0, collegeId: 0 });
+            cache.set('profile', { name: user.name || 'System Administrator', role: user.role || 'developer' }, 10 * 60 * 1000);
+        }
+        document.querySelectorAll('[data-developer-name]').forEach((el) => {
+            el.removeAttribute('aria-busy');
+            el.textContent = user.name || 'System Administrator';
+        });
+        document.querySelectorAll('[data-developer-role]').forEach((el) => {
+            el.removeAttribute('aria-busy');
+            el.textContent = String(user.role || 'developer').replaceAll('_', ' ');
+        });
     } catch (error) {
+        if (cache) cache.clearAll();
         window.location.replace(getLoginUrl());
     }
 }
@@ -511,6 +538,7 @@ async function logoutDeveloper() {
             credentials: 'same-origin'
         });
     } finally {
+        if (window.AppCache) window.AppCache.clearAll();
         window.location.replace(getLoginUrl());
     }
 }
@@ -776,6 +804,20 @@ function renderOverviewDashboard() {
 
 async function loadOverviewTelemetry(showFeedback = false) {
     const sk = window.SkeletonLoader;
+    const cache = window.AppCache;
+    const cachedOverview = (!showFeedback && cache) ? cache.get('overview') : null;
+    if (cachedOverview) {
+        developerOverviewTelemetry = cachedOverview;
+        const lastSyncedEl = document.getElementById('overviewLastSynced');
+        if (lastSyncedEl) {
+            lastSyncedEl.textContent = `Last synced: ${cachedOverview.system?.serverTime || 'Recently'} · DB ping ${cachedOverview.system?.dbPingMs ?? 0} ms`;
+        }
+        renderMetrics();
+        renderDeveloperAlumniTrendChart(cachedOverview.alumniTrends);
+        renderLogs();
+        return;
+    }
+
     const isInitial = !developerOverviewTelemetry;
     const mainHost = document.querySelector('.developer-main, .developer-content');
     const existingErr = document.getElementById('devOverviewErrorBanner');
@@ -807,6 +849,7 @@ async function loadOverviewTelemetry(showFeedback = false) {
         const data = await response.json();
         if (data && data.success && data.telemetry) {
             developerOverviewTelemetry = data.telemetry;
+            if (cache) cache.set('overview', data.telemetry, 2 * 60 * 1000);
             const lastSyncedEl = document.getElementById('overviewLastSynced');
             if (lastSyncedEl) {
                 lastSyncedEl.textContent = `Last synced: ${data.telemetry.system?.serverTime || new Date().toLocaleTimeString()} · DB ping ${data.telemetry.system?.dbPingMs ?? 0} ms`;
@@ -1191,7 +1234,8 @@ async function saveAdminAccount() {
         const displayPassword = data.generatedPassword || account.password || '';
 
         closeAdminModal();
-        await Promise.all([loadDeveloperUsers(), loadCampuses()]);
+        if (window.AppCache) window.AppCache.invalidate(['users', 'campuses', 'overview']);
+        await Promise.all([loadDeveloperUsers(true), loadCampuses(true)]);
         showToast(data.message || 'Account saved.');
 
         if (displayPassword && (!isEdit || Boolean(account.password))) {
@@ -1277,7 +1321,8 @@ async function toggleAdminLock(email) {
         if (!response.ok || !data.success) {
             throw new Error(data.message || 'Status update failed.');
         }
-        await loadDeveloperUsers();
+        if (window.AppCache) window.AppCache.invalidate(['users', 'overview']);
+        await loadDeveloperUsers(true);
     } catch (error) {
         showToast(error.message || 'Status update failed.');
     }
@@ -1305,7 +1350,8 @@ async function deleteAdmin(email) {
         if (!response.ok || !data.success) {
             throw new Error(data.message || 'Delete failed.');
         }
-        await loadDeveloperUsers();
+        if (window.AppCache) window.AppCache.invalidate(['users', 'overview']);
+        await loadDeveloperUsers(true);
         showToast('Account deleted.');
     } catch (error) {
         showToast(error.message || 'Account deletion failed.');
@@ -1321,18 +1367,25 @@ function addLog(level, title, detail) {
     });
 }
 
-async function loadDeveloperUsers() {
+async function loadDeveloperUsers(forceRefresh = false) {
     const tbody = document.getElementById('adminTableBody');
-    if (tbody && window.SkeletonLoader) {
+    const cache = window.AppCache;
+    const cached = (!forceRefresh && cache) ? cache.get('users') : null;
+    if (!cached && tbody && window.SkeletonLoader) {
         window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(5, 5, { doubleLineCols: [0], badgeCols: [2], actionCol: true }));
     }
     try {
-        const response = await fetch('../developer/users', {
-            credentials: 'include',
-            cache: 'no-store'
-        });
-        if (!response.ok) throw new Error('Unable to load users');
-        const data = await response.json();
+        const data = cache
+            ? await cache.getOrFetch('users', async () => {
+                const response = await fetch('../developer/users', { credentials: 'include', cache: 'no-store' });
+                if (!response.ok) throw new Error('Unable to load users');
+                return response.json();
+            }, { ttlMs: 3 * 60 * 1000, forceRefresh })
+            : await (async () => {
+                const response = await fetch('../developer/users', { credentials: 'include', cache: 'no-store' });
+                if (!response.ok) throw new Error('Unable to load users');
+                return response.json();
+            })();
         developerUsers = (Array.isArray(data.users) ? data.users : []).filter(isHeadAdminUser);
         populateCampusAlumniHeadOptions();
         if (Array.isArray(data.roles)) {
@@ -1953,18 +2006,25 @@ function renderCampusTable() {
     `).join('');
 }
 
-async function loadCampuses() {
+async function loadCampuses(forceRefresh = false) {
     const tbody = document.getElementById('campusTableBody');
-    if (tbody && window.SkeletonLoader) {
+    const cache = window.AppCache;
+    const cached = (!forceRefresh && cache) ? cache.get('campuses') : null;
+    if (!cached && tbody && window.SkeletonLoader) {
         window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(6, 5, { doubleLineCols: [0], actionCol: true }));
     }
     try {
-        const response = await fetch('../developer/campuses', {
-            credentials: 'include',
-            cache: 'no-store'
-        });
-        if (!response.ok) throw new Error('Unable to load campuses');
-        const data = await response.json();
+        const data = cache
+            ? await cache.getOrFetch('campuses', async () => {
+                const response = await fetch('../developer/campuses', { credentials: 'include', cache: 'no-store' });
+                if (!response.ok) throw new Error('Unable to load campuses');
+                return response.json();
+            }, { ttlMs: 5 * 60 * 1000, forceRefresh })
+            : await (async () => {
+                const response = await fetch('../developer/campuses', { credentials: 'include', cache: 'no-store' });
+                if (!response.ok) throw new Error('Unable to load campuses');
+                return response.json();
+            })();
         developerCampuses = Array.isArray(data.campuses) ? data.campuses : [];
         populateAdminCampusDropdown(document.getElementById('adminCampus')?.value || '');
         renderCampusTable();
@@ -2070,7 +2130,8 @@ async function saveCampusRecord() {
         }
 
         closeCampusModal();
-        await loadCampuses();
+        if (window.AppCache) window.AppCache.invalidate(['campuses', 'overview']);
+        await loadCampuses(true);
         showToast('Campus saved.');
     } catch (error) {
         showToast(error.message || 'Campus save failed.');
@@ -2103,7 +2164,8 @@ async function deleteCampus(id) {
         if (!response.ok || !data.success) {
             throw new Error(data.message || 'Delete failed.');
         }
-        await loadCampuses();
+        if (window.AppCache) window.AppCache.invalidate(['campuses', 'overview']);
+        await loadCampuses(true);
         showToast('Campus deleted.');
     } catch (error) {
         showToast(error.message || 'Campus deletion failed.');

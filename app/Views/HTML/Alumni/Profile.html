@@ -553,6 +553,11 @@
 
                 alert('Profile updated successfully!');
                 
+                // Invalidate cached alumni profile & display data so changes reflect immediately
+                if (window.AppCache) {
+                    window.AppCache.invalidate(['profile', 'display', 'digital_id']);
+                }
+
                 // Update session data & original snapshot
                 if (result.user) {
                     updateSessionUser(result.user);

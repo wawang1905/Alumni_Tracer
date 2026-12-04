@@ -241,8 +241,20 @@
         }catch(e){}
     }
 
-    async function loadAlumni(sort,search){
+    async function loadAlumni(sort,search,forceRefresh){
         sort=sort||'last_name_asc';search=search||'';
+        var cache=window.AppCache;
+        var cacheKey=!search?('alumni:'+sort):null;
+        var cached=(!forceRefresh && cache && cacheKey)?cache.get(cacheKey):null;
+        if (cached) {
+            allAlumni=cached.alumni||[];
+            filtered=allAlumni;
+            currentPage=1;
+            deptText.textContent=cached.college||'Assigned College';
+            countNum.textContent=cached.total;
+            renderPage();
+            return;
+        }
         if (window.SkeletonLoader) {
             window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 6, { doubleLineCols: [1], badgeCols: [5] }));
         } else {
@@ -256,6 +268,7 @@
             if(!res.ok) throw new Error('HTTP '+res.status);
             var data=await res.json();
             if(!data.success) throw new Error(data.message||'Error');
+            if (cache && cacheKey) cache.set(cacheKey, data, 3 * 60 * 1000);
             allAlumni=data.alumni||[];
             filtered=allAlumni;
             currentPage=1;
@@ -270,7 +283,7 @@
                     colspan: 7,
                     title: 'Failed to load alumni',
                     message: e.message || 'Unable to fetch college alumni records.',
-                    onRetry: function(){ loadAlumni(sort, search); }
+                    onRetry: function(){ loadAlumni(sort, search, true); }
                 });
             } else {
                 tbody.innerHTML='<tr class="alumni-table-state"><td colspan="7"><div class="state-icon"><i class="fas fa-circle-exclamation"></i></div><strong>Failed to load alumni</strong><span>'+esc(e.message)+'</span></td></tr>';

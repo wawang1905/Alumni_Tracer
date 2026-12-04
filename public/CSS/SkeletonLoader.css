@@ -89,6 +89,20 @@
     border-radius: var(--sk-radius-xs);
 }
 
+/* Subtle translucent shimmer when rendered inside dark sidebars */
+.alumni-sidebar .sk-inline,
+.coordinator-sidebar .sk-inline,
+.developer-sidebar .sk-inline,
+.sidebar .sk-inline {
+    background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.14) 25%,
+        rgba(255, 255, 255, 0.30) 50%,
+        rgba(255, 255, 255, 0.14) 75%
+    );
+    background-size: 200% 100%;
+}
+
 .sk-line {
     height: 12px;
     width: 100%;

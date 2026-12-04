@@ -89,11 +89,12 @@ class DeveloperController extends BaseController
 
     public function commonJs(): ResponseInterface
     {
+        $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Developer/DeveloperCommon.js');
         $rolesJson = json_encode(developer_roles(), JSON_UNESCAPED_SLASHES);
         $roleOptionsJson = json_encode(developer_user_role_options(), JSON_UNESCAPED_SLASHES);
-        $prefix = $skeleton . "\nconst DEVELOPER_ROLES = {$rolesJson};\nconst DEVELOPER_ROLE_OPTIONS = {$roleOptionsJson};\n";
+        $prefix = $cache . "\n" . $skeleton . "\nconst DEVELOPER_ROLES = {$rolesJson};\nconst DEVELOPER_ROLE_OPTIONS = {$roleOptionsJson};\n";
 
         return $this->response
             ->setContentType('application/javascript')

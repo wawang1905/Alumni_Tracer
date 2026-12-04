@@ -106,32 +106,58 @@ async function fetchJson(url, options = {}) {
 }
 
 async function requireAlumni() {
+    const cache = window.AppCache;
     try {
         const session = await fetchJson(getSessionUrl());
         if (!session.loggedIn || !session.user) {
+            if (cache) cache.clearAll();
             redirectToLogin();
             return null;
         }
 
         const role = String(session.user.role || '').toLowerCase();
         if (role === 'developer' || role === 'system_admin') {
+            if (cache) cache.clearAll();
             window.location.replace(getDeveloperDashboardUrl());
             return null;
         }
         if (role === 'head_admin') {
+            if (cache) cache.clearAll();
             window.location.replace(getStaffDashboardUrl());
             return null;
+        }
+
+        if (cache) {
+            cache.setScope({
+                role: 'alumni',
+                userId: session.user.id || session.user.email || 'alumni',
+                campusId: session.user.campus_id ?? 0,
+                collegeId: session.user.college_id ?? 0
+            });
+            cache.set('display', {
+                name: session.user.name || 'Alumni User',
+                first_name: session.user.first_name || '',
+                role: session.user.role || 'alumni'
+            }, 10 * 60 * 1000);
         }
 
         currentAlumniUser = session.user;
         return session.user;
     } catch (error) {
+        if (cache) cache.clearAll();
         redirectToLogin();
         return null;
     }
 }
 
-async function loadAlumniProfile() {
+async function loadAlumniProfile(forceRefresh = false) {
+    const cache = window.AppCache;
+    const cachedProfile = (!forceRefresh && cache) ? cache.get('profile') : null;
+    if (cachedProfile) {
+        displayProfileData(cachedProfile);
+        return;
+    }
+
     const profileSections = document.querySelectorAll('.profile-card, .profile-section, .alumni-profile-card');
     profileSections.forEach((el) => window.SkeletonLoader && window.SkeletonLoader.setRefreshing(el, true));
     try {
@@ -141,6 +167,9 @@ async function loadAlumniProfile() {
             return;
         }
 
+        if (cache && response.profile) {
+            cache.set('profile', response.profile, 5 * 60 * 1000);
+        }
         displayProfileData(response.profile);
     } catch (error) {
         console.error('Error loading profile:', error);
@@ -231,6 +260,7 @@ async function logoutAlumni() {
             credentials: 'same-origin',
         });
     } finally {
+        if (window.AppCache) window.AppCache.clearAll();
         redirectToLogin();
     }
 }
@@ -309,14 +339,19 @@ function injectAlumniUser(user) {
     const displayRole = (user?.role || 'alumni').replace('_', ' ');
 
     document.querySelectorAll('[data-alumni-user-name]').forEach((element) => {
+        element.removeAttribute('aria-busy');
         element.textContent = displayName;
     });
 
     document.querySelectorAll('[data-alumni-user-role]').forEach((element) => {
+        element.removeAttribute('aria-busy');
         element.textContent = displayRole;
     });
 
-    if (welcomeName) welcomeName.textContent = user?.first_name || user?.name || 'Alumni';
+    if (welcomeName) {
+        welcomeName.removeAttribute('aria-busy');
+        welcomeName.textContent = user?.first_name || user?.name || 'Alumni';
+    }
 
     document.querySelectorAll('[data-logout-button]').forEach((button) => {
         if (button.dataset.bound === 'true') return;
@@ -491,15 +526,27 @@ function toggleMyAlumniIdFlip(forceFlipped) {
     }
 }
 
-async function openMyAlumniDigitalIdModal() {
+async function openMyAlumniDigitalIdModal(forceRefresh = false) {
     const modal = ensureMyAlumniDigitalIdModal();
     const loadingEl = document.getElementById('myAlumniIdLoading');
     const unavailableEl = document.getElementById('myAlumniIdUnavailable');
     const unavailableMsg = document.getElementById('myAlumniIdUnavailableMsg');
     const contentEl = document.getElementById('myAlumniIdContent');
+    const cache = window.AppCache;
 
     toggleMyAlumniIdFlip(false);
     if (unavailableEl) unavailableEl.hidden = true;
+    modal.hidden = false;
+    document.body.style.overflow = 'hidden';
+
+    const cachedId = (!forceRefresh && cache) ? cache.get('digital_id') : null;
+    if (cachedId) {
+        if (loadingEl) loadingEl.hidden = true;
+        populateMyAlumniDigitalId(cachedId);
+        if (contentEl) contentEl.hidden = false;
+        return;
+    }
+
     if (contentEl) contentEl.hidden = true;
     if (loadingEl) {
         if (window.SkeletonLoader) {
@@ -507,9 +554,6 @@ async function openMyAlumniDigitalIdModal() {
         }
         loadingEl.hidden = false;
     }
-
-    modal.hidden = false;
-    document.body.style.overflow = 'hidden';
 
     try {
         const res = await fetch(getMyDigitalIdUrl(), {
@@ -538,6 +582,7 @@ async function openMyAlumniDigitalIdModal() {
             return;
         }
 
+        if (cache) cache.set('digital_id', payload.alumni, 5 * 60 * 1000);
         populateMyAlumniDigitalId(payload.alumni);
         if (contentEl) contentEl.hidden = false;
     } catch (err) {
@@ -773,19 +818,31 @@ function formatTimeAgo(isoString) {
     return formatDateTime(isoString);
 }
 
-async function loadEventsData() {
-    const result = await fetchJson(getEventsUrl());
-    return Array.isArray(result.data) ? result.data : [];
+async function loadEventsData(forceRefresh = false) {
+    const cache = window.AppCache;
+    const fetcher = async () => {
+        const result = await fetchJson(getEventsUrl());
+        return Array.isArray(result.data) ? result.data : [];
+    };
+    return cache ? cache.getOrFetch('events', fetcher, { ttlMs: 2 * 60 * 1000, forceRefresh }) : fetcher();
 }
 
-async function loadEventStatistics() {
-    const result = await fetchJson(getStatisticsUrl());
-    return result.data || { total: 0, upcoming: 0, past: 0 };
+async function loadEventStatistics(forceRefresh = false) {
+    const cache = window.AppCache;
+    const fetcher = async () => {
+        const result = await fetchJson(getStatisticsUrl());
+        return result.data || { total: 0, upcoming: 0, past: 0 };
+    };
+    return cache ? cache.getOrFetch('event_stats', fetcher, { ttlMs: 2 * 60 * 1000, forceRefresh }) : fetcher();
 }
 
-async function loadNewsData() {
-    const result = await fetchJson(getNewsUrl());
-    return Array.isArray(result.news) ? result.news : [];
+async function loadNewsData(forceRefresh = false) {
+    const cache = window.AppCache;
+    const fetcher = async () => {
+        const result = await fetchJson(getNewsUrl());
+        return Array.isArray(result.news) ? result.news : [];
+    };
+    return cache ? cache.getOrFetch('news', fetcher, { ttlMs: 2 * 60 * 1000, forceRefresh }) : fetcher();
 }
 
 async function loadSurveyState() {
@@ -2387,15 +2444,28 @@ function updateHeroHighlight(events, news) {
 
 async function bootstrapAlumniUi() {
     const sk = window.SkeletonLoader;
+    const cache = window.AppCache;
+    const cachedDisplay = cache ? cache.getPeekForRole('alumni', 'display') : null;
+    if (cachedDisplay) {
+        injectAlumniUser(cachedDisplay);
+    } else if (sk) {
+        sk.setElementsLoading(['[data-alumni-user-name]', '#welcomeName'], true, '108px');
+        sk.setElementsLoading(['[data-alumni-user-role]'], true, '64px', '0.85em');
+    }
+
     if (sk) {
-        sk.setStatLoading(['statTotalEvents', 'statUpcomingEvents', 'statNewsCount', 'statSurveyCount'], true, '44px');
-        sk.setStatLoading(['nextEventTitle', 'latestUpdateTitle'], true, '160px');
-        sk.setStatLoading(['nextEventMeta', 'latestUpdateMeta'], true, '120px');
-        if (document.getElementById('mainEventsPreview')) sk.mount('mainEventsPreview', sk.cards(3, { variant: 'event' }));
-        if (document.getElementById('mainNewsPreview')) sk.mount('mainNewsPreview', sk.cards(3, { variant: 'generic' }));
+        const hasEvents = cache && cache.get('events') !== null;
+        const hasNews = cache && cache.get('news') !== null;
+        if (!hasEvents || !hasNews) {
+            sk.setStatLoading(['statTotalEvents', 'statUpcomingEvents', 'statNewsCount', 'statSurveyCount'], true, '44px');
+            sk.setStatLoading(['nextEventTitle', 'latestUpdateTitle'], true, '160px');
+            sk.setStatLoading(['nextEventMeta', 'latestUpdateMeta'], true, '120px');
+        }
+        if (!hasEvents && document.getElementById('mainEventsPreview')) sk.mount('mainEventsPreview', sk.cards(3, { variant: 'event' }));
+        if (!hasNews && document.getElementById('mainNewsPreview')) sk.mount('mainNewsPreview', sk.cards(3, { variant: 'generic' }));
         if (document.getElementById('mainSurveyPreview')) sk.mount('mainSurveyPreview', sk.cards(2, { variant: 'survey' }));
-        if (document.getElementById('alumniEventsGrid')) sk.mount('alumniEventsGrid', sk.cards(6, { variant: 'event' }));
-        if (document.getElementById('alumniNewsGrid')) sk.mount('alumniNewsGrid', sk.feedPosts(3));
+        if (!hasEvents && document.getElementById('alumniEventsGrid')) sk.mount('alumniEventsGrid', sk.cards(6, { variant: 'event' }));
+        if (!hasNews && document.getElementById('alumniNewsGrid')) sk.mount('alumniNewsGrid', sk.feedPosts(3));
         if (document.getElementById('alumniSurveysGrid')) sk.mount('alumniSurveysGrid', sk.cards(4, { variant: 'survey' }));
     }
 
@@ -2492,6 +2562,8 @@ async function bootstrapSurveyRespondPage() {
     const pageSub = document.getElementById('surveyRespondPageSubtitle');
 
     if (sk) {
+        sk.setElementsLoading(['[data-alumni-user-name]', '#welcomeName'], true, '108px');
+        sk.setElementsLoading(['[data-alumni-user-role]'], true, '64px', '0.85em');
         if (mount) sk.mount(mount, sk.responseDetail(4));
         if (pageTitle) sk.setStatLoading(pageTitle, true, '220px');
         if (pageSub) sk.setStatLoading(pageSub, true, '320px');
