@@ -1173,9 +1173,11 @@
                             <label for="modalTransactionRef">OR / Custom Ref # (Optional)</label>
                             <input type="text" id="modalTransactionRef" class="form-control-custom" placeholder="Leave blank to auto-generate">
                         </div>
-                        <div class="form-group">
-                            <label for="modalChannelRef">Channel Reference #</label>
-                            <input type="text" id="modalChannelRef" class="form-control-custom" placeholder="e.g. GCash Reference / Bank Slip #">
+                        <div class="form-group" id="modalChannelRefGroup" style="display: none;">
+                            <label for="modalChannelRef">Reference Number <span id="modalChannelRefRequiredMark" style="color:#dc2626;">*</span></label>
+                            <input type="text" id="modalChannelRef" class="form-control-custom" placeholder="Enter GCash or bank reference number">
+                            <small id="modalChannelRefHint" style="display:block;margin-top:4px;font-size:11.5px;color:#64748b;">Required for GCash and bank transfers.</small>
+                            <small id="modalChannelRefError" style="display:none;margin-top:4px;font-size:11.5px;color:#dc2626;font-weight:600;"></small>
                         </div>
                     </div>
 
@@ -1699,7 +1701,7 @@
                                 <i class="${getMethodIcon(p.payment_method)}"></i>
                                 <span>${escapeHtml(methodLabel)}</span>
                             </div>
-                            ${p.channel_reference ? `<div style="font-size: 10px; color: #94a3b8; font-family: monospace;">Ref: ${escapeHtml(p.channel_reference)}</div>` : ''}
+                            <div style="font-size: 10px; color: #94a3b8; font-family: monospace;">Ref: ${p.channel_reference ? escapeHtml(p.channel_reference) : 'N/A'}</div>
                         </td>
                         <td>
                             <span class="amount-display">${formatPhp(p.amount)}</span>
@@ -2011,6 +2013,43 @@
         }
 
         // ── Modal 1: Record Payment ──
+        function isElectronicPaymentMethod(method) {
+            const m = String(method || '').trim().toLowerCase();
+            return ['gcash', 'bank_transfer', 'maya', 'online_portal'].includes(m) || m.includes('bank');
+        }
+
+        function syncChannelReferenceFieldVisibility() {
+            const methodSelect = document.getElementById('modalPaymentMethod');
+            const group = document.getElementById('modalChannelRefGroup');
+            const input = document.getElementById('modalChannelRef');
+            const errEl = document.getElementById('modalChannelRefError');
+            if (!methodSelect || !group || !input) return;
+
+            const method = (methodSelect.value || '').toLowerCase();
+            const needsRef = isElectronicPaymentMethod(method);
+            group.style.display = needsRef ? '' : 'none';
+            input.required = needsRef;
+            if (!needsRef) {
+                input.value = '';
+            } else {
+                input.placeholder = method === 'gcash'
+                    ? 'Enter GCash reference number'
+                    : (method === 'bank_transfer' ? 'Enter Bank Transfer reference number' : 'Enter transaction reference number');
+            }
+            if (errEl) {
+                errEl.textContent = '';
+                errEl.style.display = 'none';
+            }
+        }
+
+        document.getElementById('modalPaymentMethod')?.addEventListener('change', syncChannelReferenceFieldVisibility);
+        document.getElementById('modalChannelRef')?.addEventListener('input', () => {
+            const errEl = document.getElementById('modalChannelRefError');
+            if (errEl && document.getElementById('modalChannelRef').value.trim()) {
+                errEl.style.display = 'none';
+            }
+        });
+
         function openRecordPaymentModal() {
             document.getElementById('recordPaymentForm').reset();
             const hiddenAlumniId = document.getElementById('modalAlumniId');
@@ -2023,6 +2062,7 @@
             } else {
                 document.getElementById('modalAmount').value = '250.00';
             }
+            syncChannelReferenceFieldVisibility();
             document.getElementById('recordPaymentModal').classList.add('active');
         }
 
@@ -2062,6 +2102,22 @@
             const matchedPurpose = purposesList.find(p => Number(p.id) === selectedPurposeId);
             const purposeCode = matchedPurpose ? matchedPurpose.code : 'alumni_id';
 
+            const selectedMethod = (document.getElementById('modalPaymentMethod').value || '').toLowerCase();
+            const channelRefVal = (document.getElementById('modalChannelRef').value || '').trim();
+            const channelRefErrEl = document.getElementById('modalChannelRefError');
+            if (isElectronicPaymentMethod(selectedMethod) && !channelRefVal) {
+                if (channelRefErrEl) {
+                    channelRefErrEl.textContent = 'Reference number is required for GCash and bank/online payments.';
+                    channelRefErrEl.style.display = 'block';
+                }
+                document.getElementById('modalChannelRef').focus();
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                return;
+            } else if (channelRefErrEl) {
+                channelRefErrEl.style.display = 'none';
+            }
+
             const payload = {
                 alumni_id: alumniFk,
                 payer_name: document.getElementById('modalPayerName').value.trim(),
@@ -2071,9 +2127,9 @@
                 payment_purpose_id: selectedPurposeId,
                 payment_type: purposeCode,
                 amount: parseFloat(document.getElementById('modalAmount').value) || 0,
-                payment_method: document.getElementById('modalPaymentMethod').value,
+                payment_method: selectedMethod,
                 transaction_ref: document.getElementById('modalTransactionRef').value.trim(),
-                channel_reference: document.getElementById('modalChannelRef').value.trim(),
+                channel_reference: isElectronicPaymentMethod(selectedMethod) ? channelRefVal : '',
                 notes: document.getElementById('modalNotes').value.trim(),
                 status: 'verified'
             };

@@ -6241,12 +6241,22 @@ class StaffController extends BaseController
 
         $payerName = trim((string) ($input['payer_name'] ?? ''));
         $amount = (float) ($input['amount'] ?? 0);
-        $paymentMethod = (string) ($input['payment_method'] ?? 'cash');
+        $paymentMethod = strtolower(trim((string) ($input['payment_method'] ?? 'cash')));
+        $channelRef = trim((string) ($input['channel_reference'] ?? $input['reference_number'] ?? ''));
 
         if ($payerName === '' || $amount <= 0) {
             return $this->response->setStatusCode(400)->setJSON([
                 'success' => false,
                 'message' => 'Payer name and a valid amount greater than 0 are required.',
+            ]);
+        }
+
+        $refError = $this->validatePaymentChannelReference($paymentMethod, $channelRef);
+        if ($refError !== null) {
+            $statusCode = str_contains($refError, 'already been used') ? 409 : 422;
+            return $this->response->setStatusCode($statusCode)->setJSON([
+                'success' => false,
+                'message' => $refError,
             ]);
         }
 
@@ -6350,7 +6360,7 @@ class StaffController extends BaseController
                 'description'        => !empty($input['description']) ? trim((string) $input['description']) : null,
                 'amount'             => $amount,
                 'payment_method'     => $paymentMethod,
-                'channel_reference'  => !empty($input['channel_reference']) ? trim((string) $input['channel_reference']) : null,
+                'channel_reference'  => $channelRef !== '' ? $channelRef : null,
                 'status'             => $status,
                 'proof_file'         => !empty($input['proof_file']) ? trim((string) $input['proof_file']) : null,
                 'submitted_by_role'  => $submittedByRole,
@@ -6360,7 +6370,19 @@ class StaffController extends BaseController
                 'verified_at'        => ($status === 'verified' && ! $isCoordinator) ? date('Y-m-d H:i:s') : null,
             ];
 
-            $insertId = $paymentModel->insert($data);
+            $this->ensurePaymentChannelRefUniqueIndex();
+            try {
+                $insertId = $paymentModel->insert($data);
+            } catch (\Throwable $insertEx) {
+                $msg = $insertEx->getMessage();
+                if (str_contains($msg, '23505') || str_contains(strtolower($msg), 'unique') || str_contains(strtolower($msg), 'duplicate')) {
+                    return $this->response->setStatusCode(409)->setJSON([
+                        'success' => false,
+                        'message' => 'This reference number has already been used.',
+                    ]);
+                }
+                throw $insertEx;
+            }
 
             if (! $insertId) {
                 return $this->response->setStatusCode(500)->setJSON([
@@ -6500,8 +6522,21 @@ class StaffController extends BaseController
             if (isset($input['description'])) {
                 $updateData['description'] = trim((string) $input['description']);
             }
-            if (isset($input['channel_reference'])) {
-                $updateData['channel_reference'] = trim((string) $input['channel_reference']);
+            if (isset($input['channel_reference']) || isset($input['reference_number'])) {
+                $newChannelRef = trim((string) ($input['channel_reference'] ?? $input['reference_number'] ?? ''));
+                $updateData['channel_reference'] = $newChannelRef !== '' ? $newChannelRef : null;
+            }
+            $effectiveMethod = strtolower(trim((string) ($updateData['payment_method'] ?? $payment['payment_method'] ?? 'cash')));
+            $effectiveChannelRef = array_key_exists('channel_reference', $updateData)
+                ? (string) ($updateData['channel_reference'] ?? '')
+                : trim((string) ($payment['channel_reference'] ?? ''));
+            $updateRefError = $this->validatePaymentChannelReference($effectiveMethod, $effectiveChannelRef, $paymentId);
+            if ($updateRefError !== null) {
+                $statusCode = str_contains($updateRefError, 'already been used') ? 409 : 422;
+                return $this->response->setStatusCode($statusCode)->setJSON([
+                    'success' => false,
+                    'message' => $updateRefError,
+                ]);
             }
             if (isset($input['notes'])) {
                 $updateData['notes'] = trim((string) $input['notes']);
@@ -7384,6 +7419,56 @@ class StaffController extends BaseController
             'success' => true,
             'message' => "Department \"{$deptName}\" deleted successfully.",
         ]);
+    }
+
+    private function paymentMethodRequiresReference(string $paymentMethod): bool
+    {
+        $method = strtolower(trim($paymentMethod));
+        return in_array($method, ['gcash', 'bank_transfer', 'maya', 'online_portal'], true)
+            || str_contains($method, 'bank');
+    }
+
+    private function ensurePaymentChannelRefUniqueIndex(): void
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        $checked = true;
+        try {
+            \Config\Database::connect()->query(
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_method_channel_ref_unique
+                 ON public.payments (payment_method, LOWER(TRIM(channel_reference)))
+                 WHERE channel_reference IS NOT NULL AND TRIM(channel_reference) <> ''"
+            );
+        } catch (\Throwable) {
+            // Non-blocking
+        }
+    }
+
+    private function validatePaymentChannelReference(string $paymentMethod, string $channelRef, ?int $excludePaymentId = null): ?string
+    {
+        $cleanRef = trim($channelRef);
+        if ($this->paymentMethodRequiresReference($paymentMethod) && $cleanRef === '') {
+            return 'A valid reference number is required for GCash and bank/online payments.';
+        }
+
+        if ($cleanRef !== '') {
+            $db = \Config\Database::connect();
+            $builder = $db->table('payments')
+                ->select('id')
+                ->where('LOWER(payment_method::text)', strtolower(trim($paymentMethod)))
+                ->where('LOWER(TRIM(channel_reference))', strtolower($cleanRef));
+            if ($excludePaymentId !== null && $excludePaymentId > 0) {
+                $builder->where('id !=', $excludePaymentId);
+            }
+            $duplicate = $builder->limit(1)->get()->getRowArray();
+            if (is_array($duplicate)) {
+                return 'This reference number has already been used.';
+            }
+        }
+
+        return null;
     }
 
     public function commonCss(): ResponseInterface
