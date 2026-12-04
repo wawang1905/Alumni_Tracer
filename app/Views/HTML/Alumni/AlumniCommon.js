@@ -1260,6 +1260,9 @@ function renderFilteredFeed() {
     }
 
     renderNewsCards('alumniNewsGrid', filtered);
+    if (typeof renderAlumniEventAnnouncements === 'function' && Array.isArray(window.__alumniEventsList)) {
+        renderAlumniEventAnnouncements(window.__alumniEventsList, feedSearchQuery || '');
+    }
 }
 
 /* ==========================================================================
@@ -2526,12 +2529,17 @@ async function bootstrapAlumniUi() {
     updateMainStats(stats, events, news, surveys);
     updateHeroHighlight(events, news);
 
+    window.__alumniEventsList = Array.isArray(events) ? events : [];
+
     if (eventsError && sk) {
         if (document.getElementById('mainEventsPreview')) {
             sk.showError('mainEventsPreview', { title: 'Unable to load events', message: 'Failed to retrieve upcoming events.', onRetry: bootstrapAlumniUi });
         }
         if (document.getElementById('alumniEventsGrid')) {
             sk.showError('alumniEventsGrid', { title: 'Unable to load events', message: 'Failed to retrieve events from the server.', onRetry: bootstrapAlumniUi });
+        }
+        if (document.getElementById('alumniCalAgendaList')) {
+            sk.showError('alumniCalAgendaList', { title: 'Unable to load events', message: 'Failed to retrieve events from the server.', onRetry: bootstrapAlumniUi });
         }
     } else {
         renderEventCards('mainEventsPreview', events.filter((event) => {
@@ -2540,6 +2548,12 @@ async function bootstrapAlumniUi() {
             return !Number.isNaN(date.getTime()) && date.getTime() >= Date.now();
         }), 3);
         renderEventCards('alumniEventsGrid', events);
+        if (document.getElementById('alumniCalendarGrid')) {
+            initAlumniEventsCalendar(events);
+        }
+        if (document.getElementById('alumniEventAnnouncementsGrid')) {
+            renderAlumniEventAnnouncements(events, feedSearchQuery || '');
+        }
     }
 
     if (newsError && sk) {
@@ -2697,3 +2711,500 @@ document.addEventListener('visibilitychange', () => {
         void pollSurveyNotifications();
     }
 });
+
+
+/* ==========================================================================
+   Shared Alumni Event Helpers, Event Details Modal, Interactive Calendar,
+   and News Page Event Announcements Section
+   ========================================================================== */
+
+function getAlumniEventDateParts(event) {
+    const rawDate = String(event?.date || '').trim();
+    const rawTime = String(event?.time || '').trim();
+    const iso = event?.datetime || (rawDate && rawTime ? `${rawDate}T${rawTime}` : rawDate);
+    const dateKeyMatch = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})/) || String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    const dateKey = dateKeyMatch ? `${dateKeyMatch[1]}-${dateKeyMatch[2]}-${dateKeyMatch[3]}` : '';
+    const parsed = iso ? new Date(iso) : null;
+    const validDate = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+    return { dateKey, iso, validDate, rawTime };
+}
+
+function getAlumniEventStatusMeta(event) {
+    const raw = String(event?.status || '').trim();
+    const lower = raw.toLowerCase();
+    if (lower.includes('cancel')) {
+        return { label: 'Cancelled', cls: 'is-cancelled', isPast: true };
+    }
+    const { validDate } = getAlumniEventDateParts(event);
+    const now = Date.now();
+    if (validDate && validDate.getTime() < now) {
+        return { label: raw && lower !== 'active' ? raw : 'Past', cls: 'is-past', isPast: true };
+    }
+    return { label: raw || 'Upcoming', cls: 'is-upcoming', isPast: false };
+}
+
+function formatAlumniEventTimeRange(event) {
+    const startRaw = String(event?.time || event?.start_time || '').trim();
+    const endRaw = String(event?.end_time || event?.endTime || '').trim();
+    const fmtTime = (t) => {
+        if (!t) return '';
+        const m = t.match(/^(\d{1,2}):(\d{2})/);
+        if (!m) return t;
+        let h = parseInt(m[1], 10);
+        const min = m[2];
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return `${h}:${min} ${ampm}`;
+    };
+    const startStr = fmtTime(startRaw);
+    const endStr = fmtTime(endRaw);
+    if (startStr && endStr) return `${startStr} – ${endStr}`;
+    return startStr || '';
+}
+
+function formatAlumniEventLongDate(event) {
+    const { dateKey, validDate } = getAlumniEventDateParts(event);
+    if (dateKey) {
+        const d = new Date(`${dateKey}T00:00:00`);
+        if (!Number.isNaN(d.getTime())) {
+            return d.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        }
+    }
+    if (validDate) {
+        return validDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    }
+    return '';
+}
+
+function formatAlumniEventPostedHtml(event) {
+    const ts = event?.published_at || event?.created_at || '';
+    if (!ts) return '';
+    if (window.TimeAgo && typeof window.TimeAgo.render === 'function') {
+        return window.TimeAgo.render(ts, { prefix: 'Posted ', className: 'time-ago-text' });
+    }
+    return `<span class="time-ago-text">Posted ${escapeHtml(formatDateTime(ts))}</span>`;
+}
+
+function ensureAlumniEventDetailsModal() {
+    let backdrop = document.getElementById('alumniEventDetailsBackdrop');
+    if (backdrop) return backdrop;
+
+    backdrop = document.createElement('div');
+    backdrop.id = 'alumniEventDetailsBackdrop';
+    backdrop.className = 'alumni-event-modal-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.setAttribute('aria-labelledby', 'alumniEventModalTitle');
+    backdrop.innerHTML = `
+        <div class="alumni-event-modal">
+            <div class="alumni-event-modal-head">
+                <div class="alumni-event-modal-badges" id="alumniEventModalBadges"></div>
+                <button type="button" class="alumni-event-modal-close" id="alumniEventModalCloseBtn" aria-label="Close event details">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="alumni-event-modal-body" id="alumniEventModalBody"></div>
+            <div class="alumni-event-modal-foot">
+                <button type="button" class="alumni-event-modal-btn" id="alumniEventModalDoneBtn">Close</button>
+            </div>
+        </div>
+    `;
+
+    const close = () => {
+        backdrop.classList.remove('open');
+        document.body.style.overflow = '';
+    };
+    backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) close();
+    });
+    backdrop.querySelector('#alumniEventModalCloseBtn')?.addEventListener('click', close);
+    backdrop.querySelector('#alumniEventModalDoneBtn')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && backdrop.classList.contains('open')) close();
+    });
+
+    document.body.appendChild(backdrop);
+    return backdrop;
+}
+
+window.openAlumniEventDetailsModal = function (eventId) {
+    const list = Array.isArray(window.__alumniEventsList) ? window.__alumniEventsList : [];
+    const event = list.find((item) => String(item.id) === String(eventId));
+    if (!event) return;
+
+    const backdrop = ensureAlumniEventDetailsModal();
+    const badgesEl = backdrop.querySelector('#alumniEventModalBadges');
+    const bodyEl = backdrop.querySelector('#alumniEventModalBody');
+    const statusMeta = getAlumniEventStatusMeta(event);
+
+    const coverUrl = String(event.image || event.cover_image || event.image_url || '').trim();
+    const title = String(event.name || event.title || 'Untitled Event').trim();
+    const description = String(event.description || event.details || '').trim();
+    const dateStr = formatAlumniEventLongDate(event);
+    const timeStr = formatAlumniEventTimeRange(event);
+    const location = String(event.location || event.venue || '').trim();
+    const organizer = String(event.organizer || event.host || '').trim();
+    const registration = String(event.registration_info || event.registration || event.registration_link || '').trim();
+    const postedHtml = formatAlumniEventPostedHtml(event);
+
+    if (badgesEl) {
+        badgesEl.innerHTML = `
+            <span class="alumni-event-type-tag"><i class="fas fa-calendar-alt"></i> EVENT</span>
+            <span class="alumni-event-status-tag ${statusMeta.cls}">${escapeHtml(statusMeta.label)}</span>
+        `;
+    }
+
+    const metaRows = [];
+    if (dateStr) {
+        metaRows.push(`<div class="aem-meta-row"><i class="fas fa-calendar-day"></i><div><span class="aem-meta-label">Date</span><strong>${escapeHtml(dateStr)}</strong></div></div>`);
+    }
+    if (timeStr) {
+        metaRows.push(`<div class="aem-meta-row"><i class="fas fa-clock"></i><div><span class="aem-meta-label">Time</span><strong>${escapeHtml(timeStr)}</strong></div></div>`);
+    }
+    if (location) {
+        metaRows.push(`<div class="aem-meta-row"><i class="fas fa-location-dot"></i><div><span class="aem-meta-label">Venue / Location</span><strong>${escapeHtml(location)}</strong></div></div>`);
+    }
+    if (organizer) {
+        metaRows.push(`<div class="aem-meta-row"><i class="fas fa-user-tie"></i><div><span class="aem-meta-label">Organizer</span><strong>${escapeHtml(organizer)}</strong></div></div>`);
+    }
+    if (registration) {
+        metaRows.push(`<div class="aem-meta-row"><i class="fas fa-ticket"></i><div><span class="aem-meta-label">Registration</span><strong>${escapeHtml(registration)}</strong></div></div>`);
+    }
+
+    if (bodyEl) {
+        bodyEl.innerHTML = `
+            ${coverUrl ? `<div class="aem-cover"><img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(title)}"></div>` : ''}
+            <h3 id="alumniEventModalTitle" class="aem-title">${escapeHtml(title)}</h3>
+            ${postedHtml ? `<div class="aem-posted"><i class="fas fa-clock"></i> ${postedHtml}</div>` : ''}
+            ${metaRows.length ? `<div class="aem-meta-grid">${metaRows.join('')}</div>` : ''}
+            ${description ? `<div class="aem-desc"><h4>About this Event</h4><p>${escapeHtml(description)}</p></div>` : ''}
+        `;
+    }
+
+    backdrop.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    if (window.TimeAgo && typeof window.TimeAgo.refreshAll === 'function') {
+        window.TimeAgo.refreshAll(backdrop);
+    }
+};
+
+/* ---------- Interactive Monthly Events Calendar (Events.html) ---------- */
+
+const alumniCalendarState = {
+    year: new Date().getFullYear(),
+    month: new Date().getMonth(),
+    filter: 'all', // 'all' | 'upcoming' | 'past'
+    selectedDateKey: null,
+    events: [],
+    initialized: false,
+};
+
+function initAlumniEventsCalendar(events) {
+    alumniCalendarState.events = Array.isArray(events) ? events : [];
+    const now = new Date();
+    alumniCalendarState.year = now.getFullYear();
+    alumniCalendarState.month = now.getMonth();
+    alumniCalendarState.selectedDateKey = null;
+
+    if (!alumniCalendarState.initialized) {
+        alumniCalendarState.initialized = true;
+
+        document.getElementById('alumniCalPrevBtn')?.addEventListener('click', () => {
+            alumniCalendarState.month -= 1;
+            if (alumniCalendarState.month < 0) {
+                alumniCalendarState.month = 11;
+                alumniCalendarState.year -= 1;
+            }
+            alumniCalendarState.selectedDateKey = null;
+            renderAlumniCalendar();
+        });
+
+        document.getElementById('alumniCalNextBtn')?.addEventListener('click', () => {
+            alumniCalendarState.month += 1;
+            if (alumniCalendarState.month > 11) {
+                alumniCalendarState.month = 0;
+                alumniCalendarState.year += 1;
+            }
+            alumniCalendarState.selectedDateKey = null;
+            renderAlumniCalendar();
+        });
+
+        document.getElementById('alumniCalTodayBtn')?.addEventListener('click', () => {
+            const today = new Date();
+            alumniCalendarState.year = today.getFullYear();
+            alumniCalendarState.month = today.getMonth();
+            alumniCalendarState.selectedDateKey = null;
+            renderAlumniCalendar();
+        });
+
+        document.getElementById('alumniCalAgendaResetBtn')?.addEventListener('click', () => {
+            alumniCalendarState.selectedDateKey = null;
+            renderAlumniCalendar();
+        });
+
+        document.querySelectorAll('#alumniCalFilterGroup [data-cal-filter]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                alumniCalendarState.filter = btn.dataset.calFilter || 'all';
+                document.querySelectorAll('#alumniCalFilterGroup [data-cal-filter]').forEach((b) => {
+                    b.classList.toggle('active', b === btn);
+                });
+                alumniCalendarState.selectedDateKey = null;
+                renderAlumniCalendar();
+            });
+        });
+    }
+
+    renderAlumniCalendar();
+}
+
+function getFilteredCalendarEvents() {
+    const filter = alumniCalendarState.filter;
+    return alumniCalendarState.events.filter((ev) => {
+        const meta = getAlumniEventStatusMeta(ev);
+        if (filter === 'upcoming') return !meta.isPast;
+        if (filter === 'past') return meta.isPast;
+        return true;
+    });
+}
+
+function renderAlumniCalendar() {
+    const grid = document.getElementById('alumniCalendarGrid');
+    const monthLabel = document.getElementById('alumniCalMonthLabel');
+    const monthCount = document.getElementById('alumniCalMonthCount');
+    if (!grid) return;
+
+    const { year, month } = alumniCalendarState;
+    const firstOfMonth = new Date(year, month, 1);
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const startWeekday = firstOfMonth.getDay();
+
+    const today = new Date();
+    const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+
+    if (monthLabel) {
+        monthLabel.textContent = firstOfMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+    }
+
+    const filteredEvents = getFilteredCalendarEvents();
+    const eventsByDate = {};
+    const monthEvents = [];
+
+    filteredEvents.forEach((ev) => {
+        const { dateKey } = getAlumniEventDateParts(ev);
+        if (!dateKey) return;
+        if (!eventsByDate[dateKey]) eventsByDate[dateKey] = [];
+        eventsByDate[dateKey].push(ev);
+        if (dateKey.startsWith(monthPrefix)) {
+            monthEvents.push(ev);
+        }
+    });
+
+    if (monthCount) {
+        monthCount.textContent = `${monthEvents.length} event${monthEvents.length === 1 ? '' : 's'} this month`;
+    }
+
+    const cells = [];
+    // Leading blank days from previous month
+    for (let i = 0; i < startWeekday; i += 1) {
+        cells.push('<div class="alumni-cal-cell is-outside" aria-hidden="true"></div>');
+    }
+
+    for (let day = 1; day <= daysInMonth; day += 1) {
+        const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+        const dayEvents = eventsByDate[dateKey] || [];
+        const isToday = dateKey === todayKey;
+        const isSelected = dateKey === alumniCalendarState.selectedDateKey;
+        const hasMultiple = dayEvents.length > 1;
+
+        const visiblePills = dayEvents.slice(0, 2).map((ev) => {
+            const meta = getAlumniEventStatusMeta(ev);
+            return `
+                <button type="button" class="alumni-cal-event-pill ${meta.cls}" onclick="event.stopPropagation(); openAlumniEventDetailsModal('${escapeHtml(ev.id)}')" title="${escapeHtml(ev.name || 'Event')}">
+                    <span class="alumni-cal-event-dot"></span>
+                    <span class="alumni-cal-event-name">${escapeHtml(ev.name || 'Untitled Event')}</span>
+                </button>
+            `;
+        }).join('');
+
+        const moreHtml = dayEvents.length > 2
+            ? `<button type="button" class="alumni-cal-more-btn" onclick="event.stopPropagation(); selectAlumniCalendarDay('${dateKey}')">+${dayEvents.length - 2} more</button>`
+            : '';
+
+        const mobileDots = dayEvents.length > 0
+            ? `<div class="alumni-cal-mobile-dots">${dayEvents.slice(0, 3).map(() => '<span></span>').join('')}${dayEvents.length > 3 ? '<em>+</em>' : ''}</div>`
+            : '';
+
+        cells.push(`
+            <div class="alumni-cal-cell${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}${dayEvents.length > 0 ? ' has-events' : ''}" onclick="selectAlumniCalendarDay('${dateKey}')">
+                <div class="alumni-cal-cell-head">
+                    <span class="alumni-cal-day-num">${day}</span>
+                    ${hasMultiple ? `<span class="alumni-cal-multi-badge" title="${dayEvents.length} events on this date">${dayEvents.length}</span>` : ''}
+                </div>
+                <div class="alumni-cal-cell-events">
+                    ${visiblePills}
+                    ${moreHtml}
+                </div>
+                ${mobileDots}
+            </div>
+        `);
+    }
+
+    // Trailing blank cells to complete final week row
+    const remainder = (startWeekday + daysInMonth) % 7;
+    if (remainder !== 0) {
+        for (let i = 0; i < 7 - remainder; i += 1) {
+            cells.push('<div class="alumni-cal-cell is-outside" aria-hidden="true"></div>');
+        }
+    }
+
+    grid.innerHTML = cells.join('');
+    renderAlumniCalendarAgenda(eventsByDate, monthEvents);
+}
+
+window.selectAlumniCalendarDay = function (dateKey) {
+    alumniCalendarState.selectedDateKey = dateKey;
+    renderAlumniCalendar();
+    document.getElementById('alumniCalAgenda')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+};
+
+function renderAlumniCalendarAgenda(eventsByDate, monthEvents) {
+    const titleEl = document.getElementById('alumniCalAgendaTitle');
+    const resetBtn = document.getElementById('alumniCalAgendaResetBtn');
+    const listEl = document.getElementById('alumniCalAgendaList');
+    if (!listEl) return;
+
+    const selectedKey = alumniCalendarState.selectedDateKey;
+    let items = monthEvents;
+
+    if (selectedKey) {
+        const d = new Date(`${selectedKey}T00:00:00`);
+        const label = !Number.isNaN(d.getTime())
+            ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+            : selectedKey;
+        if (titleEl) titleEl.textContent = `Events on ${label}`;
+        if (resetBtn) resetBtn.hidden = false;
+        items = eventsByDate[selectedKey] || [];
+    } else {
+        const firstOfMonth = new Date(alumniCalendarState.year, alumniCalendarState.month, 1);
+        const mLabel = firstOfMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        if (titleEl) titleEl.textContent = `Events in ${mLabel}`;
+        if (resetBtn) resetBtn.hidden = true;
+    }
+
+    if (!items.length) {
+        listEl.innerHTML = `
+            <div class="alumni-cal-empty">
+                <i class="fas fa-calendar-xmark"></i>
+                <span>${selectedKey ? 'No events scheduled on this date.' : 'No matching events scheduled for this month.'}</span>
+            </div>
+        `;
+        return;
+    }
+
+    listEl.innerHTML = items.map((ev) => {
+        const meta = getAlumniEventStatusMeta(ev);
+        const dateStr = formatAlumniEventLongDate(ev);
+        const timeStr = formatAlumniEventTimeRange(ev);
+        const location = String(ev.location || ev.venue || '').trim();
+        const postedHtml = formatAlumniEventPostedHtml(ev);
+
+        return `
+            <article class="alumni-cal-agenda-item" onclick="openAlumniEventDetailsModal('${escapeHtml(ev.id)}')">
+                <div class="alumni-cal-agenda-main">
+                    <div class="alumni-cal-agenda-top">
+                        <span class="alumni-event-type-tag">EVENT</span>
+                        <span class="alumni-event-status-tag ${meta.cls}">${escapeHtml(meta.label)}</span>
+                        ${postedHtml ? `<span class="alumni-cal-agenda-posted">${postedHtml}</span>` : ''}
+                    </div>
+                    <h5 class="alumni-cal-agenda-title">${escapeHtml(ev.name || 'Untitled Event')}</h5>
+                    <div class="alumni-cal-agenda-meta">
+                        ${dateStr ? `<span><i class="fas fa-calendar-day"></i> ${escapeHtml(dateStr)}</span>` : ''}
+                        ${timeStr ? `<span><i class="fas fa-clock"></i> ${escapeHtml(timeStr)}</span>` : ''}
+                        ${location ? `<span><i class="fas fa-location-dot"></i> ${escapeHtml(location)}</span>` : ''}
+                    </div>
+                </div>
+                <button type="button" class="alumni-cal-agenda-btn" onclick="event.stopPropagation(); openAlumniEventDetailsModal('${escapeHtml(ev.id)}')">
+                    View Details <i class="fas fa-arrow-right"></i>
+                </button>
+            </article>
+        `;
+    }).join('');
+
+    if (window.TimeAgo && typeof window.TimeAgo.refreshAll === 'function') {
+        window.TimeAgo.refreshAll(listEl);
+    }
+}
+
+/* ---------- News Page Event Announcements Section (Main.html) ---------- */
+
+function renderAlumniEventAnnouncements(events, searchQuery = '') {
+    const section = document.getElementById('alumniEventAnnouncementsSection');
+    const grid = document.getElementById('alumniEventAnnouncementsGrid');
+    if (!section || !grid) return;
+
+    const query = String(searchQuery || '').trim().toLowerCase();
+    const list = (Array.isArray(events) ? events : []).filter((ev) => {
+        if (!query) return true;
+        const hay = `${ev.name || ''} ${ev.description || ''} ${ev.location || ''} ${ev.status || ''}`.toLowerCase();
+        return hay.includes(query);
+    });
+
+    if (list.length === 0) {
+        section.hidden = true;
+        grid.innerHTML = '';
+        return;
+    }
+
+    // Prioritize upcoming events first, then most recent
+    const sorted = [...list].sort((a, b) => {
+        const ma = getAlumniEventStatusMeta(a);
+        const mb = getAlumniEventStatusMeta(b);
+        if (ma.isPast !== mb.isPast) return ma.isPast ? 1 : -1;
+        const da = getAlumniEventDateParts(a).validDate?.getTime() || 0;
+        const db = getAlumniEventDateParts(b).validDate?.getTime() || 0;
+        return ma.isPast ? (db - da) : (da - db);
+    });
+
+    section.hidden = false;
+    grid.innerHTML = sorted.slice(0, 6).map((ev) => {
+        const meta = getAlumniEventStatusMeta(ev);
+        const coverUrl = String(ev.image || ev.cover_image || ev.image_url || '').trim();
+        const title = String(ev.name || 'Untitled Event').trim();
+        const desc = String(ev.description || ev.details || '').trim();
+        const shortDesc = desc.length > 130 ? desc.slice(0, 127) + '...' : desc;
+        const dateStr = formatAlumniEventLongDate(ev);
+        const timeStr = formatAlumniEventTimeRange(ev);
+        const location = String(ev.location || ev.venue || '').trim();
+        const postedHtml = formatAlumniEventPostedHtml(ev);
+
+        return `
+            <article class="event-announcement-card">
+                ${coverUrl ? `<div class="event-announcement-cover"><img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(title)}"></div>` : ''}
+                <div class="event-announcement-body">
+                    <div class="event-announcement-badges">
+                        <span class="alumni-event-type-tag"><i class="fas fa-calendar-alt"></i> EVENT</span>
+                        <span class="alumni-event-status-tag ${meta.cls}">${escapeHtml(meta.label)}</span>
+                    </div>
+                    <h4 class="event-announcement-title">${escapeHtml(title)}</h4>
+                    ${shortDesc ? `<p class="event-announcement-desc">${escapeHtml(shortDesc)}</p>` : ''}
+                    <div class="event-announcement-meta">
+                        ${dateStr ? `<div><i class="fas fa-calendar-day"></i><span>${escapeHtml(dateStr)}${timeStr ? ' · ' + escapeHtml(timeStr) : ''}</span></div>` : ''}
+                        ${location ? `<div><i class="fas fa-location-dot"></i><span>${escapeHtml(location)}</span></div>` : ''}
+                        ${postedHtml ? `<div><i class="fas fa-clock"></i>${postedHtml}</div>` : ''}
+                    </div>
+                    <div class="event-announcement-foot">
+                        <button type="button" class="event-announcement-btn" onclick="openAlumniEventDetailsModal('${escapeHtml(ev.id)}')">
+                            <span>View Event Details</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </div>
+            </article>
+        `;
+    }).join('');
+
+    if (window.TimeAgo && typeof window.TimeAgo.refreshAll === 'function') {
+        window.TimeAgo.refreshAll(grid);
+    }
+}

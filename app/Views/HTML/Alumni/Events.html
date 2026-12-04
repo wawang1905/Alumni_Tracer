@@ -83,14 +83,54 @@
                 </div>
             </header>
 
-            <section class="content-card">
-                <div class="section-header">
+            <section class="content-card alumni-cal-card">
+                <div class="alumni-cal-page-head">
                     <div>
-                        <h3>All Events</h3>
-                        <p>Events posted by the staff will appear here automatically.</p>
+                        <h3 class="alumni-cal-page-title">Events Calendar</h3>
+                        <p class="alumni-cal-page-sub">Browse scheduled alumni events by date and click any event for full details.</p>
+                    </div>
+                    <div class="alumni-cal-filter-group" id="alumniCalFilterGroup" role="tablist" aria-label="Filter events">
+                        <button type="button" class="alumni-cal-filter-btn active" data-cal-filter="all">All Events</button>
+                        <button type="button" class="alumni-cal-filter-btn" data-cal-filter="upcoming">Upcoming</button>
+                        <button type="button" class="alumni-cal-filter-btn" data-cal-filter="past">Past</button>
                     </div>
                 </div>
-                <div id="alumniEventsGrid" class="events-grid scroll-panel"></div>
+
+                <div class="alumni-cal-toolbar">
+                    <div class="alumni-cal-nav-group">
+                        <button type="button" class="alumni-cal-nav-btn" id="alumniCalPrevBtn" aria-label="Previous month" title="Previous month">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <button type="button" class="alumni-cal-today-btn" id="alumniCalTodayBtn">Today</button>
+                        <button type="button" class="alumni-cal-nav-btn" id="alumniCalNextBtn" aria-label="Next month" title="Next month">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                    <h4 class="alumni-cal-month-label" id="alumniCalMonthLabel">Loading...</h4>
+                    <div class="alumni-cal-count-pill" id="alumniCalMonthCount">0 events</div>
+                </div>
+
+                <div class="alumni-cal-grid-wrap" id="alumniEventsCalendarWrap">
+                    <div class="alumni-cal-weekdays" aria-hidden="true">
+                        <span>Sun</span>
+                        <span>Mon</span>
+                        <span>Tue</span>
+                        <span>Wed</span>
+                        <span>Thu</span>
+                        <span>Fri</span>
+                        <span>Sat</span>
+                    </div>
+                    <div class="alumni-cal-grid" id="alumniCalendarGrid"></div>
+                </div>
+
+                <!-- Selected Day / Month Events Agenda (especially helpful on mobile & multi-event days) -->
+                <div class="alumni-cal-agenda" id="alumniCalAgenda">
+                    <div class="alumni-cal-agenda-head">
+                        <h4 id="alumniCalAgendaTitle">Events This Month</h4>
+                        <button type="button" class="alumni-cal-agenda-reset" id="alumniCalAgendaResetBtn" hidden>Show Entire Month</button>
+                    </div>
+                    <div class="alumni-cal-agenda-list" id="alumniCalAgendaList"></div>
+                </div>
             </section>
         </main>
     </div>

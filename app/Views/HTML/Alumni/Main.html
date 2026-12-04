@@ -128,10 +128,39 @@
                         </div>
                     </div>
 
-                    <!-- The Primary Posts Feed Container -->
-                    <div id="alumniNewsGrid" class="news-facebook-feed">
-                        <!-- Populated dynamically by AlumniCommon.js -->
-                    </div>
+                    <!-- Section 1: Event Announcements (powered by live Events data) -->
+                    <section class="news-event-announcements-section" id="alumniEventAnnouncementsSection" hidden>
+                        <div class="news-section-header">
+                            <div class="news-section-title-group">
+                                <span class="news-section-icon is-event"><i class="fas fa-calendar-check"></i></span>
+                                <div>
+                                    <h3>Event Announcements</h3>
+                                    <p>Published campus events and upcoming alumni gatherings</p>
+                                </div>
+                            </div>
+                            <a href="Events.html" class="news-section-link">
+                                <span>Open Calendar</span>
+                                <i class="fas fa-arrow-right"></i>
+                            </a>
+                        </div>
+                        <div id="alumniEventAnnouncementsGrid" class="event-announcements-grid"></div>
+                    </section>
+
+                    <!-- Section 2: Latest News -->
+                    <section class="news-latest-section" id="alumniLatestNewsSection">
+                        <div class="news-section-header">
+                            <div class="news-section-title-group">
+                                <span class="news-section-icon is-news"><i class="fas fa-newspaper"></i></span>
+                                <div>
+                                    <h3>Latest News</h3>
+                                    <p>Official campus notices, alumni stories, and career updates</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="alumniNewsGrid" class="news-facebook-feed">
+                            <!-- Populated dynamically by AlumniCommon.js -->
+                        </div>
+                    </section>
                 </section>
 
                 <!-- Right Column: Engaging Social Community Hub Widgets -->
