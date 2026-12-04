@@ -215,18 +215,9 @@ class Activity extends BaseController
 
     public function delete(): ResponseInterface
     {
-        $user = $this->requireAuthUser();
-        if ($user === null) {
-            return $this->response->setStatusCode(401)->setJSON([
-                'success' => false,
-                'message' => 'Unauthorized.',
-            ]);
-        }
-
-        $id = (int) ($this->request->getPost('id') ?? 0);
-
-        return $this->response->setJSON([
-            'success' => $id > 0 ? $this->activityModel->deleteActivity($id) : false,
+        return $this->response->setStatusCode(403)->setJSON([
+            'success' => false,
+            'message' => 'Historical activity logs are immutable and cannot be deleted.',
         ]);
     }
 

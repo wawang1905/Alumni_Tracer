@@ -223,6 +223,20 @@ class StaffController extends BaseController
             }
         }
 
+        $actorName = trim((string) (session('auth_user.name') ?? 'Staff'));
+        $surveyTitle = (string) ($survey['title'] ?? ('Survey #' . $surveyId));
+        \App\Models\Activity_Model::record(
+            'Generated Survey Report',
+            'reports',
+            "{$actorName} generated a report for survey \"{$surveyTitle}\".",
+            [
+                'affected_record_id' => (string) $surveyId,
+                'survey_title'       => $surveyTitle,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
+
         $selectedQuestionIds = array_values(array_filter(array_map('intval', (array) ($payload['selected_questions'] ?? $payload['selectedQuestions'] ?? []))));
 
         // Fetch selected questions with their categories if any were selected
@@ -5893,6 +5907,20 @@ class StaffController extends BaseController
                 ]);
             }
 
+            $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+            \App\Models\Activity_Model::record(
+                'Created College',
+                'colleges',
+                "{$actorName} created a new college: {$collegeName}.",
+                [
+                    'affected_record_id' => (string) $collegeId,
+                    'campus_id'          => $campusId,
+                    'college_id'         => (int) $collegeId,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
+
             return $this->response->setJSON([
                 'success'    => true,
                 'message'    => 'College created successfully.',
@@ -5988,6 +6016,21 @@ class StaffController extends BaseController
                     'message' => 'Failed to create department.',
                 ]);
             }
+
+            $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+            \App\Models\Activity_Model::record(
+                'Created Department',
+                'departments',
+                "{$actorName} created a new department: {$departmentName}.",
+                [
+                    'affected_record_id' => (string) $departmentId,
+                    'campus_id'          => $campusId,
+                    'college_id'         => (int) ($collegeId ?? 0) ?: null,
+                    'department_id'      => (int) $departmentId,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
 
             return $this->response->setJSON([
                 'success' => true,

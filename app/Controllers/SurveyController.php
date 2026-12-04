@@ -127,6 +127,19 @@ class SurveyController extends BaseController
         }
 
         $created = $this->surveyModel->find($surveyId);
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        \App\Models\Activity_Model::record(
+            'Created Survey',
+            'surveys',
+            "{$actorName} created survey \"{$title}\".",
+            [
+                'affected_record_id' => (string) $surveyId,
+                'campus_id'          => $creatorCampusId > 0 ? $creatorCampusId : null,
+                'survey_title'       => $title,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setStatusCode(201)->setJSON([
             'success' => true,
@@ -178,6 +191,21 @@ class SurveyController extends BaseController
                 'message' => 'Unable to delete survey right now.',
             ]);
         }
+
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        $surveyTitle = (string) ($survey['title'] ?? ('Survey #' . $surveyId));
+        \App\Models\Activity_Model::record(
+            'Deleted Survey',
+            'surveys',
+            "{$actorName} deleted survey \"{$surveyTitle}\".",
+            [
+                'affected_record_id' => (string) $surveyId,
+                'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                'survey_title'       => $surveyTitle,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -404,6 +432,24 @@ class SurveyController extends BaseController
 
         $this->surveyModel->update($surveyId, ['status' => $status]);
         $updated = $this->surveyModel->find($surveyId);
+
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        $oldStatus = (string) ($survey['status'] ?? 'open');
+        $surveyTitle = (string) ($survey['title'] ?? ('Survey #' . $surveyId));
+        \App\Models\Activity_Model::record(
+            'Updated Survey Status',
+            'surveys',
+            "{$actorName} changed the status of \"{$surveyTitle}\" from {$oldStatus} to {$status}.",
+            [
+                'affected_record_id' => (string) $surveyId,
+                'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                'survey_title'       => $surveyTitle,
+                'old_status'         => $oldStatus,
+                'new_status'         => $status,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -1005,11 +1051,39 @@ class SurveyController extends BaseController
             foreach ($savedImagePaths as $savedImagePath) {
                 $this->deleteSurveyAnswerImage($savedImagePath);
             }
+            $surveyTitle = (string) ($survey['title'] ?? ('Survey #' . $surveyId));
+            \App\Models\Activity_Model::record(
+                'Survey Submission Failed',
+                'surveys',
+                "{$respondentName} failed to submit \"{$surveyTitle}\" due to a database error.",
+                [
+                    'affected_record_id' => (string) $surveyId,
+                    'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                    'survey_title'       => $surveyTitle,
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to submit your survey response right now.',
             ]);
         }
+
+        $surveyTitle = (string) ($survey['title'] ?? ('Survey #' . $surveyId));
+        \App\Models\Activity_Model::record(
+            'Survey Submitted',
+            'surveys',
+            "{$respondentName} submitted the \"{$surveyTitle}\".",
+            [
+                'affected_record_id' => (string) $surveyId,
+                'response_id'        => $responseId,
+                'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                'survey_title'       => $surveyTitle,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         $saved = $this->responseModel->find($responseId);
         $surveyNumberOut = null;
@@ -1203,6 +1277,20 @@ class SurveyController extends BaseController
 
         $updatedResponse = $this->responseModel->find($responseId);
         $formatted = is_array($updatedResponse) ? $this->formatResponseRecord($updatedResponse) : $formattedResponse;
+
+        $reviewerName = trim((string) (session('auth_user.name') ?? 'Coordinator'));
+        $alumniLabel = (string) ($formatted['alumniName'] ?? $formatted['userName'] ?? 'an alumnus');
+        \App\Models\Activity_Model::record(
+            'Reviewed Survey Response',
+            'surveys',
+            "{$reviewerName} marked {$alumniLabel}'s survey response (#{$responseId}) as {$reviewStatus}.",
+            [
+                'affected_record_id' => (string) $responseId,
+                'review_status'      => $reviewStatus,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,

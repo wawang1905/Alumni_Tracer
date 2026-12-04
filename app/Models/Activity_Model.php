@@ -213,8 +213,47 @@ class Activity_Model extends Model
             ->getResultArray();
     }
 
+    /**
+     * Convenience helper for controllers to record a structured, human-readable activity log
+     * safely without ever interrupting the primary request.
+     *
+     * @param array<string, mixed> $extra
+     */
+    public static function record(
+        string $action,
+        string $module,
+        string $description,
+        array $extra = [],
+        ?\CodeIgniter\HTTP\IncomingRequest $request = null
+    ): void {
+        try {
+            $authUser = session()->has('auth_user') ? session('auth_user') : null;
+            $user = is_array($authUser) ? $authUser : ($extra['user'] ?? ['id' => 0, 'name' => 'System', 'role' => 'system']);
+            unset($extra['user']);
+
+            $role = strtolower(trim((string) ($user['role'] ?? 'staff')));
+            $userType = $role === 'alumni' ? 'alumni' : ($role === 'coordinator' ? 'coordinator' : ($role === 'developer' ? 'developer' : 'staff'));
+
+            $details = array_merge($extra, [
+                'module'      => strtolower(trim($module)),
+                'description' => $description,
+            ]);
+
+            $ip = $request ? $request->getIPAddress() : '';
+            $ua = $request ? (string) $request->getUserAgent() : '';
+
+            (new self())->logActivity($user, $action, strtolower(trim($module)), $details, $userType, $ip, $ua);
+        } catch (\Throwable) {
+            // Never disrupt user-facing operations if logging fails
+        }
+    }
+
     private function generateDescription(string $action, array $details): string
     {
+        if (! empty($details['description']) && is_string($details['description'])) {
+            return trim($details['description']);
+        }
+
         if (! empty($details['name'])) {
             return $action . ': ' . $details['name'];
         }

@@ -3693,12 +3693,6 @@ async function setSelectedSurveyStatus(nextStatus) {
         const selector = document.getElementById('surveySelector');
         if (selector) selector.value = String(survey.id);
         await onSurveySelectionChange();
-
-        void logRecentActivity(
-            nextStatus === 'closed' ? `Survey closed: ${survey.title}` : `Survey reopened: ${survey.title}`,
-            'survey',
-            { surveyId: survey.id, status: nextStatus }
-        );
     } catch (error) {
         alert('Unable to update survey status.');
     }
@@ -6787,8 +6781,6 @@ async function submitSurveyResponse() {
     }
 
     await onSurveySelectionChange();
-    const alumniName = getAlumniDisplayName(alumni);
-    void logRecentActivity(`Survey response recorded for ${alumniName}`, 'survey', { name: alumniName, survey: survey.title });
 }
 
 function viewAllActivities() {

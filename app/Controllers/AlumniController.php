@@ -277,6 +277,20 @@ class AlumniController extends BaseController
                 $yearColumn => (int) $graduationYear,
             ]);
 
+            $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+            \App\Models\Activity_Model::record(
+                'Created Graduation Batch',
+                'batches',
+                "{$actorName} created Graduation Batch {$graduationYear}.",
+                [
+                    'affected_record_id' => $graduationYear,
+                    'campus_id'          => $campusId,
+                    'graduation_year'    => $graduationYear,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
+
             return $this->response->setJSON([
                 'success' => true,
                 'message' => "Batch {$graduationYear} created successfully.",
@@ -1365,6 +1379,21 @@ class AlumniController extends BaseController
 
         $this->alumniModel->insertBatch($insertRows);
 
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        \App\Models\Activity_Model::record(
+            'Imported Alumni Records',
+            'alumni',
+            "{$actorName} imported " . count($insertRows) . " alumni record(s) into Batch {$graduationYear}.",
+            [
+                'affected_record_id' => $graduationYear,
+                'graduation_year'    => $graduationYear,
+                'imported_count'     => count($insertRows),
+                'skipped_count'      => count($errors),
+                'status'             => 'success',
+            ],
+            $this->request
+        );
+
         return $this->response->setJSON([
             'success' => true,
             'message' => count($insertRows) . ' alumni record(s) imported successfully.',
@@ -2450,6 +2479,20 @@ XML;
                 'name'       => trim($currentFirstName . ' ' . $currentLastName),
             ]));
 
+            $fullActorName = trim($currentFirstName . ' ' . $currentLastName) ?: 'Alumni User';
+            \App\Models\Activity_Model::record(
+                'Updated Profile',
+                'alumni',
+                "{$fullActorName} updated their personal and contact profile information.",
+                [
+                    'affected_record_id' => (string) ($existingAlumni['alumni_id'] ?? $existingAlumni['id'] ?? ''),
+                    'college_id'         => (int) ($existingAlumni['College_ID'] ?? 0) ?: null,
+                    'department_id'      => (int) ($existingAlumni['Department_ID'] ?? 0) ?: null,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
+
             return $this->response->setJSON([
                 'success' => true,
                 'message' => 'Profile updated successfully.',
@@ -2470,6 +2513,13 @@ XML;
             ]);
         } catch (\Throwable $e) {
             log_message('error', 'AlumniController::update failed: {msg}', ['msg' => $e->getMessage()]);
+            \App\Models\Activity_Model::record(
+                'Updated Profile',
+                'alumni',
+                'Alumni profile update failed due to a server error.',
+                ['status' => 'failed'],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to update profile right now. Please try again.',
@@ -2816,6 +2866,18 @@ XML;
             ? $this->storage->resolvePublicUrl($storedPath)
             : base_url('alumni/profile-picture');
 
+        $actorName = trim((string) (session('auth_user.name') ?? 'Alumni User'));
+        \App\Models\Activity_Model::record(
+            'Uploaded Profile Picture',
+            'alumni',
+            "{$actorName} uploaded a new profile picture.",
+            [
+                'affected_record_id' => (string) $alumniDbId,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
+
         return $this->response->setStatusCode(201)->setJSON([
             'success'             => true,
             'message'             => 'Profile picture uploaded successfully.',
@@ -3025,6 +3087,17 @@ XML;
                 ? $this->storage->resolvePublicUrl($storedPath)
                 : base_url('alumni/profile-picture');
         }
+
+        \App\Models\Activity_Model::record(
+            'Viewed Digital Alumni ID',
+            'digital_alumni_id',
+            "{$fullName} accessed their Digital Alumni ID ({$alumniIdNum}).",
+            [
+                'affected_record_id' => $alumniIdNum !== '' ? $alumniIdNum : (string) $alumniDbId,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success'   => true,
