@@ -15,6 +15,7 @@
         college: 'College',
         department: 'Department',
         batch: 'Graduation Batch',
+        coordinator: 'Coordinator Account',
     };
 
     function escapeHtml(value) {
@@ -330,6 +331,9 @@
                         <div class="hrd-record-box">
                             <span class="hrd-record-type">${escapeHtml(typeLabel)} to Delete</span>
                             <span class="hrd-record-name">${escapeHtml(recordName)}</span>
+                            ${Array.isArray(options.details) && options.details.length > 0
+                                ? `<div style="margin-top:6px; display:flex; flex-direction:column; gap:2px; font-size:0.8rem; color:#475569;">${options.details.map(d => `<div><strong>${escapeHtml(d.label)}:</strong> ${escapeHtml(d.value)}</div>`).join('')}</div>`
+                                : ''}
                         </div>
                         <div class="hrd-error" data-hrd-error role="alert"></div>
 
@@ -555,6 +559,8 @@
                         body: JSON.stringify({
                             verificationToken,
                             confirmationText: typed,
+                            recordId,
+                            ...(options.extraDeletePayload && typeof options.extraDeletePayload === 'object' ? options.extraDeletePayload : {}),
                         }),
                     });
                     const data = await res.json().catch(() => ({}));

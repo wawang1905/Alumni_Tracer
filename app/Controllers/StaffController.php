@@ -5222,6 +5222,103 @@ class StaffController extends BaseController
         return array_values(array_unique(array_filter($values, fn ($v) => $v !== null && $v !== '')));
     }
 
+    private static bool $coordinatorStatusColumnChecked = false;
+
+    private function ensureCoordinatorStatusColumn(): void
+    {
+        if (self::$coordinatorStatusColumnChecked) {
+            return;
+        }
+        self::$coordinatorStatusColumnChecked = true;
+
+        try {
+            $db = \Config\Database::connect();
+            $db->query("ALTER TABLE public.user_accounts ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'Active'");
+        } catch (\Throwable $e) {
+            log_message('debug', 'ensureCoordinatorStatusColumn notice: {msg}', ['msg' => $e->getMessage()]);
+        }
+    }
+
+    private function normalizeCoordinatorStatusValue($raw): string
+    {
+        $val = strtolower(trim((string) ($raw ?? 'active')));
+        if ($val === 'inactive' || $val === 'deactivated' || $val === 'disabled') {
+            return 'Inactive';
+        }
+        return 'Active';
+    }
+
+    private function fetchCoordinatorActivitySummaryMap(array $coordinators): array
+    {
+        if ($coordinators === []) {
+            return ['lastActivity' => [], 'lastLogin' => []];
+        }
+
+        $emails = [];
+        $names = [];
+        foreach ($coordinators as $c) {
+            $em = strtolower(trim((string) ($c['Email'] ?? '')));
+            if ($em !== '') {
+                $emails[$em] = true;
+            }
+            $nm = strtolower(trim((string) (($c['First_Name'] ?? '') . ' ' . ($c['Last_Name'] ?? ''))));
+            if ($nm !== '') {
+                $names[$nm] = true;
+            }
+        }
+
+        $lastActivity = [];
+        $lastLogin = [];
+
+        try {
+            $db = \Config\Database::connect();
+            $rows = $db->table('activity_logs')
+                ->select('user_name, action, category, details, created_at')
+                ->where('LOWER(user_type)', 'coordinator')
+                ->orderBy('created_at', 'DESC')
+                ->limit(1500)
+                ->get()
+                ->getResultArray();
+
+            foreach ($rows as $row) {
+                $createdAt = (string) ($row['created_at'] ?? '');
+                if ($createdAt === '') {
+                    continue;
+                }
+                $rowEmail = '';
+                $detailsRaw = $row['details'] ?? null;
+                if (is_string($detailsRaw) && $detailsRaw !== '') {
+                    $decoded = json_decode($detailsRaw, true);
+                    if (is_array($decoded) && ! empty($decoded['email'])) {
+                        $rowEmail = strtolower(trim((string) $decoded['email']));
+                    }
+                }
+                $rowName = strtolower(trim((string) ($row['user_name'] ?? '')));
+                $key = ($rowEmail !== '' && isset($emails[$rowEmail]))
+                    ? $rowEmail
+                    : (($rowName !== '' && isset($names[$rowName])) ? 'name:' . $rowName : '');
+
+                if ($key === '') {
+                    continue;
+                }
+
+                if (! isset($lastActivity[$key])) {
+                    $lastActivity[$key] = [
+                        'timestamp' => $createdAt,
+                        'action'    => (string) ($row['action'] ?? ''),
+                    ];
+                }
+                if (! isset($lastLogin[$key]) && strtolower((string) ($row['category'] ?? '')) === 'auth' && str_contains(strtolower((string) ($row['action'] ?? '')), 'log')) {
+                    $lastLogin[$key] = $createdAt;
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('debug', 'fetchCoordinatorActivitySummaryMap notice: {msg}', ['msg' => $e->getMessage()]);
+        }
+
+        return ['lastActivity' => $lastActivity, 'lastLogin' => $lastLogin];
+    }
+
     public function getCoordinators(): ResponseInterface
     {
         if (! $this->isStaffAuthorized()) {
@@ -5231,37 +5328,173 @@ class StaffController extends BaseController
             ]);
         }
 
+        $this->ensureCoordinatorStatusColumn();
+
         $campusQueryValues = $this->getHeadAdminCampusQueryValues();
         if (empty($campusQueryValues)) {
             return $this->response->setJSON([
-                'success' => true,
+                'success'      => true,
                 'coordinators' => [],
+                'summary'      => ['total' => 0, 'active' => 0, 'inactive' => 0, 'recently_added' => 0],
+                'colleges'     => [],
+                'pagination'   => ['page' => 1, 'per_page' => 10, 'total' => 0, 'total_pages' => 1, 'from' => 0, 'to' => 0],
             ]);
         }
 
+        $campusId = (int) $campusQueryValues[0];
         $campusModel = new \App\Models\CampusModel();
+        $collegeModel = new \App\Models\CollegeModel();
         $userAccountModel = new \App\Models\UserAccountModel();
 
-        // Fetch all campuses to map Campus_ID to actual Campus name from database
-        $allCampuses = $campusModel->findAll();
+        // Fetch campuses to map Campus_ID to Campus name
         $campusMap = [];
-        foreach ($allCampuses as $c) {
+        foreach ($campusModel->findAll() as $c) {
             if (isset($c['Campus_ID']) && isset($c['Campus'])) {
-                $campusMap[(string)$c['Campus_ID']] = $c['Campus'];
-                $campusMap[(string)$c['Campus']] = $c['Campus'];
+                $campusMap[(string) $c['Campus_ID']] = (string) $c['Campus'];
+                $campusMap[(string) $c['Campus']] = (string) $c['Campus'];
             }
         }
 
-        // Search ONLY coordinators matching the campus ID of the head admin's account
-        $coordinators = $userAccountModel
-            ->where('Role', 'coordinator')
+        // Fetch campus colleges for filter & Add/Edit dropdowns
+        $campusColleges = [];
+        foreach ($collegeModel->findByCampusId($campusId) as $col) {
+            $colName = trim((string) ($col['College_Name'] ?? ''));
+            if ($colName !== '') {
+                $campusColleges[] = [
+                    'id'           => (int) ($col['College_ID'] ?? 0),
+                    'college'      => $colName,
+                    'abbreviation' => (string) ($col['Abbreviation'] ?? ''),
+                ];
+            }
+        }
+        usort($campusColleges, static fn (array $a, array $b): int => strnatcasecmp($a['college'], $b['college']));
+
+        // Query parameters
+        $search = trim((string) ($this->request->getGet('search') ?? ''));
+        $collegeFilter = trim((string) ($this->request->getGet('college') ?? ''));
+        $statusFilter = strtolower(trim((string) ($this->request->getGet('status') ?? '')));
+        $sort = strtolower(trim((string) ($this->request->getGet('sort') ?? 'name_asc')));
+        $page = max(1, (int) ($this->request->getGet('page') ?? 1));
+        $perPage = (int) ($this->request->getGet('per_page') ?? 10);
+        if (! in_array($perPage, [10, 25, 50, 100], true)) {
+            $perPage = 10;
+        }
+
+        // Compute campus-wide summary counts from actual database records
+        $allCampusCoords = $userAccountModel
+            ->select('"First_Name", "Last_Name", "Email", "College", "Campus", status, created_at')
+            ->whereIn('LOWER("Role")', ['coordinator'])
             ->whereIn('Campus', $campusQueryValues)
-            ->orderBy('First_Name', 'ASC')
             ->findAll();
 
+        $summary = [
+            'total'          => count($allCampusCoords),
+            'active'         => 0,
+            'inactive'       => 0,
+            'recently_added' => 0,
+        ];
+        $thirtyDaysAgo = strtotime('-30 days');
+
+        foreach ($allCampusCoords as $row) {
+            $st = $this->normalizeCoordinatorStatusValue($row['status'] ?? 'Active');
+            if ($st === 'Inactive') {
+                $summary['inactive']++;
+            } else {
+                $summary['active']++;
+            }
+            $createdTs = ! empty($row['created_at']) ? strtotime((string) $row['created_at']) : false;
+            if ($createdTs !== false && $createdTs >= $thirtyDaysAgo) {
+                $summary['recently_added']++;
+            }
+        }
+
+        // Build filtered query (server-side filtering, sorting, and pagination)
+        $builder = $userAccountModel->builder();
+        $builder->select('"First_Name", "Last_Name", "Email", "College", "Department", "Campus", status, created_at')
+            ->whereIn('LOWER("Role")', ['coordinator'])
+            ->whereIn('"Campus"', $campusQueryValues);
+
+        if ($search !== '') {
+            $like = '%' . strtolower($search) . '%';
+            $builder->groupStart()
+                ->where('LOWER("First_Name") LIKE', $like)
+                ->orWhere('LOWER("Last_Name") LIKE', $like)
+                ->orWhere('LOWER(COALESCE("First_Name", \'\') || \' \' || COALESCE("Last_Name", \'\')) LIKE', $like)
+                ->orWhere('LOWER("Email") LIKE', $like)
+                ->groupEnd();
+        }
+
+        if ($collegeFilter !== '') {
+            if (strtolower($collegeFilter) === '__unassigned__') {
+                $builder->groupStart()
+                    ->where('"College" IS NULL', null, false)
+                    ->orWhere('TRIM("College")', '')
+                    ->groupEnd();
+            } else {
+                $builder->where('LOWER(TRIM("College"))', strtolower($collegeFilter));
+            }
+        }
+
+        if ($statusFilter === 'active') {
+            $builder->groupStart()
+                ->where('status IS NULL', null, false)
+                ->orWhere('LOWER(TRIM(status))', 'active')
+                ->groupEnd();
+        } elseif ($statusFilter === 'inactive') {
+            $builder->whereIn('LOWER(TRIM(status))', ['inactive', 'deactivated', 'disabled']);
+        }
+
+        $totalFiltered = (int) $builder->countAllResults(false);
+        $totalPages = max(1, (int) ceil($totalFiltered / $perPage));
+        if ($page > $totalPages) {
+            $page = $totalPages;
+        }
+        $offset = ($page - 1) * $perPage;
+
+        switch ($sort) {
+            case 'name_desc':
+                $builder->orderBy('"First_Name"', 'DESC')->orderBy('"Last_Name"', 'DESC');
+                break;
+            case 'created_desc':
+                $builder->orderBy('created_at', 'DESC')->orderBy('"First_Name"', 'ASC');
+                break;
+            case 'created_asc':
+                $builder->orderBy('created_at', 'ASC')->orderBy('"First_Name"', 'ASC');
+                break;
+            case 'name_asc':
+            default:
+                $builder->orderBy('"First_Name"', 'ASC')->orderBy('"Last_Name"', 'ASC');
+                break;
+        }
+
+        $pagedRows = $builder->limit($perPage, $offset)->get()->getResultArray();
+        $activityInfo = $this->fetchCoordinatorActivitySummaryMap($pagedRows);
+
+        $formatted = array_map(function (array $coordinator) use ($campusMap, $activityInfo): array {
+            $item = $this->formatCoordinatorForResponse($coordinator, $campusMap);
+            $emailKey = strtolower(trim($item['email']));
+            $nameKey = 'name:' . strtolower(trim($item['firstName'] . ' ' . $item['lastName']));
+            $lastAct = $activityInfo['lastActivity'][$emailKey] ?? $activityInfo['lastActivity'][$nameKey] ?? null;
+            $lastLog = $activityInfo['lastLogin'][$emailKey] ?? $activityInfo['lastLogin'][$nameKey] ?? null;
+            $item['lastActivity'] = is_array($lastAct) ? ($lastAct['timestamp'] ?? '') : '';
+            $item['lastActivityAction'] = is_array($lastAct) ? ($lastAct['action'] ?? '') : '';
+            $item['lastLogin'] = is_string($lastLog) ? $lastLog : '';
+            return $item;
+        }, $pagedRows);
+
         return $this->response->setJSON([
-            'success' => true,
-            'coordinators' => array_map(fn (array $coordinator): array => $this->formatCoordinatorForResponse($coordinator, $campusMap), $coordinators),
+            'success'      => true,
+            'coordinators' => $formatted,
+            'summary'      => $summary,
+            'colleges'     => $campusColleges,
+            'pagination'   => [
+                'page'        => $page,
+                'per_page'    => $perPage,
+                'total'       => $totalFiltered,
+                'total_pages' => $totalPages,
+                'from'        => $totalFiltered > 0 ? ($offset + 1) : 0,
+                'to'          => min($offset + count($formatted), $totalFiltered),
+            ],
         ]);
     }
 
@@ -5269,18 +5502,114 @@ class StaffController extends BaseController
     {
         $rawCampus = (string) ($coordinator['Campus'] ?? '');
         $campusName = $campusMap[$rawCampus] ?? $rawCampus;
+        $firstName = trim((string) ($coordinator['First_Name'] ?? ''));
+        $lastName = trim((string) ($coordinator['Last_Name'] ?? ''));
 
         return [
-            'id' => (string) ($coordinator['Email'] ?? ''),
-            'firstName' => (string) ($coordinator['First_Name'] ?? ''),
-            'lastName' => (string) ($coordinator['Last_Name'] ?? ''),
-            'email' => (string) ($coordinator['Email'] ?? ''),
-            'campus' => $campusName,
-            'department' => (string) ($coordinator['Department'] ?? ''),
-            'college' => (string) ($coordinator['College'] ?? ''),
-            'status' => 'Active',
-            'createdAt' => (string) ($coordinator['created_at'] ?? ''),
+            'id'         => (string) ($coordinator['Email'] ?? ''),
+            'firstName'  => $firstName,
+            'lastName'   => $lastName,
+            'fullName'   => trim($firstName . ' ' . $lastName),
+            'email'      => (string) ($coordinator['Email'] ?? ''),
+            'campus'     => $campusName,
+            'college'    => (string) ($coordinator['College'] ?? ''),
+            'status'     => $this->normalizeCoordinatorStatusValue($coordinator['status'] ?? 'Active'),
+            'createdAt'  => (string) ($coordinator['created_at'] ?? ''),
         ];
+    }
+
+    public function getCoordinatorProfile(): ResponseInterface
+    {
+        if (! $this->isStaffAuthorized()) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Unauthorized.']);
+        }
+
+        $this->ensureCoordinatorStatusColumn();
+        $email = strtolower(trim((string) ($this->request->getGet('email') ?? '')));
+        if ($email === '') {
+            return $this->response->setStatusCode(422)->setJSON(['success' => false, 'message' => 'Coordinator email is required.']);
+        }
+
+        $campusQueryValues = $this->getHeadAdminCampusQueryValues();
+        if (empty($campusQueryValues)) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Invalid campus assignment.']);
+        }
+
+        $userAccountModel = new \App\Models\UserAccountModel();
+        $coordinator = $userAccountModel
+            ->select('"First_Name", "Last_Name", "Email", "College", "Campus", status, created_at')
+            ->where('LOWER("Email")', $email)
+            ->whereIn('LOWER("Role")', ['coordinator'])
+            ->whereIn('Campus', $campusQueryValues)
+            ->first();
+
+        if (! is_array($coordinator)) {
+            return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Coordinator not found in your campus.']);
+        }
+
+        $campusMap = [];
+        foreach ((new \App\Models\CampusModel())->findAll() as $c) {
+            if (isset($c['Campus_ID']) && isset($c['Campus'])) {
+                $campusMap[(string) $c['Campus_ID']] = (string) $c['Campus'];
+            }
+        }
+
+        $profile = $this->formatCoordinatorForResponse($coordinator, $campusMap);
+        $fullNameLower = strtolower($profile['fullName']);
+        $recentActivities = [];
+        $lastLogin = '';
+
+        try {
+            $db = \Config\Database::connect();
+            $rows = $db->table('activity_logs')
+                ->select('action, category, details, created_at, user_name')
+                ->where('LOWER(user_type)', 'coordinator')
+                ->orderBy('created_at', 'DESC')
+                ->limit(400)
+                ->get()
+                ->getResultArray();
+
+            foreach ($rows as $r) {
+                $matched = false;
+                $detailsRaw = $r['details'] ?? null;
+                if (is_string($detailsRaw) && $detailsRaw !== '') {
+                    $decoded = json_decode($detailsRaw, true);
+                    if (is_array($decoded) && ! empty($decoded['email']) && strtolower(trim((string) $decoded['email'])) === $email) {
+                        $matched = true;
+                    }
+                }
+                if (! $matched && $fullNameLower !== '' && strtolower(trim((string) ($r['user_name'] ?? ''))) === $fullNameLower) {
+                    $matched = true;
+                }
+                if (! $matched) {
+                    continue;
+                }
+
+                $createdAt = (string) ($r['created_at'] ?? '');
+                if ($lastLogin === '' && strtolower((string) ($r['category'] ?? '')) === 'auth' && str_contains(strtolower((string) ($r['action'] ?? '')), 'log')) {
+                    $lastLogin = $createdAt;
+                }
+
+                if (count($recentActivities) < 10) {
+                    $recentActivities[] = [
+                        'action'    => (string) ($r['action'] ?? ''),
+                        'category'  => (string) ($r['category'] ?? 'general'),
+                        'createdAt' => $createdAt,
+                    ];
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('debug', 'getCoordinatorProfile activity lookup failed: {msg}', ['msg' => $e->getMessage()]);
+        }
+
+        $profile['lastLogin'] = $lastLogin;
+        $profile['lastActivity'] = $recentActivities[0]['createdAt'] ?? '';
+        $profile['recentActivities'] = $recentActivities;
+
+        return $this->response->setJSON([
+            'success' => true,
+            'profile' => $profile,
+        ]);
     }
 
     public function createCoordinator(): ResponseInterface
@@ -5292,6 +5621,8 @@ class StaffController extends BaseController
             ]);
         }
 
+        $this->ensureCoordinatorStatusColumn();
+
         $input = $this->request->getJSON(true);
         if (! is_array($input)) {
             $input = $this->request->getPost();
@@ -5299,15 +5630,30 @@ class StaffController extends BaseController
 
         $firstName = trim((string) ($input['firstName'] ?? ''));
         $lastName = trim((string) ($input['lastName'] ?? ''));
-        $email = trim((string) ($input['email'] ?? ''));
+        $email = strtolower(trim((string) ($input['email'] ?? '')));
         $password = (string) ($input['password'] ?? '');
         $collegeInput = trim((string) ($input['college'] ?? $input['college_id'] ?? ''));
+        $status = $this->normalizeCoordinatorStatusValue($input['status'] ?? 'Active');
 
         // Validate required fields (college-based assignment only; department is not required)
         if ($firstName === '' || $lastName === '' || $email === '' || $password === '') {
             return $this->response->setStatusCode(400)->setJSON([
                 'success' => false,
                 'message' => 'Missing required fields.',
+            ]);
+        }
+
+        if (! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Please enter a valid email address.',
+            ]);
+        }
+
+        if (strlen($password) < 6) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Password must be at least 6 characters long.',
             ]);
         }
 
@@ -5345,17 +5691,17 @@ class StaffController extends BaseController
         }
 
         $userAccountModel = new \App\Models\UserAccountModel();
-        
+
         // Check if email already exists
         $existingUser = $userAccountModel->findByEmail($email);
         if ($existingUser !== null) {
-            return $this->response->setStatusCode(400)->setJSON([
+            return $this->response->setStatusCode(409)->setJSON([
                 'success' => false,
-                'message' => 'Email already exists.',
+                'message' => 'An account with this email already exists.',
             ]);
         }
 
-        // Prepare college-assigned coordinator data (Department remains NULL unless set manually in DB)
+        // Prepare college-assigned coordinator data (Department remains NULL)
         $coordinatorData = [
             'Email'      => $email,
             'First_Name' => $firstName,
@@ -5365,15 +5711,30 @@ class StaffController extends BaseController
             'Campus'     => $headAdminCampusId,
             'Department' => null,
             'College'    => (string) $collegeRow['College_Name'],
+            'status'     => $status,
         ];
 
         try {
-            // Insert the new coordinator
             $userAccountModel->insert($coordinatorData);
 
             // Sync new coordinator account to Supabase Auth with app_metadata role=coordinator
             (new \App\Services\SupabaseAuthService())->syncLocalUserToSupabase($coordinatorData, $password);
-            
+
+            (new \App\Models\Activity_Model())->logActivity(
+                session('auth_user'),
+                'Created coordinator account: ' . $firstName . ' ' . $lastName,
+                'coordinator',
+                [
+                    'coordinator_email' => $email,
+                    'college'           => (string) $collegeRow['College_Name'],
+                    'campus_id'         => $headAdminCampusId,
+                    'status'            => $status,
+                ],
+                'staff',
+                (string) $this->request->getIPAddress(),
+                (string) $this->request->getUserAgent()
+            );
+
             return $this->response->setJSON([
                 'success' => true,
                 'message' => 'Coordinator created successfully.',
@@ -5382,6 +5743,259 @@ class StaffController extends BaseController
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Error creating coordinator: ' . $e->getMessage(),
+            ]);
+        }
+    }
+
+    public function updateCoordinator(): ResponseInterface
+    {
+        if (! $this->isStaffAuthorized()) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Unauthorized.']);
+        }
+
+        $this->ensureCoordinatorStatusColumn();
+
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if ($scope === null || ($scope['valid'] ?? false) !== true || ($scope['role'] ?? '') !== 'head_admin') {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Your account does not have a valid campus assignment.']);
+        }
+
+        $headAdminCampusId = (int) ($scope['campus_id'] ?? 0);
+        $input = $this->request->getJSON(true);
+        if (! is_array($input)) {
+            $input = $this->request->getPost();
+        }
+
+        $originalEmail = strtolower(trim((string) ($input['originalEmail'] ?? $input['email'] ?? '')));
+        $firstName = trim((string) ($input['firstName'] ?? ''));
+        $lastName = trim((string) ($input['lastName'] ?? ''));
+        $collegeInput = trim((string) ($input['college'] ?? $input['college_id'] ?? ''));
+        $status = $this->normalizeCoordinatorStatusValue($input['status'] ?? 'Active');
+
+        if ($originalEmail === '' || $firstName === '' || $lastName === '' || $collegeInput === '') {
+            return $this->response->setStatusCode(422)->setJSON(['success' => false, 'message' => 'First name, last name, and assigned college are required.']);
+        }
+
+        $collegeModel = new \App\Models\CollegeModel();
+        $collegeBuilder = $collegeModel->where('Campus_ID', $headAdminCampusId);
+        if (ctype_digit($collegeInput) && (int) $collegeInput > 0) {
+            $collegeBuilder->where('College_ID', (int) $collegeInput);
+        } else {
+            $collegeBuilder->where('LOWER("College_Name")', strtolower($collegeInput));
+        }
+        $collegeRow = $collegeBuilder->first();
+
+        if (! is_array($collegeRow)) {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Selected college does not belong to your assigned campus.']);
+        }
+
+        $userAccountModel = new \App\Models\UserAccountModel();
+        $existing = $userAccountModel
+            ->where('LOWER("Email")', $originalEmail)
+            ->whereIn('LOWER("Role")', ['coordinator'])
+            ->where('Campus', $headAdminCampusId)
+            ->first();
+
+        if (! is_array($existing)) {
+            return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Coordinator account not found in your campus.']);
+        }
+
+        try {
+            $userAccountModel
+                ->where('LOWER("Email")', $originalEmail)
+                ->set([
+                    'First_Name' => $firstName,
+                    'Last_Name'  => $lastName,
+                    'College'    => (string) $collegeRow['College_Name'],
+                    'Department' => null,
+                    'status'     => $status,
+                ])
+                ->update();
+
+            (new \App\Models\Activity_Model())->logActivity(
+                session('auth_user'),
+                'Updated coordinator account: ' . $firstName . ' ' . $lastName,
+                'coordinator',
+                [
+                    'coordinator_email' => $originalEmail,
+                    'college'           => (string) $collegeRow['College_Name'],
+                    'campus_id'         => $headAdminCampusId,
+                    'status'            => $status,
+                ],
+                'staff',
+                (string) $this->request->getIPAddress(),
+                (string) $this->request->getUserAgent()
+            );
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Coordinator updated successfully.',
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'StaffController::updateCoordinator failed: {msg}', ['msg' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Unable to update coordinator right now.']);
+        }
+    }
+
+    public function toggleCoordinatorStatus(): ResponseInterface
+    {
+        if (! $this->isStaffAuthorized()) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false, 'message' => 'Unauthorized.']);
+        }
+
+        $this->ensureCoordinatorStatusColumn();
+
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if ($scope === null || ($scope['valid'] ?? false) !== true || ($scope['role'] ?? '') !== 'head_admin') {
+            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Your account does not have a valid campus assignment.']);
+        }
+
+        $headAdminCampusId = (int) ($scope['campus_id'] ?? 0);
+        $input = $this->request->getJSON(true);
+        if (! is_array($input)) {
+            $input = $this->request->getPost();
+        }
+
+        $email = strtolower(trim((string) ($input['email'] ?? '')));
+        $targetStatus = $this->normalizeCoordinatorStatusValue($input['status'] ?? 'Active');
+
+        if ($email === '') {
+            return $this->response->setStatusCode(422)->setJSON(['success' => false, 'message' => 'Coordinator email is required.']);
+        }
+
+        $userAccountModel = new \App\Models\UserAccountModel();
+        $existing = $userAccountModel
+            ->where('LOWER("Email")', $email)
+            ->whereIn('LOWER("Role")', ['coordinator'])
+            ->where('Campus', $headAdminCampusId)
+            ->first();
+
+        if (! is_array($existing)) {
+            return $this->response->setStatusCode(404)->setJSON(['success' => false, 'message' => 'Coordinator account not found in your campus.']);
+        }
+
+        try {
+            $userAccountModel
+                ->where('LOWER("Email")', $email)
+                ->set(['status' => $targetStatus])
+                ->update();
+
+            $fullName = trim((string) (($existing['First_Name'] ?? '') . ' ' . ($existing['Last_Name'] ?? '')));
+            $verb = $targetStatus === 'Active' ? 'Activated' : 'Deactivated';
+
+            (new \App\Models\Activity_Model())->logActivity(
+                session('auth_user'),
+                "{$verb} coordinator account: {$fullName}",
+                'coordinator',
+                [
+                    'coordinator_email' => $email,
+                    'campus_id'         => $headAdminCampusId,
+                    'status'            => $targetStatus,
+                ],
+                'staff',
+                (string) $this->request->getIPAddress(),
+                (string) $this->request->getUserAgent()
+            );
+
+            return $this->response->setJSON([
+                'success' => true,
+                'status'  => $targetStatus,
+                'message' => "Coordinator account {$verb}.",
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'StaffController::toggleCoordinatorStatus failed: {msg}', ['msg' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Unable to update coordinator status right now.']);
+        }
+    }
+
+    public function deleteCoordinator(): ResponseInterface
+    {
+        $service = new \App\Services\HighRiskDeleteService();
+        $auth = $service->requireHeadAdmin();
+        if (! $auth['ok']) {
+            return $this->response->setStatusCode((int) $auth['status'])->setJSON([
+                'success' => false,
+                'message' => $auth['message'],
+            ]);
+        }
+
+        $campusId = (int) $auth['campusId'];
+        $input = $this->request->getJSON(true);
+        if (! is_array($input)) {
+            $input = $this->request->getPost();
+        }
+
+        $email = strtolower(trim((string) ($input['email'] ?? $input['recordId'] ?? '')));
+        $verificationToken = (string) ($input['verificationToken'] ?? '');
+        $confirmationText = (string) ($input['confirmationText'] ?? '');
+
+        if ($email === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Coordinator email is required.',
+            ]);
+        }
+
+        $userAccountModel = new \App\Models\UserAccountModel();
+        $coordinator = $userAccountModel
+            ->where('LOWER("Email")', $email)
+            ->whereIn('LOWER("Role")', ['coordinator'])
+            ->where('Campus', $campusId)
+            ->first();
+
+        if (! is_array($coordinator)) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Coordinator not found in your campus.',
+            ]);
+        }
+
+        $coordName = trim((string) (($coordinator['First_Name'] ?? '') . ' ' . ($coordinator['Last_Name'] ?? ''))) ?: $email;
+
+        $check = $service->validateFinalConfirmation($auth['user'], $verificationToken, $confirmationText, 'coordinator', $email);
+        if (! $check['ok']) {
+            return $this->response->setStatusCode((int) $check['status'])->setJSON([
+                'success' => false,
+                'message' => $check['message'],
+            ]);
+        }
+
+        $db = \Config\Database::connect();
+        $db->transBegin();
+        try {
+            $db->table('user_accounts')
+                ->where('LOWER("Email")', $email)
+                ->where('Campus', $campusId)
+                ->delete();
+
+            if ($db->transStatus() === false) {
+                $db->transRollback();
+                throw new \RuntimeException('Failed to delete coordinator account.');
+            }
+            $db->transCommit();
+
+            $service->logAttempt(
+                $auth['user'],
+                'coordinator',
+                $email,
+                $coordName,
+                'confirmed_and_deleted',
+                "Deleted coordinator account {$coordName} ({$email}).",
+                $this->request
+            );
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => "Coordinator {$coordName} has been deleted.",
+            ]);
+        } catch (\Throwable $e) {
+            $db->transRollback();
+            log_message('error', 'StaffController::deleteCoordinator failed: {msg}', ['msg' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Unable to delete coordinator due to a database error.',
             ]);
         }
     }
@@ -7236,7 +7850,7 @@ class StaffController extends BaseController
         $recordId = trim((string) ($input['recordId'] ?? ''));
         $recordName = trim((string) ($input['recordName'] ?? $recordId));
 
-        if (! in_array($recordType, ['college', 'department', 'batch'], true) || $recordId === '') {
+        if (! in_array($recordType, ['college', 'department', 'batch', 'coordinator'], true) || $recordId === '') {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Invalid deletion target.',

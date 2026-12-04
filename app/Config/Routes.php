@@ -123,7 +123,11 @@ $routes->group('', ['filter' => 'role:staff'], static function (RouteCollection 
     $routes->post('staff/high-risk-delete/verify-password', 'StaffController::verifyHighRiskDeletePassword');
     $routes->post('staff/high-risk-delete/log-cancel', 'StaffController::logHighRiskDeleteCancelled');
     $routes->get('staff/coordinators', 'StaffController::getCoordinators');
+    $routes->get('staff/coordinators/profile', 'StaffController::getCoordinatorProfile');
     $routes->post('staff/coordinators/create', 'StaffController::createCoordinator');
+    $routes->post('staff/coordinators/update', 'StaffController::updateCoordinator');
+    $routes->post('staff/coordinators/status', 'StaffController::toggleCoordinatorStatus');
+    $routes->post('staff/coordinators/delete', 'StaffController::deleteCoordinator');
     $routes->get('staff/assignable-accounts', 'StaffController::getAssignableAccounts');
     $routes->post('staff/coordinators/assign', 'StaffController::assignCoordinator');
 

@@ -20,6 +20,7 @@ class UserAccountModel extends Model
         'Campus',
         'account_id',
         'Password',
+        'status',
     ];
 
     public function findByEmail(string $email): ?array

@@ -3,205 +3,743 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Coordinators | GradVision</title>
+    <title>Coordinator Management | GradVision</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="StaffCommon.css">
     <style>
-        /* College collapsible group styles */
-        .college-group-header {
-            cursor: pointer;
-            user-select: none;
+        /* Coordinator Management — Scoped Page Styles */
+        .coord-page {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            padding-bottom: 24px;
         }
-        .college-collapse-header {
+
+        /* Page Header */
+        .coord-page-header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 12px 14px;
-            background: linear-gradient(135deg, #eaf1f8 0%, #f4f7fb 100%);
-            transition: background 0.2s;
+            gap: 16px;
+            flex-wrap: wrap;
         }
-        .college-group-header:hover .college-collapse-header {
-            background: linear-gradient(135deg, #dce8f3 0%, #eaf0f7 100%);
+        .coord-page-title {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            color: #0f172a;
+            letter-spacing: -0.02em;
         }
-        .college-collapsed .college-collapse-header {
-            background: linear-gradient(135deg, #f0f3f7 0%, #f8f9fb 100%);
+        .coord-page-subtitle {
+            margin: 4px 0 0;
+            font-size: 13.5px;
+            color: #64748b;
         }
-        .college-collapse-left {
+        .coord-add-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            background: #173d73;
+            color: #ffffff;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+            transition: background 0.15s ease, transform 0.12s ease;
+        }
+        .coord-add-btn:hover {
+            background: #122f59;
+        }
+
+        /* Summary Cards */
+        .coord-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+        }
+        .coord-stat-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+        }
+        .coord-stat-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+        .coord-stat-label {
+            font-size: 11.5px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+        }
+        .coord-stat-value {
+            font-size: 22px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+        }
+        .coord-stat-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            flex-shrink: 0;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+        }
+        .coord-stat-icon.is-active {
+            background: #ecfdf5;
+            border-color: #d1fae5;
+            color: #059669;
+        }
+        .coord-stat-icon.is-inactive {
+            background: #fef2f2;
+            border-color: #fee2e2;
+            color: #dc2626;
+        }
+        .coord-stat-icon.is-recent {
+            background: #eff6ff;
+            border-color: #dbeafe;
+            color: #1d4ed8;
+        }
+
+        /* Main Directory Card */
+        .coord-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            overflow: hidden;
+        }
+
+        /* Search & Filter Toolbar */
+        .coord-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 18px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+            flex-wrap: wrap;
+        }
+        .coord-toolbar-left {
             display: flex;
             align-items: center;
             gap: 10px;
+            flex-wrap: wrap;
+            flex: 1;
+            min-width: 240px;
         }
-        .college-chevron {
-            font-size: 12px;
-            color: #1e4a76;
-            transition: transform 0.25s ease;
+        .coord-search-box {
+            position: relative;
+            flex: 1 1 240px;
+            max-width: 320px;
+            min-width: 200px;
         }
-        .college-chevron.collapsed {
-            transform: rotate(-90deg);
+        .coord-search-box i {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: 13px;
+            pointer-events: none;
         }
-        .college-icon {
-            font-size: 15px;
-            color: #1e4a76;
-            opacity: 0.7;
+        .coord-search-box input {
+            width: 100%;
+            height: 36px;
+            padding: 0 12px 0 33px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
-        .college-name-text {
+        .coord-search-box input:focus {
+            border-color: #173d73;
+            box-shadow: 0 0 0 3px rgba(23, 61, 115, 0.1);
+        }
+        .coord-filter-select {
+            height: 36px;
+            padding: 0 28px 0 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            color: #334155;
+            background: #ffffff;
+            outline: none;
+            cursor: pointer;
+            transition: border-color 0.15s ease;
+            max-width: 220px;
+        }
+        .coord-filter-select:focus {
+            border-color: #173d73;
+        }
+        .coord-clear-btn {
+            height: 36px;
+            padding: 0 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #475569;
+            font-size: 12.5px;
+            font-weight: 500;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+            white-space: nowrap;
+        }
+        .coord-clear-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+            border-color: #94a3b8;
+        }
+
+        /* Clean Table */
+        .coord-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+        }
+        .coord-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 13.5px;
+        }
+        .coord-table thead th {
+            padding: 12px 16px;
+            font-size: 11.5px;
             font-weight: 600;
-            font-size: 14px;
-            color: #1e4a76;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
         }
-        .college-collapse-badges {
+        .coord-table thead th.col-actions {
+            text-align: right;
+        }
+        .coord-table tbody tr {
+            border-bottom: 1px solid #f1f5f9;
+            transition: background 0.12s ease;
+        }
+        .coord-table tbody tr:last-child {
+            border-bottom: none;
+        }
+        .coord-table tbody tr:hover {
+            background: #f8fafc;
+        }
+        .coord-table tbody td {
+            padding: 13px 16px;
+            color: #334155;
+            vertical-align: middle;
+        }
+
+        /* Coordinator Identity Cell */
+        .coord-identity {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-width: 180px;
+        }
+        .coord-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #e8eff7;
+            color: #173d73;
+            font-size: 12.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            letter-spacing: 0.02em;
+        }
+        .coord-name-btn {
+            background: none;
+            border: none;
+            padding: 0;
+            margin: 0;
+            font: inherit;
+            font-weight: 600;
+            color: #0f172a;
+            cursor: pointer;
+            text-align: left;
+            transition: color 0.15s ease;
+        }
+        .coord-name-btn:hover {
+            color: #173d73;
+            text-decoration: underline;
+        }
+        .coord-email-cell {
+            color: #475569;
+            word-break: break-word;
+        }
+        .coord-college-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            background: #f1f5f9;
+            color: #334155;
+            font-size: 12.5px;
+            font-weight: 500;
+            max-width: 240px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .coord-college-pill.is-unassigned {
+            background: #fefce8;
+            color: #a16207;
+        }
+
+        /* Status Indicator */
+        .coord-status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+        .coord-status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .coord-status-badge.is-active {
+            background: #ecfdf5;
+            color: #047857;
+        }
+        .coord-status-badge.is-active .coord-status-dot {
+            background: #10b981;
+        }
+        .coord-status-badge.is-inactive {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+        .coord-status-badge.is-inactive .coord-status-dot {
+            background: #94a3b8;
+        }
+        .coord-date-cell {
+            white-space: nowrap;
+            color: #64748b;
+            font-size: 13px;
+        }
+
+        /* Reusable Icon-Only Action Buttons (Permanent CSS — never changes after refresh) */
+        .coord-actions-cell {
+            text-align: right;
+            white-space: nowrap;
+        }
+        .coord-actions-group {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 6px;
+        }
+        .coord-action-btn {
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            border-radius: 7px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+            color: #475569;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+        }
+        .coord-action-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+            border-color: #cbd5e1;
+        }
+        .coord-action-btn.coord-action-view:hover {
+            background: #eff6ff;
+            color: #1d4ed8;
+            border-color: #bfdbfe;
+        }
+        .coord-action-btn.coord-action-edit:hover {
+            background: #f0f9ff;
+            color: #0369a1;
+            border-color: #bae6fd;
+        }
+        .coord-action-btn.coord-action-deactivate:hover {
+            background: #fffbeb;
+            color: #b45309;
+            border-color: #fde68a;
+        }
+        .coord-action-btn.coord-action-activate:hover {
+            background: #ecfdf5;
+            color: #047857;
+            border-color: #a7f3d0;
+        }
+        .coord-action-btn.coord-action-delete {
+            color: #dc2626;
+            border-color: #fecaca;
+            background: #ffffff;
+        }
+        .coord-action-btn.coord-action-delete:hover {
+            background: #fef2f2;
+            color: #b91c1c;
+            border-color: #fca5a5;
+        }
+
+        /* Empty State */
+        .coord-empty-state {
+            text-align: center;
+            padding: 44px 20px;
+            color: #64748b;
+        }
+        .coord-empty-state i {
+            font-size: 32px;
+            color: #cbd5e1;
+            margin-bottom: 10px;
+            display: block;
+        }
+        .coord-empty-state p {
+            margin: 4px 0 0;
+            font-size: 13.5px;
+        }
+
+        /* Pagination Footer */
+        .coord-pagination-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 12px 18px;
+            border-top: 1px solid #e2e8f0;
+            background: #ffffff;
+            flex-wrap: wrap;
+            font-size: 13px;
+            color: #64748b;
+        }
+        .coord-pagination-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .coord-per-page {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .coord-per-page select {
+            height: 30px;
+            padding: 0 8px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            font-size: 12.5px;
+            font-family: inherit;
+            color: #334155;
+            background: #ffffff;
+            cursor: pointer;
+        }
+        .coord-pagination-controls {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .coord-page-btn {
+            height: 32px;
+            padding: 0 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            background: #ffffff;
+            color: #334155;
+            font-size: 12.5px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+        .coord-page-btn:hover:not(:disabled) {
+            background: #f8fafc;
+            border-color: #94a3b8;
+        }
+        .coord-page-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+        .coord-page-indicator {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #334155;
+            padding: 0 6px;
+        }
+
+        /* Password Generator Row inside Add Modal */
+        .coord-pwd-row {
             display: flex;
             gap: 8px;
             align-items: center;
         }
-        .college-badge {
-            font-size: 11px;
-            padding: 3px 10px;
-            border-radius: 12px;
-            font-weight: 500;
+        .coord-pwd-row input {
+            flex: 1;
+            min-width: 0;
         }
-        .college-badge-coord {
-            background: #e8f5e9;
-            color: #2e7d32;
-        }
-
-        /* Expand/Collapse All button styles */
-        .college-toggle-all-btn {
-            padding: 6px 12px;
-            background: #f0f4f8;
-            color: #1e4a76;
-            border: 1px solid #d0dbe6;
-            border-radius: 6px;
-            font-size: 13px;
+        .coord-pwd-btn {
+            height: 38px;
+            padding: 0 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 7px;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 12.5px;
+            font-weight: 600;
+            font-family: inherit;
             cursor: pointer;
-            display: flex;
+            display: inline-flex;
             align-items: center;
             gap: 5px;
-            transition: background 0.2s, border-color 0.2s;
+            white-space: nowrap;
+            transition: background 0.15s ease;
         }
-        .college-toggle-all-btn:hover {
-            background: #dce8f3;
-            border-color: #1e4a76;
+        .coord-pwd-btn:hover {
+            background: #e2e8f0;
         }
-
-        /* Combobox (Text field + Dropdown) styles */
-        .combobox-container {
-            position: relative;
-            width: 100%;
-        }
-        .combobox-input-wrapper {
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
-        .combobox-input-wrapper input {
-            width: 100%;
-            padding: 10px 36px 10px 12px !important;
-            border: 1px solid #d0dbe6 !important;
-            border-radius: 6px !important;
-            font-size: 14px !important;
-            font-family: inherit;
-            color: #2c3e50;
-            background: #ffffff;
-            outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
-            margin-bottom: 0 !important;
-        }
-        .combobox-input-wrapper input:focus {
-            border-color: #1e4a76 !important;
-            box-shadow: 0 0 0 3px rgba(30, 74, 118, 0.12) !important;
-        }
-        .combobox-toggle-btn {
-            position: absolute;
-            right: 8px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: none;
-            border: none;
-            color: #64748b;
-            cursor: pointer;
-            padding: 6px 8px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 12px;
-            border-radius: 4px;
-            transition: color 0.15s, background 0.15s;
-        }
-        .combobox-toggle-btn:hover {
-            color: #1e4a76;
-            background: #f0f4f8;
-        }
-        .combobox-menu {
-            position: absolute;
-            top: calc(100% + 4px);
-            left: 0;
-            right: 0;
-            background: #ffffff;
-            border: 1px solid #d0dbe6;
-            border-radius: 6px;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
-            max-height: 220px;
-            overflow-y: auto;
-            z-index: 1100;
+        .coord-form-error {
+            margin: 0 0 12px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            font-size: 13px;
             display: none;
         }
-        .combobox-menu.open {
+        .coord-form-error.show {
             display: block;
         }
-        .combobox-item {
-            padding: 9px 12px;
-            cursor: pointer;
+
+        /* Profile Details Side Drawer */
+        .coord-drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.42);
+            z-index: 1200;
+            display: none;
+            justify-content: flex-end;
+        }
+        .coord-drawer-backdrop.open {
+            display: flex;
+        }
+        .coord-drawer {
+            width: 100%;
+            max-width: 440px;
+            height: 100%;
+            background: #ffffff;
+            box-shadow: -8px 0 28px rgba(15, 23, 42, 0.14);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .coord-drawer-header {
+            padding: 18px 20px;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .coord-drawer-header h3 {
+            margin: 0;
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .coord-drawer-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+        .coord-drawer-profile-top {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding-bottom: 16px;
             border-bottom: 1px solid #f1f5f9;
-            transition: background 0.15s ease;
-            text-align: left;
         }
-        .combobox-item:last-child {
-            border-bottom: none;
+        .coord-drawer-avatar {
+            width: 52px;
+            height: 52px;
+            border-radius: 50%;
+            background: #e8eff7;
+            color: #173d73;
+            font-size: 18px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
         }
-        .combobox-item:hover, .combobox-item.selected {
-            background: #eef4fb;
+        .coord-drawer-name {
+            margin: 0 0 4px;
+            font-size: 16px;
+            font-weight: 700;
+            color: #0f172a;
         }
-        .combobox-item-email {
-            font-weight: 600;
+        .coord-drawer-email {
             font-size: 13px;
-            color: #1e4a76;
+            color: #64748b;
             word-break: break-all;
         }
-        .combobox-item-details {
-            font-size: 11.5px;
-            color: #64748b;
-            margin-top: 2px;
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-            align-items: center;
+        .coord-detail-list {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
         }
-        .combobox-item-tag {
-            font-size: 10px;
-            background: #e2e8f0;
-            color: #334155;
-            padding: 1px 6px;
-            border-radius: 4px;
+        .coord-detail-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 12px;
+            padding: 9px 12px;
+            border-radius: 8px;
+            background: #f8fafc;
+            border: 1px solid #f1f5f9;
+            font-size: 13px;
+        }
+        .coord-detail-label {
+            color: #64748b;
+            font-weight: 500;
+            flex-shrink: 0;
+        }
+        .coord-detail-value {
+            color: #0f172a;
+            font-weight: 600;
+            text-align: right;
+            word-break: break-word;
+        }
+        .coord-activity-section h4 {
+            margin: 0 0 10px;
+            font-size: 12.5px;
+            font-weight: 700;
             text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+        }
+        .coord-activity-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .coord-activity-item {
+            padding: 10px 12px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            background: #ffffff;
+            font-size: 12.5px;
+        }
+        .coord-activity-action {
+            color: #0f172a;
             font-weight: 600;
         }
-        .combobox-item-tag.role-coord {
-            background: #dcfce7;
-            color: #15803d;
-        }
-        .combobox-empty {
-            padding: 14px 12px;
-            font-size: 13px;
-            color: #94a3b8;
-            text-align: center;
-        }
-        .combobox-hint {
-            display: block;
-            margin-top: 4px;
+        .coord-activity-time {
             color: #64748b;
-            font-size: 11px;
+            font-size: 11.5px;
+            margin-top: 3px;
+        }
+        .coord-drawer-footer {
+            padding: 14px 20px;
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        /* Toast Notification */
+        .coord-toast {
+            position: fixed;
+            bottom: 22px;
+            right: 22px;
+            z-index: 1500;
+            padding: 11px 16px;
+            border-radius: 9px;
+            background: #0f172a;
+            color: #ffffff;
+            font-size: 13px;
+            font-weight: 500;
+            box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+            display: none;
+            align-items: center;
+            gap: 8px;
+            max-width: 360px;
+        }
+        .coord-toast.show {
+            display: inline-flex;
+        }
+        .coord-toast.is-error {
+            background: #b91c1c;
+        }
+        .coord-toast.is-success {
+            background: #047857;
+        }
+
+        @media (max-width: 1100px) {
+            .coord-summary-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+        }
+        @media (max-width: 640px) {
+            .coord-summary-grid {
+                grid-template-columns: 1fr;
+            }
+            .coord-search-box {
+                max-width: none;
+            }
+            .coord-filter-select {
+                max-width: none;
+                flex: 1 1 140px;
+            }
         }
     </style>
     <!-- Sidebar state pre-applied before paint to prevent transition flash -->
@@ -212,7 +750,8 @@
                 document.documentElement.classList.add('staff-sidebar-collapsed');
             }
         })();
-    </script></head>
+    </script>
+</head>
 <body>
     <div class="dashboard-container">
         <!-- Sidebar -->
@@ -235,7 +774,7 @@
                     <i class="fas fa-users"></i>
                     <span>Alumni Management</span>
                 </div>
-                <div class="menu-item" data-page="coordinators" onclick="location.href='Coordinators.html'">
+                <div class="menu-item active" data-page="coordinators" onclick="location.href='Coordinators.html'">
                     <i class="fas fa-user-tie"></i>
                     <span>Coordinators</span>
                 </div>
@@ -259,7 +798,6 @@
                     <i class="fas fa-cog"></i>
                     <span>Settings</span>
                 </div>
-            
             </div>
             <div class="sidebar-footer">
                 <button id="staffLogoutBtn" class="sidebar-logout-btn" type="button" title="Log Out">
@@ -272,334 +810,305 @@
         <!-- Main Content -->
         <div class="main-content">
             <div class="top-bar">
-                <div class="page-title" id="pageTitle">Coordinator Accounts</div>
+                <div class="page-title" id="pageTitle">Coordinator Management</div>
                 <div class="staff-info">
-                    <span class="staff-name">Sarah Johnson</span>
+                    <span class="staff-name">Head Admin</span>
                     <div class="staff-avatar">
                         <i class="fas fa-user"></i>
                     </div>
                 </div>
             </div>
 
-            <!-- Coordinators Page -->
-            <div id="coordinatorsPage">
-                <div class="section-card">
-                    <div class="section-header">
-                        <h3><i class="fas fa-user-tie"></i> Coordinator Accounts</h3>
-                        <div class="section-actions" style="display: flex; gap: 10px; align-items: center;">
-                            <button class="college-toggle-all-btn" onclick="toggleAllColleges(true)" title="Expand All Colleges">
-                                <i class="fas fa-expand-alt"></i> Expand All
-                            </button>
-                            <button class="college-toggle-all-btn" onclick="toggleAllColleges(false)" title="Collapse All Colleges">
-                                <i class="fas fa-compress-alt"></i> Collapse All
-                            </button>
-                            <button class="btn-primary" onclick="openAddCoordinatorModal()">
-                                <i class="fas fa-plus"></i> Add Coordinator
-                            </button>
-                            <button class="btn-primary" id="assignCoordinatorBtn" onclick="openAssignCoordinatorModal()" style="display: inline-flex; align-items: center; gap: 6px; background: #19538c;">
-                                <i class="fas fa-user-tag"></i> Assign Coordinator
-                            </button>
-                            <label class="search-field">
-                                <i class="fas fa-search"></i>
-                                <input type="search" id="coordinatorSearch" placeholder="Search name, email, department, college...">
-                            </label>
-                        </div>
+            <div id="coordinatorsPage" class="coord-page">
+                <!-- A. Page Header -->
+                <div class="coord-page-header">
+                    <div>
+                        <h2 class="coord-page-title">Coordinator Management</h2>
+                        <p class="coord-page-subtitle">Manage coordinator accounts and their assigned colleges.</p>
                     </div>
-                    <div class="table-wrap">
-                        <table class="data-table">
+                    <button type="button" class="coord-add-btn" onclick="openAddCoordinatorModal()">
+                        <i class="fas fa-plus"></i>
+                        <span>Add Coordinator</span>
+                    </button>
+                </div>
+
+                <!-- B. Summary Cards -->
+                <div class="coord-summary-grid">
+                    <div class="coord-stat-card">
+                        <div class="coord-stat-meta">
+                            <span class="coord-stat-label">Total Coordinators</span>
+                            <span class="coord-stat-value" id="statTotalCoordinators">0</span>
+                        </div>
+                        <span class="coord-stat-icon"><i class="fas fa-user-tie"></i></span>
+                    </div>
+                    <div class="coord-stat-card">
+                        <div class="coord-stat-meta">
+                            <span class="coord-stat-label">Active Coordinators</span>
+                            <span class="coord-stat-value" id="statActiveCoordinators">0</span>
+                        </div>
+                        <span class="coord-stat-icon is-active"><i class="fas fa-user-check"></i></span>
+                    </div>
+                    <div class="coord-stat-card">
+                        <div class="coord-stat-meta">
+                            <span class="coord-stat-label">Inactive Coordinators</span>
+                            <span class="coord-stat-value" id="statInactiveCoordinators">0</span>
+                        </div>
+                        <span class="coord-stat-icon is-inactive"><i class="fas fa-user-slash"></i></span>
+                    </div>
+                    <div class="coord-stat-card">
+                        <div class="coord-stat-meta">
+                            <span class="coord-stat-label">Recently Added (30d)</span>
+                            <span class="coord-stat-value" id="statRecentCoordinators">0</span>
+                        </div>
+                        <span class="coord-stat-icon is-recent"><i class="fas fa-user-clock"></i></span>
+                    </div>
+                </div>
+
+                <!-- C & D. Toolbar + Table + Pagination Card -->
+                <div class="coord-card">
+                    <div class="coord-toolbar">
+                        <div class="coord-toolbar-left">
+                            <div class="coord-search-box">
+                                <i class="fas fa-search"></i>
+                                <input type="search" id="coordSearchInput" placeholder="Search by name or email..." autocomplete="off">
+                            </div>
+                            <select id="coordCollegeFilter" class="coord-filter-select" aria-label="Filter by assigned college">
+                                <option value="">All Colleges</option>
+                            </select>
+                            <select id="coordStatusFilter" class="coord-filter-select" aria-label="Filter by account status">
+                                <option value="">All Statuses</option>
+                                <option value="active">Active</option>
+                                <option value="inactive">Inactive</option>
+                            </select>
+                            <select id="coordSortSelect" class="coord-filter-select" aria-label="Sort coordinators">
+                                <option value="name_asc">Name (A–Z)</option>
+                                <option value="name_desc">Name (Z–A)</option>
+                                <option value="created_desc">Date Created (Newest)</option>
+                                <option value="created_asc">Date Created (Oldest)</option>
+                            </select>
+                        </div>
+                        <button type="button" class="coord-clear-btn" id="coordClearFiltersBtn" onclick="clearCoordinatorFilters()">
+                            <i class="fas fa-rotate-left"></i>
+                            <span>Clear Filters</span>
+                        </button>
+                    </div>
+
+                    <div class="coord-table-wrap">
+                        <table class="coord-table">
                             <thead>
                                 <tr>
-                                    <th>Name</th>
-                                    <th>Email</th>
-                                    <th>Campus</th>
-                                    <th>Department</th>
-                                    <th>College</th>
-                                    <th>Status</th>
-                                    <th>Created At</th>
+                                    <th>Coordinator</th>
+                                    <th>Email Address</th>
+                                    <th>Assigned College</th>
+                                    <th>Account Status</th>
+                                    <th>Date Created</th>
+                                    <th>Last Activity</th>
+                                    <th class="col-actions">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="coordinatorsTableBody">
                                 <tr>
-                                    <td colspan="7" class="text-center">Loading coordinators...</td>
+                                    <td colspan="7" class="coord-empty-state">Loading coordinators...</td>
                                 </tr>
                             </tbody>
                         </table>
+                    </div>
+
+                    <div class="coord-pagination-bar">
+                        <div class="coord-pagination-left">
+                            <span id="coordPaginationInfo">Showing 0 of 0 coordinators</span>
+                            <label class="coord-per-page">
+                                <span>Rows per page:</span>
+                                <select id="coordPerPageSelect">
+                                    <option value="10" selected>10</option>
+                                    <option value="25">25</option>
+                                    <option value="50">50</option>
+                                    <option value="100">100</option>
+                                </select>
+                            </label>
+                        </div>
+                        <div class="coord-pagination-controls">
+                            <button type="button" class="coord-page-btn" id="coordPrevPageBtn" onclick="changeCoordinatorPage(-1)" disabled>
+                                <i class="fas fa-chevron-left"></i> Previous
+                            </button>
+                            <span class="coord-page-indicator" id="coordPageIndicator">Page 1 of 1</span>
+                            <button type="button" class="coord-page-btn" id="coordNextPageBtn" onclick="changeCoordinatorPage(1)" disabled>
+                                Next <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Add Coordinator Modal -->
-    <div id="addCoordinatorModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="addCoordinatorModalTitle">
-        <div class="modal-content">
+    <!-- Add / Edit Coordinator Modal -->
+    <div id="coordinatorFormModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="coordinatorFormModalTitle" onclick="if (event.target === this) closeCoordinatorFormModal();">
+        <div class="modal-content" style="max-width: 560px;">
             <div class="modal-header">
                 <div class="cm-header-text">
-                    <h3 id="addCoordinatorModalTitle"><i class="fas fa-user-plus"></i> Add New Coordinator</h3>
-                    <p class="cm-subtitle">Create a Coordinator account and assign their college and department.</p>
+                    <h3 id="coordinatorFormModalTitle"><i class="fas fa-user-plus"></i> Add Coordinator</h3>
+                    <p class="cm-subtitle" id="coordinatorFormModalSubtitle">Create a coordinator account and assign them to a college.</p>
                 </div>
-                <button class="modal-close" type="button" onclick="closeAddCoordinatorModal()" aria-label="Close">&times;</button>
+                <button class="modal-close" type="button" onclick="closeCoordinatorFormModal()" aria-label="Close">&times;</button>
             </div>
             <div class="modal-body cm-body">
-                <form id="addCoordinatorForm">
+                <div id="coordinatorFormError" class="coord-form-error" role="alert"></div>
+                <form id="coordinatorForm" onsubmit="event.preventDefault(); submitCoordinatorForm();">
+                    <input type="hidden" id="coordFormMode" value="add">
+                    <input type="hidden" id="coordOriginalEmail" value="">
+
                     <div class="cm-section">
                         <h4 class="cm-section-title"><i class="fas fa-user"></i> Account Information</h4>
                         <div class="cm-grid-2">
                             <div class="form-group cm-field">
                                 <label class="cm-label" for="coordinatorFirstName">First Name <span class="cm-required">*</span></label>
-                                <input type="text" id="coordinatorFirstName" name="firstName" placeholder="e.g. Juan" required>
+                                <input type="text" id="coordinatorFirstName" name="firstName" placeholder="e.g. Juan" maxlength="80" required>
                             </div>
                             <div class="form-group cm-field">
                                 <label class="cm-label" for="coordinatorLastName">Last Name <span class="cm-required">*</span></label>
-                                <input type="text" id="coordinatorLastName" name="lastName" placeholder="e.g. Dela Cruz" required>
+                                <input type="text" id="coordinatorLastName" name="lastName" placeholder="e.g. Dela Cruz" maxlength="80" required>
                             </div>
-                            <div class="form-group cm-field">
-                                <label class="cm-label" for="coordinatorEmail">Email <span class="cm-required">*</span></label>
-                                <input type="email" id="coordinatorEmail" name="email" placeholder="coordinator@gmail.com" required>
-                            </div>
-                            <div class="form-group cm-field">
-                                <label class="cm-label" for="coordinatorPassword">Password <span class="cm-required">*</span></label>
-                                <input type="password" id="coordinatorPassword" name="password" placeholder="Enter temporary password" required>
+                        </div>
+                        <div class="form-group cm-field" style="margin-top: 10px;">
+                            <label class="cm-label" for="coordinatorEmail">Email Address <span class="cm-required">*</span></label>
+                            <input type="email" id="coordinatorEmail" name="email" placeholder="coordinator@example.com" required>
+                        </div>
+                        <div class="form-group cm-field" id="coordinatorPasswordGroup" style="margin-top: 10px;">
+                            <label class="cm-label" for="coordinatorPassword">Temporary Password <span class="cm-required">*</span></label>
+                            <div class="coord-pwd-row">
+                                <input type="text" id="coordinatorPassword" name="password" placeholder="Enter or generate password" autocomplete="new-password">
+                                <button type="button" class="coord-pwd-btn" onclick="generateRandomCoordinatorPassword()" title="Generate strong temporary password">
+                                    <i class="fas fa-wand-magic-sparkles"></i> Generate
+                                </button>
                             </div>
                         </div>
                     </div>
+
                     <div class="cm-section">
-                        <h4 class="cm-section-title"><i class="fas fa-building-columns"></i> College Assignment</h4>
-                        <div class="form-group cm-field">
-                            <label class="cm-label" for="coordinatorCollege">College <span class="cm-required">*</span></label>
-                            <select id="coordinatorCollege" name="college" required>
-                                <option value="">Select a college...</option>
-                            </select>
+                        <h4 class="cm-section-title"><i class="fas fa-building-columns"></i> College Assignment &amp; Status</h4>
+                        <div class="cm-grid-2">
+                            <div class="form-group cm-field">
+                                <label class="cm-label" for="coordinatorCollege">Assigned College <span class="cm-required">*</span></label>
+                                <select id="coordinatorCollege" name="college" required>
+                                    <option value="">Select a college...</option>
+                                </select>
+                            </div>
+                            <div class="form-group cm-field">
+                                <label class="cm-label" for="coordinatorStatus">Account Status</label>
+                                <select id="coordinatorStatus" name="status">
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
                 </form>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn-secondary" onclick="closeAddCoordinatorModal()">Cancel</button>
-                <button type="button" class="btn-primary" onclick="submitCoordinatorForm()">Add Coordinator</button>
+                <button type="button" class="btn-secondary" onclick="closeCoordinatorFormModal()">Cancel</button>
+                <button type="button" class="btn-primary" id="coordinatorFormSubmitBtn" onclick="submitCoordinatorForm()">Add Coordinator</button>
             </div>
         </div>
     </div>
 
-    <!-- Assign Coordinator Modal -->
-    <div id="assignCoordinatorModal" class="modal">
-        <div class="modal-content" style="max-width: 520px;">
-            <div class="modal-header">
-                <h3><i class="fas fa-user-tag"></i> Assign Coordinator</h3>
-                <button class="modal-close" onclick="closeAssignCoordinatorModal()">&times;</button>
+    <!-- Coordinator Profile Details Side Drawer -->
+    <div id="coordProfileBackdrop" class="coord-drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="coordDrawerTitle" onclick="if (event.target === this) closeCoordinatorProfile();">
+        <div class="coord-drawer">
+            <div class="coord-drawer-header">
+                <h3 id="coordDrawerTitle">Coordinator Profile</h3>
+                <button class="modal-close" type="button" onclick="closeCoordinatorProfile()" aria-label="Close">&times;</button>
             </div>
-            <div class="modal-body">
-                <form id="assignCoordinatorForm" onsubmit="event.preventDefault(); submitAssignCoordinatorForm();">
-                    <!-- 1. Email Combobox (Text field + Dropdown) -->
-                    <div class="form-group" style="margin-bottom: 16px;">
-                        <label for="assignCoordinatorEmail" style="display: block; margin-bottom: 6px; font-weight: 600; color: #1e4a76; font-size: 13px;">
-                            <i class="fas fa-envelope" style="margin-right: 4px; opacity: 0.8;"></i> Email *
-                        </label>
-                        <div class="combobox-container" id="assignEmailCombobox">
-                            <div class="combobox-input-wrapper">
-                                <input type="text" id="assignCoordinatorEmail" name="email" placeholder="Search by email..." autocomplete="off" oninput="onAssignEmailTyping(this.value)" onfocus="openAssignEmailMenu()" />
-                                <button type="button" class="combobox-toggle-btn" onclick="toggleAssignEmailMenu(event)" title="Toggle accounts list" tabindex="-1">
-                                    <i class="fas fa-chevron-down" id="assignEmailChevron"></i>
-                                </button>
-                            </div>
-                            <div class="combobox-menu" id="assignEmailDropdownList">
-                                <!-- Populated dynamically -->
-                            </div>
-                        </div>
-                        <small id="assignEmailHint" class="combobox-hint">
-                            Search by email only. Shows coordinator accounts matching email.
-                        </small>
-                    </div>
-
-                    <!-- 2. Full Name Combobox (Text field + Dropdown) -->
-                    <div class="form-group" style="margin-bottom: 16px;">
-                        <label for="assignCoordinatorFullName" style="display: block; margin-bottom: 6px; font-weight: 600; color: #1e4a76; font-size: 13px;">
-                            <i class="fas fa-id-card" style="margin-right: 4px; opacity: 0.8;"></i> Full Name (First Name + Last Name)
-                        </label>
-                        <div class="combobox-container" id="assignNameCombobox">
-                            <div class="combobox-input-wrapper">
-                                <input type="text" id="assignCoordinatorFullName" name="fullName" placeholder="Search by first or last name..." autocomplete="off" oninput="onAssignNameTyping(this.value)" onfocus="openAssignNameMenu()" />
-                                <button type="button" class="combobox-toggle-btn" onclick="toggleAssignNameMenu(event)" title="Toggle accounts list" tabindex="-1">
-                                    <i class="fas fa-chevron-down" id="assignNameChevron"></i>
-                                </button>
-                            </div>
-                            <div class="combobox-menu" id="assignNameDropdownList">
-                                <!-- Populated dynamically -->
-                            </div>
-                        </div>
-                        <small id="assignNameHint" class="combobox-hint">
-                            Search by first or last name only. Shows coordinator accounts matching name.
-                        </small>
-                    </div>
-
-                    <!-- Checkbox: Not assigned -->
-                    <div class="form-group" style="margin-bottom: 16px;">
-                        <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #1e4a76; cursor: pointer; user-select: none;">
-                            <input type="checkbox" id="assignNotAssignedOnly" onchange="onAssignNotAssignedToggle()" style="width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: #19538c;">
-                            <span>Not assigned</span>
-                        </label>
-                    </div>
-
-                    <!-- 3. College Dropdown -->
-                    <div class="form-group" style="margin-bottom: 16px;">
-                        <label for="assignCoordinatorCollege" style="display: block; margin-bottom: 6px; font-weight: 600; color: #1e4a76; font-size: 13px;">
-                            <i class="fas fa-university" style="margin-right: 4px; opacity: 0.8;"></i> College *
-                        </label>
-                        <select id="assignCoordinatorCollege" name="college" onchange="onAssignCollegeChanged()" style="width: 100%; padding: 10px; border: 1px solid #d0dbe6; border-radius: 6px; font-size: 14px; background: #fff;">
-                            <option value="">Select a college...</option>
-                        </select>
-                    </div>
-                </form>
+            <div class="coord-drawer-body" id="coordDrawerBody">
+                <div class="coord-empty-state">Loading profile...</div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn-secondary" onclick="closeAssignCoordinatorModal()">Cancel</button>
-                <button type="button" class="btn-primary" onclick="submitAssignCoordinatorForm()">Assign Coordinator</button>
-            </div>
+            <div class="coord-drawer-footer" id="coordDrawerFooter"></div>
         </div>
     </div>
 
+    <div id="coordToast" class="coord-toast" role="status" aria-live="polite"></div>
+
+    <script src="../JS/HighRiskDeleteModal.js"></script>
     <script src="StaffCommon.js"></script>
     <script>
-        // Load coordinators on page load
+        const coordState = {
+            page: 1,
+            perPage: 10,
+            search: '',
+            college: '',
+            status: '',
+            sort: 'name_asc',
+            totalPages: 1,
+            total: 0,
+            coordinators: [],
+            colleges: [],
+        };
+        let coordSearchTimer = null;
+        let coordToastTimer = null;
+
         document.addEventListener('DOMContentLoaded', function() {
-            loadCoordinators();
-            
-            // Set active menu item
             document.querySelectorAll('.menu-item').forEach(item => {
-                item.classList.remove('active');
-                if (item.dataset.page === 'coordinators') {
-                    item.classList.add('active');
-                }
+                item.classList.toggle('active', item.dataset.page === 'coordinators');
             });
+
+            const searchEl = document.getElementById('coordSearchInput');
+            const collegeEl = document.getElementById('coordCollegeFilter');
+            const statusEl = document.getElementById('coordStatusFilter');
+            const sortEl = document.getElementById('coordSortSelect');
+            const perPageEl = document.getElementById('coordPerPageSelect');
+
+            searchEl?.addEventListener('input', () => {
+                clearTimeout(coordSearchTimer);
+                coordSearchTimer = setTimeout(() => {
+                    coordState.search = searchEl.value.trim();
+                    coordState.page = 1;
+                    loadCoordinators();
+                }, 250);
+            });
+
+            collegeEl?.addEventListener('change', () => {
+                coordState.college = collegeEl.value;
+                coordState.page = 1;
+                loadCoordinators();
+            });
+
+            statusEl?.addEventListener('change', () => {
+                coordState.status = statusEl.value;
+                coordState.page = 1;
+                loadCoordinators();
+            });
+
+            sortEl?.addEventListener('change', () => {
+                coordState.sort = sortEl.value;
+                coordState.page = 1;
+                loadCoordinators();
+            });
+
+            perPageEl?.addEventListener('change', () => {
+                coordState.perPage = parseInt(perPageEl.value, 10) || 10;
+                coordState.page = 1;
+                loadCoordinators();
+            });
+
+            loadCoordinators();
         });
 
-        function loadCoordinators(forceRefresh = false) {
-            const tbody = document.getElementById('coordinatorsTableBody');
-            const cache = window.AppCache;
-            const cached = (!forceRefresh && cache) ? cache.get('coordinators') : null;
-            if (!cached && tbody && window.SkeletonLoader) {
-                window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 5, { doubleLineCols: [0], badgeCols: [4], actionCol: true }));
-            }
-            const coordinatorsUrl = new URL('../staff/coordinators', window.location.href).toString();
-            const fetcher = () => fetch(coordinatorsUrl, { credentials: 'same-origin', cache: 'no-store' })
-                .then(response => {
-                    if (!response.ok) throw new Error('HTTP ' + response.status);
-                    return response.json();
-                });
-
-            const promise = cache
-                ? cache.getOrFetch('coordinators', fetcher, { ttlMs: 3 * 60 * 1000, forceRefresh })
-                : fetcher();
-
-            promise
-                .then(data => {
-                    if (data.success) {
-                        renderCoordinators(data.coordinators);
-                        if (tbody) {
-                            tbody.removeAttribute('aria-busy');
-                            tbody.classList.add('sk-fade-in');
-                        }
-                    } else if (tbody && window.SkeletonLoader) {
-                        window.SkeletonLoader.showError(tbody, {
-                            colspan: 7,
-                            title: 'Error loading coordinators',
-                            message: data.message || 'Unable to load coordinator accounts.',
-                            onRetry: () => loadCoordinators(true)
-                        });
-                    } else if (tbody) {
-                        tbody.innerHTML = '<tr><td colspan="7" class="text-center">Error loading coordinators</td></tr>';
-                    }
-                })
-                .catch(error => {
-                    console.error('[DEBUG] Error loading coordinators:', error);
-                    if (tbody && window.SkeletonLoader) {
-                        window.SkeletonLoader.showError(tbody, {
-                            colspan: 7,
-                            title: 'Error loading coordinators',
-                            message: error.message || 'Could not reach the server.',
-                            onRetry: () => loadCoordinators(true)
-                        });
-                    } else if (tbody) {
-                        tbody.innerHTML = '<tr><td colspan="7" class="text-center">Error loading coordinators</td></tr>';
-                    }
-                });
+        function coordApiUrl(path) {
+            return new URL('../' + path.replace(/^\/+/, ''), window.location.href).toString();
         }
 
-        let localCoordinatorsData = [];
-
-        function renderCoordinators(coordinators) {
-            localCoordinatorsData = coordinators || [];
-            const tbody = document.getElementById('coordinatorsTableBody');
-            if (!tbody) return;
-            
-            if (coordinators.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="7" class="text-center">No coordinator accounts found</td></tr>';
-                return;
-            }
-
-            // Group coordinators by college
-            const collegeGroups = {};
-            coordinators.forEach((coord, index) => {
-                const collegeName = coord.college || 'Unassigned College';
-                if (!collegeGroups[collegeName]) {
-                    collegeGroups[collegeName] = [];
-                }
-                collegeGroups[collegeName].push({ ...coord, _originalIndex: index });
-            });
-
-            // Sort college names alphabetically (Unassigned College last)
-            const sortedColleges = Object.keys(collegeGroups).sort((a, b) => {
-                if (a === 'Unassigned College') return 1;
-                if (b === 'Unassigned College') return -1;
-                return a.localeCompare(b);
-            });
-
-            let html = '';
-            sortedColleges.forEach((collegeName, collegeIdx) => {
-                const collegeCoords = collegeGroups[collegeName];
-                const count = collegeCoords.length;
-                const safeCollegeId = 'coord-college-' + collegeIdx;
-
-                // College group header row
-                html += `
-                    <tr class="college-group-header" id="${safeCollegeId}" data-college="${escapeHtml(collegeName)}" onclick="toggleCollegeGroup('${safeCollegeId}')">
-                        <td colspan="7" style="padding: 0; border-bottom: 1px solid #dce4ed;">
-                            <div class="college-collapse-header">
-                                <div class="college-collapse-left">
-                                    <i class="fas fa-chevron-down college-chevron" id="${safeCollegeId}-chevron"></i>
-                                    <i class="fas fa-university college-icon"></i>
-                                    <span class="college-name-text">${escapeHtml(collegeName)}</span>
-                                </div>
-                                <div class="college-collapse-badges">
-                                    <span class="college-badge college-badge-coord">${count} coordinator${count !== 1 ? 's' : ''}</span>
-                                </div>
-                            </div>
-                        </td>
-                    </tr>
-                `;
-
-                // Coordinator rows under this college
-                collegeCoords.forEach((coord) => {
-                    const index = coord._originalIndex;
-                    html += `
-                        <tr class="coord-row-item college-child-row ${safeCollegeId}-child" id="coord-row-${index}" data-college="${escapeHtml(collegeName)}">
-                            <td style="padding-left: 28px; font-weight: 500;">${escapeHtml(coord.firstName)} ${escapeHtml(coord.lastName)}</td>
-                            <td>${escapeHtml(coord.email)}</td>
-                            <td>${escapeHtml(coord.campus || '-')}</td>
-                            <td>${escapeHtml(coord.department || '-')}</td>
-                            <td>${escapeHtml(coord.college || '-')}</td>
-                            <td><span class="status-badge active">${escapeHtml(coord.status || 'Active')}</span></td>
-                            <td>${formatDate(coord.createdAt)}</td>
-                        </tr>
-                    `;
-                });
-            });
-
-            tbody.innerHTML = html;
+        function showCoordToast(message, type = 'info') {
+            const el = document.getElementById('coordToast');
+            if (!el) return;
+            clearTimeout(coordToastTimer);
+            const icon = type === 'success' ? 'fa-check-circle' : (type === 'error' ? 'fa-exclamation-circle' : 'fa-info-circle');
+            el.className = `coord-toast show ${type === 'success' ? 'is-success' : (type === 'error' ? 'is-error' : '')}`;
+            el.innerHTML = `<i class="fas ${icon}"></i><span>${escapeHtml(message)}</span>`;
+            coordToastTimer = setTimeout(() => el.classList.remove('show'), 3600);
         }
 
         function escapeHtml(str) {
-            if (!str) return '';
+            if (str === null || str === undefined) return '';
             return String(str)
                 .replace(/&/g, '&amp;')
                 .replace(/</g, '&lt;')
@@ -608,668 +1117,616 @@
                 .replace(/'/g, '&#039;');
         }
 
-        function toggleCollegeGroup(collegeId) {
-            const headerRow = document.getElementById(collegeId);
-            const chevron = document.getElementById(collegeId + '-chevron');
-            const childRows = document.querySelectorAll('.' + collegeId + '-child');
-            if (!headerRow || !chevron) return;
+        function getInitials(firstName, lastName, email) {
+            const a = (firstName || '').trim().charAt(0);
+            const b = (lastName || '').trim().charAt(0);
+            if (a || b) return (a + b).toUpperCase();
+            return (email || '?').trim().charAt(0).toUpperCase();
+        }
 
-            const isCollapsed = chevron.classList.contains('collapsed');
+        function formatDateShort(dateString) {
+            if (!dateString) return '—';
+            const d = new Date(dateString);
+            if (Number.isNaN(d.getTime())) return '—';
+            return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        }
 
-            if (isCollapsed) {
-                chevron.classList.remove('collapsed');
-                childRows.forEach(row => {
-                    row.style.display = '';
+        function formatDateTimeManila(dateString) {
+            if (!dateString) return 'No recorded activity';
+            const d = new Date(dateString);
+            if (Number.isNaN(d.getTime())) return 'No recorded activity';
+            try {
+                return d.toLocaleString('en-US', {
+                    timeZone: 'Asia/Manila',
+                    year: 'numeric',
+                    month: 'short',
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
                 });
-                headerRow.classList.remove('college-collapsed');
-            } else {
-                chevron.classList.add('collapsed');
-                childRows.forEach(row => {
-                    row.style.display = 'none';
-                });
-                headerRow.classList.add('college-collapsed');
+            } catch (_) {
+                return d.toLocaleString();
             }
         }
 
-        function toggleAllColleges(expand) {
-            const headers = document.querySelectorAll('.college-group-header');
-            headers.forEach(header => {
-                const collegeId = header.id;
-                const chevron = document.getElementById(collegeId + '-chevron');
-                if (!chevron) return;
-
-                const isCollapsed = chevron.classList.contains('collapsed');
-
-                if (expand && isCollapsed) {
-                    toggleCollegeGroup(collegeId);
-                } else if (!expand && !isCollapsed) {
-                    toggleCollegeGroup(collegeId);
-                }
-            });
+        function buildCoordinatorsQueryString() {
+            const params = new URLSearchParams();
+            params.set('page', String(coordState.page));
+            params.set('per_page', String(coordState.perPage));
+            params.set('sort', coordState.sort);
+            if (coordState.search) params.set('search', coordState.search);
+            if (coordState.college) params.set('college', coordState.college);
+            if (coordState.status) params.set('status', coordState.status);
+            return params.toString();
         }
 
-        function formatDate(dateString) {
-            if (!dateString) return '-';
-            const date = new Date(dateString);
-            return date.toLocaleDateString('en-US', { 
-                year: 'numeric', 
-                month: 'short', 
-                day: 'numeric' 
-            });
+        function populateCollegeDropdowns(colleges) {
+            coordState.colleges = Array.isArray(colleges) ? colleges : [];
+            const filterSel = document.getElementById('coordCollegeFilter');
+            const modalSel = document.getElementById('coordinatorCollege');
+
+            if (filterSel) {
+                const current = coordState.college;
+                filterSel.innerHTML = '<option value="">All Colleges</option>'
+                    + coordState.colleges.map(c => `<option value="${escapeHtml(c.college)}">${escapeHtml(c.college)}</option>`).join('')
+                    + '<option value="__unassigned__">Unassigned</option>';
+                filterSel.value = current;
+            }
+            if (modalSel) {
+                const prev = modalSel.value;
+                modalSel.innerHTML = '<option value="">Select a college...</option>'
+                    + coordState.colleges.map(c => `<option value="${escapeHtml(c.college)}">${escapeHtml(c.college)}</option>`).join('');
+                if (prev) modalSel.value = prev;
+            }
         }
 
-        // Search functionality
-        document.getElementById('coordinatorSearch').addEventListener('input', function(e) {
-            const query = e.target.value.toLowerCase().trim();
+        function updateSummaryCards(summary) {
+            const s = summary || {};
+            const setVal = (id, v) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = String(Number(v || 0));
+            };
+            setVal('statTotalCoordinators', s.total);
+            setVal('statActiveCoordinators', s.active);
+            setVal('statInactiveCoordinators', s.inactive);
+            setVal('statRecentCoordinators', s.recently_added);
+        }
 
-            if (query === '') {
-                renderCoordinators(localCoordinatorsData);
+        function updatePaginationUi(pagination) {
+            const p = pagination || { page: 1, per_page: coordState.perPage, total: 0, total_pages: 1, from: 0, to: 0 };
+            coordState.page = Number(p.page || 1);
+            coordState.totalPages = Math.max(1, Number(p.total_pages || 1));
+            coordState.total = Number(p.total || 0);
+
+            const info = document.getElementById('coordPaginationInfo');
+            const indicator = document.getElementById('coordPageIndicator');
+            const prevBtn = document.getElementById('coordPrevPageBtn');
+            const nextBtn = document.getElementById('coordNextPageBtn');
+
+            if (info) {
+                info.textContent = coordState.total > 0
+                    ? `Showing ${p.from}–${p.to} of ${coordState.total} coordinator${coordState.total === 1 ? '' : 's'}`
+                    : 'Showing 0 coordinators';
+            }
+            if (indicator) {
+                indicator.textContent = `Page ${coordState.page} of ${coordState.totalPages}`;
+            }
+            if (prevBtn) prevBtn.disabled = coordState.page <= 1;
+            if (nextBtn) nextBtn.disabled = coordState.page >= coordState.totalPages;
+        }
+
+        function loadCoordinators(forceRefresh = false) {
+            const tbody = document.getElementById('coordinatorsTableBody');
+            const qs = buildCoordinatorsQueryString();
+            const cacheKey = `coordinators:${qs}`;
+            const cache = window.AppCache;
+            const cached = (!forceRefresh && cache) ? cache.get(cacheKey) : null;
+
+            if (!cached && tbody && window.SkeletonLoader) {
+                window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 5, { doubleLineCols: [0], badgeCols: [3], actionCol: true }));
+            }
+
+            const url = coordApiUrl(`staff/coordinators?${qs}`);
+            const fetcher = () => fetch(url, { credentials: 'same-origin', cache: 'no-store' })
+                .then(res => {
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                });
+
+            const promise = cache
+                ? cache.getOrFetch(cacheKey, fetcher, { ttlMs: 2 * 60 * 1000, forceRefresh })
+                : fetcher();
+
+            promise
+                .then(data => {
+                    if (!data || !data.success) {
+                        throw new Error(data?.message || 'Unable to load coordinators.');
+                    }
+                    updateSummaryCards(data.summary);
+                    populateCollegeDropdowns(data.colleges);
+                    updatePaginationUi(data.pagination);
+                    renderCoordinatorsTable(data.coordinators || []);
+                    if (tbody) {
+                        tbody.removeAttribute('aria-busy');
+                        tbody.classList.add('sk-fade-in');
+                    }
+                })
+                .catch(err => {
+                    console.error('Error loading coordinators:', err);
+                    if (tbody && window.SkeletonLoader) {
+                        window.SkeletonLoader.showError(tbody, {
+                            colspan: 7,
+                            title: 'Error loading coordinators',
+                            message: err.message || 'Could not reach the server.',
+                            onRetry: () => loadCoordinators(true)
+                        });
+                    } else if (tbody) {
+                        tbody.innerHTML = '<tr><td colspan="7" class="coord-empty-state">Unable to load coordinator accounts.</td></tr>';
+                    }
+                });
+        }
+
+        function renderCoordinatorsTable(coordinators) {
+            coordState.coordinators = coordinators;
+            const tbody = document.getElementById('coordinatorsTableBody');
+            if (!tbody) return;
+
+            if (!coordinators.length) {
+                const hasFilter = Boolean(coordState.search || coordState.college || coordState.status);
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7" class="coord-empty-state">
+                            <i class="fas fa-user-tie"></i>
+                            <strong>${hasFilter ? 'No matching coordinators found' : 'No coordinator accounts yet'}</strong>
+                            <p>${hasFilter ? 'Try adjusting your search or filter criteria.' : 'Click "Add Coordinator" above to create the first coordinator account.'}</p>
+                        </td>
+                    </tr>
+                `;
                 return;
             }
 
-            const collegeHeaders = document.querySelectorAll('.college-group-header');
-            collegeHeaders.forEach(header => {
-                const collegeName = (header.dataset.college || '').toLowerCase();
-                const collegeId = header.id;
-                const childRows = document.querySelectorAll('.' + collegeId + '-child');
-                let anyChildMatch = false;
+            tbody.innerHTML = coordinators.map((coord, idx) => {
+                const fullName = coord.fullName || `${coord.firstName || ''} ${coord.lastName || ''}`.trim() || coord.email;
+                const initials = getInitials(coord.firstName, coord.lastName, coord.email);
+                const isActive = String(coord.status || 'Active').toLowerCase() !== 'inactive';
+                const statusClass = isActive ? 'is-active' : 'is-inactive';
+                const statusLabel = isActive ? 'Active' : 'Inactive';
+                const collegeText = coord.college || 'Unassigned';
+                const collegeClass = coord.college ? '' : ' is-unassigned';
+                const lastActDisplay = coord.lastActivity ? formatDateShort(coord.lastActivity) : '—';
+                const lastActTitle = coord.lastActivity
+                    ? `${coord.lastActivityAction ? coord.lastActivityAction + ' • ' : ''}${formatDateTimeManila(coord.lastActivity)}`
+                    : 'No recorded activity yet';
 
-                childRows.forEach(row => {
-                    const text = row.textContent.toLowerCase();
-                    if (text.includes(query) || collegeName.includes(query)) {
-                        row.style.display = '';
-                        anyChildMatch = true;
-                    } else {
-                        row.style.display = 'none';
-                    }
-                });
+                const toggleIcon = isActive ? 'fa-user-slash' : 'fa-user-check';
+                const toggleClass = isActive ? 'coord-action-deactivate' : 'coord-action-activate';
+                const toggleTitle = isActive ? 'Deactivate coordinator' : 'Activate coordinator';
 
-                if (anyChildMatch || collegeName.includes(query)) {
-                    header.style.display = '';
-                    const chevron = document.getElementById(collegeId + '-chevron');
-                    if (chevron) chevron.classList.remove('collapsed');
-                    header.classList.remove('college-collapsed');
-                } else {
-                    header.style.display = 'none';
-                }
-            });
-        });
-
-        // Modal functions
-        function openAddCoordinatorModal() {
-            document.getElementById('addCoordinatorModal').style.display = 'flex';
-            loadCollegesForCoordinator();
+                return `
+                    <tr>
+                        <td>
+                            <div class="coord-identity">
+                                <span class="coord-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
+                                <button type="button" class="coord-name-btn" onclick="openCoordinatorProfile(${idx})" title="View profile details">
+                                    ${escapeHtml(fullName)}
+                                </button>
+                            </div>
+                        </td>
+                        <td class="coord-email-cell">${escapeHtml(coord.email)}</td>
+                        <td>
+                            <span class="coord-college-pill${collegeClass}" title="${escapeHtml(collegeText)}">
+                                ${escapeHtml(collegeText)}
+                            </span>
+                        </td>
+                        <td>
+                            <span class="coord-status-badge ${statusClass}">
+                                <span class="coord-status-dot"></span>
+                                ${statusLabel}
+                            </span>
+                        </td>
+                        <td class="coord-date-cell">${formatDateShort(coord.createdAt)}</td>
+                        <td class="coord-date-cell" title="${escapeHtml(lastActTitle)}">${lastActDisplay}</td>
+                        <td class="coord-actions-cell">
+                            <div class="coord-actions-group">
+                                <button type="button" class="coord-action-btn coord-action-view" onclick="openCoordinatorProfile(${idx})" title="View profile" aria-label="View profile">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                                <button type="button" class="coord-action-btn coord-action-edit" onclick="openEditCoordinatorModal(${idx})" title="Edit coordinator" aria-label="Edit coordinator">
+                                    <i class="fas fa-pen"></i>
+                                </button>
+                                <button type="button" class="coord-action-btn ${toggleClass}" onclick="toggleCoordinatorStatus(${idx})" title="${toggleTitle}" aria-label="${toggleTitle}">
+                                    <i class="fas ${toggleIcon}"></i>
+                                </button>
+                                <button type="button" class="coord-action-btn coord-action-delete" onclick="deleteCoordinatorAccount(${idx})" title="Delete coordinator" aria-label="Delete coordinator">
+                                    <i class="fas fa-trash-alt"></i>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
         }
 
-        function closeAddCoordinatorModal() {
-            document.getElementById('addCoordinatorModal').style.display = 'none';
-            document.getElementById('addCoordinatorForm').reset();
+        function clearCoordinatorFilters() {
+            coordState.search = '';
+            coordState.college = '';
+            coordState.status = '';
+            coordState.sort = 'name_asc';
+            coordState.page = 1;
+
+            const searchEl = document.getElementById('coordSearchInput');
+            const collegeEl = document.getElementById('coordCollegeFilter');
+            const statusEl = document.getElementById('coordStatusFilter');
+            const sortEl = document.getElementById('coordSortSelect');
+            if (searchEl) searchEl.value = '';
+            if (collegeEl) collegeEl.value = '';
+            if (statusEl) statusEl.value = '';
+            if (sortEl) sortEl.value = 'name_asc';
+
+            loadCoordinators();
         }
 
-        async function loadCollegesForCoordinator() {
-            const select = document.getElementById('coordinatorCollege');
-            if (!select) return;
+        function changeCoordinatorPage(delta) {
+            const next = coordState.page + delta;
+            if (next < 1 || next > coordState.totalPages) return;
+            coordState.page = next;
+            loadCoordinators();
+        }
 
-            try {
-                const response = await fetch(new URL('../staff/colleges-data', window.location.href).toString());
-                const result = await response.json();
-
-                if (result.success && result.colleges) {
-                    select.innerHTML = '<option value="">Select a college...</option>';
-                    result.colleges.forEach(college => {
-                        const option = document.createElement('option');
-                        option.value = college.college;
-                        option.textContent = college.college;
-                        select.appendChild(option);
-                    });
-                }
-            } catch (error) {
-                console.error('Error loading colleges:', error);
+        function invalidateCoordinatorCache() {
+            if (window.AppCache) {
+                window.AppCache.invalidate(['coordinators']);
             }
+        }
+
+        // ==========================================
+        // ADD / EDIT COORDINATOR MODAL
+        // ==========================================
+        function showCoordFormError(msg) {
+            const el = document.getElementById('coordinatorFormError');
+            if (!el) return;
+            if (!msg) {
+                el.textContent = '';
+                el.classList.remove('show');
+                return;
+            }
+            el.textContent = msg;
+            el.classList.add('show');
+        }
+
+        function generateRandomCoordinatorPassword() {
+            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
+            const bytes = new Uint8Array(12);
+            if (window.crypto && window.crypto.getRandomValues) {
+                window.crypto.getRandomValues(bytes);
+            } else {
+                for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+            }
+            let pwd = '';
+            for (let i = 0; i < bytes.length; i++) {
+                pwd += chars[bytes[i] % chars.length];
+            }
+            const input = document.getElementById('coordinatorPassword');
+            if (input) input.value = pwd;
+        }
+
+        function openAddCoordinatorModal() {
+            showCoordFormError('');
+            document.getElementById('coordinatorForm').reset();
+            document.getElementById('coordFormMode').value = 'add';
+            document.getElementById('coordOriginalEmail').value = '';
+            document.getElementById('coordinatorFormModalTitle').innerHTML = '<i class="fas fa-user-plus"></i> Add Coordinator';
+            document.getElementById('coordinatorFormModalSubtitle').textContent = 'Create a coordinator account and assign them to a college.';
+            document.getElementById('coordinatorFormSubmitBtn').textContent = 'Add Coordinator';
+
+            const emailEl = document.getElementById('coordinatorEmail');
+            const pwdGroup = document.getElementById('coordinatorPasswordGroup');
+            const statusEl = document.getElementById('coordinatorStatus');
+            if (emailEl) { emailEl.readOnly = false; emailEl.style.background = ''; }
+            if (pwdGroup) pwdGroup.style.display = '';
+            if (statusEl) statusEl.value = 'Active';
+
+            populateCollegeDropdowns(coordState.colleges);
+            document.getElementById('coordinatorFormModal').style.display = 'flex';
+            document.getElementById('coordinatorFirstName')?.focus();
+        }
+
+        function openEditCoordinatorModal(index) {
+            const coord = coordState.coordinators[index];
+            if (!coord) return;
+            closeCoordinatorProfile();
+            showCoordFormError('');
+
+            document.getElementById('coordFormMode').value = 'edit';
+            document.getElementById('coordOriginalEmail').value = coord.email || '';
+            document.getElementById('coordinatorFormModalTitle').innerHTML = '<i class="fas fa-user-pen"></i> Edit Coordinator';
+            document.getElementById('coordinatorFormModalSubtitle').textContent = 'Update coordinator details, assigned college, or account status.';
+            document.getElementById('coordinatorFormSubmitBtn').textContent = 'Save Changes';
+
+            populateCollegeDropdowns(coordState.colleges);
+            document.getElementById('coordinatorFirstName').value = coord.firstName || '';
+            document.getElementById('coordinatorLastName').value = coord.lastName || '';
+            const emailEl = document.getElementById('coordinatorEmail');
+            if (emailEl) {
+                emailEl.value = coord.email || '';
+                emailEl.readOnly = true;
+                emailEl.style.background = '#f8fafc';
+            }
+            const pwdGroup = document.getElementById('coordinatorPasswordGroup');
+            if (pwdGroup) pwdGroup.style.display = 'none';
+            document.getElementById('coordinatorCollege').value = coord.college || '';
+            document.getElementById('coordinatorStatus').value = coord.status || 'Active';
+
+            document.getElementById('coordinatorFormModal').style.display = 'flex';
+            document.getElementById('coordinatorFirstName')?.focus();
+        }
+
+        function closeCoordinatorFormModal() {
+            document.getElementById('coordinatorFormModal').style.display = 'none';
+            showCoordFormError('');
         }
 
         async function submitCoordinatorForm() {
-            const form = document.getElementById('addCoordinatorForm');
-            const formData = new FormData(form);
-            
-            const coordinatorData = {
-                firstName: String(formData.get('firstName') || '').trim(),
-                lastName: String(formData.get('lastName') || '').trim(),
-                email: String(formData.get('email') || '').trim(),
-                password: String(formData.get('password') || ''),
-                college: String(formData.get('college') || '').trim()
-            };
+            showCoordFormError('');
+            const mode = document.getElementById('coordFormMode').value;
+            const firstName = document.getElementById('coordinatorFirstName').value.trim();
+            const lastName = document.getElementById('coordinatorLastName').value.trim();
+            const email = document.getElementById('coordinatorEmail').value.trim();
+            const originalEmail = document.getElementById('coordOriginalEmail').value.trim();
+            const password = document.getElementById('coordinatorPassword').value;
+            const college = document.getElementById('coordinatorCollege').value.trim();
+            const status = document.getElementById('coordinatorStatus').value || 'Active';
 
-            // Basic validation
-            if (!coordinatorData.firstName || !coordinatorData.lastName || !coordinatorData.email || !coordinatorData.password || !coordinatorData.college) {
-                alert('Please fill in all required fields, including College.');
+            if (!firstName || !lastName) {
+                showCoordFormError('First name and last name are required.');
                 return;
             }
-
-            if (typeof ensureStaffActionConfirm === 'function') {
-                const ac = await ensureStaffActionConfirm();
-                if (ac) {
-                    const confirmed = await ac.medium({
-                        title: 'Create Coordinator Account?',
-                        message: `You are about to create a new Coordinator account for ${coordinatorData.firstName} ${coordinatorData.lastName}.`,
-                        record: `${coordinatorData.email} → ${coordinatorData.college}`,
-                        consequence: 'This user will gain Coordinator access to their assigned college and all departments within it.',
-                        confirmText: 'Yes, Create Coordinator',
-                        icon: 'fa-user-tie'
-                    });
-                    if (!confirmed) return;
-                }
-            }
-
-            fetch(new URL('../staff/coordinators/create', window.location.href).toString(), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(coordinatorData)
-            })
-            .then(response => response.json())
-            .then(data => {
-                if (data.success) {
-                    closeAddCoordinatorModal();
-                    loadCoordinators();
-                    alert('Coordinator added successfully!');
-                } else {
-                    alert('Error adding coordinator: ' + (data.message || 'Unknown error'));
-                }
-            })
-            .catch(error => {
-                console.error('Error:', error);
-                alert('Error adding coordinator. Please try again.');
-            });
-        }
-
-        // ==========================================
-        // ASSIGN COORDINATOR FUNCTIONALITY
-        // ==========================================
-        let allAssignableAccounts = [];
-        let allAssignColleges = [];
-
-        async function openAssignCoordinatorModal() {
-            const modal = document.getElementById('assignCoordinatorModal');
-            if (modal) modal.style.display = 'flex';
-
-            // Reset form elements
-            document.getElementById('assignCoordinatorForm').reset();
-            document.getElementById('assignCoordinatorEmail').value = '';
-            document.getElementById('assignCoordinatorFullName').value = '';
-            document.getElementById('assignCoordinatorCollege').innerHTML = '<option value="">Select a college...</option>';
-            const notAssignedCheckbox = document.getElementById('assignNotAssignedOnly');
-            if (notAssignedCheckbox) notAssignedCheckbox.checked = false;
-            closeAssignEmailMenu();
-            closeAssignNameMenu();
-
-            // Load data in parallel
-            await Promise.all([
-                loadAssignColleges(),
-                loadAssignableAccounts()
-            ]);
-
-            // Initially render all accounts (since no college is selected)
-            updateEmailDropdownList('');
-            updateNameDropdownList('');
-        }
-
-        function closeAssignCoordinatorModal() {
-            const modal = document.getElementById('assignCoordinatorModal');
-            if (modal) modal.style.display = 'none';
-            document.getElementById('assignCoordinatorForm').reset();
-            const notAssignedCheckbox = document.getElementById('assignNotAssignedOnly');
-            if (notAssignedCheckbox) notAssignedCheckbox.checked = false;
-            closeAssignEmailMenu();
-            closeAssignNameMenu();
-        }
-
-        async function loadAssignColleges() {
-            try {
-                const response = await fetch(new URL('../staff/colleges-data', window.location.href).toString());
-                const result = await response.json();
-                const select = document.getElementById('assignCoordinatorCollege');
-                select.innerHTML = '<option value="">Select a college...</option>';
-                if (result.success && result.colleges) {
-                    allAssignColleges = result.colleges;
-                    result.colleges.forEach(col => {
-                        const opt = document.createElement('option');
-                        opt.value = col.college;
-                        opt.textContent = col.college;
-                        select.appendChild(opt);
-                    });
-                }
-            } catch (err) {
-                console.error('Error loading colleges for assign:', err);
-            }
-        }
-
-        async function loadAssignableAccounts() {
-            try {
-                const response = await fetch(new URL('../staff/assignable-accounts', window.location.href).toString());
-                const result = await response.json();
-                if (result.success && result.accounts) {
-                    allAssignableAccounts = result.accounts;
-                } else {
-                    allAssignableAccounts = [];
-                }
-            } catch (err) {
-                console.error('Error loading assignable accounts:', err);
-                allAssignableAccounts = [];
-            }
-        }
-
-        function normalizeStr(str) {
-            return (str || '').toString().trim().toLowerCase();
-        }
-
-        function isAccountNotAssigned(acc) {
-            if (!acc) return false;
-            const college = normalizeStr(acc.college);
-
-            const isCollegeEmpty = !college || college === '' || college === 'unassigned' || college === 'unassigned college' || college === '-' || college === 'none' || college === 'null';
-
-            return isCollegeEmpty;
-        }
-
-        function onAssignNotAssignedToggle() {
-            const emailInputVal = document.getElementById('assignCoordinatorEmail').value.trim();
-            const nameInputVal = document.getElementById('assignCoordinatorFullName').value.trim();
-            updateEmailDropdownList(emailInputVal);
-            updateNameDropdownList(nameInputVal);
-        }
-
-        function getFilteredAccountsForEmail(searchQuery = '') {
-            const selectedCollege = normalizeStr(document.getElementById('assignCoordinatorCollege').value);
-            const notAssignedOnly = document.getElementById('assignNotAssignedOnly')?.checked || false;
-            const query = normalizeStr(searchQuery);
-
-            return allAssignableAccounts.filter(acc => {
-                // Show ONLY coordinator accounts (exclude alumni, head admin, developer)
-                const role = normalizeStr(acc.role);
-                if (role !== 'coordinator') {
-                    return false;
-                }
-
-                // If "Not assigned" is checked, only show accounts that are not assigned
-                if (notAssignedOnly && !isAccountNotAssigned(acc)) {
-                    return false;
-                }
-
-                // College filter (if selected)
-                if (selectedCollege !== '' && normalizeStr(acc.college) !== selectedCollege) {
-                    return false;
-                }
-
-                // In the email, the only thing that can be searched must be the email
-                if (query !== '') {
-                    return normalizeStr(acc.email).includes(query);
-                }
-
-                return true;
-            });
-        }
-
-        function getFilteredAccountsForName(searchQuery = '') {
-            const selectedCollege = normalizeStr(document.getElementById('assignCoordinatorCollege').value);
-            const notAssignedOnly = document.getElementById('assignNotAssignedOnly')?.checked || false;
-            const query = normalizeStr(searchQuery);
-
-            return allAssignableAccounts.filter(acc => {
-                // Show ONLY coordinator accounts (exclude alumni, head admin, developer)
-                const role = normalizeStr(acc.role);
-                if (role !== 'coordinator') {
-                    return false;
-                }
-
-                // If "Not assigned" is checked, only show accounts that are not assigned
-                if (notAssignedOnly && !isAccountNotAssigned(acc)) {
-                    return false;
-                }
-
-                // College filter (if selected)
-                if (selectedCollege !== '' && normalizeStr(acc.college) !== selectedCollege) {
-                    return false;
-                }
-
-                // In the name, only first name or last name can be searched
-                if (query !== '') {
-                    const first = normalizeStr(acc.firstName);
-                    const last = normalizeStr(acc.lastName);
-                    const full = normalizeStr(acc.fullName);
-                    return first.includes(query) || last.includes(query) || full.includes(query);
-                }
-
-                return true;
-            });
-        }
-
-        function updateEmailDropdownList(query = '') {
-            const menu = document.getElementById('assignEmailDropdownList');
-            const hint = document.getElementById('assignEmailHint');
-            const filtered = getFilteredAccountsForEmail(query);
-            const collegeVal = document.getElementById('assignCoordinatorCollege').value;
-            const notAssignedOnly = document.getElementById('assignNotAssignedOnly')?.checked || false;
-
-            if (hint) {
-                let hintText = `Showing ${filtered.length} coordinator account${filtered.length === 1 ? '' : 's'}`;
-                if (notAssignedOnly) {
-                    hintText += ` (not assigned)`;
-                }
-                if (collegeVal) {
-                    hintText += ` in ${collegeVal}`;
-                } else if (!notAssignedOnly) {
-                    hintText += ` (all coordinator accounts)`;
-                }
-                hint.textContent = hintText;
-            }
-
-            if (!filtered || filtered.length === 0) {
-                const emptyMsg = notAssignedOnly
-                    ? '<div class="combobox-empty"><i class="fas fa-search"></i> No unassigned coordinator accounts found by email</div>'
-                    : '<div class="combobox-empty"><i class="fas fa-search"></i> No matching coordinator accounts found by email</div>';
-                menu.innerHTML = emptyMsg;
+            if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                showCoordFormError('Please enter a valid email address.');
                 return;
             }
-
-            const currentEmail = normalizeStr(document.getElementById('assignCoordinatorEmail').value);
-
-            let html = '';
-            filtered.forEach(acc => {
-                const isSelected = currentEmail === normalizeStr(acc.email);
-                const roleClass = acc.role && acc.role.toLowerCase() === 'coordinator' ? 'combobox-item-tag role-coord' : 'combobox-item-tag';
-                const safeEmail = escapeHtml(acc.email);
-                const safeName = escapeHtml(acc.fullName);
-                const safeRole = escapeHtml(acc.role || 'user');
-                const safeCollege = acc.college ? escapeHtml(acc.college) : '';
-                const safeDept = acc.department ? escapeHtml(acc.department) : '';
-
-                html += `
-                    <div class="combobox-item ${isSelected ? 'selected' : ''}" onclick="selectAccountByEmail('${safeEmail}')">
-                        <div class="combobox-item-email">
-                            <i class="fas fa-envelope" style="font-size: 11px; opacity: 0.6; margin-right: 4px;"></i> ${safeEmail}
-                        </div>
-                        <div class="combobox-item-details">
-                            <span><i class="fas fa-user" style="font-size: 10px;"></i> ${safeName}</span>
-                            <span class="${roleClass}">${safeRole}</span>
-                            ${safeCollege ? `<span>&bull; ${safeCollege}</span>` : ''}
-                            ${safeDept ? `<span>&bull; ${safeDept}</span>` : ''}
-                        </div>
-                    </div>
-                `;
-            });
-
-            menu.innerHTML = html;
-        }
-
-        function updateNameDropdownList(query = '') {
-            const menu = document.getElementById('assignNameDropdownList');
-            const hint = document.getElementById('assignNameHint');
-            const filtered = getFilteredAccountsForName(query);
-            const collegeVal = document.getElementById('assignCoordinatorCollege').value;
-            const notAssignedOnly = document.getElementById('assignNotAssignedOnly')?.checked || false;
-
-            if (hint) {
-                let hintText = `Showing ${filtered.length} coordinator account${filtered.length === 1 ? '' : 's'}`;
-                if (notAssignedOnly) {
-                    hintText += ` (not assigned)`;
-                }
-                if (collegeVal) {
-                    hintText += ` in ${collegeVal}`;
-                } else if (!notAssignedOnly) {
-                    hintText += ` (all coordinator accounts)`;
-                }
-                hint.textContent = hintText;
-            }
-
-            if (!filtered || filtered.length === 0) {
-                const emptyMsg = notAssignedOnly
-                    ? '<div class="combobox-empty"><i class="fas fa-search"></i> No unassigned coordinator accounts found by name</div>'
-                    : '<div class="combobox-empty"><i class="fas fa-search"></i> No matching coordinator accounts found by name</div>';
-                menu.innerHTML = emptyMsg;
+            if (mode === 'add' && (!password || password.length < 6)) {
+                showCoordFormError('Temporary password must be at least 6 characters.');
                 return;
             }
-
-            const currentEmail = normalizeStr(document.getElementById('assignCoordinatorEmail').value);
-
-            let html = '';
-            filtered.forEach(acc => {
-                const isSelected = currentEmail === normalizeStr(acc.email);
-                const roleClass = acc.role && acc.role.toLowerCase() === 'coordinator' ? 'combobox-item-tag role-coord' : 'combobox-item-tag';
-                const safeEmail = escapeHtml(acc.email);
-                const safeName = escapeHtml(acc.fullName);
-                const safeRole = escapeHtml(acc.role || 'user');
-                const safeCollege = acc.college ? escapeHtml(acc.college) : '';
-                const safeDept = acc.department ? escapeHtml(acc.department) : '';
-
-                html += `
-                    <div class="combobox-item ${isSelected ? 'selected' : ''}" onclick="selectAccountByEmail('${safeEmail}')">
-                        <div class="combobox-item-email" style="color: #1e4a76;">
-                            <i class="fas fa-user" style="font-size: 11px; opacity: 0.7; margin-right: 4px;"></i> ${safeName}
-                        </div>
-                        <div class="combobox-item-details">
-                            <span><i class="fas fa-envelope" style="font-size: 10px;"></i> ${safeEmail}</span>
-                            <span class="${roleClass}">${safeRole}</span>
-                            ${safeCollege ? `<span>&bull; ${safeCollege}</span>` : ''}
-                            ${safeDept ? `<span>&bull; ${safeDept}</span>` : ''}
-                        </div>
-                    </div>
-                `;
-            });
-
-            menu.innerHTML = html;
-        }
-
-        function openAssignEmailMenu() {
-            closeAssignNameMenu();
-            const menu = document.getElementById('assignEmailDropdownList');
-            const chevron = document.getElementById('assignEmailChevron');
-            if (menu) menu.classList.add('open');
-            if (chevron) chevron.classList.replace('fa-chevron-down', 'fa-chevron-up');
-            updateEmailDropdownList(document.getElementById('assignCoordinatorEmail').value.trim());
-        }
-
-        function closeAssignEmailMenu() {
-            const menu = document.getElementById('assignEmailDropdownList');
-            const chevron = document.getElementById('assignEmailChevron');
-            if (menu) menu.classList.remove('open');
-            if (chevron) chevron.classList.replace('fa-chevron-up', 'fa-chevron-down');
-        }
-
-        function toggleAssignEmailMenu(event) {
-            if (event) event.stopPropagation();
-            const menu = document.getElementById('assignEmailDropdownList');
-            if (menu && menu.classList.contains('open')) {
-                closeAssignEmailMenu();
-            } else {
-                openAssignEmailMenu();
-                document.getElementById('assignCoordinatorEmail').focus();
-            }
-        }
-
-        function onAssignEmailTyping(val) {
-            openAssignEmailMenu();
-            const query = val.trim();
-            updateEmailDropdownList(query);
-
-            const notAssignedOnly = document.getElementById('assignNotAssignedOnly')?.checked || false;
-            // In the email, the only thing searched must be the email
-            const matched = allAssignableAccounts.find(a => {
-                if (normalizeStr(a.email) !== normalizeStr(query)) return false;
-                if (notAssignedOnly && !isAccountNotAssigned(a)) return false;
-                return true;
-            });
-            const fullNameInput = document.getElementById('assignCoordinatorFullName');
-            if (matched) {
-                fullNameInput.value = matched.fullName;
-            } else {
-                fullNameInput.value = '';
-            }
-        }
-
-        function openAssignNameMenu() {
-            closeAssignEmailMenu();
-            const menu = document.getElementById('assignNameDropdownList');
-            const chevron = document.getElementById('assignNameChevron');
-            if (menu) menu.classList.add('open');
-            if (chevron) chevron.classList.replace('fa-chevron-down', 'fa-chevron-up');
-            updateNameDropdownList(document.getElementById('assignCoordinatorFullName').value.trim());
-        }
-
-        function closeAssignNameMenu() {
-            const menu = document.getElementById('assignNameDropdownList');
-            const chevron = document.getElementById('assignNameChevron');
-            if (menu) menu.classList.remove('open');
-            if (chevron) chevron.classList.replace('fa-chevron-up', 'fa-chevron-down');
-        }
-
-        function toggleAssignNameMenu(event) {
-            if (event) event.stopPropagation();
-            const menu = document.getElementById('assignNameDropdownList');
-            if (menu && menu.classList.contains('open')) {
-                closeAssignNameMenu();
-            } else {
-                openAssignNameMenu();
-                document.getElementById('assignCoordinatorFullName').focus();
-            }
-        }
-
-        function onAssignNameTyping(val) {
-            openAssignNameMenu();
-            const query = val.trim();
-            updateNameDropdownList(query);
-
-            const notAssignedOnly = document.getElementById('assignNotAssignedOnly')?.checked || false;
-            // In the name, only first name or last name can be searched
-            const q = normalizeStr(query);
-            const matched = q !== '' ? allAssignableAccounts.find(a => {
-                if (notAssignedOnly && !isAccountNotAssigned(a)) return false;
-                return normalizeStr(a.fullName) === q || normalizeStr(a.firstName) === q || normalizeStr(a.lastName) === q;
-            }) : null;
-            const emailInput = document.getElementById('assignCoordinatorEmail');
-            if (matched) {
-                emailInput.value = matched.email;
-            } else {
-                emailInput.value = '';
-            }
-        }
-
-        function selectAccountByEmail(email) {
-            const account = allAssignableAccounts.find(a => normalizeStr(a.email) === normalizeStr(email));
-            if (!account) return;
-
-            document.getElementById('assignCoordinatorEmail').value = account.email;
-            document.getElementById('assignCoordinatorFullName').value = account.fullName;
-            closeAssignEmailMenu();
-            closeAssignNameMenu();
-
-            // If college is not selected yet and user has a college, auto-select it
-            const collegeSelect = document.getElementById('assignCoordinatorCollege');
-            if (!collegeSelect.value && account.college) {
-                const matchedCol = allAssignColleges.find(c => normalizeStr(c.college) === normalizeStr(account.college));
-                if (matchedCol) {
-                    collegeSelect.value = matchedCol.college;
-                }
-            }
-
-            // Refresh lists for current selection
-            updateEmailDropdownList('');
-            updateNameDropdownList('');
-        }
-
-        function onAssignCollegeChanged() {
-            // Re-render Email and Name dropdowns with the new filter
-            const emailInputVal = document.getElementById('assignCoordinatorEmail').value.trim();
-            const nameInputVal = document.getElementById('assignCoordinatorFullName').value.trim();
-            updateEmailDropdownList(emailInputVal);
-            updateNameDropdownList(nameInputVal);
-        }
-
-        async function submitAssignCoordinatorForm() {
-            const email = document.getElementById('assignCoordinatorEmail').value.trim();
-            const college = document.getElementById('assignCoordinatorCollege').value.trim();
-
-            if (!email) {
-                alert('Please type or select an account email.');
-                document.getElementById('assignCoordinatorEmail').focus();
-                return;
-            }
-
-            const accountExists = allAssignableAccounts.some(a => normalizeStr(a.email) === normalizeStr(email));
-            if (!accountExists) {
-                alert('The email "' + email + '" does not match any existing account. Please select a valid account.');
-                document.getElementById('assignCoordinatorEmail').focus();
-                return;
-            }
-
             if (!college) {
-                alert('Please select a College for the coordinator assignment.');
-                document.getElementById('assignCoordinatorCollege').focus();
+                showCoordFormError('Please select an assigned college.');
                 return;
             }
+
+            const submitBtn = document.getElementById('coordinatorFormSubmitBtn');
+            const origText = submitBtn ? submitBtn.textContent : '';
+            if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'Saving...'; }
+
+            const endpoint = mode === 'edit' ? 'staff/coordinators/update' : 'staff/coordinators/create';
+            const payload = mode === 'edit'
+                ? { originalEmail: originalEmail || email, firstName, lastName, college, status }
+                : { firstName, lastName, email, password, college, status };
+
+            try {
+                const res = await fetch(coordApiUrl(endpoint), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify(payload),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    showCoordFormError(data.message || 'Unable to save coordinator.');
+                    return;
+                }
+                closeCoordinatorFormModal();
+                invalidateCoordinatorCache();
+                loadCoordinators(true);
+                showCoordToast(data.message || (mode === 'edit' ? 'Coordinator updated.' : 'Coordinator created.'), 'success');
+            } catch (err) {
+                showCoordFormError('Network error while saving coordinator. Please try again.');
+            } finally {
+                if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = origText; }
+            }
+        }
+
+        // ==========================================
+        // ACTIVATE / DEACTIVATE COORDINATOR
+        // ==========================================
+        async function toggleCoordinatorStatus(index) {
+            const coord = coordState.coordinators[index];
+            if (!coord) return;
+            const currentlyActive = String(coord.status || 'Active').toLowerCase() !== 'inactive';
+            const nextStatus = currentlyActive ? 'Inactive' : 'Active';
+            const verb = currentlyActive ? 'Deactivate' : 'Activate';
+            const fullName = coord.fullName || `${coord.firstName} ${coord.lastName}`.trim();
 
             if (typeof ensureStaffActionConfirm === 'function') {
                 const ac = await ensureStaffActionConfirm();
                 if (ac) {
-                    const confirmed = await ac.medium({
-                        title: 'Assign Coordinator?',
-                        message: `You are about to assign this account as Coordinator for ${college}.`,
-                        record: `${email} → ${college}`,
-                        consequence: 'This updates the coordinator’s college access scope immediately across all departments in that college.',
-                        confirmText: 'Yes, Assign Coordinator',
-                        icon: 'fa-user-check'
+                    const ok = await ac.medium({
+                        title: `${verb} Coordinator Account?`,
+                        message: `Are you sure you want to ${verb.toLowerCase()} ${fullName}?`,
+                        record: `${coord.email} (${coord.college || 'Unassigned'})`,
+                        consequence: currentlyActive
+                            ? 'This coordinator will be blocked from signing in until reactivated.'
+                            : 'This coordinator will regain access to their assigned college.',
+                        confirmText: `Yes, ${verb}`,
+                        icon: currentlyActive ? 'fa-user-slash' : 'fa-user-check',
                     });
-                    if (!confirmed) return;
+                    if (!ok) return;
                 }
             }
 
-            // Post assignment to backend
-            fetch(new URL('../staff/coordinators/assign', window.location.href).toString(), {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify({ email, college })
-            })
-            .then(res => res.json())
-            .then(data => {
-                if (data.success) {
-                    closeAssignCoordinatorModal();
-                    loadCoordinators();
-                    alert(data.message || 'Coordinator assigned successfully!');
-                } else {
-                    alert('Error assigning coordinator: ' + (data.message || 'Unknown error'));
+            try {
+                const res = await fetch(coordApiUrl('staff/coordinators/status'), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({ email: coord.email, status: nextStatus }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    showCoordToast(data.message || 'Unable to update status.', 'error');
+                    return;
                 }
-            })
-            .catch(err => {
-                console.error('Error assigning coordinator:', err);
-                alert('Error assigning coordinator. Please try again.');
+                closeCoordinatorProfile();
+                invalidateCoordinatorCache();
+                loadCoordinators(true);
+                showCoordToast(data.message || `Coordinator ${verb.toLowerCase()}d.`, 'success');
+            } catch (err) {
+                showCoordToast('Network error while updating status.', 'error');
+            }
+        }
+
+        // ==========================================
+        // SECURE 3-STEP DELETE CONFIRMATION
+        // ==========================================
+        function deleteCoordinatorAccount(index) {
+            const coord = coordState.coordinators[index];
+            if (!coord) return;
+            const fullName = coord.fullName || `${coord.firstName} ${coord.lastName}`.trim() || coord.email;
+
+            if (!window.HighRiskDeleteModal || typeof window.HighRiskDeleteModal.open !== 'function') {
+                showCoordToast('Security confirmation module unavailable. Please refresh the page.', 'error');
+                return;
+            }
+
+            closeCoordinatorProfile();
+
+            window.HighRiskDeleteModal.open({
+                recordType: 'coordinator',
+                recordTypeLabel: 'Coordinator Account',
+                recordId: coord.email,
+                recordName: fullName,
+                details: [
+                    { label: 'Full Name', value: fullName },
+                    { label: 'Email Address', value: coord.email },
+                    { label: 'Assigned College', value: coord.college || 'Unassigned' },
+                    { label: 'Account Status', value: coord.status || 'Active' },
+                ],
+                warningText: 'Deleting this coordinator account permanently removes their access to the Alumni Tracer system.',
+                verifyPasswordUrl: coordApiUrl('staff/high-risk-delete/verify-password'),
+                cancelLogUrl: coordApiUrl('staff/high-risk-delete/log-cancel'),
+                deleteUrl: coordApiUrl('staff/coordinators/delete'),
+                extraDeletePayload: { email: coord.email },
+                onSuccess: (res) => {
+                    invalidateCoordinatorCache();
+                    loadCoordinators(true);
+                    showCoordToast(res?.message || 'Coordinator deleted.', 'success');
+                },
             });
         }
 
-        // Close combobox when clicking outside
-        document.addEventListener('click', function(e) {
-            const emailCombobox = document.getElementById('assignEmailCombobox');
-            if (emailCombobox && !emailCombobox.contains(e.target)) {
-                closeAssignEmailMenu();
-            }
-            const nameCombobox = document.getElementById('assignNameCombobox');
-            if (nameCombobox && !nameCombobox.contains(e.target)) {
-                closeAssignNameMenu();
-            }
-        });
+        // ==========================================
+        // COORDINATOR PROFILE DETAILS DRAWER
+        // ==========================================
+        async function openCoordinatorProfile(index) {
+            const coord = coordState.coordinators[index];
+            if (!coord) return;
 
-        // Close modal when clicking outside
-        window.onclick = function(event) {
-            const addModal = document.getElementById('addCoordinatorModal');
-            const assignModal = document.getElementById('assignCoordinatorModal');
-            if (event.target === addModal) {
-                closeAddCoordinatorModal();
+            const backdrop = document.getElementById('coordProfileBackdrop');
+            const body = document.getElementById('coordDrawerBody');
+            const footer = document.getElementById('coordDrawerFooter');
+            if (!backdrop || !body || !footer) return;
+
+            backdrop.classList.add('open');
+            renderCoordinatorProfileBody(coord, null, true);
+            renderCoordinatorProfileFooter(coord, index);
+
+            try {
+                const res = await fetch(coordApiUrl(`staff/coordinators/profile?email=${encodeURIComponent(coord.email)}`), {
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                });
+                const data = await res.json();
+                if (res.ok && data.success && data.profile) {
+                    renderCoordinatorProfileBody(data.profile, data.profile.recentActivities || [], false);
+                } else {
+                    renderCoordinatorProfileBody(coord, [], false);
+                }
+            } catch (_) {
+                renderCoordinatorProfileBody(coord, [], false);
             }
-            if (event.target === assignModal) {
-                closeAssignCoordinatorModal();
+        }
+
+        function renderCoordinatorProfileBody(profile, activities, loadingActivities) {
+            const body = document.getElementById('coordDrawerBody');
+            if (!body) return;
+            const fullName = profile.fullName || `${profile.firstName || ''} ${profile.lastName || ''}`.trim() || profile.email;
+            const initials = getInitials(profile.firstName, profile.lastName, profile.email);
+            const isActive = String(profile.status || 'Active').toLowerCase() !== 'inactive';
+
+            let activitiesHtml = '';
+            if (loadingActivities) {
+                activitiesHtml = '<div style="font-size:13px; color:#64748b;">Loading recent activity...</div>';
+            } else if (!activities || activities.length === 0) {
+                activitiesHtml = '<div style="font-size:13px; color:#94a3b8;">No recent activity recorded for this coordinator.</div>';
+            } else {
+                activitiesHtml = `<div class="coord-activity-list">${activities.map(a => `
+                    <div class="coord-activity-item">
+                        <div class="coord-activity-action">${escapeHtml(a.action || 'Activity')}</div>
+                        <div class="coord-activity-time">${formatDateTimeManila(a.createdAt)}</div>
+                    </div>
+                `).join('')}</div>`;
             }
+
+            body.innerHTML = `
+                <div class="coord-drawer-profile-top">
+                    <span class="coord-drawer-avatar">${escapeHtml(initials)}</span>
+                    <div style="min-width:0;">
+                        <h4 class="coord-drawer-name">${escapeHtml(fullName)}</h4>
+                        <div class="coord-drawer-email">${escapeHtml(profile.email)}</div>
+                        <div style="margin-top:6px;">
+                            <span class="coord-status-badge ${isActive ? 'is-active' : 'is-inactive'}">
+                                <span class="coord-status-dot"></span>
+                                ${isActive ? 'Active' : 'Inactive'}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="coord-detail-list">
+                    <div class="coord-detail-row">
+                        <span class="coord-detail-label">Assigned College</span>
+                        <span class="coord-detail-value">${escapeHtml(profile.college || 'Unassigned')}</span>
+                    </div>
+                    <div class="coord-detail-row">
+                        <span class="coord-detail-label">Campus</span>
+                        <span class="coord-detail-value">${escapeHtml(profile.campus || '—')}</span>
+                    </div>
+                    <div class="coord-detail-row">
+                        <span class="coord-detail-label">Date Created</span>
+                        <span class="coord-detail-value">${formatDateShort(profile.createdAt)}</span>
+                    </div>
+                    <div class="coord-detail-row">
+                        <span class="coord-detail-label">Last Login</span>
+                        <span class="coord-detail-value">${profile.lastLogin ? formatDateTimeManila(profile.lastLogin) : 'Not recorded'}</span>
+                    </div>
+                </div>
+
+                <div class="coord-activity-section">
+                    <h4>Recent Activity</h4>
+                    ${activitiesHtml}
+                </div>
+            `;
+        }
+
+        function renderCoordinatorProfileFooter(coord, index) {
+            const footer = document.getElementById('coordDrawerFooter');
+            if (!footer) return;
+            const isActive = String(coord.status || 'Active').toLowerCase() !== 'inactive';
+            footer.innerHTML = `
+                <button type="button" class="btn-secondary" onclick="openEditCoordinatorModal(${index})">
+                    <i class="fas fa-pen"></i> Edit
+                </button>
+                <button type="button" class="btn-secondary" onclick="toggleCoordinatorStatus(${index})">
+                    <i class="fas ${isActive ? 'fa-user-slash' : 'fa-user-check'}"></i> ${isActive ? 'Deactivate' : 'Activate'}
+                </button>
+                <button type="button" class="btn-secondary" style="color:#dc2626; border-color:#fecaca;" onclick="deleteCoordinatorAccount(${index})">
+                    <i class="fas fa-trash-alt"></i> Delete
+                </button>
+            `;
+        }
+
+        function closeCoordinatorProfile() {
+            document.getElementById('coordProfileBackdrop')?.classList.remove('open');
         }
     </script>
 </body>

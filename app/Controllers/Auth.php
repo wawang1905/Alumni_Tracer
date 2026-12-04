@@ -137,6 +137,27 @@ class Auth extends BaseController
         $resolvedRole = $this->supabaseAuth->extractAuthorizedRole($supabaseUser) ?? $role;
         $normalizedResolvedRole = normalize_role($resolvedRole);
 
+        // Block login for deactivated accounts
+        $accountStatus = strtolower(trim((string) ($user['status'] ?? $user['Status'] ?? 'active')));
+        if ($accountStatus === 'inactive' || $accountStatus === 'deactivated' || $accountStatus === 'disabled') {
+            $this->activityModel->logActivity(
+                [
+                    'name' => trim(($user['First_Name'] ?? '') . ' ' . ($user['Last_Name'] ?? '')),
+                    'role' => $normalizedResolvedRole,
+                ],
+                'Blocked login for inactive account',
+                'auth',
+                ['email' => $user['Email'] ?? '', 'status' => 'blocked', 'reason' => 'Account is inactive'],
+                activity_user_type_for_role($resolvedRole),
+                (string) $this->request->getIPAddress(),
+                (string) $this->request->getUserAgent()
+            );
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Your account has been deactivated. Please contact your Head Admin.',
+            ]);
+        }
+
         // Enforce Campus / College / Department assignment validation for Head Admins and Coordinators
         $verifiedScope = null;
         if ($normalizedResolvedRole === 'coordinator') {
