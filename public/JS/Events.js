@@ -179,12 +179,16 @@ class EventManager {
 
             const response = await fetch(`${this.apiBaseUrl}/create`, {
                 method: 'POST',
+                credentials: 'same-origin',
                 body: formData,
             });
 
             const result = await this.parseApiResponse(response);
             if (!response.ok || !result.success) {
-                alert(result.message || 'Failed to create event.');
+                const errDetails = result.errors && typeof result.errors === 'object'
+                    ? '\n' + Object.values(result.errors).join('\n')
+                    : '';
+                alert((result.message || 'Failed to create event.') + errDetails);
                 return;
             }
 

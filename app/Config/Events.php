@@ -86,7 +86,7 @@ Events::on('pre_system', static function (): void {
     }
 });
 
-// Capture failed API / HTTP error responses (400, 401, 403, 422, 429, 500+) automatically
+// Capture failed API / HTTP error responses (400, 401, 403, 404 API, 422, 429, 500+) automatically
 Events::on('post_system', static function (): void {
     if (is_cli()) {
         return;
@@ -94,18 +94,34 @@ Events::on('post_system', static function (): void {
     try {
         $response = service('response');
         $status = $response ? (int) $response->getStatusCode() : 200;
-        if ($status < 400 || $status === 404) {
+        if ($status < 400) {
             return;
         }
         $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
         if (str_contains($uri, 'developer/monitoring')) {
             return;
         }
+        // Skip noisy 404s for static assets (favicon, images, css, js, source maps)
+        $pathOnly = (string) parse_url($uri, PHP_URL_PATH);
+        if ($status === 404 && preg_match('/\.(ico|png|jpe?g|gif|svg|webp|css|js|map|woff2?|ttf)$/i', $pathOnly)) {
+            return;
+        }
+
         $body = (string) $response->getBody();
         $decoded = json_decode($body, true);
         $message = is_array($decoded) && ! empty($decoded['message'])
             ? (string) $decoded['message']
-            : "HTTP {$status} response on {$uri}";
+            : "HTTP {$status} response on {$pathOnly}";
+
+        $validationErrors = (is_array($decoded) && ! empty($decoded['errors']) && is_array($decoded['errors']))
+            ? $decoded['errors']
+            : null;
+        if ($validationErrors !== null) {
+            $flatErrors = implode('; ', array_map('strval', array_values($validationErrors)));
+            if ($flatErrors !== '' && ! str_contains($message, $flatErrors)) {
+                $message .= ' (' . $flatErrors . ')';
+            }
+        }
 
         $errorType = 'api_error';
         $severity = 'medium';
@@ -120,13 +136,20 @@ Events::on('post_system', static function (): void {
         } elseif ($status === 401 || $status === 403) {
             $severity = 'medium';
             $errorType = 'auth_error';
-        } elseif ($status === 400 || $status === 422) {
+        } elseif ($status === 400 || $status === 422 || $status === 404) {
             $severity = 'low';
             $errorType = 'api_error';
         }
 
-        $pathParts = array_values(array_filter(explode('/', trim((string) parse_url($uri, PHP_URL_PATH), '/'))));
+        $pathParts = array_values(array_filter(explode('/', trim($pathOnly, '/'))));
         $module = strtolower((string) ($pathParts[0] ?? 'general'));
+
+        $techDetails = [
+            'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+        ];
+        if ($validationErrors !== null) {
+            $techDetails['validation_errors'] = $validationErrors;
+        }
 
         (new \App\Services\SystemMonitoringService())->recordError(
             $errorType,
@@ -136,9 +159,7 @@ Events::on('post_system', static function (): void {
             [
                 'endpoint'          => $uri,
                 'http_status'       => $status,
-                'technical_details' => [
-                    'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
-                ],
+                'technical_details' => $techDetails,
             ]
         );
     } catch (\Throwable) {

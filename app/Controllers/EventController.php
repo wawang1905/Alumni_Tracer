@@ -65,17 +65,17 @@ class EventController extends BaseController
         ];
 
         $rules = [
-            'name' => 'required|min_length[3]|max_length[200]',
+            'name' => 'required|min_length[1]|max_length[200]',
             'date' => 'required',
             'time' => 'required',
-            'location' => 'required|min_length[3]|max_length[200]',
+            'location' => 'required|min_length[1]|max_length[200]',
             'status' => 'permit_empty|max_length[200]',
         ];
 
         if (! $this->validateData($payload, $rules)) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Validation failed.',
+                'message' => implode(' ', array_values($this->validator?->getErrors() ?? ['Validation failed.'])),
                 'errors' => $this->validator?->getErrors() ?? [],
             ]);
         }
@@ -128,17 +128,17 @@ class EventController extends BaseController
         ];
 
         $rules = [
-            'name' => 'required|min_length[3]|max_length[200]',
+            'name' => 'required|min_length[1]|max_length[200]',
             'date' => 'required',
             'time' => 'required',
-            'location' => 'required|min_length[3]|max_length[200]',
+            'location' => 'required|min_length[1]|max_length[200]',
             'status' => 'permit_empty|max_length[50]',
         ];
 
         if (! $this->validateData($payload, $rules)) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Validation failed.',
+                'message' => implode(' ', array_values($this->validator?->getErrors() ?? ['Validation failed.'])),
                 'errors' => $this->validator?->getErrors() ?? [],
             ]);
         }
