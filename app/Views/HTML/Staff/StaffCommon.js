@@ -1135,8 +1135,11 @@ function renderAlumniBatchCards() {
                     </div>
                     <i class="fas fa-arrow-right alumni-card-arrow" aria-hidden="true"></i>
                 </div>
-                <div class="alumni-card-metadata">
+                <div class="alumni-card-metadata alumni-card-metadata-row">
                     <span class="alumni-card-tag">${Number(batch.alumniCount || 0)} alumni</span>
+                    <button type="button" class="btn-icon-delete" onclick='event.stopPropagation(); deleteBatch(${JSON.stringify(String(year))})' title="Delete Batch ${escapeHtml(year)}" aria-label="Delete Batch ${escapeHtml(year)}">
+                        <i class="fas fa-trash" aria-hidden="true"></i>
+                    </button>
                 </div>
             </article>
         `;
@@ -8892,8 +8895,8 @@ function renderCollegesData(colleges) {
                 </td>
                 <td>${coordinatorsHtml}</td>
                 <td style="text-align: right;">
-                    <button type="button" class="btn-table-delete" onclick='deleteCollegeRecord(${Number(col.college_id)}, ${JSON.stringify(String(col.college || ''))})' title="Delete College">
-                        <i class="fas fa-trash-can" aria-hidden="true"></i> Delete
+                    <button type="button" class="btn-icon-delete" onclick='deleteCollegeRecord(${Number(col.college_id)}, ${JSON.stringify(String(col.college || ''))})' title="Delete College" aria-label="Delete ${escapeHtml(col.college || 'College')}">
+                        <i class="fas fa-trash" aria-hidden="true"></i>
                     </button>
                 </td>
             </tr>
@@ -9324,8 +9327,8 @@ function renderDepartmentsData(departments) {
                     ${coordDisplay}
                 </td>
                 <td style="text-align: right;">
-                    <button type="button" class="btn-table-delete" onclick='deleteDepartmentRecord(${Number(dept.department_id)}, ${JSON.stringify(String(dept.department || 'Unnamed Department'))})' title="Delete Department">
-                        <i class="fas fa-trash-can" aria-hidden="true"></i> Delete
+                    <button type="button" class="btn-icon-delete" onclick='deleteDepartmentRecord(${Number(dept.department_id)}, ${JSON.stringify(String(dept.department || 'Unnamed Department'))})' title="Delete Department" aria-label="Delete ${escapeHtml(dept.department || 'Department')}">
+                        <i class="fas fa-trash" aria-hidden="true"></i>
                     </button>
                 </td>
             </tr>

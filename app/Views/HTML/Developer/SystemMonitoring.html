@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GradVision - System Monitoring</title>
+    <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="DeveloperCommon.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        .mon-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 18px;
+            border-bottom: 1px solid var(--line);
+            padding-bottom: 12px;
+        }
+        .mon-tab {
+            padding: 8px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--line);
+            background: var(--panel);
+            color: var(--muted);
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: all 0.15s ease;
+        }
+        .mon-tab:hover { border-color: var(--brand); color: var(--brand); }
+        .mon-tab.active {
+            background: var(--brand);
+            border-color: var(--brand);
+            color: #ffffff;
+        }
+        .mon-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+            gap: 14px;
+            margin-bottom: 20px;
+        }
+        .mon-kpi-card {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .mon-kpi-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+        .mon-kpi-val { font-size: 1.65rem; font-weight: 800; color: var(--text); line-height: 1.1; }
+        .mon-kpi-val.is-danger { color: var(--danger); }
+        .mon-kpi-val.is-success { color: var(--success); }
+        .mon-kpi-val.is-warning { color: var(--warning); }
+        .mon-charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+        .mon-chart-card {
+            background: var(--panel);
+            border: 1px solid var(--line);
+            border-radius: 12px;
+            padding: 16px 18px;
+        }
+        .mon-chart-card h4 { margin: 0 0 12px; font-size: 0.92rem; color: var(--text); }
+        .mon-chart-box { position: relative; height: 240px; width: 100%; }
+        .mon-filter-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
+            gap: 10px;
+            margin-bottom: 14px;
+            padding: 14px;
+            background: #f8fafc;
+            border: 1px solid var(--line);
+            border-radius: 10px;
+        }
+        .mon-filter-bar label {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            color: var(--muted);
+        }
+        .mon-filter-bar input,
+        .mon-filter-bar select {
+            padding: 7px 10px;
+            border: 1px solid var(--line);
+            border-radius: 7px;
+            font-size: 0.83rem;
+            background: #ffffff;
+            color: var(--text);
+        }
+        .mon-filter-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .mon-btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .mon-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 0.73rem;
+            font-weight: 700;
+            text-transform: capitalize;
+            white-space: nowrap;
+        }
+        .mon-badge.success, .mon-badge.resolved { background: #dcfce7; color: #166534; }
+        .mon-badge.failed, .mon-badge.critical, .mon-badge.unresolved { background: #fee2e2; color: #991b1b; }
+        .mon-badge.high, .mon-badge.blocked { background: #ffedd5; color: #9a3412; }
+        .mon-badge.medium, .mon-badge.warning, .mon-badge.investigating { background: #fef9c3; color: #854d0e; }
+        .mon-badge.low, .mon-badge.role { background: #e0f2fe; color: #075985; }
+        .mon-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+        .mon-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
+        .mon-table th { text-align: left; padding: 11px 12px; background: #f8fafc; border-bottom: 1px solid var(--line); font-weight: 700; color: var(--muted); font-size: 0.76rem; text-transform: uppercase; white-space: nowrap; }
+        .mon-table td { padding: 10px 12px; border-bottom: 1px solid #eef2f6; vertical-align: middle; }
+        .mon-table tbody tr { cursor: pointer; transition: background 0.12s; }
+        .mon-table tbody tr:hover { background: #f1f5f9; }
+        .mon-pagination {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 12px;
+            font-size: 0.83rem;
+            color: var(--muted);
+        }
+        .mon-modal-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 9990;
+            background: rgba(15, 23, 42, 0.58);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+        .mon-modal-backdrop.open { display: flex; }
+        .mon-modal {
+            width: min(760px, 100%);
+            max-height: 88vh;
+            overflow-y: auto;
+            background: #ffffff;
+            border-radius: 14px;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+            padding: 22px;
+        }
+        .mon-detail-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px 16px;
+            margin: 14px 0;
+        }
+        .mon-detail-item { font-size: 0.84rem; }
+        .mon-detail-item strong { display: block; font-size: 0.72rem; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+        .mon-pre {
+            background: #0f172a;
+            color: #e2e8f0;
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 0.76rem;
+            overflow-x: auto;
+            max-height: 220px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        @media (max-width: 900px) {
+            .mon-charts-grid, .mon-detail-grid { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+    <div class="developer-shell">
+        <aside class="developer-sidebar">
+            <div class="developer-brand">
+                <div class="developer-brand-mark">
+                    <img src="../images/gradvision-logo.ico" alt="GradVision Logo" class="developer-brand-logo">
+                </div>
+                <div>
+                    <h1>GradVision</h1>
+                    <p>Developer Console</p>
+                </div>
+            </div>
+
+            <nav class="developer-nav" aria-label="Developer navigation">
+                <a href="Overview.html" class="developer-nav-item">
+                    <i class="fas fa-gauge-high"></i>
+                    <span>Overview</span>
+                </a>
+                <a href="SystemMonitoring.html" class="developer-nav-item active">
+                    <i class="fas fa-chart-line"></i>
+                    <span>System Monitoring</span>
+                </a>
+                <a href="UserManagement.html" class="developer-nav-item">
+                    <i class="fas fa-user-shield"></i>
+                    <span>User Management</span>
+                </a>
+                <a href="SystemSettings.html" class="developer-nav-item">
+                    <i class="fas fa-sliders-h"></i>
+                    <span>System Settings</span>
+                </a>
+                <a href="SchoolInfo.html" class="developer-nav-item">
+                    <i class="fas fa-school"></i>
+                    <span>School Info</span>
+                </a>
+                <a href="BackupRestore.html" class="developer-nav-item">
+                    <i class="fas fa-database"></i>
+                    <span>Backup & Restore</span>
+                </a>
+                <a href="SystemLogs.html" class="developer-nav-item">
+                    <i class="fas fa-clipboard-list"></i>
+                    <span>System Logs</span>
+                </a>
+                <a href="Announcements.html" class="developer-nav-item">
+                    <i class="fas fa-bullhorn"></i>
+                    <span>Announcements</span>
+                </a>
+                <a href="EmailSMS.html" class="developer-nav-item">
+                    <i class="fas fa-envelope-open-text"></i>
+                    <span>Email & SMS</span>
+                </a>
+                <a href="SurveyTemplates.html" class="developer-nav-item">
+                    <i class="fas fa-file-signature"></i>
+                    <span>Survey Templates</span>
+                </a>
+                <a href="Maintenance.html" class="developer-nav-item">
+                    <i class="fas fa-power-off"></i>
+                    <span>Maintenance</span>
+                </a>
+            </nav>
+        </aside>
+
+        <main class="developer-main">
+            <header class="developer-topbar">
+                <div>
+                    <p class="eyebrow">GradVision &middot; Developer Only</p>
+                    <h2 id="developerPageTitle">System Monitoring &amp; Audit Logs</h2>
+                </div>
+                <div class="developer-user">
+                    <div>
+                        <strong data-developer-name>System Administrator</strong>
+                        <span data-developer-role>developer</span>
+                    </div>
+                    <div class="developer-avatar"><i class="fas fa-user-gear"></i></div>
+                    <button class="icon-button danger" type="button" id="developerLogout" title="Log out" aria-label="Log out">
+                        <i class="fas fa-right-from-bracket"></i>
+                    </button>
+                </div>
+            </header>
+
+            <section class="developer-panel active">
+                <div class="mon-tabs" role="tablist">
+                    <button class="mon-tab active" data-mon-tab="overview" type="button"><i class="fas fa-chart-pie"></i> Overview</button>
+                    <button class="mon-tab" data-mon-tab="activities" type="button"><i class="fas fa-list-check"></i> Account Activities</button>
+                    <button class="mon-tab" data-mon-tab="login" type="button"><i class="fas fa-right-to-bracket"></i> Login History</button>
+                    <button class="mon-tab" data-mon-tab="errors" type="button"><i class="fas fa-bug"></i> Application Errors</button>
+                    <button class="mon-tab" data-mon-tab="api_db" type="button"><i class="fas fa-server"></i> API &amp; Database Errors</button>
+                    <button class="mon-tab" data-mon-tab="python" type="button"><i class="fab fa-python"></i> Python Integration Logs</button>
+                </div>
+
+                <!-- 1. Overview Section -->
+                <div id="monPaneOverview">
+                    <div class="mon-filter-actions">
+                        <div class="mon-btn-group">
+                            <select id="ovDatePreset" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                                <option value="today">Today</option>
+                                <option value="yesterday">Yesterday</option>
+                                <option value="7d">Last 7 Days</option>
+                                <option value="30d" selected>Last 30 Days</option>
+                                <option value="custom">Custom Range</option>
+                            </select>
+                            <input type="date" id="ovDateFrom" style="display:none;padding:6px 10px;border:1px solid var(--line);border-radius:7px;">
+                            <input type="date" id="ovDateTo" style="display:none;padding:6px 10px;border:1px solid var(--line);border-radius:7px;">
+                            <button type="button" class="primary-button" id="ovRefreshBtn"><i class="fas fa-rotate"></i> Refresh</button>
+                        </div>
+                    </div>
+
+                    <div class="mon-kpi-grid">
+                        <div class="mon-kpi-card"><span class="mon-kpi-label">Total Activities</span><span class="mon-kpi-val" id="kpiTotalAct">--</span></div>
+                        <div class="mon-kpi-card"><span class="mon-kpi-label">Successful Activities</span><span class="mon-kpi-val is-success" id="kpiSuccessAct">--</span></div>
+                        <div class="mon-kpi-card"><span class="mon-kpi-label">Failed Activities</span><span class="mon-kpi-val is-danger" id="kpiFailedAct">--</span></div>
+                        <div class="mon-kpi-card"><span class="mon-kpi-label">Total System Errors</span><span class="mon-kpi-val is-danger" id="kpiTotalErr">--</span></div>
+                        <div class="mon-kpi-card"><span class="mon-kpi-label">Successful Logins</span><span class="mon-kpi-val is-success" id="kpiSuccessLogins">--</span></div>
+                        <div class="mon-kpi-card"><span class="mon-kpi-label">Failed Login Attempts</span><span class="mon-kpi-val is-warning" id="kpiFailedLogins">--</span></div>
+                        <div class="mon-kpi-card"><span class="mon-kpi-label">API Errors</span><span class="mon-kpi-val is-warning" id="kpiApiErr">--</span></div>
+                        <div class="mon-kpi-card"><span class="mon-kpi-label">Database Errors</span><span class="mon-kpi-val is-danger" id="kpiDbErr">--</span></div>
+                    </div>
+
+                    <div class="mon-charts-grid">
+                        <div class="mon-chart-card"><h4>Activities Over Time</h4><div class="mon-chart-box"><canvas id="chartActTime"></canvas></div></div>
+                        <div class="mon-chart-card"><h4>Errors Over Time</h4><div class="mon-chart-box"><canvas id="chartErrTime"></canvas></div></div>
+                        <div class="mon-chart-card"><h4>Activities by User Role</h4><div class="mon-chart-box"><canvas id="chartActRole"></canvas></div></div>
+                        <div class="mon-chart-card"><h4>Errors by Module</h4><div class="mon-chart-box"><canvas id="chartErrMod"></canvas></div></div>
+                        <div class="mon-chart-card" style="grid-column: 1 / -1;"><h4>Successful vs Failed Operations</h4><div class="mon-chart-box" style="height:210px;"><canvas id="chartStatusSplit"></canvas></div></div>
+                    </div>
+                </div>
+
+                <!-- 2 & 3. Activities / Login History Section -->
+                <div id="monPaneActivities" style="display:none;">
+                    <div class="mon-filter-bar">
+                        <label>Search<input type="text" id="actSearch" placeholder="Name, action, correlation ID..."></label>
+                        <label>User ID<input type="number" id="actUserId" placeholder="Any ID"></label>
+                        <label>Role<select id="actRole">
+                            <option value="all">All Roles</option>
+                            <option value="developer">Developer</option>
+                            <option value="head_admin">Head Admin</option>
+                            <option value="coordinator">Coordinator</option>
+                            <option value="alumni">Alumni</option>
+                        </select></label>
+                        <label>Campus<select id="actCampus"><option value="">All Campuses</option></select></label>
+                        <label>College<select id="actCollege"><option value="">All Colleges</option></select></label>
+                        <label>Department<select id="actDepartment"><option value="">All Departments</option></select></label>
+                        <label>Module<select id="actModule">
+                            <option value="all">All Modules</option>
+                            <option value="authentication">Authentication</option>
+                            <option value="alumni">Alumni Management</option>
+                            <option value="coordinators">Coordinator Management</option>
+                            <option value="colleges">College Management</option>
+                            <option value="departments">Department Management</option>
+                            <option value="batches">Graduation Batch Management</option>
+                            <option value="surveys">Surveys</option>
+                            <option value="reports">Reports</option>
+                            <option value="payments">Payments</option>
+                            <option value="events">Events</option>
+                            <option value="news">News</option>
+                            <option value="high_risk_deletion">High-Risk Deletions</option>
+                        </select></label>
+                        <label>Action<select id="actAction">
+                            <option value="all">All Actions</option>
+                            <option value="login">Login</option>
+                            <option value="logout">Logout</option>
+                            <option value="create">Create</option>
+                            <option value="update">Update</option>
+                            <option value="delete">Delete</option>
+                            <option value="export">Export</option>
+                            <option value="upload">Upload</option>
+                            <option value="submit">Submit</option>
+                        </select></label>
+                        <label>Status<select id="actStatus">
+                            <option value="all">All Statuses</option>
+                            <option value="success">Success</option>
+                            <option value="failed">Failed</option>
+                            <option value="blocked">Blocked</option>
+                            <option value="warning">Warning</option>
+                        </select></label>
+                        <label>Date Range<select id="actDatePreset">
+                            <option value="">All Time</option>
+                            <option value="today">Today</option>
+                            <option value="yesterday">Yesterday</option>
+                            <option value="7d">Last 7 Days</option>
+                            <option value="30d">Last 30 Days</option>
+                            <option value="custom">Custom</option>
+                        </select></label>
+                        <label>From<input type="date" id="actDateFrom"></label>
+                        <label>To<input type="date" id="actDateTo"></label>
+                    </div>
+                    <div class="mon-filter-actions">
+                        <div class="mon-btn-group">
+                            <button type="button" class="primary-button" id="actApplyBtn"><i class="fas fa-filter"></i> Apply Filters</button>
+                            <button type="button" class="secondary-button" id="actResetBtn"><i class="fas fa-rotate-left"></i> Reset</button>
+                            <button type="button" class="secondary-button" id="actExportBtn"><i class="fas fa-file-csv"></i> Export CSV</button>
+                        </div>
+                        <div class="mon-btn-group">
+                            <select id="actSort" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                                <option value="newest">Newest First</option>
+                                <option value="oldest">Oldest First</option>
+                            </select>
+                            <select id="actPerPage" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                                <option value="10">10 / page</option>
+                                <option value="20" selected>20 / page</option>
+                                <option value="50">50 / page</option>
+                                <option value="100">100 / page</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mon-table-wrap">
+                        <table class="mon-table">
+                            <thead>
+                                <tr>
+                                    <th>Timestamp</th>
+                                    <th>User</th>
+                                    <th>Role</th>
+                                    <th>Campus / Org</th>
+                                    <th>Module</th>
+                                    <th>Action</th>
+                                    <th>Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="actTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="mon-pagination" id="actPagination"></div>
+                </div>
+
+                <!-- 4, 5, 6. System Errors / API & DB / Python Section -->
+                <div id="monPaneErrors" style="display:none;">
+                    <div class="mon-filter-bar">
+                        <label>Search<input type="text" id="errSearch" placeholder="Message, endpoint, correlation ID..."></label>
+                        <label>Severity<select id="errSeverity">
+                            <option value="all">All Severities</option>
+                            <option value="critical">Critical</option>
+                            <option value="high">High</option>
+                            <option value="medium">Medium</option>
+                            <option value="low">Low</option>
+                        </select></label>
+                        <label>Error Type<select id="errType">
+                            <option value="all">All Types</option>
+                            <option value="php_error">PHP Error</option>
+                            <option value="database_error">Database Error</option>
+                            <option value="api_error">API Error</option>
+                            <option value="auth_error">Authentication Error</option>
+                            <option value="python_error">Python Error</option>
+                            <option value="file_upload_error">File Upload Error</option>
+                            <option value="application_error">Application Error</option>
+                        </select></label>
+                        <label>Resolution<select id="errResStatus">
+                            <option value="all">All</option>
+                            <option value="unresolved">Unresolved</option>
+                            <option value="investigating">Investigating</option>
+                            <option value="resolved">Resolved</option>
+                        </select></label>
+                        <label>Campus<select id="errCampus"><option value="">All Campuses</option></select></label>
+                        <label>Date Range<select id="errDatePreset">
+                            <option value="">All Time</option>
+                            <option value="today">Today</option>
+                            <option value="yesterday">Yesterday</option>
+                            <option value="7d">Last 7 Days</option>
+                            <option value="30d">Last 30 Days</option>
+                            <option value="custom">Custom</option>
+                        </select></label>
+                        <label>From<input type="date" id="errDateFrom"></label>
+                        <label>To<input type="date" id="errDateTo"></label>
+                    </div>
+                    <div class="mon-filter-actions">
+                        <div class="mon-btn-group">
+                            <button type="button" class="primary-button" id="errApplyBtn"><i class="fas fa-filter"></i> Apply Filters</button>
+                            <button type="button" class="secondary-button" id="errResetBtn"><i class="fas fa-rotate-left"></i> Reset</button>
+                            <button type="button" class="secondary-button" id="errExportBtn"><i class="fas fa-file-csv"></i> Export CSV</button>
+                            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.83rem;font-weight:600;margin-left:8px;cursor:pointer;">
+                                <input type="checkbox" id="errGroupedToggle" checked> Group by Fingerprint
+                            </label>
+                        </div>
+                        <div class="mon-btn-group">
+                            <select id="errSort" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                                <option value="newest">Newest First</option>
+                                <option value="oldest">Oldest First</option>
+                            </select>
+                            <select id="errPerPage" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                                <option value="10">10 / page</option>
+                                <option value="20" selected>20 / page</option>
+                                <option value="50">50 / page</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="mon-table-wrap">
+                        <table class="mon-table">
+                            <thead id="errTableHead"></thead>
+                            <tbody id="errTableBody"></tbody>
+                        </table>
+                    </div>
+                    <div class="mon-pagination" id="errPagination"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Detail & Error Resolution Modal -->
+    <div class="mon-modal-backdrop" id="monDetailModal" role="dialog" aria-modal="true">
+        <div class="mon-modal">
+            <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px;">
+                <h3 id="monModalTitle" style="margin:0;">Log Details</h3>
+                <button type="button" class="icon-button" id="monModalClose" aria-label="Close"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="monModalBody" style="margin-top:14px;"></div>
+        </div>
+    </div>
+
+    <script src="DeveloperCommon.js"></script>
+    <script>
+    (function () {
+        'use strict';
+
+        const state = {
+            tab: 'overview',
+            actPage: 1,
+            errPage: 1,
+            charts: {},
+            lookupsLoaded: false,
+            lastActivityRows: [],
+        };
+
+        const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+        function setTab(tab) {
+            state.tab = tab;
+            document.querySelectorAll('.mon-tab').forEach((btn) => btn.classList.toggle('active', btn.dataset.monTab === tab));
+            document.getElementById('monPaneOverview').style.display = tab === 'overview' ? '' : 'none';
+            document.getElementById('monPaneActivities').style.display = (tab === 'activities' || tab === 'login') ? '' : 'none';
+            document.getElementById('monPaneErrors').style.display = (tab === 'errors' || tab === 'api_db' || tab === 'python') ? '' : 'none';
+
+            if (tab === 'overview') loadOverview();
+            else if (tab === 'activities' || tab === 'login') { state.actPage = 1; loadActivities(); }
+            else { state.errPage = 1; loadErrors(); }
+        }
+
+        function destroyChart(key) {
+            if (state.charts[key]) { state.charts[key].destroy(); delete state.charts[key]; }
+        }
+
+        function renderLineOrBar(canvasId, key, labels, values, label, color, type = 'line') {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas || typeof Chart === 'undefined') return;
+            destroyChart(key);
+            state.charts[key] = new Chart(canvas, {
+                type,
+                data: {
+                    labels: labels.length ? labels : ['No data'],
+                    datasets: [{
+                        label,
+                        data: values.length ? values : [0],
+                        borderColor: color,
+                        backgroundColor: type === 'line' ? color + '22' : color + 'cc',
+                        fill: type === 'line',
+                        tension: 0.3,
+                        borderRadius: 6,
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+            });
+        }
+
+        async function loadOverview() {
+            const sk = window.SkeletonLoader;
+            const kpiIds = ['kpiTotalAct', 'kpiSuccessAct', 'kpiFailedAct', 'kpiTotalErr', 'kpiSuccessLogins', 'kpiFailedLogins', 'kpiApiErr', 'kpiDbErr'];
+            if (sk) {
+                sk.setStatLoading(kpiIds, true, '54px');
+                ['chartActTime', 'chartErrTime', 'chartActRole', 'chartErrMod', 'chartStatusSplit'].forEach((id) => sk.setChartLoading(id, true));
+            }
+
+            const params = new URLSearchParams({
+                datePreset: document.getElementById('ovDatePreset').value,
+                dateFrom: document.getElementById('ovDateFrom').value,
+                dateTo: document.getElementById('ovDateTo').value,
+            });
+
+            try {
+                const res = await fetch(`../developer/monitoring/overview?${params}`, { credentials: 'include', cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const payload = await res.json();
+                if (!payload.success) throw new Error(payload.message || 'Error');
+
+                const { kpis, charts, lookups } = payload.data;
+                document.getElementById('kpiTotalAct').textContent = (kpis.totalActivities || 0).toLocaleString();
+                document.getElementById('kpiSuccessAct').textContent = (kpis.successfulActivities || 0).toLocaleString();
+                document.getElementById('kpiFailedAct').textContent = (kpis.failedActivities || 0).toLocaleString();
+                document.getElementById('kpiTotalErr').textContent = (kpis.totalErrors || 0).toLocaleString();
+                document.getElementById('kpiSuccessLogins').textContent = (kpis.successfulLogins || 0).toLocaleString();
+                document.getElementById('kpiFailedLogins').textContent = (kpis.failedLogins || 0).toLocaleString();
+                document.getElementById('kpiApiErr').textContent = (kpis.apiErrors || 0).toLocaleString();
+                document.getElementById('kpiDbErr').textContent = (kpis.databaseErrors || 0).toLocaleString();
+
+                renderLineOrBar('chartActTime', 'actTime', (charts.activitiesOverTime || []).map(r => r.day), (charts.activitiesOverTime || []).map(r => r.cnt), 'Activities', '#1e6b7f', 'line');
+                renderLineOrBar('chartErrTime', 'errTime', (charts.errorsOverTime || []).map(r => r.day), (charts.errorsOverTime || []).map(r => r.cnt), 'Errors', '#c93f3f', 'line');
+                renderLineOrBar('chartActRole', 'actRole', (charts.activitiesByRole || []).map(r => r.role_label), (charts.activitiesByRole || []).map(r => r.cnt), 'Activities', '#2563eb', 'bar');
+                renderLineOrBar('chartErrMod', 'errMod', (charts.errorsByModule || []).map(r => r.module_label), (charts.errorsByModule || []).map(r => r.cnt), 'Errors', '#d97706', 'bar');
+
+                const splitCanvas = document.getElementById('chartStatusSplit');
+                if (splitCanvas && typeof Chart !== 'undefined') {
+                    destroyChart('statusSplit');
+                    state.charts.statusSplit = new Chart(splitCanvas, {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Successful', 'Failed / Blocked'],
+                            datasets: [{ data: [charts.statusBreakdown?.success || 0, charts.statusBreakdown?.failed || 0], backgroundColor: ['#16a34a', '#dc2626'] }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false }
+                    });
+                }
+
+                if (!state.lookupsLoaded && lookups) {
+                    state.lookupsLoaded = true;
+                    const fillSelect = (id, items, placeholder) => {
+                        const sel = document.getElementById(id);
+                        if (!sel) return;
+                        sel.innerHTML = `<option value="">${placeholder}</option>` + (items || []).map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('');
+                    };
+                    fillSelect('actCampus', lookups.campuses, 'All Campuses');
+                    fillSelect('errCampus', lookups.campuses, 'All Campuses');
+                    fillSelect('actCollege', lookups.colleges, 'All Colleges');
+                    fillSelect('actDepartment', lookups.departments, 'All Departments');
+                }
+            } catch (err) {
+                kpiIds.forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = '--'; });
+            } finally {
+                if (sk) {
+                    ['chartActTime', 'chartErrTime', 'chartActRole', 'chartErrMod', 'chartStatusSplit'].forEach((id) => sk.setChartLoading(id, false));
+                }
+            }
+        }
+
+        function getActivityParams() {
+            return new URLSearchParams({
+                tab: state.tab === 'login' ? 'login' : 'all',
+                search: document.getElementById('actSearch').value,
+                userId: document.getElementById('actUserId').value,
+                role: document.getElementById('actRole').value,
+                campusId: document.getElementById('actCampus').value,
+                collegeId: document.getElementById('actCollege').value,
+                departmentId: document.getElementById('actDepartment').value,
+                module: document.getElementById('actModule').value,
+                action: document.getElementById('actAction').value,
+                status: document.getElementById('actStatus').value,
+                datePreset: document.getElementById('actDatePreset').value,
+                dateFrom: document.getElementById('actDateFrom').value,
+                dateTo: document.getElementById('actDateTo').value,
+                sort: document.getElementById('actSort').value,
+                page: state.actPage,
+                perPage: document.getElementById('actPerPage').value,
+            });
+        }
+
+        async function loadActivities() {
+            const tbody = document.getElementById('actTableBody');
+            if (window.SkeletonLoader) window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 6, { badgeCols: [2, 6] }));
+            try {
+                const res = await fetch(`../developer/monitoring/activities?${getActivityParams()}`, { credentials: 'include', cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const payload = await res.json();
+                const data = payload.data || { rows: [], total: 0, page: 1, totalPages: 1 };
+                state.lastActivityRows = data.rows || [];
+
+                if (!data.rows || data.rows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted);">No activity logs match the selected filters.</td></tr>';
+                } else {
+                    tbody.innerHTML = data.rows.map((r, idx) => `
+                        <tr data-act-idx="${idx}">
+                            <td>${esc(r.created_at || '')}</td>
+                            <td><strong>${esc(r.user_name || 'System')}</strong><div style="font-size:0.74rem;color:var(--muted);">ID: ${esc(r.user_id || 0)}</div></td>
+                            <td><span class="mon-badge role">${esc((r.user_role || '').replace('_', ' '))}</span></td>
+                            <td>${esc([r.campus_name, r.college_name, r.department_name].filter(Boolean).join(' · ') || '—')}</td>
+                            <td>${esc(r.module || 'general')}</td>
+                            <td>${esc(r.action || '')}</td>
+                            <td><span class="mon-badge ${esc(r.status || 'success')}">${esc(r.status || 'success')}</span></td>
+                        </tr>
+                    `).join('');
+                    tbody.querySelectorAll('tr[data-act-idx]').forEach((tr) => {
+                        tr.addEventListener('click', () => openActivityModal(state.lastActivityRows[Number(tr.dataset.actIdx)]));
+                    });
+                }
+
+                renderPagination('actPagination', data.page, data.totalPages, data.total, (p) => { state.actPage = p; loadActivities(); });
+            } catch (err) {
+                if (window.SkeletonLoader) {
+                    window.SkeletonLoader.showError(tbody, { colspan: 7, title: 'Unable to load activities', message: err.message, onRetry: loadActivities });
+                }
+            }
+        }
+
+        function getErrorParams() {
+            return new URLSearchParams({
+                tab: state.tab === 'api_db' ? 'api_db' : (state.tab === 'python' ? 'python' : 'all'),
+                grouped: document.getElementById('errGroupedToggle').checked ? '1' : '0',
+                search: document.getElementById('errSearch').value,
+                severity: document.getElementById('errSeverity').value,
+                errorType: document.getElementById('errType').value,
+                resolutionStatus: document.getElementById('errResStatus').value,
+                campusId: document.getElementById('errCampus').value,
+                datePreset: document.getElementById('errDatePreset').value,
+                dateFrom: document.getElementById('errDateFrom').value,
+                dateTo: document.getElementById('errDateTo').value,
+                sort: document.getElementById('errSort').value,
+                page: state.errPage,
+                perPage: document.getElementById('errPerPage').value,
+            });
+        }
+
+        async function loadErrors() {
+            const thead = document.getElementById('errTableHead');
+            const tbody = document.getElementById('errTableBody');
+            const grouped = document.getElementById('errGroupedToggle').checked;
+
+            thead.innerHTML = grouped
+                ? '<tr><th>Error Message</th><th>Type / Module</th><th>Severity</th><th>Occurrences</th><th>First Seen</th><th>Last Seen</th><th>Status</th></tr>'
+                : '<tr><th>Timestamp</th><th>Error Message</th><th>Type / Module</th><th>Endpoint</th><th>Severity</th><th>Role</th><th>Status</th></tr>';
+
+            if (window.SkeletonLoader) window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 6, { badgeCols: [2, 6] }));
+
+            try {
+                const res = await fetch(`../developer/monitoring/errors?${getErrorParams()}`, { credentials: 'include', cache: 'no-store' });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
+                const payload = await res.json();
+                const data = payload.data || { rows: [], total: 0, page: 1, totalPages: 1 };
+
+                if (!data.rows || data.rows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted);">No error logs match the selected filters.</td></tr>';
+                } else if (grouped) {
+                    tbody.innerHTML = data.rows.map((r) => `
+                        <tr data-err-id="${esc(r.id)}">
+                            <td><strong>${esc(r.error_message || '')}</strong><div style="font-size:0.74rem;color:var(--muted);">${esc(r.endpoint || '')}</div></td>
+                            <td>${esc(r.error_type || '')} · ${esc(r.module || '')}</td>
+                            <td><span class="mon-badge ${esc(r.severity || 'medium')}">${esc(r.severity || 'medium')}</span></td>
+                            <td><strong>${esc(r.occurrences || 1)}</strong></td>
+                            <td>${esc(r.first_seen || '')}</td>
+                            <td>${esc(r.last_seen || '')}</td>
+                            <td><span class="mon-badge ${esc(r.resolution_status || 'unresolved')}">${esc(r.resolution_status || 'unresolved')}</span></td>
+                        </tr>
+                    `).join('');
+                } else {
+                    tbody.innerHTML = data.rows.map((r) => `
+                        <tr data-err-id="${esc(r.id)}">
+                            <td>${esc(r.created_at || '')}</td>
+                            <td><strong>${esc(r.error_message || '')}</strong></td>
+                            <td>${esc(r.error_type || '')} · ${esc(r.module || '')}</td>
+                            <td>${esc(r.endpoint || '—')}</td>
+                            <td><span class="mon-badge ${esc(r.severity || 'medium')}">${esc(r.severity || 'medium')}</span></td>
+                            <td>${esc(r.user_role || 'guest')}</td>
+                            <td><span class="mon-badge ${esc(r.resolution_status || 'unresolved')}">${esc(r.resolution_status || 'unresolved')}</span></td>
+                        </tr>
+                    `).join('');
+                }
+
+                tbody.querySelectorAll('tr[data-err-id]').forEach((tr) => {
+                    tr.addEventListener('click', () => openErrorModal(Number(tr.dataset.errId)));
+                });
+
+                renderPagination('errPagination', data.page, data.totalPages, data.total, (p) => { state.errPage = p; loadErrors(); });
+            } catch (err) {
+                if (window.SkeletonLoader) {
+                    window.SkeletonLoader.showError(tbody, { colspan: 7, title: 'Unable to load error logs', message: err.message, onRetry: loadErrors });
+                }
+            }
+        }
+
+        function renderPagination(targetId, page, totalPages, total, onPage) {
+            const el = document.getElementById(targetId);
+            if (!el) return;
+            el.innerHTML = `
+                <span>Showing page <strong>${page}</strong> of <strong>${totalPages}</strong> (${total.toLocaleString()} total records)</span>
+                <div class="mon-btn-group">
+                    <button type="button" class="secondary-button" ${page <= 1 ? 'disabled' : ''} data-pg="${page - 1}">Previous</button>
+                    <button type="button" class="secondary-button" ${page >= totalPages ? 'disabled' : ''} data-pg="${page + 1}">Next</button>
+                </div>
+            `;
+            el.querySelectorAll('button[data-pg]').forEach((btn) => {
+                btn.addEventListener('click', () => onPage(Number(btn.dataset.pg)));
+            });
+        }
+
+        function openActivityModal(row) {
+            if (!row) return;
+            document.getElementById('monModalTitle').textContent = `Activity #${row.id}`;
+            document.getElementById('monModalBody').innerHTML = `
+                <div class="mon-detail-grid">
+                    <div class="mon-detail-item"><strong>User</strong>${esc(row.user_name || 'System')} (ID: ${esc(row.user_id || 0)})</div>
+                    <div class="mon-detail-item"><strong>Role</strong>${esc(row.user_role || '')}</div>
+                    <div class="mon-detail-item"><strong>Campus / College / Dept</strong>${esc([row.campus_name, row.college_name, row.department_name].filter(Boolean).join(' · ') || '—')}</div>
+                    <div class="mon-detail-item"><strong>Status</strong><span class="mon-badge ${esc(row.status || 'success')}">${esc(row.status || 'success')}</span></div>
+                    <div class="mon-detail-item"><strong>Module</strong>${esc(row.module || '')}</div>
+                    <div class="mon-detail-item"><strong>Action</strong>${esc(row.action || '')}</div>
+                    <div class="mon-detail-item"><strong>Affected Record ID</strong>${esc(row.affected_record_id || '—')}</div>
+                    <div class="mon-detail-item"><strong>Timestamp</strong>${esc(row.created_at || '')}</div>
+                    <div class="mon-detail-item"><strong>IP Address</strong>${esc(row.ip_address || '—')}</div>
+                    <div class="mon-detail-item"><strong>Correlation ID</strong>${esc(row.correlation_id || '—')}</div>
+                </div>
+                <div class="mon-detail-item" style="margin-bottom:10px;"><strong>Description</strong>${esc(row.description || '—')}</div>
+                <div class="mon-detail-item"><strong>Sanitized Metadata</strong><pre class="mon-pre">${esc(typeof row.details === 'string' ? row.details : JSON.stringify(row.details || {}, null, 2))}</pre></div>
+            `;
+            document.getElementById('monDetailModal').classList.add('open');
+        }
+
+        async function openErrorModal(errorId) {
+            const modal = document.getElementById('monDetailModal');
+            const body = document.getElementById('monModalBody');
+            document.getElementById('monModalTitle').textContent = `Error #${errorId}`;
+            if (window.SkeletonLoader) window.SkeletonLoader.mount(body, window.SkeletonLoader.form(4, { actions: false }));
+            modal.classList.add('open');
+
+            try {
+                const res = await fetch(`../developer/monitoring/errors/${errorId}`, { credentials: 'include', cache: 'no-store' });
+                if (!res.ok) throw new Error('Unable to load error details');
+                const payload = await res.json();
+                const { error, occurrences, notes } = payload.data;
+
+                body.innerHTML = `
+                    <div class="mon-detail-grid">
+                        <div class="mon-detail-item"><strong>Error Type</strong>${esc(error.error_type)}</div>
+                        <div class="mon-detail-item"><strong>Severity</strong><span class="mon-badge ${esc(error.severity)}">${esc(error.severity)}</span></div>
+                        <div class="mon-detail-item"><strong>Module</strong>${esc(error.module)}</div>
+                        <div class="mon-detail-item"><strong>Endpoint / HTTP</strong>${esc(error.endpoint || '—')} (${esc(error.http_status || '—')})</div>
+                        <div class="mon-detail-item"><strong>User Context</strong>${esc(error.user_name || 'Guest')} (${esc(error.user_role || 'none')})</div>
+                        <div class="mon-detail-item"><strong>Campus</strong>${esc(error.campus_name || '—')}</div>
+                        <div class="mon-detail-item"><strong>Timestamp</strong>${esc(error.created_at)}</div>
+                        <div class="mon-detail-item"><strong>Correlation ID</strong>${esc(error.correlation_id || '—')}</div>
+                    </div>
+                    <div class="mon-detail-item" style="margin-bottom:10px;"><strong>Error Message</strong>${esc(error.error_message)}</div>
+                    ${error.stack_trace ? `<div class="mon-detail-item" style="margin-bottom:10px;"><strong>Sanitized Stack Trace</strong><pre class="mon-pre">${esc(error.stack_trace)}</pre></div>` : ''}
+                    ${error.technical_details ? `<div class="mon-detail-item" style="margin-bottom:12px;"><strong>Technical Details</strong><pre class="mon-pre">${esc(typeof error.technical_details === 'string' ? error.technical_details : JSON.stringify(error.technical_details, null, 2))}</pre></div>` : ''}
+                    <div style="border-top:1px solid var(--line);padding-top:12px;margin-top:12px;">
+                        <h4 style="margin:0 0 8px;">Update Resolution Status (${occurrences.length} matching occurrence(s))</h4>
+                        <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                            <select id="resStatusSelect" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                                <option value="unresolved" ${error.resolution_status === 'unresolved' ? 'selected' : ''}>Unresolved</option>
+                                <option value="investigating" ${error.resolution_status === 'investigating' ? 'selected' : ''}>Investigating</option>
+                                <option value="resolved" ${error.resolution_status === 'resolved' ? 'selected' : ''}>Resolved</option>
+                            </select>
+                            <input type="text" id="resNoteInput" placeholder="Add internal resolution note..." style="flex:1;min-width:200px;padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                            <button type="button" class="primary-button" id="resSaveBtn">Save Resolution</button>
+                        </div>
+                    </div>
+                    <div style="margin-top:12px;">
+                        <h4 style="margin:0 0 6px;">Resolution History</h4>
+                        ${notes.length === 0 ? '<p style="color:var(--muted);font-size:0.82rem;">No resolution notes recorded yet.</p>' : notes.map(n => `
+                            <div style="padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;font-size:0.81rem;">
+                                <strong>${esc(n.updated_by_name || 'Developer')}</strong> changed status from <em>${esc(n.previous_status)}</em> to <strong>${esc(n.new_status)}</strong> &middot; <span style="color:var(--muted);">${esc(n.created_at)}</span>
+                                ${n.note ? `<div style="margin-top:4px;">${esc(n.note)}</div>` : ''}
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+
+                document.getElementById('resSaveBtn').addEventListener('click', async () => {
+                    const btn = document.getElementById('resSaveBtn');
+                    btn.disabled = true;
+                    try {
+                        const r = await fetch(`../developer/monitoring/errors/${errorId}/resolve`, {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                            body: JSON.stringify({
+                                status: document.getElementById('resStatusSelect').value,
+                                note: document.getElementById('resNoteInput').value,
+                                applyToGroup: true
+                            })
+                        });
+                        if (!r.ok) throw new Error('Failed to save resolution');
+                        await openErrorModal(errorId);
+                        loadErrors();
+                    } catch {
+                        alert('Unable to update resolution status.');
+                        btn.disabled = false;
+                    }
+                });
+            } catch (err) {
+                if (window.SkeletonLoader) {
+                    window.SkeletonLoader.showError(body, { title: 'Unable to load error details', message: err.message, onRetry: () => openErrorModal(errorId) });
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelectorAll('.mon-tab').forEach((btn) => btn.addEventListener('click', () => setTab(btn.dataset.monTab)));
+            document.getElementById('monModalClose').addEventListener('click', () => document.getElementById('monDetailModal').classList.remove('open'));
+            document.getElementById('monDetailModal').addEventListener('click', (e) => { if (e.target.id === 'monDetailModal') e.target.classList.remove('open'); });
+
+            document.getElementById('ovDatePreset').addEventListener('change', (e) => {
+                const custom = e.target.value === 'custom';
+                document.getElementById('ovDateFrom').style.display = custom ? '' : 'none';
+                document.getElementById('ovDateTo').style.display = custom ? '' : 'none';
+                if (!custom) loadOverview();
+            });
+            document.getElementById('ovRefreshBtn').addEventListener('click', loadOverview);
+
+            document.getElementById('actApplyBtn').addEventListener('click', () => { state.actPage = 1; loadActivities(); });
+            document.getElementById('actSort').addEventListener('change', () => { state.actPage = 1; loadActivities(); });
+            document.getElementById('actPerPage').addEventListener('change', () => { state.actPage = 1; loadActivities(); });
+            document.getElementById('actResetBtn').addEventListener('click', () => {
+                ['actSearch', 'actUserId', 'actCampus', 'actCollege', 'actDepartment', 'actDatePreset', 'actDateFrom', 'actDateTo'].forEach(id => { document.getElementById(id).value = ''; });
+                ['actRole', 'actModule', 'actAction', 'actStatus'].forEach(id => { document.getElementById(id).value = 'all'; });
+                document.getElementById('actSort').value = 'newest';
+                state.actPage = 1;
+                loadActivities();
+            });
+            document.getElementById('actExportBtn').addEventListener('click', () => {
+                window.location.href = `../developer/monitoring/export/activities?${getActivityParams()}`;
+            });
+
+            document.getElementById('errApplyBtn').addEventListener('click', () => { state.errPage = 1; loadErrors(); });
+            document.getElementById('errGroupedToggle').addEventListener('change', () => { state.errPage = 1; loadErrors(); });
+            document.getElementById('errSort').addEventListener('change', () => { state.errPage = 1; loadErrors(); });
+            document.getElementById('errPerPage').addEventListener('change', () => { state.errPage = 1; loadErrors(); });
+            document.getElementById('errResetBtn').addEventListener('click', () => {
+                ['errSearch', 'errCampus', 'errDatePreset', 'errDateFrom', 'errDateTo'].forEach(id => { document.getElementById(id).value = ''; });
+                ['errSeverity', 'errType', 'errResStatus'].forEach(id => { document.getElementById(id).value = 'all'; });
+                document.getElementById('errSort').value = 'newest';
+                state.errPage = 1;
+                loadErrors();
+            });
+            document.getElementById('errExportBtn').addEventListener('click', () => {
+                window.location.href = `../developer/monitoring/export/errors?${getErrorParams()}`;
+            });
+
+            loadOverview();
+        });
+    })();
+    </script>
+</body>
+</html>

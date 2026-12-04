@@ -188,6 +188,14 @@ $routes->group('', ['filter' => 'role:developer'], static function (RouteCollect
     $routes->get('developer/SchoolInfo.html', 'DeveloperController::schoolInfo');
     $routes->get('developer/BackupRestore.html', 'DeveloperController::backupRestore');
     $routes->get('developer/SystemLogs.html', 'DeveloperController::systemLogs');
+    $routes->get('developer/SystemMonitoring.html', 'DeveloperController::systemMonitoring');
+    $routes->get('developer/monitoring/overview', 'DeveloperController::monitoringOverview');
+    $routes->get('developer/monitoring/activities', 'DeveloperController::monitoringActivities');
+    $routes->get('developer/monitoring/errors', 'DeveloperController::monitoringErrors');
+    $routes->get('developer/monitoring/errors/(:num)', 'DeveloperController::monitoringErrorDetail/$1');
+    $routes->post('developer/monitoring/errors/(:num)/resolve', 'DeveloperController::monitoringResolveError/$1');
+    $routes->get('developer/monitoring/export/activities', 'DeveloperController::exportMonitoringActivities');
+    $routes->get('developer/monitoring/export/errors', 'DeveloperController::exportMonitoringErrors');
     $routes->get('developer/Announcements.html', 'DeveloperController::announcements');
     $routes->get('developer/EmailSMS.html', 'DeveloperController::emailSMS');
     $routes->get('developer/SurveyTemplates.html', 'DeveloperController::surveyTemplates');

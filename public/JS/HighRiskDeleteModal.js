@@ -262,25 +262,6 @@
                 color: #ffffff;
             }
             .hrd-btn-danger:hover:not(:disabled) { background: #b91c1c; }
-            .btn-table-delete {
-                display: inline-flex;
-                align-items: center;
-                gap: 5px;
-                padding: 6px 11px;
-                border-radius: 7px;
-                border: 1px solid #fecaca;
-                background: #fef2f2;
-                color: #b91c1c;
-                font-size: 0.78rem;
-                font-weight: 600;
-                cursor: pointer;
-                transition: background-color 0.15s, color 0.15s, border-color 0.15s;
-            }
-            .btn-table-delete:hover {
-                background: #dc2626;
-                border-color: #dc2626;
-                color: #ffffff;
-            }
             @media (max-width: 520px) {
                 .hrd-steps { grid-template-columns: 1fr; gap: 4px; }
                 .hrd-footer { flex-direction: column-reverse; }

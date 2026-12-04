@@ -1526,6 +1526,258 @@ class DeveloperController extends BaseController
         };
     }
 
+    public function systemMonitoring(): ResponseInterface
+    {
+        return $this->renderProtectedView('HTML/Developer/SystemMonitoring.html');
+    }
+
+    private function requireDeveloperApi(): ?ResponseInterface
+    {
+        if (! session()->has('auth_user')) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Unauthorized.',
+            ]);
+        }
+
+        $role = normalize_role(session('auth_user.role') ?? '');
+        if (! is_developer_role($role)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Forbidden. Developer access required.',
+            ]);
+        }
+
+        return null;
+    }
+
+    public function monitoringOverview(): ResponseInterface
+    {
+        if ($denied = $this->requireDeveloperApi()) {
+            return $denied;
+        }
+
+        $service = new \App\Services\SystemMonitoringService();
+        $datePreset = (string) ($this->request->getGet('datePreset') ?? '30d');
+        $dateFrom = $this->request->getGet('dateFrom') ? (string) $this->request->getGet('dateFrom') : null;
+        $dateTo = $this->request->getGet('dateTo') ? (string) $this->request->getGet('dateTo') : null;
+
+        return $this->response->setJSON([
+            'success' => true,
+            'data'    => $service->getOverviewMetrics($datePreset, $dateFrom, $dateTo),
+        ]);
+    }
+
+    public function monitoringActivities(): ResponseInterface
+    {
+        if ($denied = $this->requireDeveloperApi()) {
+            return $denied;
+        }
+
+        $service = new \App\Services\SystemMonitoringService();
+        $filters = [
+            'tab'          => $this->request->getGet('tab') ?? 'all',
+            'search'       => $this->request->getGet('search') ?? '',
+            'userId'       => $this->request->getGet('userId') ?? '',
+            'role'         => $this->request->getGet('role') ?? 'all',
+            'campusId'     => $this->request->getGet('campusId') ?? '',
+            'collegeId'    => $this->request->getGet('collegeId') ?? '',
+            'departmentId' => $this->request->getGet('departmentId') ?? '',
+            'module'       => $this->request->getGet('module') ?? 'all',
+            'action'       => $this->request->getGet('action') ?? 'all',
+            'status'       => $this->request->getGet('status') ?? 'all',
+            'datePreset'   => $this->request->getGet('datePreset') ?? '',
+            'dateFrom'     => $this->request->getGet('dateFrom') ?? '',
+            'dateTo'       => $this->request->getGet('dateTo') ?? '',
+            'sort'         => $this->request->getGet('sort') ?? 'newest',
+            'page'         => $this->request->getGet('page') ?? 1,
+            'perPage'      => $this->request->getGet('perPage') ?? 20,
+        ];
+
+        return $this->response->setJSON([
+            'success' => true,
+            'data'    => $service->queryActivities($filters, false),
+        ]);
+    }
+
+    public function monitoringErrors(): ResponseInterface
+    {
+        if ($denied = $this->requireDeveloperApi()) {
+            return $denied;
+        }
+
+        $service = new \App\Services\SystemMonitoringService();
+        $filters = [
+            'tab'              => $this->request->getGet('tab') ?? 'all',
+            'grouped'          => $this->request->getGet('grouped') ?? '1',
+            'severity'         => $this->request->getGet('severity') ?? 'all',
+            'errorType'        => $this->request->getGet('errorType') ?? 'all',
+            'resolutionStatus' => $this->request->getGet('resolutionStatus') ?? 'all',
+            'module'           => $this->request->getGet('module') ?? 'all',
+            'campusId'         => $this->request->getGet('campusId') ?? '',
+            'search'           => $this->request->getGet('search') ?? '',
+            'datePreset'       => $this->request->getGet('datePreset') ?? '',
+            'dateFrom'         => $this->request->getGet('dateFrom') ?? '',
+            'dateTo'           => $this->request->getGet('dateTo') ?? '',
+            'sort'             => $this->request->getGet('sort') ?? 'newest',
+            'page'             => $this->request->getGet('page') ?? 1,
+            'perPage'          => $this->request->getGet('perPage') ?? 20,
+        ];
+
+        return $this->response->setJSON([
+            'success' => true,
+            'data'    => $service->queryErrors($filters, false),
+        ]);
+    }
+
+    public function monitoringErrorDetail(int $errorId): ResponseInterface
+    {
+        if ($denied = $this->requireDeveloperApi()) {
+            return $denied;
+        }
+
+        $service = new \App\Services\SystemMonitoringService();
+        $detail = $service->getErrorDetail($errorId);
+        if ($detail === null) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Error record not found.',
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'data'    => $detail,
+        ]);
+    }
+
+    public function monitoringResolveError(int $errorId): ResponseInterface
+    {
+        if ($denied = $this->requireDeveloperApi()) {
+            return $denied;
+        }
+
+        $input = $this->request->getJSON(true) ?? $this->request->getPost();
+        $newStatus = (string) ($input['status'] ?? '');
+        $note = (string) ($input['note'] ?? '');
+        $applyToGroup = filter_var($input['applyToGroup'] ?? true, FILTER_VALIDATE_BOOLEAN);
+
+        $service = new \App\Services\SystemMonitoringService();
+        $ok = $service->updateErrorResolution($errorId, $newStatus, $note, session('auth_user') ?? [], $applyToGroup);
+        if (! $ok) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Unable to update error resolution status.',
+            ]);
+        }
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Resolution status updated.',
+            'data'    => $service->getErrorDetail($errorId),
+        ]);
+    }
+
+    public function exportMonitoringActivities(): ResponseInterface
+    {
+        if ($denied = $this->requireDeveloperApi()) {
+            return $denied;
+        }
+
+        $service = new \App\Services\SystemMonitoringService();
+        $result = $service->queryActivities([
+            'tab'          => $this->request->getGet('tab') ?? 'all',
+            'search'       => $this->request->getGet('search') ?? '',
+            'userId'       => $this->request->getGet('userId') ?? '',
+            'role'         => $this->request->getGet('role') ?? 'all',
+            'campusId'     => $this->request->getGet('campusId') ?? '',
+            'collegeId'    => $this->request->getGet('collegeId') ?? '',
+            'departmentId' => $this->request->getGet('departmentId') ?? '',
+            'module'       => $this->request->getGet('module') ?? 'all',
+            'action'       => $this->request->getGet('action') ?? 'all',
+            'status'       => $this->request->getGet('status') ?? 'all',
+            'datePreset'   => $this->request->getGet('datePreset') ?? '',
+            'dateFrom'     => $this->request->getGet('dateFrom') ?? '',
+            'dateTo'       => $this->request->getGet('dateTo') ?? '',
+            'sort'         => $this->request->getGet('sort') ?? 'newest',
+        ], true);
+
+        $headers = ['ID', 'Timestamp', 'User ID', 'User Name', 'Role', 'Campus', 'College', 'Department', 'Module', 'Action', 'Status', 'Affected Record', 'Description', 'IP Address', 'Correlation ID'];
+        $rows = array_map(static fn (array $r): array => [
+            $r['id'] ?? '',
+            $r['created_at'] ?? '',
+            $r['user_id'] ?? '',
+            $r['user_name'] ?? '',
+            $r['user_role'] ?? '',
+            $r['campus_name'] ?? '',
+            $r['college_name'] ?? '',
+            $r['department_name'] ?? '',
+            $r['module'] ?? '',
+            $r['action'] ?? '',
+            $r['status'] ?? '',
+            $r['affected_record_id'] ?? '',
+            $r['description'] ?? '',
+            $r['ip_address'] ?? '',
+            $r['correlation_id'] ?? '',
+        ], $result['rows']);
+
+        $csv = \App\Services\SystemMonitoringService::buildSafeCsv($headers, $rows);
+        $filename = 'account_activity_logs_' . date('Y-m-d_His') . '.csv';
+
+        return $this->response
+            ->setHeader('Content-Type', 'text/csv; charset=utf-8')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->setBody($csv);
+    }
+
+    public function exportMonitoringErrors(): ResponseInterface
+    {
+        if ($denied = $this->requireDeveloperApi()) {
+            return $denied;
+        }
+
+        $service = new \App\Services\SystemMonitoringService();
+        $result = $service->queryErrors([
+            'tab'              => $this->request->getGet('tab') ?? 'all',
+            'grouped'          => '0',
+            'severity'         => $this->request->getGet('severity') ?? 'all',
+            'errorType'        => $this->request->getGet('errorType') ?? 'all',
+            'resolutionStatus' => $this->request->getGet('resolutionStatus') ?? 'all',
+            'module'           => $this->request->getGet('module') ?? 'all',
+            'campusId'         => $this->request->getGet('campusId') ?? '',
+            'search'           => $this->request->getGet('search') ?? '',
+            'datePreset'       => $this->request->getGet('datePreset') ?? '',
+            'dateFrom'         => $this->request->getGet('dateFrom') ?? '',
+            'dateTo'           => $this->request->getGet('dateTo') ?? '',
+            'sort'             => $this->request->getGet('sort') ?? 'newest',
+        ], true);
+
+        $headers = ['Error ID', 'Timestamp', 'Severity', 'Error Type', 'Module', 'Endpoint', 'HTTP Status', 'User Role', 'Campus', 'Resolution Status', 'Message', 'Correlation ID', 'Fingerprint'];
+        $rows = array_map(static fn (array $r): array => [
+            $r['id'] ?? '',
+            $r['created_at'] ?? '',
+            $r['severity'] ?? '',
+            $r['error_type'] ?? '',
+            $r['module'] ?? '',
+            $r['endpoint'] ?? '',
+            $r['http_status'] ?? '',
+            $r['user_role'] ?? '',
+            $r['campus_name'] ?? '',
+            $r['resolution_status'] ?? '',
+            $r['error_message'] ?? '',
+            $r['correlation_id'] ?? '',
+            $r['fingerprint'] ?? '',
+        ], $result['rows']);
+
+        $csv = \App\Services\SystemMonitoringService::buildSafeCsv($headers, $rows);
+        $filename = 'system_error_logs_' . date('Y-m-d_His') . '.csv';
+
+        return $this->response
+            ->setHeader('Content-Type', 'text/csv; charset=utf-8')
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+            ->setBody($csv);
+    }
+
     private function renderProtectedView(string $view): ResponseInterface
     {
         if (! session()->has('auth_user')) {
@@ -1536,6 +1788,9 @@ class DeveloperController extends BaseController
         if (! is_developer_role($role)) {
             if ($role === 'head_admin') {
                 return redirect()->to(base_url('staff/Dashboard.html'));
+            }
+            if ($role === 'coordinator') {
+                return redirect()->to(base_url('coordinator/Dashboard.html'));
             }
 
             return redirect()->to(base_url('alumni/Main.html'));

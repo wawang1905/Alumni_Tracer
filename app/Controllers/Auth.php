@@ -1062,6 +1062,24 @@ class Auth extends BaseController
 
     private function handleFailedLoginAttempt(string $identifierScope, string $reason): ResponseInterface
     {
+        try {
+            $this->activityModel->logActivity(
+                ['id' => 0, 'name' => $identifierScope !== '' ? $identifierScope : 'Unknown User', 'role' => 'guest'],
+                'Failed Login',
+                'authentication',
+                [
+                    'module' => 'authentication',
+                    'status' => 'failed',
+                    'reason' => $reason,
+                ],
+                'guest',
+                $this->request->getIPAddress(),
+                (string) $this->request->getUserAgent()
+            );
+        } catch (\Throwable) {
+            // Never block login error response
+        }
+
         $deviceState = $this->recordRateLimitAttempt(
             'login_device',
             self::LOGIN_MAX_ATTEMPTS,

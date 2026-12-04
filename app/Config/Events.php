@@ -52,4 +52,96 @@ Events::on('pre_system', static function (): void {
             });
         }
     }
+
+    // Capture PHP fatal errors for Developer System Monitoring & Render stderr
+    if (! is_cli()) {
+        register_shutdown_function(static function (): void {
+            $err = error_get_last();
+            if ($err === null) {
+                return;
+            }
+            $fatalTypes = [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR];
+            if (! in_array($err['type'] ?? 0, $fatalTypes, true)) {
+                return;
+            }
+            $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+            if (str_contains($uri, 'developer/monitoring')) {
+                return;
+            }
+            (new \App\Services\SystemMonitoringService())->recordError(
+                'php_error',
+                'critical',
+                (string) ($err['message'] ?? 'Fatal PHP error'),
+                'php_runtime',
+                [
+                    'endpoint'          => $uri,
+                    'http_status'       => 500,
+                    'technical_details' => [
+                        'file' => basename((string) ($err['file'] ?? '')),
+                        'line' => (int) ($err['line'] ?? 0),
+                    ],
+                ]
+            );
+        });
+    }
+});
+
+// Capture failed API / HTTP error responses (400, 401, 403, 422, 429, 500+) automatically
+Events::on('post_system', static function (): void {
+    if (is_cli()) {
+        return;
+    }
+    try {
+        $response = service('response');
+        $status = $response ? (int) $response->getStatusCode() : 200;
+        if ($status < 400 || $status === 404) {
+            return;
+        }
+        $uri = (string) ($_SERVER['REQUEST_URI'] ?? '');
+        if (str_contains($uri, 'developer/monitoring')) {
+            return;
+        }
+        $body = (string) $response->getBody();
+        $decoded = json_decode($body, true);
+        $message = is_array($decoded) && ! empty($decoded['message'])
+            ? (string) $decoded['message']
+            : "HTTP {$status} response on {$uri}";
+
+        $errorType = 'api_error';
+        $severity = 'medium';
+        if ($status >= 500) {
+            $severity = 'critical';
+            $errorType = str_contains(strtolower($message), 'database') || str_contains(strtolower($message), 'sql')
+                ? 'database_error'
+                : 'application_error';
+        } elseif ($status === 429) {
+            $severity = 'high';
+            $errorType = 'auth_error';
+        } elseif ($status === 401 || $status === 403) {
+            $severity = 'medium';
+            $errorType = 'auth_error';
+        } elseif ($status === 400 || $status === 422) {
+            $severity = 'low';
+            $errorType = 'api_error';
+        }
+
+        $pathParts = array_values(array_filter(explode('/', trim((string) parse_url($uri, PHP_URL_PATH), '/'))));
+        $module = strtolower((string) ($pathParts[0] ?? 'general'));
+
+        (new \App\Services\SystemMonitoringService())->recordError(
+            $errorType,
+            $severity,
+            $message,
+            $module !== '' ? $module : 'general',
+            [
+                'endpoint'          => $uri,
+                'http_status'       => $status,
+                'technical_details' => [
+                    'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),
+                ],
+            ]
+        );
+    } catch (\Throwable) {
+        // Never interfere with response delivery
+    }
 });
