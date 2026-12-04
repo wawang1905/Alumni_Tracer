@@ -3,10 +3,498 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Academic Departments | GradVision</title>
+    <title>Departments Management | GradVision</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="StaffCommon.css">
+    <style>
+        /* Departments Management — Scoped Clean Administrative Styles */
+        .dept-page {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            padding-bottom: 24px;
+        }
+        .dept-page-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        .dept-page-title {
+            margin: 0;
+            font-size: 20px;
+            font-weight: 700;
+            color: #0f172a;
+            letter-spacing: -0.02em;
+        }
+        .dept-page-subtitle {
+            margin: 4px 0 0;
+            font-size: 13.5px;
+            color: #64748b;
+        }
+        .dept-header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .dept-add-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 15px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
+            border: none;
+            cursor: pointer;
+            background: #173d73;
+            color: #ffffff;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+            transition: background 0.15s ease;
+        }
+        .dept-add-btn:hover {
+            background: #122f59;
+        }
+
+        /* Summary Cards */
+        .dept-summary-grid {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 14px;
+        }
+        .dept-stat-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.02);
+        }
+        .dept-stat-meta {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+        .dept-stat-label {
+            font-size: 11.5px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+        }
+        .dept-stat-value {
+            font-size: 22px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.15;
+            letter-spacing: -0.02em;
+        }
+        .dept-stat-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            flex-shrink: 0;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+        }
+        .dept-stat-icon.is-blue { background: #eff6ff; border-color: #dbeafe; color: #1d4ed8; }
+        .dept-stat-icon.is-green { background: #ecfdf5; border-color: #d1fae5; color: #059669; }
+        .dept-stat-icon.is-indigo { background: #eef2ff; border-color: #e0e7ff; color: #4338ca; }
+
+        /* Main Card */
+        .dept-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
+            overflow: hidden;
+        }
+        .dept-toolbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 14px 18px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #f8fafc;
+            flex-wrap: wrap;
+        }
+        .dept-toolbar-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            flex: 1;
+            min-width: 240px;
+        }
+        .dept-search-box {
+            position: relative;
+            flex: 1 1 240px;
+            max-width: 320px;
+            min-width: 200px;
+        }
+        .dept-search-box i {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: 13px;
+            pointer-events: none;
+        }
+        .dept-search-box input {
+            width: 100%;
+            height: 36px;
+            padding: 0 12px 0 33px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .dept-search-box input:focus {
+            border-color: #173d73;
+            box-shadow: 0 0 0 3px rgba(23, 61, 115, 0.1);
+        }
+        .dept-filter-select {
+            height: 36px;
+            padding: 0 28px 0 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13px;
+            font-family: inherit;
+            color: #334155;
+            background: #ffffff;
+            outline: none;
+            cursor: pointer;
+            max-width: 230px;
+        }
+        .dept-filter-select:focus {
+            border-color: #173d73;
+        }
+        .dept-clear-btn {
+            height: 36px;
+            padding: 0 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            background: #ffffff;
+            color: #475569;
+            font-size: 12.5px;
+            font-weight: 500;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+        .dept-clear-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        /* Clean Table */
+        .dept-table-wrap {
+            width: 100%;
+            overflow-x: auto;
+        }
+        .dept-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 13.5px;
+        }
+        .dept-table thead th {
+            padding: 12px 16px;
+            font-size: 11.5px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #64748b;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            white-space: nowrap;
+        }
+        .dept-table thead th.col-center { text-align: center; }
+        .dept-table thead th.col-right { text-align: right; }
+        .dept-table tbody tr {
+            border-bottom: 1px solid #f1f5f9;
+            transition: background 0.12s ease;
+        }
+        .dept-table tbody tr:last-child { border-bottom: none; }
+        .dept-table tbody tr:hover { background: #f8fafc; }
+        .dept-table tbody td {
+            padding: 13px 16px;
+            color: #334155;
+            vertical-align: middle;
+        }
+        .dept-identity {
+            display: flex;
+            align-items: center;
+            gap: 11px;
+            min-width: 220px;
+        }
+        .dept-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 8px;
+            background: #e8eff7;
+            color: #173d73;
+            font-size: 11.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .dept-name-text {
+            font-weight: 600;
+            color: #0f172a;
+            display: block;
+        }
+        .dept-code-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 3px 9px;
+            border-radius: 6px;
+            background: #f1f5f9;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            white-space: nowrap;
+        }
+        .dept-college-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 6px;
+            background: #eff6ff;
+            color: #1e40af;
+            font-size: 12.5px;
+            font-weight: 500;
+            max-width: 250px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        .dept-metric-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        .dept-coord-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 12px;
+            font-weight: 600;
+            background: #ecfdf5;
+            color: #047857;
+        }
+        .dept-coord-pill.is-none {
+            background: #f1f5f9;
+            color: #64748b;
+        }
+        .dept-empty-state {
+            text-align: center;
+            padding: 44px 20px;
+            color: #64748b;
+        }
+        .dept-empty-state i {
+            font-size: 30px;
+            color: #cbd5e1;
+            margin-bottom: 10px;
+            display: block;
+        }
+        .dept-table-footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 11px 18px;
+            border-top: 1px solid #e2e8f0;
+            font-size: 12.5px;
+            color: #64748b;
+            background: #ffffff;
+        }
+
+        /* Remodeled Add Department Modal */
+        #addDepartmentModal .dm-dialog {
+            max-width: 560px;
+            width: 94%;
+            border-radius: 14px;
+            overflow: hidden;
+            padding: 0;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 22px 50px rgba(15, 23, 42, 0.18);
+            background: #ffffff;
+        }
+        #addDepartmentModal .dm-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 18px 22px;
+            background: #f8fafc;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        #addDepartmentModal .dm-header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        #addDepartmentModal .dm-header-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: #e8eff7;
+            color: #173d73;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+        #addDepartmentModal .dm-header h3 {
+            margin: 0;
+            font-size: 16.5px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        #addDepartmentModal .dm-header p {
+            margin: 2px 0 0;
+            font-size: 12.5px;
+            color: #64748b;
+        }
+        #addDepartmentModal .dm-body {
+            padding: 20px 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+        #addDepartmentModal .dm-preview-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 11px 14px;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+        }
+        #addDepartmentModal .dm-preview-badge {
+            min-width: 42px;
+            height: 34px;
+            padding: 0 8px;
+            border-radius: 8px;
+            background: #173d73;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #addDepartmentModal .dm-preview-name {
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        #addDepartmentModal .dm-preview-meta {
+            font-size: 12px;
+            color: #64748b;
+        }
+        #addDepartmentModal .dm-error {
+            display: none;
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #b91c1c;
+            font-size: 13px;
+            font-weight: 500;
+        }
+        #addDepartmentModal .dm-error.show {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        #addDepartmentModal .dm-field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        #addDepartmentModal .dm-field label {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #334155;
+        }
+        #addDepartmentModal .dm-field input,
+        #addDepartmentModal .dm-field select {
+            height: 38px;
+            padding: 0 11px;
+            border: 1px solid #cbd5e1;
+            border-radius: 8px;
+            font-size: 13.5px;
+            font-family: inherit;
+            color: #0f172a;
+            background: #ffffff;
+            outline: none;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        #addDepartmentModal .dm-field input:focus,
+        #addDepartmentModal .dm-field select:focus {
+            border-color: #173d73;
+            box-shadow: 0 0 0 3px rgba(23, 61, 115, 0.1);
+        }
+        #addDepartmentModal .dm-hint {
+            font-size: 11.5px;
+            color: #64748b;
+        }
+        #addDepartmentModal .dm-footer {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 10px;
+            padding: 14px 22px;
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+        }
+
+        @media (max-width: 1100px) {
+            .dept-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 640px) {
+            .dept-summary-grid { grid-template-columns: 1fr; }
+            .dept-search-box { max-width: none; }
+            .dept-filter-select { max-width: none; flex: 1 1 140px; }
+        }
+    </style>
     <!-- Sidebar state pre-applied before paint to prevent transition flash -->
     <script>
         (function() {
@@ -17,7 +505,7 @@
         })();
     </script>
 </head>
-<body class="alumni-management-page">
+<body>
     <div class="dashboard-container">
         <!-- Sidebar -->
         <div class="sidebar">
@@ -85,117 +573,163 @@
             <div class="top-bar">
                 <div class="page-title" id="pageTitle">Departments Management</div>
                 <div class="staff-info">
-                    <span class="staff-name">Staff Office</span>
+                    <span class="staff-name">Head Admin</span>
                     <div class="staff-avatar">
                         <i class="fas fa-user"></i>
                     </div>
                 </div>
             </div>
 
-            <!-- Departments Workspace -->
-            <div class="dashboard-workspace departments-workspace">
-                <!-- Minimalist Executive Toolbar -->
-                <div class="dashboard-exec-bar">
-                    <div class="dashboard-exec-copy">
-                        <h2>Academic Departments & Programs</h2>
-                        <p>Institutional oversight of degree programs, parent academic colleges, program leadership, and alumni enrollment.</p>
+            <div class="dept-page">
+                <!-- Page Header -->
+                <div class="dept-page-header">
+                    <div>
+                        <h2 class="dept-page-title">Academic Departments &amp; Programs</h2>
+                        <p class="dept-page-subtitle">Manage degree programs, their parent colleges, and alumni enrollment across your campus.</p>
                     </div>
-                    <div class="dashboard-exec-actions">
+                    <div class="dept-header-actions">
                         <button type="button" class="alumni-btn alumni-btn-secondary" onclick="location.href='Colleges.html'">
                             <i class="fas fa-building-columns"></i>
-                            <span>View Colleges</span>
+                            <span>Colleges</span>
                         </button>
                         <button type="button" class="alumni-btn alumni-btn-secondary" onclick="location.href='Coordinators.html'">
                             <i class="fas fa-user-tie"></i>
                             <span>Coordinators</span>
                         </button>
-                        <button type="button" class="alumni-btn alumni-btn-primary" onclick="openAddDepartmentModal()">
+                        <button type="button" class="dept-add-btn" onclick="openRemodeledDeptModal()">
                             <i class="fas fa-plus"></i>
                             <span>Add Department</span>
                         </button>
                     </div>
                 </div>
 
-                <!-- Main Layout: Departments Table -->
-                <div class="departments-layout-grid">
-                    <!-- Module: Departments Directory Table -->
-                    <div class="section-card departments-table-card">
-                        <div class="section-header departments-card-header">
-                            <div class="chart-header-title">
-                                <div class="departments-title-wrap">
-                                    <h3>Departments Directory</h3>
-                                    <span id="departmentsCountBadge" class="departments-count-pill">0 Departments</span>
-                                </div>
-                                <span class="chart-header-subtitle">Academic units, degree programs, and assigned coordinator leadership</span>
-                            </div>
-                            <div class="departments-header-controls">
-                                <select id="deptCollegeFilter" class="departments-filter-select" aria-label="Filter by College">
-                                    <option value="all">All Colleges</option>
-                                </select>
-                                <div class="departments-search-wrap">
-                                    <i class="fas fa-search" aria-hidden="true"></i>
-                                    <input type="text" id="deptSearch" class="departments-search-input" placeholder="Search department or coordinator..." autocomplete="off">
-                                </div>
-                            </div>
+                <!-- Summary Cards -->
+                <div class="dept-summary-grid">
+                    <div class="dept-stat-card">
+                        <div class="dept-stat-meta">
+                            <span class="dept-stat-label">Total Departments</span>
+                            <span class="dept-stat-value" id="statTotalDepartments">0</span>
                         </div>
+                        <span class="dept-stat-icon"><i class="fas fa-network-wired"></i></span>
+                    </div>
+                    <div class="dept-stat-card">
+                        <div class="dept-stat-meta">
+                            <span class="dept-stat-label">Parent Colleges</span>
+                            <span class="dept-stat-value" id="statTotalDeptColleges">0</span>
+                        </div>
+                        <span class="dept-stat-icon is-blue"><i class="fas fa-building-columns"></i></span>
+                    </div>
+                    <div class="dept-stat-card">
+                        <div class="dept-stat-meta">
+                            <span class="dept-stat-label">Alumni Enrolled</span>
+                            <span class="dept-stat-value" id="statTotalDeptAlumni">0</span>
+                        </div>
+                        <span class="dept-stat-icon is-indigo"><i class="fas fa-user-graduate"></i></span>
+                    </div>
+                    <div class="dept-stat-card">
+                        <div class="dept-stat-meta">
+                            <span class="dept-stat-label">Assigned Coordinators</span>
+                            <span class="dept-stat-value" id="statTotalDeptCoordinators">0</span>
+                        </div>
+                        <span class="dept-stat-icon is-green"><i class="fas fa-user-tie"></i></span>
+                    </div>
+                </div>
 
-                        <div class="departments-table-shell">
-                            <table class="departments-table">
-                                <thead>
-                                    <tr>
-                                        <th>Department</th>
-                                        <th class="text-center" style="width: 180px;">Coordinator</th>
-                                        <th style="width: 110px; text-align: right;">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="departmentsTableBody">
-                                    <tr>
-                                        <td colspan="2" class="colleges-loading-cell">
-                                            <i class="fas fa-spinner fa-spin"></i>
-                                            <span>Loading departments directory...</span>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                <!-- Directory Card -->
+                <div class="dept-card">
+                    <div class="dept-toolbar">
+                        <div class="dept-toolbar-left">
+                            <div class="dept-search-box">
+                                <i class="fas fa-search"></i>
+                                <input type="search" id="deptSearch" placeholder="Search department, code, college, or coordinator..." autocomplete="off">
+                            </div>
+                            <select id="deptCollegeFilter" class="dept-filter-select" aria-label="Filter by Parent College">
+                                <option value="all">All Colleges</option>
+                            </select>
+                            <select id="deptSortSelect" class="dept-filter-select" aria-label="Sort departments">
+                                <option value="name_asc">Department (A–Z)</option>
+                                <option value="name_desc">Department (Z–A)</option>
+                                <option value="college_asc">Parent College (A–Z)</option>
+                                <option value="alumni_desc">Most Alumni</option>
+                            </select>
                         </div>
+                        <button type="button" class="dept-clear-btn" onclick="clearDeptFilters()">
+                            <i class="fas fa-rotate-left"></i>
+                            <span>Clear Filters</span>
+                        </button>
+                    </div>
+
+                    <div class="dept-table-wrap">
+                        <table class="dept-table">
+                            <thead>
+                                <tr>
+                                    <th>Department / Program</th>
+                                    <th>Code</th>
+                                    <th>Parent College</th>
+                                    <th class="col-center">Alumni</th>
+                                    <th class="col-center">Coordinator(s)</th>
+                                    <th class="col-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="departmentsTableBody">
+                                <tr>
+                                    <td colspan="6" class="dept-empty-state">Loading departments...</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="dept-table-footer">
+                        <span id="deptFooterSummary">Showing 0 departments</span>
                     </div>
                 </div>
             </div>
         </div>
     </div>
 
-    <!-- Add Department Modal -->
-    <div id="addDepartmentModal" class="modal" onclick="if (event.target === this) closeAddDepartmentModal();" role="dialog" aria-modal="true" aria-labelledby="addDepartmentModalTitle">
-        <div class="modal-content college-modal-content">
-            <div class="college-modal-header">
-                <div>
-                    <h3 id="addDepartmentModalTitle">Add New Department</h3>
-                    <p class="college-modal-subtitle">Register a new academic department or degree program under a college.</p>
+    <!-- Remodeled Add Department Modal -->
+    <div id="addDepartmentModal" class="modal" onclick="if (event.target === this) closeRemodeledDeptModal();" role="dialog" aria-modal="true" aria-labelledby="addDepartmentModalTitle">
+        <div class="modal-content dm-dialog">
+            <div class="dm-header">
+                <div class="dm-header-left">
+                    <span class="dm-header-icon"><i class="fas fa-network-wired"></i></span>
+                    <div>
+                        <h3 id="addDepartmentModalTitle">Add New Department</h3>
+                        <p>Register an academic department or degree program under a college.</p>
+                    </div>
                 </div>
-                <button type="button" class="college-modal-close" onclick="closeAddDepartmentModal()" aria-label="Close modal">
+                <button type="button" class="cm-close" onclick="closeRemodeledDeptModal()" aria-label="Close modal">
                     <i class="fas fa-times" aria-hidden="true"></i>
                 </button>
             </div>
-            <form id="addDepartmentForm" onsubmit="event.preventDefault(); submitDepartmentForm();">
-                <div class="college-modal-body">
-                    <div class="form-group">
-                        <label for="departmentName" class="form-label">Department Name <span class="required-star">*</span></label>
-                        <input type="text" id="departmentName" name="department_name" class="form-input" placeholder="e.g. Department of Information Technology" required>
+            <form id="addDepartmentForm" onsubmit="event.preventDefault(); submitRemodeledDepartmentForm();">
+                <div class="dm-body">
+                    <div class="dm-preview-bar">
+                        <span class="dm-preview-badge" id="dmPreviewCode">DEPT</span>
+                        <div>
+                            <div class="dm-preview-name" id="dmPreviewName">New Department / Program</div>
+                            <div class="dm-preview-meta" id="dmPreviewCollege">Select a parent college below</div>
+                        </div>
                     </div>
-                    <div class="form-group">
-                        <label for="departmentCollege" class="form-label">Parent College <span class="required-star">*</span></label>
-                        <select id="departmentCollege" name="college_id" class="form-input" required>
+                    <div id="addDepartmentError" class="dm-error" role="alert"></div>
+                    <div class="dm-field">
+                        <label for="departmentName">Department / Program Name <span class="cm-required">*</span></label>
+                        <input type="text" id="departmentName" name="department_name" placeholder="e.g. BS Information Technology" oninput="updateDeptModalPreview()" required>
+                    </div>
+                    <div class="dm-field">
+                        <label for="departmentCollege">Parent College <span class="cm-required">*</span></label>
+                        <select id="departmentCollege" name="college_id" onchange="updateDeptModalPreview()" required>
                             <option value="">Select a college...</option>
                         </select>
                     </div>
-                    <div class="form-group">
-                        <label for="departmentAbbreviation" class="form-label">Abbreviation / Code</label>
-                        <input type="text" id="departmentAbbreviation" name="abbreviation" class="form-input" placeholder="e.g. DIT" maxlength="20">
-                        <span class="form-helper">Optional short acronym or degree program code.</span>
+                    <div class="dm-field">
+                        <label for="departmentAbbreviation">Abbreviation / Code <span style="color:#64748b;font-weight:400;">(Optional)</span></label>
+                        <input type="text" id="departmentAbbreviation" name="abbreviation" placeholder="e.g. BSIT" maxlength="20" oninput="updateDeptModalPreview()">
+                        <span class="dm-hint">Short program code shown on tables and reports.</span>
                     </div>
                 </div>
-                <div class="college-modal-footer">
-                    <button type="button" class="alumni-btn alumni-btn-secondary" onclick="closeAddDepartmentModal()">Cancel</button>
+                <div class="dm-footer">
+                    <button type="button" class="alumni-btn alumni-btn-secondary" onclick="closeRemodeledDeptModal()">Cancel</button>
                     <button type="submit" id="addDepartmentSubmitBtn" class="alumni-btn alumni-btn-primary">
                         <i class="fas fa-plus"></i>
                         <span>Create Department</span>
@@ -205,13 +739,302 @@
         </div>
     </div>
 
+    <script src="../JS/HighRiskDeleteModal.js"></script>
     <script src="StaffCommon.js"></script>
     <script>
+        let deptDirectoryAll = [];
+
         document.addEventListener('DOMContentLoaded', function() {
-            if (typeof loadDepartmentsPage === 'function') {
-                loadDepartmentsPage();
-            }
+            document.getElementById('deptSearch')?.addEventListener('input', applyDeptViewFilters);
+            document.getElementById('deptCollegeFilter')?.addEventListener('change', applyDeptViewFilters);
+            document.getElementById('deptSortSelect')?.addEventListener('change', applyDeptViewFilters);
+            fetchAndRenderDepartments(false);
         });
+
+        async function fetchAndRenderDepartments(forceRefresh = false) {
+            const tbody = document.getElementById('departmentsTableBody');
+            const cache = window.AppCache;
+            const cached = (!forceRefresh && cache) ? cache.get('departments') : null;
+            if (!cached && tbody && window.SkeletonLoader) {
+                window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(6, 5, { doubleLineCols: [0], badgeCols: [2, 4], actionCol: true }));
+            }
+
+            try {
+                const url = resolveStaffAppUrl('staff/departments-data');
+                const fetcher = async () => {
+                    const res = await fetch(url, { credentials: 'include', cache: 'no-store' });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return res.json();
+                };
+                const data = cache
+                    ? await cache.getOrFetch('departments', fetcher, { ttlMs: 5 * 60 * 1000, forceRefresh })
+                    : await fetcher();
+
+                if (!data || !data.success) {
+                    throw new Error(data?.message || 'Unable to load departments.');
+                }
+
+                deptDirectoryAll = Array.isArray(data.departments) ? data.departments : [];
+                updateDeptSummaryCards(deptDirectoryAll);
+                populateDeptCollegeSelect(deptDirectoryAll);
+                applyDeptViewFilters();
+                if (tbody) {
+                    tbody.removeAttribute('aria-busy');
+                    tbody.classList.add('sk-fade-in');
+                }
+            } catch (err) {
+                if (tbody && window.SkeletonLoader) {
+                    window.SkeletonLoader.showError(tbody, {
+                        colspan: 6,
+                        title: 'Failed to load departments',
+                        message: err.message || 'Network error while loading departments.',
+                        onRetry: () => fetchAndRenderDepartments(true)
+                    });
+                } else if (tbody) {
+                    tbody.innerHTML = `<tr><td colspan="6" class="dept-empty-state">Error: ${escapeHtml(err.message)}</td></tr>`;
+                }
+            }
+        }
+
+        // Override global loadDepartmentsPage so HighRiskDeleteModal refreshes cleanly
+        window.loadDepartmentsPage = fetchAndRenderDepartments;
+
+        function updateDeptSummaryCards(list) {
+            const colleges = new Set();
+            let totalAlumni = 0;
+            const coordEmails = new Set();
+            let fallbackCoordSum = 0;
+
+            list.forEach(d => {
+                if (d.college) colleges.add(d.college);
+                totalAlumni += Number(d.totalUsers || d.totalAlumni || 0);
+                if (Array.isArray(d.coordinators) && d.coordinators.length > 0) {
+                    d.coordinators.forEach(c => {
+                        const key = (c.email || c.name || '').trim().toLowerCase();
+                        if (key) coordEmails.add(key);
+                    });
+                } else {
+                    fallbackCoordSum += Number(d.totalCoordinators || 0);
+                }
+            });
+
+            const setVal = (id, v) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = String(Number(v || 0));
+            };
+            setVal('statTotalDepartments', list.length);
+            setVal('statTotalDeptColleges', colleges.size);
+            setVal('statTotalDeptAlumni', totalAlumni);
+            setVal('statTotalDeptCoordinators', coordEmails.size || fallbackCoordSum);
+        }
+
+        function populateDeptCollegeSelect(list) {
+            const sel = document.getElementById('deptCollegeFilter');
+            if (!sel) return;
+            const prev = sel.value;
+            const colleges = Array.from(new Set(list.map(d => d.college).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+            sel.innerHTML = '<option value="all">All Colleges</option>'
+                + colleges.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+            if (colleges.includes(prev)) sel.value = prev;
+        }
+
+        function applyDeptViewFilters() {
+            const query = (document.getElementById('deptSearch')?.value || '').trim().toLowerCase();
+            const college = document.getElementById('deptCollegeFilter')?.value || 'all';
+            const sort = document.getElementById('deptSortSelect')?.value || 'name_asc';
+
+            let filtered = deptDirectoryAll.filter(d => {
+                if (college !== 'all' && (d.college || '') !== college) return false;
+                if (!query) return true;
+                const coordText = Array.isArray(d.coordinators)
+                    ? d.coordinators.map(c => `${c.name || ''} ${c.email || ''}`).join(' ')
+                    : '';
+                const haystack = `${d.department || ''} ${d.abbreviation || ''} ${d.college || ''} ${coordText}`.toLowerCase();
+                return haystack.includes(query);
+            });
+
+            filtered = [...filtered].sort((a, b) => {
+                if (sort === 'name_desc') return String(b.department || '').localeCompare(String(a.department || ''));
+                if (sort === 'college_asc') {
+                    const cmp = String(a.college || '').localeCompare(String(b.college || ''));
+                    return cmp !== 0 ? cmp : String(a.department || '').localeCompare(String(b.department || ''));
+                }
+                if (sort === 'alumni_desc') return Number(b.totalUsers || 0) - Number(a.totalUsers || 0);
+                return String(a.department || '').localeCompare(String(b.department || ''));
+            });
+
+            renderDeptTableRows(filtered);
+        }
+
+        function renderDeptTableRows(list) {
+            const tbody = document.getElementById('departmentsTableBody');
+            const footer = document.getElementById('deptFooterSummary');
+            if (footer) {
+                footer.textContent = `Showing ${list.length} of ${deptDirectoryAll.length} department${deptDirectoryAll.length === 1 ? '' : 's'}`;
+            }
+            if (!tbody) return;
+
+            if (!list.length) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="dept-empty-state">
+                            <i class="fas fa-network-wired"></i>
+                            <strong>No departments found</strong>
+                            <p style="margin:4px 0 0;font-size:13px;">Try clearing your filters or click "Add Department" to create one.</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = list.map(dept => {
+                const name = dept.department || 'Unnamed Department';
+                const abbr = (dept.abbreviation || '').trim();
+                const avatarTxt = (abbr || name.split(/\s+/).map(w => w[0]).join('')).slice(0, 4).toUpperCase();
+                const alumniCount = Number(dept.totalUsers || dept.totalAlumni || 0);
+                const coordCount = Number(dept.totalCoordinators !== undefined ? dept.totalCoordinators : (Array.isArray(dept.coordinators) ? dept.coordinators.length : 0));
+                const coordTooltip = coordCount > 0 && Array.isArray(dept.coordinators)
+                    ? dept.coordinators.map(c => c.name ? `${c.name} (${c.email || 'no email'})` : (c.email || 'Coordinator')).join(', ')
+                    : 'No coordinator assigned to parent college';
+
+                return `
+                    <tr>
+                        <td>
+                            <div class="dept-identity">
+                                <span class="dept-avatar">${escapeHtml(avatarTxt)}</span>
+                                <span class="dept-name-text">${escapeHtml(name)}</span>
+                            </div>
+                        </td>
+                        <td>${abbr ? `<span class="dept-code-pill">${escapeHtml(abbr)}</span>` : '<span style="color:#94a3b8;">—</span>'}</td>
+                        <td>
+                            <span class="dept-college-pill" title="${escapeHtml(dept.college || 'Unassigned')}">
+                                <i class="fas fa-building-columns" style="font-size:11px;"></i>
+                                <span>${escapeHtml(dept.college || 'Unassigned')}</span>
+                            </span>
+                        </td>
+                        <td style="text-align:center;">
+                            <span class="dept-metric-pill"><i class="fas fa-user-graduate" style="font-size:11px;color:#64748b;"></i> ${alumniCount}</span>
+                        </td>
+                        <td style="text-align:center;">
+                            <span class="dept-coord-pill${coordCount > 0 ? '' : ' is-none'}" title="${escapeHtml(coordTooltip)}">
+                                <i class="fas ${coordCount > 0 ? 'fa-user-tie' : 'fa-user-xmark'}" style="font-size:11px;"></i>
+                                <span>${coordCount > 0 ? `${coordCount} Assigned` : 'None'}</span>
+                            </span>
+                        </td>
+                        <td style="text-align:right;">
+                            <button type="button" class="btn-icon-delete" onclick='deleteDepartmentRecord(${Number(dept.department_id)}, ${JSON.stringify(String(name))})' title="Delete Department" aria-label="Delete ${escapeHtml(name)}">
+                                <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function clearDeptFilters() {
+            const s = document.getElementById('deptSearch');
+            const c = document.getElementById('deptCollegeFilter');
+            const o = document.getElementById('deptSortSelect');
+            if (s) s.value = '';
+            if (c) c.value = 'all';
+            if (o) o.value = 'name_asc';
+            applyDeptViewFilters();
+        }
+
+        function showDeptModalError(msg) {
+            const el = document.getElementById('addDepartmentError');
+            if (!el) return;
+            if (!msg) {
+                el.innerHTML = '';
+                el.classList.remove('show');
+                return;
+            }
+            el.innerHTML = `<i class="fas fa-exclamation-circle"></i><span>${escapeHtml(msg)}</span>`;
+            el.classList.add('show');
+        }
+
+        function updateDeptModalPreview() {
+            const name = (document.getElementById('departmentName')?.value || '').trim();
+            const abbr = (document.getElementById('departmentAbbreviation')?.value || '').trim();
+            const colSel = document.getElementById('departmentCollege');
+            const colText = colSel && colSel.selectedIndex > 0 ? colSel.options[colSel.selectedIndex].text : '';
+
+            const codeEl = document.getElementById('dmPreviewCode');
+            const nameEl = document.getElementById('dmPreviewName');
+            const colEl = document.getElementById('dmPreviewCollege');
+            if (codeEl) codeEl.textContent = (abbr || (name ? name.split(/\s+/).map(w => w[0]).join('') : 'DEPT')).slice(0, 6).toUpperCase();
+            if (nameEl) nameEl.textContent = name || 'New Department / Program';
+            if (colEl) colEl.textContent = colText || 'Select a parent college below';
+        }
+
+        function openRemodeledDeptModal() {
+            showDeptModalError('');
+            document.getElementById('addDepartmentForm')?.reset();
+            updateDeptModalPreview();
+            const modal = document.getElementById('addDepartmentModal');
+            if (modal) modal.style.display = 'flex';
+            if (typeof loadCollegesForDepartmentModal === 'function') {
+                loadCollegesForDepartmentModal();
+            }
+            setTimeout(() => document.getElementById('departmentName')?.focus(), 40);
+        }
+
+        function closeRemodeledDeptModal() {
+            const modal = document.getElementById('addDepartmentModal');
+            if (modal) modal.style.display = 'none';
+            showDeptModalError('');
+        }
+
+        async function submitRemodeledDepartmentForm() {
+            showDeptModalError('');
+            const departmentName = (document.getElementById('departmentName')?.value || '').trim();
+            const collegeId = document.getElementById('departmentCollege')?.value || '';
+            const abbreviation = (document.getElementById('departmentAbbreviation')?.value || '').trim();
+
+            if (!departmentName) {
+                showDeptModalError('Please enter a department or program name.');
+                return;
+            }
+            if (!collegeId) {
+                showDeptModalError('Please select a parent college.');
+                return;
+            }
+
+            const btn = document.getElementById('addDepartmentSubmitBtn');
+            const origHtml = btn ? btn.innerHTML : '';
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Creating...</span>';
+            }
+
+            const formData = new FormData();
+            formData.append('department_name', departmentName);
+            formData.append('college_id', collegeId);
+            formData.append('abbreviation', abbreviation);
+
+            try {
+                const res = await fetch(resolveStaffAppUrl('staff/departments/create'), {
+                    method: 'POST',
+                    body: formData,
+                    credentials: 'include'
+                });
+                const data = await res.json();
+                if (!res.ok || !data.success) {
+                    showDeptModalError(data.message || 'Unable to create department.');
+                    return;
+                }
+                closeRemodeledDeptModal();
+                if (window.AppCache) window.AppCache.invalidate(['departments', 'colleges', 'batches']);
+                await fetchAndRenderDepartments(true);
+            } catch (err) {
+                showDeptModalError('Network error while creating department. Please try again.');
+            } finally {
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = origHtml;
+                }
+            }
+        }
     </script>
 </body>
 </html>
