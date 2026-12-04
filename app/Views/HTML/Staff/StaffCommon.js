@@ -1,4 +1,4 @@
- function getLoginUrl() {
+function getLoginUrl() {
     return new URL('../', window.location.href).toString();
 }
 
@@ -2325,8 +2325,8 @@ function renderAlumniStatusChart() {
             </div>
             <div class="status-legend chart-legend-scroll">
                 ${segments.map((segment) => {
-                    const percentage = total > 0 ? Math.round((segment.count / total) * 100) : 0;
-                    return `
+        const percentage = total > 0 ? Math.round((segment.count / total) * 100) : 0;
+        return `
                         <div class="status-legend-item">
                             <span class="status-legend-swatch" style="background:${segment.color};"></span>
                             <div class="status-legend-copy">
@@ -2343,7 +2343,7 @@ function renderAlumniStatusChart() {
                             </div>
                         </div>
                     `;
-                }).join('')}
+    }).join('')}
             </div>
         </div>
     `;
@@ -3108,13 +3108,13 @@ function renderStaffSurveyFeed() {
                     <button type="button" class="btn-secondary" title="Edit Form" aria-label="Edit Form" onclick="event.stopPropagation(); openSurveyEditorPage(${Number(survey.id)})"><i class="fas fa-pen-to-square"></i></button>
                     <button type="button" class="btn-secondary" title="View Responses" aria-label="View Responses" onclick="event.stopPropagation(); openSurveyResponsesPage(${Number(survey.id)})"><i class="fas fa-eye"></i></button>
                     ${isPosted
-                        ? `<button type="button" class="btn-secondary" title="Unpost Survey" aria-label="Unpost Survey" onclick="event.stopPropagation(); updateSurveyStateById(${Number(survey.id)}, 'not posted')"><i class="fas fa-eye-slash"></i></button>`
-                        : `<button type="button" class="${canPost ? 'btn-success' : 'btn-secondary'}" title="${canPost ? 'Post Survey' : 'Set Schedule First'}" aria-label="${canPost ? 'Post Survey' : 'Set Schedule First'}" onclick="event.stopPropagation(); updateSurveyStateById(${Number(survey.id)}, 'posted')"><i class="fas fa-bullhorn"></i></button>`
-                    }
+                ? `<button type="button" class="btn-secondary" title="Unpost Survey" aria-label="Unpost Survey" onclick="event.stopPropagation(); updateSurveyStateById(${Number(survey.id)}, 'not posted')"><i class="fas fa-eye-slash"></i></button>`
+                : `<button type="button" class="${canPost ? 'btn-success' : 'btn-secondary'}" title="${canPost ? 'Post Survey' : 'Set Schedule First'}" aria-label="${canPost ? 'Post Survey' : 'Set Schedule First'}" onclick="event.stopPropagation(); updateSurveyStateById(${Number(survey.id)}, 'posted')"><i class="fas fa-bullhorn"></i></button>`
+            }
                     ${isClosed
-                        ? `<button type="button" class="btn-success" title="Reopen Survey" aria-label="Reopen Survey" onclick="event.stopPropagation(); setSurveyStatusById(${Number(survey.id)}, 'open')"><i class="fas fa-lock-open"></i></button>`
-                        : `<button type="button" class="btn-secondary" title="Close Survey" aria-label="Close Survey" onclick="event.stopPropagation(); setSurveyStatusById(${Number(survey.id)}, 'closed')"><i class="fas fa-lock"></i></button>`
-                    }
+                ? `<button type="button" class="btn-success" title="Reopen Survey" aria-label="Reopen Survey" onclick="event.stopPropagation(); setSurveyStatusById(${Number(survey.id)}, 'open')"><i class="fas fa-lock-open"></i></button>`
+                : `<button type="button" class="btn-secondary" title="Close Survey" aria-label="Close Survey" onclick="event.stopPropagation(); setSurveyStatusById(${Number(survey.id)}, 'closed')"><i class="fas fa-lock"></i></button>`
+            }
                     <button type="button" class="btn-danger" title="Delete Survey" aria-label="Delete Survey" onclick="event.stopPropagation(); deleteSurveyById(${Number(survey.id)})"><i class="fas fa-trash-can"></i></button>
                 </div>
             </article>
@@ -3756,48 +3756,48 @@ function renderSurveyResponseForm() {
         <div style="margin-bottom: 14px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 10px; background: #fff;">
             <div style="font-weight: 700; color: #1e4a76; margin-bottom: 10px;">${escapeHtml(category.name || 'Uncategorized')}</div>
             ${category.questions.map((question) => {
-                if (question.type === 'multiple_choice') {
-                    return `
+        if (question.type === 'multiple_choice') {
+            return `
                         <label style="display:block; margin-bottom: 6px; font-weight: 600;">${escapeHtml(question.text || '')}</label>
                         <select id="response_q_${question.id}" data-question-type="${question.type}" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #ddd; border-radius: 6px;">
                             <option value="">Select answer</option>
                             ${(question.choices || []).map((choice) => `<option value="${choice.id}">${escapeHtml(choice.text)}</option>`).join('')}
                         </select>
                     `;
-                }
+        }
 
-                if (question.type === 'rating') {
-                    const rMin = question.ratingMin ?? 1;
-                    const rMax = question.ratingMax ?? 5;
-                    const rMinLabel = question.ratingMinLabel || '';
-                    const rMaxLabel = question.ratingMaxLabel || '';
-                    let ratingOptions = '<option value="">Select rating</option>';
-                    for (let rv = rMin; rv <= rMax; rv++) {
-                        let label = String(rv);
-                        if (rv === rMin && rMinLabel) label += ` - ${rMinLabel}`;
-                        else if (rv === rMax && rMaxLabel) label += ` - ${rMaxLabel}`;
-                        ratingOptions += `<option value="${rv}">${label}</option>`;
-                    }
-                    return `
+        if (question.type === 'rating') {
+            const rMin = question.ratingMin ?? 1;
+            const rMax = question.ratingMax ?? 5;
+            const rMinLabel = question.ratingMinLabel || '';
+            const rMaxLabel = question.ratingMaxLabel || '';
+            let ratingOptions = '<option value="">Select rating</option>';
+            for (let rv = rMin; rv <= rMax; rv++) {
+                let label = String(rv);
+                if (rv === rMin && rMinLabel) label += ` - ${rMinLabel}`;
+                else if (rv === rMax && rMaxLabel) label += ` - ${rMaxLabel}`;
+                ratingOptions += `<option value="${rv}">${label}</option>`;
+            }
+            return `
                         <label style="display:block; margin-bottom: 6px; font-weight: 600;">${escapeHtml(question.text || '')}</label>
                         <select id="response_q_${question.id}" data-question-type="${question.type}" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #ddd; border-radius: 6px;">
                             ${ratingOptions}
                         </select>
                     `;
-                }
+        }
 
-                if (question.type === 'image') {
-                    return `
+        if (question.type === 'image') {
+            return `
                         <label style="display:block; margin-bottom: 6px; font-weight: 600;">${escapeHtml(question.text || '')}</label>
                         <input id="response_q_${question.id}" data-question-type="${question.type}" type="file" accept="image/jpeg,image/png" style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #ddd; border-radius: 6px; background: #fff;">
                     `;
-                }
+        }
 
-                return `
+        return `
                     <label style="display:block; margin-bottom: 6px; font-weight: 600;">${escapeHtml(question.text || '')}</label>
                     <input id="response_q_${question.id}" data-question-type="${question.type}" type="text" placeholder="Type answer..." style="width: 100%; padding: 10px; margin-bottom: 12px; border: 1px solid #ddd; border-radius: 6px;">
                 `;
-            }).join('')}
+    }).join('')}
         </div>
     `).join('');
 }
@@ -4118,20 +4118,20 @@ function renderSurveyAnalytics() {
                         <div style="flex: 1; display: flex; align-items: flex-end; justify-content: space-around; padding-left: ${chartPadding}px; padding-bottom: 30px; border-bottom: 2px solid #e2e8f0; position: relative;">
                             <!-- Grid lines -->
                             ${yTicks.map(tick => {
-                                const topPosition = ((maxResponseRate - tick) / maxResponseRate) * (chartHeight - 30);
-                                return `
+            const topPosition = ((maxResponseRate - tick) / maxResponseRate) * (chartHeight - 30);
+            return `
                                     <div style="position: absolute; left: 0; right: 0; top: ${topPosition}px; border-top: 1px dashed #e2e8f0; z-index: 0;"></div>
                                 `;
-                            }).join('')}
+        }).join('')}
                             <!-- Bars -->
                             ${batchStats.map(batch => {
-                                const responseRate = Number(batch.responseRate || 0);
-                                const respondentCount = Number(batch.respondentCount || 0);
-                                const totalAlumni = Number(batch.totalAlumni || 0);
-                                const barHeight = (responseRate / maxResponseRate) * (chartHeight - 30);
-                                const barColor = responseRate >= 70 ? '#10b981' : responseRate >= 40 ? '#f59e0b' : '#ef4444';
+            const responseRate = Number(batch.responseRate || 0);
+            const respondentCount = Number(batch.respondentCount || 0);
+            const totalAlumni = Number(batch.totalAlumni || 0);
+            const barHeight = (responseRate / maxResponseRate) * (chartHeight - 30);
+            const barColor = responseRate >= 70 ? '#10b981' : responseRate >= 40 ? '#f59e0b' : '#ef4444';
 
-                                return `
+            return `
                                     <div style="display: flex; flex-direction: column; align-items: center; width: 50px; z-index: 1;">
                                         <div style="width: 35px; height: ${barHeight}px; background: ${barColor}; border-radius: 4px 4px 0 0; transition: height 0.3s ease; position: relative;">
                                             <div style="position: absolute; top: -20px; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 600; color: #64748b;">${responseRate}%</div>
@@ -4140,7 +4140,7 @@ function renderSurveyAnalytics() {
                                         <div style="font-size: 9px; color: #64748b; text-align: center;">${respondentCount}/${totalAlumni}</div>
                                     </div>
                                 `;
-                            }).join('')}
+        }).join('')}
                         </div>
                     </div>
                 </div>
@@ -4162,9 +4162,9 @@ function renderSurveyAnalytics() {
                         </thead>
                         <tbody>
                             ${batchStats.map(batch => {
-                                const responseRate = Number(batch.responseRate || 0);
-                                const rateColor = responseRate >= 70 ? '#10b981' : responseRate >= 40 ? '#f59e0b' : '#ef4444';
-                                return `
+            const responseRate = Number(batch.responseRate || 0);
+            const rateColor = responseRate >= 70 ? '#10b981' : responseRate >= 40 ? '#f59e0b' : '#ef4444';
+            return `
                                     <tr style="border-bottom: 1px solid #e2e8f0;">
                                         <td style="padding: 12px 16px; font-weight: 500; color: #1e293b;">${escapeHtml(String(batch.batch))}</td>
                                         <td style="padding: 12px 16px; color: #64748b;">${batch.totalAlumni}</td>
@@ -4172,7 +4172,7 @@ function renderSurveyAnalytics() {
                                         <td style="padding: 12px 16px; font-weight: 600; color: ${rateColor};">${responseRate}%</td>
                                     </tr>
                                 `;
-                            }).join('')}
+        }).join('')}
                         </tbody>
                     </table>
                 </div>
@@ -4876,14 +4876,23 @@ function wizardValidateQuestions(categories) {
     return { valid: errors.length === 0, errors, totalQuestions };
 }
 
+function wizardFormatValidationToast(errors, fallback = 'Please review the highlighted fields.') {
+    const list = Array.isArray(errors) ? errors.filter(Boolean) : [];
+    if (list.length === 0) return fallback;
+    if (list.length === 1) return list[0];
+    const preview = list.slice(0, 3).join('; ');
+    const extra = list.length > 3 ? ` (+${list.length - 3} more)` : '';
+    return `${list.length} errors found: ${preview}${extra}`;
+}
+
 function wizardValidateForPublish(data) {
     const detailsValidation = wizardValidateDetails(data);
     if (!detailsValidation.valid) {
-        return { valid: false, errors: detailsValidation.errors, fieldErrors: detailsValidation.fieldErrors };
+        return { valid: false, step: 1, errors: detailsValidation.errors, fieldErrors: detailsValidation.fieldErrors };
     }
     const questionsValidation = wizardValidateQuestions(data.categories || []);
     if (!questionsValidation.valid) {
-        return { valid: false, errors: questionsValidation.errors };
+        return { valid: false, step: 2, errors: questionsValidation.errors, totalQuestions: questionsValidation.totalQuestions };
     }
     return { valid: true, errors: [], totalQuestions: questionsValidation.totalQuestions };
 }
@@ -5058,7 +5067,9 @@ function wizardHandleProgressStepClick(targetStep) {
         const dVal = wizardValidateDetails(surveyWizardData);
         if (!dVal.valid) {
             wizardGoToStep(1);
+            wizardApplyStep1FieldErrors(dVal.fieldErrors);
             wizardShowErrorList('wizardStep1ErrorList', 'wizardStep1ErrorItems', dVal.errors);
+            wizardShowToast(wizardFormatValidationToast(dVal.errors), 'error', 5000);
             return;
         }
         wizardStep2Next();
@@ -5258,8 +5269,8 @@ function wizardRenderCategories() {
                             <div class="survey-wizard-q-text">${escapeHtml(question.text)}</div>
                             <span class="survey-wizard-type-pill ${wizardGetPillClass(question.type)}">${WIZARD_TYPE_LABELS[question.type] || question.type}</span>
                             ${(question.required !== false && question.required !== 0 && question.required !== '0')
-                                ? `<span class="survey-wizard-required-badge is-required" title="Mandatory"><i class="fas fa-asterisk"></i> Required</span>`
-                                : `<span class="survey-wizard-required-badge is-optional" title="Optional">Optional</span>`}
+                        ? `<span class="survey-wizard-required-badge is-required" title="Mandatory"><i class="fas fa-asterisk"></i> Required</span>`
+                        : `<span class="survey-wizard-required-badge is-optional" title="Optional">Optional</span>`}
                             ${preMadeBadge}
                             ${optionsNote}${ratingNote}${logicBadge}
                         </div>
@@ -5284,13 +5295,13 @@ function wizardRenderCategories() {
                 <input type="text" class="survey-wizard-category-name-input" value="${escapeHtml(category.name)}" data-cat-id="${category.id}" ${isLockedCategory ? 'readonly title="Pre-made category name"' : ''}>
                 <span class="survey-wizard-category-summary-badge">${qCount} question${qCount === 1 ? '' : 's'}</span>
                 ${isLockedCategory
-                    ? `<span class="survey-wizard-premade-badge" title="Pre-made category — cannot be deleted"><i class="fas fa-lock"></i> Pre-made</span>`
-                    : `<span class="survey-wizard-category-badge"><i class="fas fa-folder"></i> Category</span>`}
+                ? `<span class="survey-wizard-premade-badge" title="Pre-made category — cannot be deleted"><i class="fas fa-lock"></i> Pre-made</span>`
+                : `<span class="survey-wizard-category-badge"><i class="fas fa-folder"></i> Category</span>`}
                 ${isLockedCategory
-                    ? `<button type="button" class="survey-wizard-icon-btn is-locked" style="margin-left:4px;" title="Pre-made category cannot be deleted" disabled aria-disabled="true">
+                ? `<button type="button" class="survey-wizard-icon-btn is-locked" style="margin-left:4px;" title="Pre-made category cannot be deleted" disabled aria-disabled="true">
                         <i class="fas fa-lock"></i>
                     </button>`
-                    : `<button type="button" class="survey-wizard-icon-btn del" style="margin-left:4px;" title="Delete category" onclick="wizardDeleteCategory('${category.id}')">
+                : `<button type="button" class="survey-wizard-icon-btn del" style="margin-left:4px;" title="Delete category" onclick="wizardDeleteCategory('${category.id}')">
                         <i class="fas fa-trash"></i>
                     </button>`}
             </div>
@@ -5335,13 +5346,13 @@ function wizardRenderCategories() {
                             <div class="wizard-rating-range-item">
                                 <span class="wizard-rating-range-from-label">From</span>
                                 <select class="wizard-rating-min-select" data-cat-id="${category.id}" onchange="wizardUpdateRatingRange('${category.id}')">
-                                    ${[0,1,2,3,4,5,6,7,8,9].map(v => `<option value="${v}"${v===1?' selected':''}>${v}</option>`).join('')}
+                                    ${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(v => `<option value="${v}"${v === 1 ? ' selected' : ''}>${v}</option>`).join('')}
                                 </select>
                             </div>
                             <span class="wizard-rating-range-to">to</span>
                             <div class="wizard-rating-range-item">
                                 <select class="wizard-rating-max-select" data-cat-id="${category.id}" onchange="wizardUpdateRatingRange('${category.id}')">
-                                    ${[2,3,4,5,6,7,8,9,10].map(v => `<option value="${v}"${v===5?' selected':''}>${v}</option>`).join('')}
+                                    ${[2, 3, 4, 5, 6, 7, 8, 9, 10].map(v => `<option value="${v}"${v === 5 ? ' selected' : ''}>${v}</option>`).join('')}
                                 </select>
                                 <span class="wizard-rating-range-to-label">Label (optional)</span>
                             </div>
@@ -6140,7 +6151,9 @@ async function wizardSaveDraft() {
     wizardSyncStep1ToData();
     const validation = wizardValidateDetails(surveyWizardData);
     if (!validation.valid) {
+        wizardApplyStep1FieldErrors(validation.fieldErrors);
         wizardShowErrorList('wizardStep1ErrorList', 'wizardStep1ErrorItems', validation.errors);
+        wizardShowToast(wizardFormatValidationToast(validation.errors), 'error', 5000);
         return;
     }
 
@@ -6166,8 +6179,9 @@ function wizardStep1Next() {
     wizardSyncStep1ToData();
     const validation = wizardValidateDetails(surveyWizardData);
     if (!validation.valid) {
+        wizardApplyStep1FieldErrors(validation.fieldErrors);
         wizardShowErrorList('wizardStep1ErrorList', 'wizardStep1ErrorItems', validation.errors);
-        wizardShowToast(`${validation.errors.length} error(s) found. Please review.`, 'error');
+        wizardShowToast(wizardFormatValidationToast(validation.errors), 'error', 5000);
         return;
     }
     wizardPopulateStep1Fields();
@@ -6230,7 +6244,8 @@ function wizardStep2Next() {
     }
     const validation = wizardValidateQuestions(surveyWizardData.categories || []);
     if (!validation.valid) {
-        wizardShowToast(`Fix ${validation.errors.length} error(s) before continuing`, 'error', 5000);
+        wizardApplyQuestionErrors(validation);
+        wizardShowToast(wizardFormatValidationToast(validation.errors), 'error', 5000);
         return;
     }
     wizardGoToStep(3);
@@ -6241,7 +6256,10 @@ function wizardStep3Next() {
     const validation = wizardValidateForPublish(surveyWizardData);
     const btn = document.getElementById('wizardPreviewNextBtn');
     if (!validation.valid) {
-        wizardShowToast(`Survey is incomplete. Fix ${validation.errors.length} issue(s) first.`, 'error', 5000);
+        if (validation.step === 1 && validation.fieldErrors) {
+            wizardApplyStep1FieldErrors(validation.fieldErrors);
+        }
+        wizardShowToast(wizardFormatValidationToast(validation.errors), 'error', 5000);
         return;
     }
     if (btn) btn.disabled = false;
@@ -6255,7 +6273,10 @@ async function wizardPublish() {
     wizardSyncStep1ToData();
     const validation = wizardValidateForPublish(surveyWizardData);
     if (!validation.valid) {
-        wizardShowToast(`Survey is incomplete. Fix ${validation.errors.length} issue(s) first.`, 'error', 5000);
+        if (validation.step === 1 && validation.fieldErrors) {
+            wizardApplyStep1FieldErrors(validation.fieldErrors);
+        }
+        wizardShowToast(wizardFormatValidationToast(validation.errors), 'error', 5000);
         return;
     }
 
@@ -6332,7 +6353,10 @@ async function wizardExecutePublish() {
     wizardSyncStep1ToData();
     const validation = wizardValidateForPublish(surveyWizardData);
     if (!validation.valid) {
-        wizardShowToast(`Survey is incomplete. Fix ${validation.errors.length} issue(s) first.`, 'error', 5000);
+        if (validation.step === 1 && validation.fieldErrors) {
+            wizardApplyStep1FieldErrors(validation.fieldErrors);
+        }
+        wizardShowToast(wizardFormatValidationToast(validation.errors), 'error', 5000);
         return;
     }
 
@@ -6368,12 +6392,25 @@ async function wizardExecutePublish() {
         wizardStorageRemove(SURVEY_WIZARD_STORAGE_KEY);
         wizardClearChanged();
 
-        const successName = document.getElementById('wizardSuccessSurveyName');
-        if (successName) successName.textContent = surveyWizardData.formName || 'Your survey';
+        const successTitle = document.getElementById('wizardSuccessTitle');
+        const successText = document.getElementById('wizardSuccessText');
+        const surveyTitleSafe = escapeHtml(surveyWizardData.formName || 'Your survey');
+        if (surveyWizardPublishMethod === 'scheduled') {
+            if (successTitle) successTitle.textContent = 'Your survey is scheduled!';
+            if (successText) {
+                successText.innerHTML = `<strong id="wizardSuccessSurveyName">${surveyTitleSafe}</strong> has been scheduled and will automatically go live at the selected date and time.`;
+            }
+        } else {
+            if (successTitle) successTitle.textContent = 'Your survey is live!';
+            if (successText) {
+                successText.innerHTML = `<strong id="wizardSuccessSurveyName">${surveyTitleSafe}</strong> has been successfully published and is now accepting responses.`;
+            }
+        }
 
         if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
         void logRecentActivity(`Survey published: ${surveyWizardData.formName}`, 'survey', { surveyId, title: surveyWizardData.formName });
         wizardGoToStep('success');
+        wizardStartSuccessRedirect(3);
     } catch (error) {
         wizardShowToast(error.message || 'Unable to publish survey. Please try again.', 'error', 5000);
         if (publishBtn) {
@@ -6386,10 +6423,56 @@ async function wizardExecutePublish() {
         }
     } finally {
         surveyWizardPublishing = false;
+        if (modalBtn) {
+            modalBtn.disabled = false;
+            modalBtn.innerHTML = '<i class="fas fa-check-circle"></i> Yes, Publish Survey';
+        }
     }
 }
 
+let surveyWizardRedirectTimeout = null;
+let surveyWizardRedirectInterval = null;
+
+function wizardClearSuccessRedirect() {
+    if (surveyWizardRedirectTimeout) {
+        window.clearTimeout(surveyWizardRedirectTimeout);
+        surveyWizardRedirectTimeout = null;
+    }
+    if (surveyWizardRedirectInterval) {
+        window.clearInterval(surveyWizardRedirectInterval);
+        surveyWizardRedirectInterval = null;
+    }
+}
+
+function wizardStartSuccessRedirect(seconds = 3) {
+    wizardClearSuccessRedirect();
+    let remaining = Math.max(1, Number(seconds) || 3);
+    const countdownEl = document.getElementById('wizardSuccessCountdown');
+    if (countdownEl) countdownEl.textContent = String(remaining);
+
+    surveyWizardRedirectInterval = window.setInterval(() => {
+        remaining -= 1;
+        if (remaining > 0 && countdownEl) {
+            countdownEl.textContent = String(remaining);
+        } else if (remaining <= 0) {
+            window.clearInterval(surveyWizardRedirectInterval);
+            surveyWizardRedirectInterval = null;
+        }
+    }, 1000);
+
+    surveyWizardRedirectTimeout = window.setTimeout(() => {
+        wizardClearSuccessRedirect();
+        window.location.href = 'Surveys.html';
+    }, remaining * 1000);
+}
+
+function wizardGoToSurveysNow() {
+    wizardClearSuccessRedirect();
+    window.location.href = 'Surveys.html';
+}
+
 function wizardViewResponses() {
+    wizardClearSuccessRedirect();
     if (surveyWizardPublishedSurveyId) {
         window.location.href = getSurveyResponsesPageUrl(surveyWizardPublishedSurveyId);
         return;
@@ -6398,6 +6481,7 @@ function wizardViewResponses() {
 }
 
 function wizardCreateAnother() {
+    wizardClearSuccessRedirect();
     wizardStorageRemove(SURVEY_WIZARD_STORAGE_KEY);
     surveyWizardData = wizardDefaultData();
     surveyWizardEditingQuestion = null;
@@ -7498,7 +7582,7 @@ function wizardJumpToStep(targetStep) {
     } else if (targetStep > reportWizardState.currentStep) {
         // Can only jump forward if validation passes
         if (reportWizardState.currentStep === 1 && !reportWizardState.selectedSurveyId) return;
-        
+
         reportWizardState.currentStep = targetStep;
         wizardUpdateStepperUI();
         wizardShowPane(targetStep);
@@ -7587,7 +7671,7 @@ function filterWizardSurveys() {
 
     const filtered = reportWizardState.surveys.filter((s) => {
         return (s.title && s.title.toLowerCase().includes(searchVal)) ||
-               (s.description && s.description.toLowerCase().includes(searchVal));
+            (s.description && s.description.toLowerCase().includes(searchVal));
     });
 
     renderWizardSurveys(filtered);
@@ -7701,10 +7785,10 @@ function renderWizardCategories() {
 
                 <div class="wizard-questions-list">
                     ${catQuestions.map((q) => {
-                        const isImage = isImageQuestion(q);
-                        const isQSelected = !isImage && reportWizardState.selectedQuestionIds.has(q.id);
-                        const qType = (q.type || 'text').toLowerCase();
-                        return `
+            const isImage = isImageQuestion(q);
+            const isQSelected = !isImage && reportWizardState.selectedQuestionIds.has(q.id);
+            const qType = (q.type || 'text').toLowerCase();
+            return `
                             <label class="wizard-question-item ${isQSelected ? 'is-selected' : ''} ${isImage ? 'is-disabled' : ''}" 
                                    ${isImage ? 'title="Image questions cannot be included in export reports"' : ''}
                                    onclick="event.stopPropagation();">
@@ -7715,13 +7799,13 @@ function renderWizardCategories() {
                                        ${isImage ? 'disabled' : ''}
                                        onchange="wizardToggleQuestion(${q.id}, this.checked);">
                                 <span class="wizard-question-text">${escapeHtml(q.text || 'Untitled question')}</span>
-                                ${isImage 
-                                    ? `<span class="wizard-qtype-badge is-image" title="Image questions cannot be exported"><i class="fas fa-image"></i> image (not included in export)</span>`
-                                    : `<span class="wizard-qtype-badge is-${qType}">${qType.replace('_', ' ')}</span>`
-                                }
+                                ${isImage
+                    ? `<span class="wizard-qtype-badge is-image" title="Image questions cannot be exported"><i class="fas fa-image"></i> image (not included in export)</span>`
+                    : `<span class="wizard-qtype-badge is-${qType}">${qType.replace('_', ' ')}</span>`
+                }
                             </label>
                         `;
-                    }).join('')}
+        }).join('')}
                 </div>
             </div>
         `;
@@ -7951,9 +8035,9 @@ function renderWizardAnswerFilters() {
                 <h6><i class="fas fa-question-circle" style="color:#1e4a76; margin-right:4px;"></i> ${escapeHtml(q.text || 'Question')}</h6>
                 <div class="wizard-ans-choices-grid">
                     ${q.options.map((opt) => {
-                        const optStr = String(opt);
-                        const isChecked = activeChoices.includes(optStr);
-                        return `
+            const optStr = String(opt);
+            const isChecked = activeChoices.includes(optStr);
+            return `
                             <label class="wizard-ans-choice-chip ${isChecked ? 'is-selected' : ''}">
                                 <input type="checkbox" 
                                        value="${escapeHtml(optStr)}" 
@@ -7962,7 +8046,7 @@ function renderWizardAnswerFilters() {
                                 <span>${escapeHtml(optStr)}</span>
                             </label>
                         `;
-                    }).join('')}
+        }).join('')}
                 </div>
             </div>
         `;
@@ -8060,7 +8144,7 @@ async function wizardFetchLivePreviewCount() {
         if (response.ok) {
             const data = await response.json();
             reportWizardState.liveMatchCount = Number(data.count || 0);
-            
+
             const countEl = document.getElementById('wizardLiveMatchCount');
             if (countEl) {
                 countEl.textContent = `${reportWizardState.liveMatchCount} alumni respondent${reportWizardState.liveMatchCount === 1 ? '' : 's'}`;
@@ -8181,8 +8265,8 @@ function renderWizardReviewSummary() {
     const count = reportWizardState.liveMatchCount !== null ? reportWizardState.liveMatchCount : 0;
     if (matchCountEl) matchCountEl.textContent = `${count} Respondent${count === 1 ? '' : 's'}`;
     if (matchNoteEl) {
-        matchNoteEl.textContent = count > 0 
-            ? 'Report data compiled and ready for instant generation.' 
+        matchNoteEl.textContent = count > 0
+            ? 'Report data compiled and ready for instant generation.'
             : 'No matching responses found for these filter criteria.';
     }
 }
@@ -8447,15 +8531,15 @@ function buildSurveyQuestionMeanTableHtml(stats) {
             </div>
             <div class="survey-question-grid">
                 ${category.questions.map((question) => {
-                    const answerRows = Array.isArray(question?.answerRows) && question.answerRows.length > 0
-                        ? question.answerRows
-                        : [{
-                            answerText: ['text', 'image'].includes(String(question?.questionType || '')) ? `${String(question?.questionType || '') === 'image' ? 'Image' : 'Text'} responses submitted` : 'No recorded answers',
-                            responseCount: Number(question?.totalAnswered || question?.textCount || 0),
-                            mean: Number(question?.mean || 0),
-                        }];
+        const answerRows = Array.isArray(question?.answerRows) && question.answerRows.length > 0
+            ? question.answerRows
+            : [{
+                answerText: ['text', 'image'].includes(String(question?.questionType || '')) ? `${String(question?.questionType || '') === 'image' ? 'Image' : 'Text'} responses submitted` : 'No recorded answers',
+                responseCount: Number(question?.totalAnswered || question?.textCount || 0),
+                mean: Number(question?.mean || 0),
+            }];
 
-                    return `
+        return `
                         <article class="survey-question-card">
                             <div class="survey-question-card-header">
                                 <div class="survey-question-number">Question</div>
@@ -8465,7 +8549,7 @@ function buildSurveyQuestionMeanTableHtml(stats) {
                             ${buildSurveyAnswerPieChart(answerRows, totalResponses)}
                         </article>
                     `;
-                }).join('')}
+    }).join('')}
             </div>
         </div>
     `).join('');
@@ -8849,7 +8933,7 @@ function renderCollegesData(colleges) {
         else if (alumniCount > 0) ratioClass = 'ratio-low';
 
         const coordCount = Array.isArray(col.coordinators) ? col.coordinators.length : 0;
-        const coordTooltip = coordCount > 0 
+        const coordTooltip = coordCount > 0
             ? col.coordinators.map(c => c.name ? `${c.name} (${c.email || 'no email'})` : (c.email || 'Coordinator')).join(', ')
             : 'No coordinators assigned';
 
@@ -8946,7 +9030,7 @@ function setupCollegesSearch() {
     if (!searchInput || searchInput.dataset.bound === 'true') return;
     searchInput.dataset.bound = 'true';
 
-    searchInput.addEventListener('input', function() {
+    searchInput.addEventListener('input', function () {
         const query = this.value.toLowerCase().trim();
         const rows = document.querySelectorAll('.college-row-item');
         let visibleCount = 0;
@@ -9375,8 +9459,8 @@ function filterDepartmentRows() {
 
         let matchesQuery = !query || deptName.includes(query) || deptCollege.toLowerCase().includes(query);
         if (!matchesQuery && dept && Array.isArray(dept.coordinators)) {
-            matchesQuery = dept.coordinators.some(c => 
-                (c.name && c.name.toLowerCase().includes(query)) || 
+            matchesQuery = dept.coordinators.some(c =>
+                (c.name && c.name.toLowerCase().includes(query)) ||
                 (c.email && c.email.toLowerCase().includes(query))
             );
         }

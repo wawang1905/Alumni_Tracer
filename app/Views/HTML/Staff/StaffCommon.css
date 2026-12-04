@@ -3060,8 +3060,50 @@ tr:hover td {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
     align-content: start;
     padding: 18px;
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
+
+.alumni-batch-grid::-webkit-scrollbar {
+    width: 8px;
+}
+
+.alumni-batch-grid::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.alumni-batch-grid::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+}
+
+.alumni-batch-grid::-webkit-scrollbar-thumb:hover {
+    background-color: #94a3b8;
+}
+
+#alumniCollegeSection,
+#alumniCourseSection {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+#alumniCollegeSection[hidden],
+#alumniCourseSection[hidden] {
+    display: none !important;
+}
+
+#alumniBatchDetailsState,
+#alumniCollegeDetailsState {
+    flex-shrink: 0;
 }
 
 @media (max-width: 1200px) {
@@ -4381,6 +4423,11 @@ body.staff-survey-create-page .top-bar {
 }
 
 /* -- Shared wizard nav bar (sticky with top-bar) ------------------ */
+.survey-wizard-nav[hidden],
+.survey-wizard-step[hidden] {
+    display: none !important;
+}
+
 .survey-wizard-nav {
     background: #fff;
     border-bottom: 1px solid #e2e8f0;
@@ -5703,9 +5750,36 @@ body.staff-survey-create-page .top-bar {
 }
 
 /* -- Success state ------------------------------------------------- */
+#wizardSuccess {
+    max-width: 760px;
+    margin: 24px auto 0;
+    width: 100%;
+}
+
+#wizardSuccess .survey-wizard-progress {
+    max-width: 680px;
+    margin: 0 auto 20px;
+}
+
 .survey-wizard-success-state {
     text-align: center;
     padding: 36px 24px;
+}
+
+.survey-wizard-redirect-note {
+    font-size: 13.5px;
+    color: #475569;
+    margin: -10px auto 22px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #f1f5f9;
+    padding: 7px 14px;
+    border-radius: 999px;
+}
+
+.survey-wizard-redirect-note i {
+    color: #059669;
 }
 
 .survey-wizard-success-icon {

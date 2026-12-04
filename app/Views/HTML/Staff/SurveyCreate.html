@@ -295,11 +295,16 @@
                     <div class="section-card survey-wizard-card">
                         <div class="survey-wizard-success-state">
                             <div class="survey-wizard-success-icon"><i class="fas fa-check-circle"></i></div>
-                            <div class="survey-wizard-success-title">Your survey is live!</div>
-                            <p class="survey-wizard-success-text">
+                            <div class="survey-wizard-success-title" id="wizardSuccessTitle">Your survey is live!</div>
+                            <p class="survey-wizard-success-text" id="wizardSuccessText">
                                 <strong id="wizardSuccessSurveyName">Untitled Survey</strong> has been successfully published and is now accepting responses.
                             </p>
+                            <div class="survey-wizard-redirect-note" id="wizardSuccessRedirectNote">
+                                <i class="fas fa-circle-notch fa-spin" aria-hidden="true"></i>
+                                <span>Redirecting to Surveys in <strong id="wizardSuccessCountdown">3</strong>s...</span>
+                            </div>
                             <div class="survey-wizard-success-actions">
+                                <button class="btn-secondary" type="button" onclick="wizardGoToSurveysNow()">Back to Surveys</button>
                                 <button class="btn-secondary" type="button" onclick="wizardViewResponses()">View responses</button>
                                 <button class="btn-primary" type="button" onclick="wizardCreateAnother()">Create another</button>
                             </div>
