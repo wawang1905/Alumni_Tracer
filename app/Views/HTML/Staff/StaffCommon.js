@@ -2412,6 +2412,9 @@ async function loadNewsPosts() {
     }
 
     renderStaffNewsList();
+    if (document.getElementById('staffEventAnnouncementsGrid')) {
+        void loadStaffEventAnnouncements();
+    }
 }
 
 function renderStaffNewsList() {
@@ -10562,3 +10565,226 @@ window.addEventListener('load', () => {
         }
     }, 350);
 });
+
+
+/* ==========================================================================
+   Head Admin Shared Event Details Modal & News Page Event Announcements
+   ========================================================================== */
+
+function getStaffEventStatusMeta(ev) {
+    const raw = String(ev?.status || '').trim();
+    const lower = raw.toLowerCase();
+    if (lower.includes('cancel')) return { label: 'Cancelled', cls: 'is-cancelled', isPast: true };
+    const iso = ev?.datetime || (ev?.date && ev?.time ? `${ev.date}T${ev.time}` : ev?.date);
+    const d = iso ? new Date(iso) : null;
+    if (d && !Number.isNaN(d.getTime()) && d.getTime() < Date.now()) {
+        return { label: raw && lower !== 'active' ? raw : 'Past', cls: 'is-past', isPast: true };
+    }
+    return { label: raw || 'Upcoming', cls: 'is-upcoming', isPast: false };
+}
+
+function formatStaffEventLongDate(ev) {
+    const rawDate = String(ev?.date || '').trim();
+    const m = rawDate.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) {
+        const d = new Date(`${m[1]}-${m[2]}-${m[3]}T00:00:00`);
+        if (!Number.isNaN(d.getTime())) {
+            return d.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+        }
+    }
+    return rawDate;
+}
+
+function formatStaffEventTimeRange(ev) {
+    const fmt = (t) => {
+        const m = String(t || '').trim().match(/^(\d{1,2}):(\d{2})/);
+        if (!m) return String(t || '').trim();
+        let h = parseInt(m[1], 10);
+        const ampm = h >= 12 ? 'PM' : 'AM';
+        h = h % 12 || 12;
+        return `${h}:${m[2]} ${ampm}`;
+    };
+    const start = fmt(ev?.time || ev?.start_time);
+    const end = fmt(ev?.end_time || ev?.endTime);
+    return start && end ? `${start} – ${end}` : start;
+}
+
+function ensureStaffEventDetailsModal() {
+    let backdrop = document.getElementById('staffEventDetailsBackdrop');
+    if (backdrop) return backdrop;
+
+    backdrop = document.createElement('div');
+    backdrop.id = 'staffEventDetailsBackdrop';
+    backdrop.className = 'staff-event-modal-backdrop';
+    backdrop.setAttribute('role', 'dialog');
+    backdrop.setAttribute('aria-modal', 'true');
+    backdrop.innerHTML = `
+        <div class="staff-event-modal">
+            <div class="staff-event-modal-head">
+                <div class="staff-event-modal-badges" id="staffEventModalBadges"></div>
+                <button type="button" class="staff-event-modal-close" id="staffEventModalCloseBtn" aria-label="Close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="staff-event-modal-body" id="staffEventModalBody"></div>
+            <div class="staff-event-modal-foot" id="staffEventModalFoot"></div>
+        </div>
+    `;
+
+    const close = () => {
+        backdrop.classList.remove('open');
+        document.body.style.overflow = '';
+    };
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) close(); });
+    backdrop.querySelector('#staffEventModalCloseBtn')?.addEventListener('click', close);
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && backdrop.classList.contains('open')) close();
+    });
+
+    document.body.appendChild(backdrop);
+    return backdrop;
+}
+
+window.openStaffEventDetailsModal = function (eventId) {
+    const list = Array.isArray(window.__staffEventsList) ? window.__staffEventsList : [];
+    const ev = list.find((item) => String(item.id) === String(eventId));
+    if (!ev) return;
+
+    const backdrop = ensureStaffEventDetailsModal();
+    const badgesEl = backdrop.querySelector('#staffEventModalBadges');
+    const bodyEl = backdrop.querySelector('#staffEventModalBody');
+    const footEl = backdrop.querySelector('#staffEventModalFoot');
+    const meta = getStaffEventStatusMeta(ev);
+
+    const coverUrl = String(ev.image || ev.cover_image || ev.image_url || '').trim();
+    const title = String(ev.name || ev.title || 'Untitled Event').trim();
+    const description = String(ev.description || ev.details || '').trim();
+    const dateStr = formatStaffEventLongDate(ev);
+    const timeStr = formatStaffEventTimeRange(ev);
+    const location = String(ev.location || ev.venue || '').trim();
+    const organizer = String(ev.organizer || ev.host || '').trim();
+    const registration = String(ev.registration_info || ev.registration || ev.registration_link || '').trim();
+    const ts = ev.published_at || ev.created_at || '';
+    const postedHtml = ts && window.TimeAgo ? window.TimeAgo.render(ts, { prefix: 'Posted ' }) : '';
+
+    if (badgesEl) {
+        badgesEl.innerHTML = `
+            <span class="staff-event-type-tag"><i class="fas fa-calendar-alt"></i> EVENT</span>
+            <span class="staff-event-status-tag ${meta.cls}">${escapeHtml(meta.label)}</span>
+        `;
+    }
+
+    const rows = [];
+    if (dateStr) rows.push(`<div class="sem-meta-row"><i class="fas fa-calendar-day"></i><div><span>Date</span><strong>${escapeHtml(dateStr)}</strong></div></div>`);
+    if (timeStr) rows.push(`<div class="sem-meta-row"><i class="fas fa-clock"></i><div><span>Time</span><strong>${escapeHtml(timeStr)}</strong></div></div>`);
+    if (location) rows.push(`<div class="sem-meta-row"><i class="fas fa-location-dot"></i><div><span>Venue / Location</span><strong>${escapeHtml(location)}</strong></div></div>`);
+    if (organizer) rows.push(`<div class="sem-meta-row"><i class="fas fa-user-tie"></i><div><span>Organizer</span><strong>${escapeHtml(organizer)}</strong></div></div>`);
+    if (registration) rows.push(`<div class="sem-meta-row"><i class="fas fa-ticket"></i><div><span>Registration</span><strong>${escapeHtml(registration)}</strong></div></div>`);
+
+    if (bodyEl) {
+        bodyEl.innerHTML = `
+            ${coverUrl ? `<div class="sem-cover"><img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(title)}"></div>` : ''}
+            <h3 class="sem-title">${escapeHtml(title)}</h3>
+            ${postedHtml ? `<div class="sem-posted"><i class="fas fa-clock"></i> ${postedHtml}</div>` : ''}
+            ${rows.length ? `<div class="sem-meta-grid">${rows.join('')}</div>` : ''}
+            ${description ? `<div class="sem-desc"><h4>Description</h4><p>${escapeHtml(description)}</p></div>` : ''}
+        `;
+    }
+
+    if (footEl) {
+        const hasEventMgr = typeof window.eventManager !== 'undefined' && window.eventManager;
+        footEl.innerHTML = `
+            ${hasEventMgr ? `
+                <button type="button" class="alumni-btn alumni-btn-secondary" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.openEditEventModal(${Number(ev.id)})">
+                    <i class="fas fa-pen"></i> Edit
+                </button>
+                <button type="button" class="alumni-btn alumni-btn-secondary" style="color:#dc2626;border-color:#fecaca;" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.deleteEvent(${Number(ev.id)})">
+                    <i class="fas fa-trash-alt"></i> Delete
+                </button>
+            ` : `
+                <a href="Events.html" class="alumni-btn alumni-btn-secondary" style="text-decoration:none;">
+                    <i class="fas fa-calendar-alt"></i> Manage in Events
+                </a>
+            `}
+            <button type="button" class="alumni-btn alumni-btn-primary" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow='';">Close</button>
+        `;
+    }
+
+    backdrop.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    if (window.TimeAgo && typeof window.TimeAgo.refreshAll === 'function') {
+        window.TimeAgo.refreshAll(backdrop);
+    }
+};
+
+async function loadStaffEventAnnouncements() {
+    const section = document.getElementById('staffEventAnnouncementsSection');
+    const grid = document.getElementById('staffEventAnnouncementsGrid');
+    if (!section || !grid) return;
+
+    try {
+        const url = new URL('../events/list', window.location.href).toString();
+        const res = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
+        const result = await res.json();
+        const events = (res.ok && result.success && Array.isArray(result.data)) ? result.data : [];
+        window.__staffEventsList = events;
+
+        if (!events.length) {
+            section.hidden = true;
+            grid.innerHTML = '';
+            return;
+        }
+
+        const sorted = [...events].sort((a, b) => {
+            const ma = getStaffEventStatusMeta(a);
+            const mb = getStaffEventStatusMeta(b);
+            if (ma.isPast !== mb.isPast) return ma.isPast ? 1 : -1;
+            const da = new Date(a.datetime || a.date || 0).getTime() || 0;
+            const db = new Date(b.datetime || b.date || 0).getTime() || 0;
+            return ma.isPast ? (db - da) : (da - db);
+        });
+
+        section.hidden = false;
+        grid.innerHTML = sorted.slice(0, 6).map((ev) => {
+            const meta = getStaffEventStatusMeta(ev);
+            const coverUrl = String(ev.image || ev.cover_image || ev.image_url || '').trim();
+            const title = String(ev.name || 'Untitled Event').trim();
+            const desc = String(ev.description || ev.details || '').trim();
+            const shortDesc = desc.length > 115 ? desc.slice(0, 112) + '...' : desc;
+            const dateStr = formatStaffEventLongDate(ev);
+            const timeStr = formatStaffEventTimeRange(ev);
+            const location = String(ev.location || ev.venue || '').trim();
+            const ts = ev.published_at || ev.created_at || '';
+            const postedHtml = ts && window.TimeAgo ? window.TimeAgo.render(ts, { prefix: 'Posted ' }) : '';
+
+            return `
+                <article class="staff-event-announcement-card">
+                    ${coverUrl ? `<div class="staff-ea-cover"><img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(title)}"></div>` : ''}
+                    <div class="staff-ea-body">
+                        <div class="staff-ea-badges">
+                            <span class="staff-event-type-tag"><i class="fas fa-calendar-alt"></i> EVENT</span>
+                            <span class="staff-event-status-tag ${meta.cls}">${escapeHtml(meta.label)}</span>
+                        </div>
+                        <h5 class="staff-ea-title">${escapeHtml(title)}</h5>
+                        ${shortDesc ? `<p class="staff-ea-desc">${escapeHtml(shortDesc)}</p>` : ''}
+                        <div class="staff-ea-meta">
+                            ${dateStr ? `<div><i class="fas fa-calendar-day"></i><span>${escapeHtml(dateStr)}${timeStr ? ' · ' + escapeHtml(timeStr) : ''}</span></div>` : ''}
+                            ${location ? `<div><i class="fas fa-location-dot"></i><span>${escapeHtml(location)}</span></div>` : ''}
+                            ${postedHtml ? `<div><i class="fas fa-clock"></i>${postedHtml}</div>` : ''}
+                        </div>
+                        <button type="button" class="staff-ea-btn" onclick="openStaffEventDetailsModal('${escapeHtml(ev.id)}')">
+                            <span>View Event Details</span>
+                            <i class="fas fa-arrow-right"></i>
+                        </button>
+                    </div>
+                </article>
+            `;
+        }).join('');
+
+        if (window.TimeAgo && typeof window.TimeAgo.refreshAll === 'function') {
+            window.TimeAgo.refreshAll(grid);
+        }
+    } catch (err) {
+        console.debug('loadStaffEventAnnouncements notice:', err);
+    }
+}

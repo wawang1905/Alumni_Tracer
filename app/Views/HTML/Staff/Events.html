@@ -88,7 +88,7 @@
     <div id="eventsPage">
         <div class="section-card">
             <div class="section-header">
-                <h3><i class="fas fa-calendar-alt"></i> Events Management</h3>
+                <div><h3><i class="fas fa-calendar-alt"></i> Events Calendar &amp; Management</h3><p class="staff-cal-sub">Schedule, view, edit, and manage campus events directly from the monthly calendar.</p></div>
                 <button class="btn-primary" onclick="openCreateEventModal()">+ Create Event</button>
             </div>
             
@@ -106,7 +106,26 @@
                 </div>
             </div>
             
-            <div id="eventsList"></div>
+            <div class="staff-cal-toolbar">
+                <div class="staff-cal-nav-group">
+                    <button type="button" class="staff-cal-nav-btn" id="staffCalPrevBtn" aria-label="Previous month" title="Previous month"><i class="fas fa-chevron-left"></i></button>
+                    <button type="button" class="staff-cal-today-btn" id="staffCalTodayBtn">Today</button>
+                    <button type="button" class="staff-cal-nav-btn" id="staffCalNextBtn" aria-label="Next month" title="Next month"><i class="fas fa-chevron-right"></i></button>
+                </div>
+                <h4 class="staff-cal-month-label" id="staffCalMonthLabel">Loading...</h4>
+                <div class="staff-cal-count-pill" id="staffCalMonthCount">0 events</div>
+            </div>
+            <div class="staff-cal-grid-wrap" id="staffCalendarWrap">
+                <div class="staff-cal-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+                <div class="staff-cal-grid" id="staffCalendarGrid"></div>
+            </div>
+            <div class="staff-cal-agenda" id="staffCalAgenda">
+                <div class="staff-cal-agenda-head">
+                    <h4 id="staffCalAgendaTitle">Events This Month</h4>
+                    <button type="button" class="staff-cal-agenda-reset" id="staffCalAgendaResetBtn" hidden>Show Entire Month</button>
+                </div>
+                <div id="eventsList"></div>
+            </div>
         </div>
     </div>
 
@@ -168,7 +187,7 @@
         window.EVENTS_API_BASE = "<?= site_url('events') ?>";
     </script>
     <script src="StaffCommon.js"></script>
-    <script src="<?= base_url('JS/Events.js') ?>?v=20260413"></script>
+    <script src="<?= base_url('JS/Events.js') ?>?v=20261204"></script>
 </body>
 </html>
 

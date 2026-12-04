@@ -90,7 +90,34 @@
                         </div>
                     </div>
                     <div class="news-feed-scroll-wrapper">
-                        <div id="staffNewsList" class="news-admin-feed"></div>
+                        <!-- Section 1: Event Announcements (from live Events table) -->
+                        <div class="staff-news-events-section" id="staffEventAnnouncementsSection" hidden>
+                            <div class="staff-news-subhead">
+                                <div class="staff-news-subhead-left">
+                                    <span class="staff-news-subicon is-event"><i class="fas fa-calendar-check"></i></span>
+                                    <div>
+                                        <h4>Event Announcements</h4>
+                                        <p>Published events promoted automatically on the Alumni News page</p>
+                                    </div>
+                                </div>
+                                <a href="Events.html" class="staff-news-sublink">Open Calendar <i class="fas fa-arrow-right"></i></a>
+                            </div>
+                            <div id="staffEventAnnouncementsGrid" class="staff-event-announcements-grid"></div>
+                        </div>
+
+                        <!-- Section 2: Latest News -->
+                        <div class="staff-news-latest-section">
+                            <div class="staff-news-subhead">
+                                <div class="staff-news-subhead-left">
+                                    <span class="staff-news-subicon is-news"><i class="fas fa-newspaper"></i></span>
+                                    <div>
+                                        <h4>Latest News</h4>
+                                        <p>Regular news posts and campus announcements</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="staffNewsList" class="news-admin-feed"></div>
+                        </div>
                     </div>
                 </section>
 

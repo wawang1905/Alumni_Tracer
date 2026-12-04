@@ -5,6 +5,11 @@ class EventManager {
         this.searchKeyword = '';
         this.eventsById = new Map();
         this.currentEditingId = null;
+        this.calYear = new Date().getFullYear();
+        this.calMonth = new Date().getMonth();
+        this.selectedDateKey = null;
+        this.calNavBound = false;
+        this.loadedEvents = [];
     }
 
     async parseApiResponse(response) {
@@ -50,7 +55,16 @@ class EventManager {
             }
 
             const events = Array.isArray(result.data) ? result.data : [];
+            this.loadedEvents = events;
+            window.__staffEventsList = events;
             this.eventsById = new Map(events.map((event) => [String(event.id), event]));
+
+            if (document.getElementById('staffCalendarGrid')) {
+                this.bindCalendarControls();
+                this.renderCalendar();
+                return;
+            }
+
             if (events.length === 0) {
                 listEl.innerHTML = this.createStateCard(
                     'fa-calendar-xmark',
@@ -73,6 +87,193 @@ class EventManager {
                 'Please try again in a moment.',
                 'error'
             );
+        }
+    }
+
+    bindCalendarControls() {
+        if (this.calNavBound) return;
+        this.calNavBound = true;
+
+        document.getElementById('staffCalPrevBtn')?.addEventListener('click', () => {
+            this.calMonth -= 1;
+            if (this.calMonth < 0) {
+                this.calMonth = 11;
+                this.calYear -= 1;
+            }
+            this.selectedDateKey = null;
+            this.renderCalendar();
+        });
+
+        document.getElementById('staffCalNextBtn')?.addEventListener('click', () => {
+            this.calMonth += 1;
+            if (this.calMonth > 11) {
+                this.calMonth = 0;
+                this.calYear += 1;
+            }
+            this.selectedDateKey = null;
+            this.renderCalendar();
+        });
+
+        document.getElementById('staffCalTodayBtn')?.addEventListener('click', () => {
+            const now = new Date();
+            this.calYear = now.getFullYear();
+            this.calMonth = now.getMonth();
+            this.selectedDateKey = null;
+            this.renderCalendar();
+        });
+
+        document.getElementById('staffCalAgendaResetBtn')?.addEventListener('click', () => {
+            this.selectedDateKey = null;
+            this.renderCalendar();
+        });
+    }
+
+    selectCalendarDay(dateKey) {
+        this.selectedDateKey = dateKey;
+        this.renderCalendar();
+        document.getElementById('staffCalAgenda')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    getEventDateKey(ev) {
+        const raw = String(ev?.date || ev?.datetime || '').trim();
+        const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
+    }
+
+    getEventTemporalClass(ev) {
+        const st = String(ev?.status || '').toLowerCase();
+        if (st.includes('cancel')) return 'is-cancelled';
+        const iso = ev?.datetime || (ev?.date && ev?.time ? `${ev.date}T${ev.time}` : ev?.date);
+        const d = iso ? new Date(iso) : null;
+        if (d && !Number.isNaN(d.getTime()) && d.getTime() < Date.now()) return 'is-past';
+        return 'is-upcoming';
+    }
+
+    renderCalendar() {
+        const grid = document.getElementById('staffCalendarGrid');
+        const monthLabel = document.getElementById('staffCalMonthLabel');
+        const monthCount = document.getElementById('staffCalMonthCount');
+        if (!grid) return;
+
+        const year = this.calYear;
+        const month = this.calMonth;
+        const firstOfMonth = new Date(year, month, 1);
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const startWeekday = firstOfMonth.getDay();
+
+        const today = new Date();
+        const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        const monthPrefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+
+        if (monthLabel) {
+            monthLabel.textContent = firstOfMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+        }
+
+        const eventsByDate = {};
+        const monthEvents = [];
+        (this.loadedEvents || []).forEach((ev) => {
+            const key = this.getEventDateKey(ev);
+            if (!key) return;
+            if (!eventsByDate[key]) eventsByDate[key] = [];
+            eventsByDate[key].push(ev);
+            if (key.startsWith(monthPrefix)) monthEvents.push(ev);
+        });
+
+        if (monthCount) {
+            monthCount.textContent = `${monthEvents.length} event${monthEvents.length === 1 ? '' : 's'} this month`;
+        }
+
+        const cells = [];
+        for (let i = 0; i < startWeekday; i += 1) {
+            cells.push('<div class="staff-cal-cell is-outside" aria-hidden="true"></div>');
+        }
+
+        for (let day = 1; day <= daysInMonth; day += 1) {
+            const dateKey = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+            const dayEvents = eventsByDate[dateKey] || [];
+            const isToday = dateKey === todayKey;
+            const isSelected = dateKey === this.selectedDateKey;
+            const hasMultiple = dayEvents.length > 1;
+
+            const pills = dayEvents.slice(0, 2).map((ev) => {
+                const cls = this.getEventTemporalClass(ev);
+                return `
+                    <button type="button" class="staff-cal-event-pill ${cls}" onclick="event.stopPropagation(); openStaffEventDetailsModal('${this.escapeHtml(ev.id)}')" title="${this.escapeHtml(ev.name || 'Event')}">
+                        <span class="staff-cal-event-dot"></span>
+                        <span class="staff-cal-event-name">${this.escapeHtml(ev.name || 'Untitled Event')}</span>
+                    </button>
+                `;
+            }).join('');
+
+            const moreBtn = dayEvents.length > 2
+                ? `<button type="button" class="staff-cal-more-btn" onclick="event.stopPropagation(); eventManager.selectCalendarDay('${dateKey}')">+${dayEvents.length - 2} more</button>`
+                : '';
+
+            const mobileDots = dayEvents.length > 0
+                ? `<div class="staff-cal-mobile-dots">${dayEvents.slice(0, 3).map(() => '<span></span>').join('')}${dayEvents.length > 3 ? '<em>+</em>' : ''}</div>`
+                : '';
+
+            cells.push(`
+                <div class="staff-cal-cell${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}${dayEvents.length > 0 ? ' has-events' : ''}" onclick="eventManager.selectCalendarDay('${dateKey}')">
+                    <div class="staff-cal-cell-head">
+                        <span class="staff-cal-day-num">${day}</span>
+                        ${hasMultiple ? `<span class="staff-cal-multi-badge" title="${dayEvents.length} events on this date">${dayEvents.length}</span>` : ''}
+                    </div>
+                    <div class="staff-cal-cell-events">${pills}${moreBtn}</div>
+                    ${mobileDots}
+                </div>
+            `);
+        }
+
+        const remainder = (startWeekday + daysInMonth) % 7;
+        if (remainder !== 0) {
+            for (let i = 0; i < 7 - remainder; i += 1) {
+                cells.push('<div class="staff-cal-cell is-outside" aria-hidden="true"></div>');
+            }
+        }
+
+        grid.innerHTML = cells.join('');
+        this.renderCalendarAgenda(eventsByDate, monthEvents);
+    }
+
+    renderCalendarAgenda(eventsByDate, monthEvents) {
+        const listEl = document.getElementById('eventsList');
+        const titleEl = document.getElementById('staffCalAgendaTitle');
+        const resetBtn = document.getElementById('staffCalAgendaResetBtn');
+        if (!listEl) return;
+
+        let items = monthEvents;
+        if (this.selectedDateKey) {
+            const d = new Date(`${this.selectedDateKey}T00:00:00`);
+            const label = !Number.isNaN(d.getTime())
+                ? d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })
+                : this.selectedDateKey;
+            if (titleEl) titleEl.textContent = `Events on ${label}`;
+            if (resetBtn) resetBtn.hidden = false;
+            items = eventsByDate[this.selectedDateKey] || [];
+        } else {
+            const firstOfMonth = new Date(this.calYear, this.calMonth, 1);
+            const mLabel = firstOfMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+            if (titleEl) titleEl.textContent = `Events in ${mLabel}`;
+            if (resetBtn) resetBtn.hidden = true;
+        }
+
+        if (items.length === 0) {
+            listEl.innerHTML = this.createStateCard(
+                'fa-calendar-xmark',
+                this.selectedDateKey ? 'No events on this date' : 'No events in this month',
+                'Click "+ Create Event" above to schedule a new alumni event.'
+            );
+            return;
+        }
+
+        listEl.innerHTML = `
+            <div class="events-display-grid">
+                ${items.map((event) => this.createEventCard(event)).join('')}
+            </div>
+        `;
+        if (window.TimeAgo && typeof window.TimeAgo.refreshAll === 'function') {
+            window.TimeAgo.refreshAll(listEl);
         }
     }
 
