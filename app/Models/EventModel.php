@@ -20,144 +20,327 @@ class EventModel extends Model
         'posted_by',
         'posted_by_name',
         'posted_by_role',
+        'campus_id',
+        'college_id',
+        'department_id',
     ];
 
-    private function baseSelect()
+    private function baseSelect(?array $viewerScope = null)
     {
-        return $this->select([
-            'id',
-            'Name AS name',
-            'Date AS date',
-            'time AS time',
-            'Location AS location',
-            'Status AS status',
-            'created_at',
-            'short_description',
-            'short_description AS description',
-            'posted_by',
-            'posted_by_name',
-            'posted_by_role',
-            'CONCAT("Date", \'T\', time) AS datetime',
-        ]);
+        $builder = $this->select([
+            'events.id',
+            'events."Name" AS name',
+            'events."Date" AS date',
+            'events.time AS time',
+            'events."Location" AS location',
+            'events."Status" AS status',
+            'events.created_at',
+            'events.short_description',
+            'events.short_description AS description',
+            'events.posted_by',
+            'events.posted_by_name',
+            'events.posted_by_role',
+            'events.campus_id',
+            'events.college_id',
+            'events.department_id',
+            'cp."Campus" AS campus_name',
+            'c."College_Name" AS college_name',
+            'd."Department_Name" AS department_name',
+            'CONCAT(events."Date", \'T\', events.time) AS datetime',
+        ])
+        ->join('campuses cp', 'cp."Campus_ID" = events.campus_id', 'left')
+        ->join('colleges c', 'c."College_ID" = events.college_id', 'left')
+        ->join('departments d', 'd."Department_ID" = events.department_id', 'left');
+
+        return $this->applyVisibilityScope($builder, $viewerScope);
+    }
+
+    private function applyVisibilityScope($builder, ?array $viewerScope)
+    {
+        if ($viewerScope === null) {
+            return $builder;
+        }
+
+        $type = (string) ($viewerScope['type'] ?? '');
+        $campusId = (int) ($viewerScope['campus_id'] ?? 0);
+        $collegeId = (int) ($viewerScope['college_id'] ?? 0);
+        $departmentId = (int) ($viewerScope['department_id'] ?? 0);
+
+        if ($type === 'alumni') {
+            if ($campusId > 0) {
+                $builder->groupStart()
+                    ->where('events.campus_id IS NULL', null, false)
+                    ->orWhere('events.campus_id', $campusId)
+                ->groupEnd();
+            } else {
+                $builder->where('events.campus_id IS NULL', null, false);
+            }
+
+            if ($collegeId > 0) {
+                $builder->groupStart()
+                    ->where('events.college_id IS NULL', null, false)
+                    ->orWhere('events.college_id', $collegeId)
+                ->groupEnd();
+            } else {
+                $builder->where('events.college_id IS NULL', null, false);
+            }
+
+            if ($departmentId > 0) {
+                $builder->groupStart()
+                    ->where('events.department_id IS NULL', null, false)
+                    ->orWhere('events.department_id', $departmentId)
+                ->groupEnd();
+            } else {
+                $builder->where('events.department_id IS NULL', null, false);
+            }
+
+            return $builder;
+        }
+
+        if ($type === 'coordinator') {
+            if ($campusId > 0) {
+                $builder->groupStart()
+                    ->where('events.campus_id IS NULL', null, false)
+                    ->orWhere('events.campus_id', $campusId)
+                ->groupEnd();
+            }
+
+            if ($collegeId > 0) {
+                $builder->groupStart()
+                    ->where('events.college_id IS NULL', null, false)
+                    ->orWhere('events.college_id', $collegeId)
+                ->groupEnd();
+            }
+
+            return $builder;
+        }
+
+        if ($type === 'head_admin' && $campusId > 0) {
+            $builder->groupStart()
+                ->where('events.campus_id IS NULL', null, false)
+                ->orWhere('events.campus_id', $campusId)
+            ->groupEnd();
+        }
+
+        return $builder;
+    }
+
+    public const ONGOING_WINDOW_HOURS = 3;
+
+    /**
+     * Automatically derive event status from its scheduled Date + time (Asia/Manila),
+     * preserving manual 'Cancelled' overrides.
+     */
+    public static function computeEventStatus(?string $date, ?string $time, ?string $currentStatus = null): string
+    {
+        if (strtolower(trim((string) $currentStatus)) === 'cancelled') {
+            return 'Cancelled';
+        }
+
+        $dateStr = trim((string) $date);
+        if (! preg_match('/^\d{4}-\d{2}-\d{2}/', $dateStr, $m)) {
+            return 'Upcoming';
+        }
+        $dateOnly = $m[0];
+        $timeStr = trim((string) $time);
+        if ($timeStr === '') {
+            $timeStr = '00:00:00';
+        } elseif (preg_match('/^\d{1,2}:\d{2}$/', $timeStr)) {
+            $timeStr .= ':00';
+        }
+
+        try {
+            $tz = new \DateTimeZone('Asia/Manila');
+            $start = new \DateTimeImmutable("{$dateOnly} {$timeStr}", $tz);
+            $end = $start->modify('+' . self::ONGOING_WINDOW_HOURS . ' hours');
+            $now = new \DateTimeImmutable('now', $tz);
+
+            if ($now < $start) {
+                return 'Upcoming';
+            }
+            if ($now >= $start && $now < $end) {
+                return 'Ongoing';
+            }
+            return 'Completed';
+        } catch (\Throwable) {
+            return 'Upcoming';
+        }
+    }
+
+    /**
+     * Recompute live timestamp-based status for fetched rows and lazily sync any
+     * drifted status back to the database so Supabase stays accurate.
+     *
+     * @param array<int, array<string, mixed>> $rows
+     * @return array<int, array<string, mixed>>
+     */
+    public function hydrateAutoStatuses(array $rows): array
+    {
+        $db = null;
+        foreach ($rows as &$row) {
+            $stored = trim((string) ($row['status'] ?? $row['Status'] ?? ''));
+            $computed = self::computeEventStatus(
+                (string) ($row['date'] ?? $row['Date'] ?? ''),
+                (string) ($row['time'] ?? ''),
+                $stored
+            );
+
+            $row['status'] = $computed;
+
+            $id = (int) ($row['id'] ?? 0);
+            if ($id > 0 && strcasecmp($stored, $computed) !== 0) {
+                try {
+                    $db ??= \Config\Database::connect();
+                    $db->table('events')
+                        ->where('id', $id)
+                        ->update(['Status' => $computed]);
+                } catch (\Throwable) {
+                    // Non-fatal: still return accurate computed status
+                }
+            }
+        }
+        unset($row);
+
+        return $rows;
     }
 
     private function applyUpcomingFilter($builder)
     {
-        $today = date('Y-m-d');
-        $nowTime = date('H:i:s');
+        $tz = new \DateTimeZone('Asia/Manila');
+        $now = new \DateTimeImmutable('now', $tz);
+        $today = $now->format('Y-m-d');
+        $nowTime = $now->format('H:i:s');
 
-        return $builder->groupStart()
-            ->where('Date >', $today)
-            ->orGroupStart()
-                ->where('Date', $today)
-                ->where('time >=', $nowTime)
-            ->groupEnd()
-        ->groupEnd();
+        return $builder->where("LOWER(COALESCE(events.\"Status\", '')) != 'cancelled'", null, false)
+            ->groupStart()
+                ->where('events."Date" >', $today)
+                ->orGroupStart()
+                    ->where('events."Date"', $today)
+                    ->where('events.time >=', $nowTime)
+                ->groupEnd()
+            ->groupEnd();
     }
 
     private function applyPastFilter($builder)
     {
-        $today = date('Y-m-d');
-        $nowTime = date('H:i:s');
+        $tz = new \DateTimeZone('Asia/Manila');
+        $cutoff = (new \DateTimeImmutable('now', $tz))->modify('-' . self::ONGOING_WINDOW_HOURS . ' hours');
+        $today = $cutoff->format('Y-m-d');
+        $cutoffTime = $cutoff->format('H:i:s');
 
         return $builder->groupStart()
-            ->where('Date <', $today)
+            ->where('events."Date" <', $today)
             ->orGroupStart()
-                ->where('Date', $today)
-                ->where('time <', $nowTime)
+                ->where('events."Date"', $today)
+                ->where('events.time <=', $cutoffTime)
             ->groupEnd()
         ->groupEnd();
     }
 
-    // Get upcoming events count
-    public function getUpcomingEventsCount()
+    public function findEventScoped(int $id, ?array $viewerScope = null): ?array
     {
-        return $this->applyUpcomingFilter($this)->countAllResults();
+        $row = $this->baseSelect($viewerScope)
+            ->where('events.id', $id)
+            ->first();
+
+        if (! is_array($row)) {
+            return null;
+        }
+
+        return $this->hydrateAutoStatuses([$row])[0];
     }
 
-    // Get all events ordered by date (new method)
-    public function getAllEventsOrdered()
+    public function getUpcomingEventsCount(?array $viewerScope = null)
     {
-        return $this->baseSelect()
-                    ->orderBy('Date', 'ASC')
-                    ->orderBy('time', 'ASC')
+        return $this->applyUpcomingFilter($this->applyVisibilityScope($this, $viewerScope))->countAllResults();
+    }
+
+    public function getAllEventsOrdered(?array $viewerScope = null)
+    {
+        $rows = $this->baseSelect($viewerScope)
+                    ->orderBy('events."Date"', 'ASC')
+                    ->orderBy('events.time', 'ASC')
                     ->findAll();
+
+        return $this->hydrateAutoStatuses($rows);
     }
 
-    // Get upcoming events (new method)
-    public function getUpcomingEvents($limit = null)
+    public function getUpcomingEvents($limit = null, ?array $viewerScope = null)
     {
-        $query = $this->applyUpcomingFilter($this->baseSelect())
-                      ->orderBy('Date', 'ASC')
-                      ->orderBy('time', 'ASC');
+        $query = $this->applyUpcomingFilter($this->baseSelect($viewerScope))
+                      ->orderBy('events."Date"', 'ASC')
+                      ->orderBy('events.time', 'ASC');
 
         if ($limit) {
             $query->limit($limit);
         }
 
-        return $query->findAll();
+        return $this->hydrateAutoStatuses($query->findAll());
     }
 
-    // Get past events (new method)
-    public function getPastEvents($limit = null)
+    public function getPastEvents($limit = null, ?array $viewerScope = null)
     {
-        $query = $this->applyPastFilter($this->baseSelect())
-                      ->orderBy('Date', 'DESC')
-                      ->orderBy('time', 'DESC');
+        $query = $this->applyPastFilter($this->baseSelect($viewerScope))
+                      ->orderBy('events."Date"', 'DESC')
+                      ->orderBy('events.time', 'DESC');
 
         if ($limit) {
             $query->limit($limit);
         }
 
-        return $query->findAll();
+        return $this->hydrateAutoStatuses($query->findAll());
     }
 
-    // Get past events count (new method)
-    public function getPastEventsCount()
+    public function getPastEventsCount(?array $viewerScope = null)
     {
-        return $this->applyPastFilter($this)->countAllResults();
+        return $this->applyPastFilter($this->applyVisibilityScope($this, $viewerScope))->countAllResults();
     }
 
-    // Get events by status (new method)
-    public function getEventsByStatus($status)
+    public function getEventsByStatus($status, ?array $viewerScope = null)
     {
-        return $this->baseSelect()
-                    ->where('Status', $status)
-                    ->orderBy('Date', 'ASC')
-                    ->orderBy('time', 'ASC')
-                    ->findAll();
+        $all = $this->getAllEventsOrdered($viewerScope);
+        $target = strtolower(trim((string) $status));
+
+        return array_values(array_filter($all, static function (array $ev) use ($target): bool {
+            $st = strtolower((string) ($ev['status'] ?? ''));
+            if ($target === 'active') {
+                return in_array($st, ['upcoming', 'ongoing'], true);
+            }
+            return $st === $target;
+        }));
     }
 
-    // Search events by name or location (new method)
-    public function searchEvents($keyword, int $limit = 200)
+    public function searchEvents($keyword, int $limit = 200, ?array $viewerScope = null)
     {
         $cleanKeyword = mb_substr(trim((string) $keyword), 0, 100);
         $safeLimit = max(1, min($limit, 500));
 
-        return $this->baseSelect()
+        $rows = $this->baseSelect($viewerScope)
                     ->groupStart()
-                    ->like('Name', $cleanKeyword)
-                    ->orLike('Location', $cleanKeyword)
+                    ->like('events."Name"', $cleanKeyword)
+                    ->orLike('events."Location"', $cleanKeyword)
                     ->groupEnd()
-                    ->orderBy('Date', 'ASC')
-                    ->orderBy('time', 'ASC')
+                    ->orderBy('events."Date"', 'ASC')
+                    ->orderBy('events.time', 'ASC')
                     ->limit($safeLimit)
                     ->findAll();
+
+        return $this->hydrateAutoStatuses($rows);
     }
 
-    // Get upcoming events for dashboard (new method)
-    public function getUpcomingEventsForDashboard($limit = 5)
+    public function getUpcomingEventsForDashboard($limit = 5, ?array $viewerScope = null)
     {
-        return $this->applyUpcomingFilter($this->baseSelect())
-                    ->orderBy('Date', 'ASC')
-                    ->orderBy('time', 'ASC')
+        $rows = $this->applyUpcomingFilter($this->baseSelect($viewerScope))
+                    ->orderBy('events."Date"', 'ASC')
+                    ->orderBy('events.time', 'ASC')
                     ->limit($limit)
                     ->findAll();
+
+        return $this->hydrateAutoStatuses($rows);
     }
 
-    // Get total events count (new method)
-    public function getTotalEventsCount()
+    public function getTotalEventsCount(?array $viewerScope = null)
     {
-        return $this->countAllResults();
+        return $this->applyVisibilityScope($this, $viewerScope)->countAllResults();
     }
 }

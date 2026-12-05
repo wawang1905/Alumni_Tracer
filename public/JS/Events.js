@@ -57,6 +57,9 @@ class EventManager {
             const events = Array.isArray(result.data) ? result.data : [];
             this.loadedEvents = events;
             window.__staffEventsList = events;
+            if (result.current_user_id) {
+                window.__staffCurrentUserId = Number(result.current_user_id);
+            }
             this.eventsById = new Map(events.map((event) => [String(event.id), event]));
 
             if (document.getElementById('staffCalendarGrid')) {
@@ -142,7 +145,9 @@ class EventManager {
 
     getEventTemporalClass(ev) {
         const st = String(ev?.status || '').toLowerCase();
-        if (st.includes('cancel')) return 'is-cancelled';
+        if (st === 'cancelled' || st.includes('cancel')) return 'is-cancelled';
+        if (st === 'ongoing') return 'is-ongoing';
+        if (st === 'completed' || st === 'past') return 'is-past';
         const iso = ev?.datetime || (ev?.date && ev?.time ? `${ev.date}T${ev.time}` : ev?.date);
         const d = iso ? new Date(iso) : null;
         if (d && !Number.isNaN(d.getTime()) && d.getTime() < Date.now()) return 'is-past';
@@ -358,9 +363,67 @@ class EventManager {
         }
     }
 
+    async toggleCancelEvent(id, shouldCancel) {
+        const ev = this.eventsById.get(String(id));
+        const eventTitle = ev?.name || `Event #${id}`;
+        const ac = typeof ensureStaffActionConfirm === 'function' ? await ensureStaffActionConfirm() : window.ActionConfirm;
+
+        if (ac) {
+            const confirmed = await ac.medium(shouldCancel ? {
+                title: 'Cancel Event?',
+                message: 'Are you sure you want to mark this event as cancelled?',
+                record: eventTitle,
+                consequence: 'The event status will change to Cancelled across all portals until you restore it.',
+                confirmText: 'Yes, Cancel Event',
+                cancelText: 'Keep Event',
+                icon: 'fa-ban',
+            } : {
+                title: 'Restore Event?',
+                message: 'Are you sure you want to restore this cancelled event?',
+                record: eventTitle,
+                consequence: 'The event status will automatically resume based on its scheduled date and time.',
+                confirmText: 'Yes, Restore Event',
+                cancelText: 'Keep Cancelled',
+                icon: 'fa-rotate-left',
+            });
+            if (!confirmed) return;
+        }
+
+        try {
+            const response = await fetch(`${this.apiBaseUrl}/update/${id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status: shouldCancel ? 'Cancelled' : 'auto' }),
+            });
+            const result = await this.parseApiResponse(response);
+            if (!response.ok || !result.success) {
+                alert(result.message || 'Unable to update event status.');
+                return;
+            }
+            await this.loadEvents();
+        } catch (error) {
+            console.error('Error toggling cancel status:', error);
+            alert('Failed to update event status. Please try again.');
+        }
+    }
+
     async deleteEvent(id) {
-        if (!confirm('Are you sure you want to delete this event?')) {
-            return;
+        const ev = this.eventsById.get(String(id));
+        const eventTitle = ev?.name || `Event #${id}`;
+        const ac = typeof ensureStaffActionConfirm === 'function' ? await ensureStaffActionConfirm() : window.ActionConfirm;
+
+        if (ac) {
+            const confirmed = await ac.high({
+                title: 'Delete Event Permanently?',
+                message: 'You are about to permanently delete this event from the schedule.',
+                record: eventTitle,
+                consequence: 'This action cannot be undone and the event will be removed for all users.',
+                requiredPhrase: 'DELETE',
+                confirmText: 'Delete Permanently',
+                cancelText: 'Cancel',
+                icon: 'fa-trash-alt',
+            });
+            if (!confirmed) return;
         }
 
         try {
@@ -396,20 +459,12 @@ class EventManager {
         const dateInput = document.getElementById('eventDate');
         const timeInput = document.getElementById('eventTime');
         const locationInput = document.getElementById('eventLocation');
-        const statusSelect = document.getElementById('eventStatus');
         const descriptionInput = document.getElementById('eventDescription');
 
         if (nameInput) nameInput.value = eventData.name || '';
         if (dateInput) dateInput.value = eventData.date || '';
-        if (timeInput) timeInput.value = eventData.time || '';
+        if (timeInput) timeInput.value = String(eventData.time || '').slice(0, 5);
         if (locationInput) locationInput.value = eventData.location || '';
-        if (statusSelect) {
-            const rawStatus = String(eventData.status || 'Active').trim();
-            const matchedOption = Array.from(statusSelect.options).find(
-                (opt) => opt.value.toLowerCase() === rawStatus.toLowerCase()
-            );
-            statusSelect.value = matchedOption ? matchedOption.value : 'Active';
-        }
         if (descriptionInput) {
             descriptionInput.value = eventData.short_description || eventData.description || '';
             this.updateDescriptionCharCount();
@@ -535,7 +590,6 @@ window.submitEventForm = function submitEventForm() {
         time: (document.getElementById('eventTime')?.value || '').trim(),
         location: (document.getElementById('eventLocation')?.value || '').trim(),
         short_description: (document.getElementById('eventDescription')?.value || '').trim(),
-        status: (document.getElementById('eventStatus')?.value || 'Active').trim() || 'Active',
     };
 
     if (!eventData.name || !eventData.date || !eventData.time || !eventData.location) {

@@ -143,6 +143,9 @@
                 <i class="fas fa-search"></i>
                 <input type="text" id="alumniSearchInput" placeholder="Search by name, email or ID..." autocomplete="off">
             </div>
+            <select id="alumniDeptFilter" class="sort-select" aria-label="Filter by department">
+                <option value="">All Departments</option>
+            </select>
             <select id="alumniSortSelect" class="sort-select" aria-label="Sort alumni">
                 <option value="last_name_asc">Sort: Last Name A-Z</option>
                 <option value="first_name_asc">First Name A-Z</option>
@@ -251,6 +254,34 @@
         }catch(e){}
     }
 
+    var deptFilter=document.getElementById('alumniDeptFilter');
+
+    function populateDeptFilter(list) {
+        if (!deptFilter) return;
+        var prev = deptFilter.value || '';
+        var seen = new Set();
+        (list || []).forEach(function(a) {
+            var c = (a.course || '').trim();
+            if (c) seen.add(c);
+        });
+        var sorted = Array.from(seen).sort(function(a, b) { return a.localeCompare(b); });
+        deptFilter.innerHTML = '<option value="">All Departments (' + sorted.length + ')</option>' +
+            sorted.map(function(name) { return '<option value="' + esc(name) + '">' + esc(name) + '</option>'; }).join('');
+        deptFilter.value = sorted.includes(prev) ? prev : '';
+    }
+
+    function applyDeptFilter() {
+        var sel = deptFilter ? deptFilter.value : '';
+        filtered = sel ? allAlumni.filter(function(a) { return (a.course || '').trim() === sel; }) : allAlumni;
+        currentPage = 1;
+        countNum.textContent = filtered.length;
+        renderPage();
+    }
+
+    if (deptFilter) {
+        deptFilter.addEventListener('change', applyDeptFilter);
+    }
+
     async function loadAlumni(sort,search,forceRefresh){
         sort=sort||'last_name_asc';search=search||'';
         var cache=window.AppCache;
@@ -258,11 +289,9 @@
         var cached=(!forceRefresh && cache && cacheKey)?cache.get(cacheKey):null;
         if (cached) {
             allAlumni=cached.alumni||[];
-            filtered=allAlumni;
-            currentPage=1;
             deptText.textContent=cached.college||'Assigned College';
-            countNum.textContent=cached.total;
-            renderPage();
+            populateDeptFilter(allAlumni);
+            applyDeptFilter();
             return;
         }
         if (window.SkeletonLoader) {
@@ -280,11 +309,9 @@
             if(!data.success) throw new Error(data.message||'Error');
             if (cache && cacheKey) cache.set(cacheKey, data, 3 * 60 * 1000);
             allAlumni=data.alumni||[];
-            filtered=allAlumni;
-            currentPage=1;
             deptText.textContent=data.college||'Assigned College';
-            countNum.textContent=data.total;
-            renderPage();
+            populateDeptFilter(allAlumni);
+            applyDeptFilter();
             tbody.removeAttribute('aria-busy');
             tbody.classList.add('sk-fade-in');
         }catch(e){

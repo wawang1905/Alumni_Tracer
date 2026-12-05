@@ -350,13 +350,34 @@ class CoordinatorController extends BaseController
         }
 
         $ctx = $this->resolveCoordinatorContext();
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $verifiedScope = $scopeService->resolveCurrentUserScope();
+
+        $campusId = (int) ($verifiedScope['campus_id'] ?? 0);
+        $campusName = trim((string) ($verifiedScope['campus_name'] ?? ''));
+        $collegeId = (int) ($ctx['college_id'] ?? 0);
+
+        $departments = [];
+        if ($collegeId > 0) {
+            $deptQuery = $this->departmentModel->builder()
+                ->select('"Department_ID" AS id, "Department_Name" AS name')
+                ->where('"College_ID"', $collegeId);
+            if ($campusId > 0) {
+                $deptQuery->where('"Campus_ID"', $campusId);
+            }
+            $departments = $deptQuery->orderBy('"Department_Name"', 'ASC')->get()->getResultArray();
+        }
 
         return $this->response->setJSON([
             'success'       => true,
+            'user_id'       => (int) ($ctx['user_id'] ?? 0),
             'name'          => $ctx['name'],
             'email'         => $ctx['email'],
+            'campus'        => $campusName,
+            'campus_id'     => $campusId,
             'department'    => $ctx['department'],
             'department_id' => $ctx['department_id'],
+            'departments'   => $departments,
             'college'       => $ctx['college'],
             'college_id'    => $ctx['college_id'],
             'role'          => $ctx['role'],

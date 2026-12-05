@@ -3309,10 +3309,23 @@ function getAlumniEventStatusMeta(event) {
     }
     const { validDate } = getAlumniEventDateParts(event);
     const now = Date.now();
-    if (validDate && validDate.getTime() < now) {
-        return { label: raw && lower !== 'active' ? raw : 'Past', cls: 'is-past', isPast: true };
+    if (lower === 'ongoing') {
+        return { label: 'Ongoing', cls: 'is-ongoing', isPast: false };
     }
-    return { label: raw || 'Upcoming', cls: 'is-upcoming', isPast: false };
+    if (lower === 'completed') {
+        return { label: 'Completed', cls: 'is-past', isPast: true };
+    }
+    if (validDate) {
+        const startMs = validDate.getTime();
+        const endMs = startMs + 3 * 60 * 60 * 1000;
+        if (now >= startMs && now < endMs) {
+            return { label: 'Ongoing', cls: 'is-ongoing', isPast: false };
+        }
+        if (now >= endMs) {
+            return { label: 'Completed', cls: 'is-past', isPast: true };
+        }
+    }
+    return { label: 'Upcoming', cls: 'is-upcoming', isPast: false };
 }
 
 function formatAlumniEventTimeRange(event) {
@@ -3441,19 +3454,23 @@ window.openAlumniEventDetailsModal = function (eventId) {
 
     const metaRows = [];
     if (dateStr) {
-        metaRows.push(`<div class="aem-meta-row"><span class="aem-meta-icon"><i class="fas fa-calendar-day"></i></span><div><span class="aem-meta-label">Scheduled Date</span><strong>${escapeHtml(dateStr)}</strong></div></div>`);
+        metaRows.push(`<p class="aem-meta-line"><i class="fas fa-calendar-day" aria-hidden="true"></i><span class="aem-meta-k">Date:</span><strong>${escapeHtml(dateStr)}</strong></p>`);
     }
     if (timeStr) {
-        metaRows.push(`<div class="aem-meta-row"><span class="aem-meta-icon"><i class="fas fa-clock"></i></span><div><span class="aem-meta-label">Time</span><strong>${escapeHtml(timeStr)}</strong></div></div>`);
+        metaRows.push(`<p class="aem-meta-line"><i class="fas fa-clock" aria-hidden="true"></i><span class="aem-meta-k">Time:</span><strong>${escapeHtml(timeStr)}</strong></p>`);
     }
     if (location) {
-        metaRows.push(`<div class="aem-meta-row"><span class="aem-meta-icon"><i class="fas fa-location-dot"></i></span><div><span class="aem-meta-label">Venue / Location</span><strong>${escapeHtml(location)}</strong></div></div>`);
+        metaRows.push(`<p class="aem-meta-line"><i class="fas fa-location-dot" aria-hidden="true"></i><span class="aem-meta-k">Venue:</span><strong>${escapeHtml(location)}</strong></p>`);
     }
     if (organizer) {
-        metaRows.push(`<div class="aem-meta-row"><span class="aem-meta-icon"><i class="fas fa-user-tie"></i></span><div><span class="aem-meta-label">Posted By</span><strong>${escapeHtml(organizer)}</strong></div></div>`);
+        metaRows.push(`<p class="aem-meta-line"><i class="fas fa-user-tie" aria-hidden="true"></i><span class="aem-meta-k">Posted By:</span><strong>${escapeHtml(organizer)}</strong></p>`);
+    }
+    const audienceParts = [event.campus_name, event.college_name, event.department_name].map((s) => String(s || '').trim()).filter(Boolean);
+    if (audienceParts.length > 0) {
+        metaRows.push(`<p class="aem-meta-line"><i class="fas fa-users" aria-hidden="true"></i><span class="aem-meta-k">Audience:</span><strong>${escapeHtml(audienceParts.join(' · '))}</strong></p>`);
     }
     if (registration) {
-        metaRows.push(`<div class="aem-meta-row aem-meta-row--full"><span class="aem-meta-icon"><i class="fas fa-ticket"></i></span><div><span class="aem-meta-label">Registration</span><strong>${escapeHtml(registration)}</strong></div></div>`);
+        metaRows.push(`<p class="aem-meta-line"><i class="fas fa-ticket" aria-hidden="true"></i><span class="aem-meta-k">Registration:</span><strong>${escapeHtml(registration)}</strong></p>`);
     }
 
     if (bodyEl) {
@@ -3470,7 +3487,7 @@ window.openAlumniEventDetailsModal = function (eventId) {
             </div>
             ${coverUrl ? `<div class="aem-cover"><img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(title)}"></div>` : ''}
             ${metaRows.length ? `<div class="aem-meta-grid">${metaRows.join('')}</div>` : ''}
-            ${description ? `<div class="aem-desc"><h4>About This Event</h4><p>${escapeHtml(description)}</p></div>` : ''}
+            ${description ? `<div class="aem-desc"><h4><i class="fas fa-align-left" aria-hidden="true"></i> About This Event</h4><p>${escapeHtml(description)}</p></div>` : ''}
         `;
     }
 

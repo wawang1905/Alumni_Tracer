@@ -10575,12 +10575,18 @@ function getStaffEventStatusMeta(ev) {
     const raw = String(ev?.status || '').trim();
     const lower = raw.toLowerCase();
     if (lower.includes('cancel')) return { label: 'Cancelled', cls: 'is-cancelled', isPast: true };
+    if (lower === 'ongoing') return { label: 'Ongoing', cls: 'is-ongoing', isPast: false };
+    if (lower === 'completed') return { label: 'Completed', cls: 'is-past', isPast: true };
     const iso = ev?.datetime || (ev?.date && ev?.time ? `${ev.date}T${ev.time}` : ev?.date);
     const d = iso ? new Date(iso) : null;
-    if (d && !Number.isNaN(d.getTime()) && d.getTime() < Date.now()) {
-        return { label: raw && lower !== 'active' ? raw : 'Past', cls: 'is-past', isPast: true };
+    if (d && !Number.isNaN(d.getTime())) {
+        const now = Date.now();
+        const startMs = d.getTime();
+        const endMs = startMs + 3 * 60 * 60 * 1000;
+        if (now >= startMs && now < endMs) return { label: 'Ongoing', cls: 'is-ongoing', isPast: false };
+        if (now >= endMs) return { label: 'Completed', cls: 'is-past', isPast: true };
     }
-    return { label: raw || 'Upcoming', cls: 'is-upcoming', isPast: false };
+    return { label: 'Upcoming', cls: 'is-upcoming', isPast: false };
 }
 
 function formatStaffEventLongDate(ev) {
@@ -10692,6 +10698,10 @@ window.openStaffEventDetailsModal = function (eventId) {
     if (timeStr) rows.push(`<div class="sem-meta-row"><span class="sem-meta-icon"><i class="fas fa-clock"></i></span><div><span class="sem-meta-label">Time</span><strong>${escapeHtml(timeStr)}</strong></div></div>`);
     if (location) rows.push(`<div class="sem-meta-row"><span class="sem-meta-icon"><i class="fas fa-location-dot"></i></span><div><span class="sem-meta-label">Venue / Location</span><strong>${escapeHtml(location)}</strong></div></div>`);
     if (organizer) rows.push(`<div class="sem-meta-row"><span class="sem-meta-icon"><i class="fas fa-user-tie"></i></span><div><span class="sem-meta-label">Posted By</span><strong>${escapeHtml(organizer)}</strong></div></div>`);
+    const audienceParts = [ev.campus_name, ev.college_name, ev.department_name].map((s) => String(s || '').trim()).filter(Boolean);
+    if (audienceParts.length > 0) {
+        rows.push(`<div class="sem-meta-row sem-meta-row--full"><span class="sem-meta-icon"><i class="fas fa-users"></i></span><div><span class="sem-meta-label">Target Audience</span><strong>${escapeHtml(audienceParts.join(' · '))}</strong></div></div>`);
+    }
     if (registration) rows.push(`<div class="sem-meta-row sem-meta-row--full"><span class="sem-meta-icon"><i class="fas fa-ticket"></i></span><div><span class="sem-meta-label">Registration</span><strong>${escapeHtml(registration)}</strong></div></div>`);
 
     if (bodyEl) {
@@ -10714,14 +10724,31 @@ window.openStaffEventDetailsModal = function (eventId) {
 
     if (footEl) {
         const hasEventMgr = typeof window.eventManager !== 'undefined' && window.eventManager;
+        const currentUid = Number(window.__staffCurrentUserId || 0);
+        const isCreator = currentUid > 0 && Number(ev.posted_by || 0) === currentUid;
+        const isCancelled = String(ev.status || '').toLowerCase() === 'cancelled';
+
+        const cancelBtnHtml = (hasEventMgr && isCreator)
+            ? (isCancelled
+                ? `<button type="button" class="sem-icon-btn is-restore" title="Restore Event" aria-label="Restore Event" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.toggleCancelEvent(${Number(ev.id)}, false)">
+                        <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                   </button>`
+                : `<button type="button" class="sem-icon-btn is-cancel" title="Cancel Event" aria-label="Cancel Event" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.toggleCancelEvent(${Number(ev.id)}, true)">
+                        <i class="fas fa-ban" aria-hidden="true"></i>
+                   </button>`)
+            : '';
+
         footEl.innerHTML = `
             ${hasEventMgr ? `
-                <button type="button" class="alumni-btn alumni-btn-secondary" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.openEditEventModal(${Number(ev.id)})">
-                    <i class="fas fa-pen"></i> Edit
-                </button>
-                <button type="button" class="alumni-btn alumni-btn-secondary" style="color:#dc2626;border-color:#fecaca;" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.deleteEvent(${Number(ev.id)})">
-                    <i class="fas fa-trash-alt"></i> Delete
-                </button>
+                <div class="sem-foot-actions">
+                    ${cancelBtnHtml}
+                    <button type="button" class="sem-icon-btn" title="Edit Event" aria-label="Edit Event" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.openEditEventModal(${Number(ev.id)})">
+                        <i class="fas fa-pen" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" class="sem-icon-btn is-danger" title="Delete Event" aria-label="Delete Event" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.deleteEvent(${Number(ev.id)})">
+                        <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                    </button>
+                </div>
             ` : `
                 <a href="Events.html" class="alumni-btn alumni-btn-secondary" style="text-decoration:none;">
                     <i class="fas fa-calendar-alt"></i> Manage in Events

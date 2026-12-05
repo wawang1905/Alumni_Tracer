@@ -8282,41 +8282,290 @@ select.minimal-input:disabled {
 }
 
 .aem-meta-grid {
-    display: grid !important;
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-    gap: 10px !important;
-}
-
-.aem-meta-row {
     display: flex !important;
-    align-items: flex-start !important;
-    gap: 10px !important;
-    padding: 11px 13px !important;
+    flex-direction: column !important;
+    gap: 6px !important;
+    padding: 12px 14px !important;
     border-radius: 12px !important;
     background: #f8fafc !important;
     border: 1px solid #e2e8f0 !important;
 }
 
-.aem-meta-row--full {
-    grid-column: 1 / -1;
+.aem-meta-line {
+    margin: 0;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 13px;
+    line-height: 1.45;
+    color: #334155;
 }
 
-.aem-meta-icon {
-    width: 32px;
-    height: 32px;
-    border-radius: 9px;
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+.aem-meta-line i {
     color: #0c1f3d;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 13px;
+    width: 15px;
+    text-align: center;
+    font-size: 12px;
     flex-shrink: 0;
 }
 
-@media (max-width: 600px) {
+.aem-meta-k {
+    font-weight: 600;
+    color: #64748b;
+}
+
+.aem-meta-line strong {
+    font-weight: 700;
+    color: #0f172a;
+}
+
+.aem-desc {
+    margin: 12px 0 0 !important;
+    padding: 16px 18px !important;
+    border-radius: 12px !important;
+    background: linear-gradient(135deg, #fffdf5 0%, #fef9e7 100%) !important;
+    border: 1px solid #f5d67b !important;
+    border-left: 4px solid #f4b41a !important;
+}
+
+.aem-desc h4 {
+    margin: 0 0 8px !important;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px !important;
+    font-weight: 800 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #92400e !important;
+}
+
+.aem-desc p {
+    margin: 0 !important;
+    font-size: 14.5px !important;
+    line-height: 1.65 !important;
+    color: #0f172a !important;
+    white-space: pre-line;
+}
+
+/* Alumni Events Page & Event Details Modal — Mobile Responsive Polish */
+@media (max-width: 768px) {
+    .content-card.alumni-cal-card {
+        padding: 14px 12px !important;
+        gap: 12px !important;
+        border-radius: 14px !important;
+    }
+
+    .alumni-cal-page-head {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 10px;
+    }
+
+    .alumni-cal-page-title {
+        font-size: 18px;
+    }
+
+    .alumni-cal-filter-group {
+        width: 100%;
+        display: flex;
+    }
+
+    .alumni-cal-filter-btn {
+        flex: 1 1 0;
+        text-align: center;
+        padding: 7px 6px;
+        font-size: 12px;
+    }
+
+    .alumni-cal-toolbar {
+        padding: 10px 10px;
+        gap: 8px;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        align-items: center;
+    }
+
+    .alumni-cal-nav-group {
+        order: 2;
+        grid-column: 1 / 2;
+    }
+
+    .alumni-cal-month-label {
+        order: 1;
+        grid-column: 1 / -1;
+        font-size: 15px;
+        text-align: center;
+    }
+
+    .alumni-cal-count-pill {
+        order: 3;
+        grid-column: 2 / 3;
+        justify-self: end;
+        font-size: 11px;
+        padding: 4px 9px;
+    }
+
+    .alumni-cal-nav-btn,
+    .alumni-cal-today-btn {
+        height: 32px;
+        font-size: 12px;
+    }
+
+    .alumni-cal-nav-btn { width: 32px; }
+    .alumni-cal-today-btn { padding: 0 10px; }
+
+    .alumni-cal-weekdays span {
+        padding: 7px 2px;
+        font-size: 10.5px;
+        letter-spacing: 0.02em;
+    }
+
+    .alumni-cal-cell {
+        min-height: 48px !important;
+        padding: 4px 2px !important;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 3px;
+    }
+
+    .alumni-cal-cell-head {
+        justify-content: center;
+        width: 100%;
+    }
+
+    .alumni-cal-day-num {
+        font-size: 12px;
+        width: 22px;
+        height: 22px;
+    }
+
+    .alumni-cal-multi-badge {
+        display: none;
+    }
+
+    .alumni-cal-cell-events {
+        display: none !important;
+    }
+
+    .alumni-cal-mobile-dots {
+        display: flex !important;
+        margin-top: 2px;
+    }
+
+    .alumni-cal-agenda-head h4 {
+        font-size: 14px;
+    }
+
+    .alumni-cal-agenda-list {
+        gap: 10px !important;
+    }
+
+    .alumni-cal-agenda-item--compact {
+        flex: 1 1 100% !important;
+        max-width: 100% !important;
+        padding: 12px 14px !important;
+    }
+}
+
+@media (max-width: 640px) {
+    .alumni-event-modal-backdrop {
+        padding: 10px !important;
+        align-items: flex-end !important;
+    }
+
+    .alumni-event-modal {
+        max-width: 100% !important;
+        width: 100% !important;
+        border-radius: 18px !important;
+        max-height: 88vh !important;
+    }
+
+    .alumni-event-modal-head {
+        padding: 11px 14px !important;
+    }
+
+    .alumni-event-modal-badges {
+        gap: 6px !important;
+    }
+
+    .alumni-event-modal-body {
+        padding: 14px 14px !important;
+        gap: 10px !important;
+    }
+
+    .aem-hero-card {
+        padding: 12px 13px !important;
+        gap: 11px !important;
+        border-radius: 12px !important;
+        margin-bottom: 4px !important;
+    }
+
+    .aem-date-badge {
+        width: 46px !important;
+        height: 50px !important;
+        border-radius: 9px !important;
+    }
+
+    .aem-date-mon {
+        font-size: 9px !important;
+        padding: 2px 0 !important;
+    }
+
+    .aem-date-day {
+        font-size: 17px !important;
+        line-height: 1.25 !important;
+    }
+
+    .aem-hero-card .aem-title {
+        font-size: 15.5px !important;
+        line-height: 1.25 !important;
+    }
+
+    .aem-hero-card .aem-posted {
+        font-size: 11.5px !important;
+        margin-top: 4px !important;
+    }
+
+    .aem-desc {
+        padding: 13px 14px !important;
+        margin-bottom: 4px !important;
+    }
+
+    .aem-desc h4 {
+        font-size: 10.5px !important;
+        margin-bottom: 6px !important;
+    }
+
+    .aem-desc p {
+        font-size: 13.5px !important;
+        line-height: 1.6 !important;
+    }
+
     .aem-meta-grid {
-        grid-template-columns: 1fr !important;
+        padding: 10px 12px !important;
+        gap: 5px !important;
+    }
+
+    .aem-meta-line {
+        font-size: 12.5px !important;
+        line-height: 1.4 !important;
+        gap: 5px !important;
+    }
+
+    .aem-meta-line i {
+        font-size: 11.5px !important;
+    }
+
+    .alumni-event-modal-foot {
+        padding: 10px 14px !important;
+    }
+
+    .alumni-event-modal-btn {
+        width: 100%;
+        justify-content: center;
+        min-height: 40px;
+        font-size: 13.5px;
     }
 }

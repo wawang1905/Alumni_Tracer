@@ -169,22 +169,7 @@ class AssignmentScopeService
             $deptRows
         ))));
 
-        // Department assignment is no longer required for coordinators; preserve legacy department metadata
-        // only when it matches a valid department inside the assigned college.
-        $rawDepartment = trim((string) ($userRow['Department'] ?? ''));
-        $deptId = null;
-        $deptName = '';
-        if ($rawDepartment !== '') {
-            $deptRow = $this->findDepartmentRecord($rawDepartment, $collegeId, $campusId);
-            if (is_array($deptRow)) {
-                $matchedDeptId = (int) ($deptRow['Department_ID'] ?? 0);
-                if ($matchedDeptId > 0) {
-                    $deptId = $matchedDeptId;
-                    $deptName = trim((string) ($deptRow['Department_Name'] ?? ''));
-                }
-            }
-        }
-
+        // Coordinators are scoped by Campus -> College and oversee ALL departments under their assigned college.
         return [
             'valid'           => true,
             'role'            => 'coordinator',
@@ -192,8 +177,8 @@ class AssignmentScopeService
             'campus_name'     => trim((string) ($campusRow['Campus'] ?? '')),
             'college_id'      => $collegeId,
             'college_name'    => trim((string) ($collegeRow['College_Name'] ?? '')),
-            'department_id'   => $deptId,
-            'department_name' => $deptName,
+            'department_id'   => null,
+            'department_name' => '',
             'college_ids'     => [$collegeId],
             'department_ids'  => $departmentIds,
         ];

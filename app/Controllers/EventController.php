@@ -3,6 +3,7 @@
 namespace App\Controllers;
 
 use App\Models\EventModel;
+use App\Services\AssignmentScopeService;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class EventController extends BaseController
@@ -60,32 +61,130 @@ class EventController extends BaseController
         ];
     }
 
+    /**
+     * Resolve the viewer's audience scope for filtering visible events.
+     * - Developer: null (unrestricted)
+     * - Alumni: ['type' => 'alumni', 'campus_id', 'college_id', 'department_id']
+     * - Coordinator: ['type' => 'coordinator', 'campus_id', 'college_id', 'department_id']
+     * - Head Admin: ['type' => 'head_admin', 'campus_id', 'college_id' => null, 'department_id' => null]
+     */
+    private function resolveViewerScope(): ?array
+    {
+        helper('role');
+
+        $authUser = session('auth_user');
+        if (! is_array($authUser)) {
+            return null;
+        }
+
+        $role = normalize_role((string) ($authUser['role'] ?? ''));
+        if (is_developer_role($role) || $role === '') {
+            return null;
+        }
+
+        if ($role === 'alumni') {
+            $db = \Config\Database::connect();
+            $email = strtolower(trim((string) ($authUser['email'] ?? '')));
+            $alumniCode = trim((string) ($authUser['alumni_id'] ?? ''));
+
+            $row = null;
+            if ($email !== '' || $alumniCode !== '') {
+                $builder = $db->table('alumni a')
+                    ->select('a."College_ID", a."Department_ID", c."Campus_ID" AS college_campus_id, d."Campus_ID" AS dept_campus_id')
+                    ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
+                    ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left')
+                    ->groupStart();
+
+                if ($email !== '') {
+                    $builder->where('LOWER(a."Email")', $email);
+                }
+                if ($alumniCode !== '') {
+                    if ($email !== '') {
+                        $builder->orWhere('a.alumni_id', $alumniCode);
+                    } else {
+                        $builder->where('a.alumni_id', $alumniCode);
+                    }
+                }
+
+                $row = $builder->groupEnd()->get(1)->getRowArray();
+            }
+
+            $campusId = 0;
+            $collegeId = 0;
+            $departmentId = 0;
+
+            if (is_array($row)) {
+                $campusId = (int) ($row['college_campus_id'] ?? $row['dept_campus_id'] ?? 0);
+                $collegeId = (int) ($row['College_ID'] ?? 0);
+                $departmentId = (int) ($row['Department_ID'] ?? 0);
+            }
+
+            return [
+                'type' => 'alumni',
+                'campus_id' => $campusId,
+                'college_id' => $collegeId,
+                'department_id' => $departmentId,
+            ];
+        }
+
+        $scopeService = new AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! is_array($scope) || ($scope['valid'] ?? false) !== true) {
+            return null;
+        }
+
+        return [
+            'type' => (string) ($scope['role'] ?? $role),
+            'campus_id' => (int) ($scope['campus_id'] ?? 0),
+            'college_id' => isset($scope['college_id']) ? (int) $scope['college_id'] : 0,
+            'department_id' => 0,
+        ];
+    }
+
+    private function isCoordinatorUser(): bool
+    {
+        helper('role');
+        $authUser = session('auth_user');
+        $role = normalize_role((string) (is_array($authUser) ? ($authUser['role'] ?? '') : ''));
+
+        return $role === 'coordinator';
+    }
+
     public function list(): ResponseInterface
     {
+        $viewerScope = $this->resolveViewerScope();
         $filter = $this->request->getGet('filter');
         $search = trim((string) $this->request->getGet('search'));
 
         if ($search !== '') {
-            $events = $this->eventModel->searchEvents($search);
+            $events = $this->eventModel->searchEvents($search, 200, $viewerScope);
         } elseif ($filter === 'upcoming') {
-            $events = $this->eventModel->getUpcomingEvents();
-        } elseif ($filter === 'past') {
-            $events = $this->eventModel->getPastEvents();
+            $events = $this->eventModel->getEventsByStatus('upcoming', $viewerScope);
+        } elseif ($filter === 'ongoing') {
+            $events = $this->eventModel->getEventsByStatus('ongoing', $viewerScope);
+        } elseif ($filter === 'completed' || $filter === 'past') {
+            $events = $this->eventModel->getEventsByStatus('completed', $viewerScope);
+        } elseif ($filter === 'cancelled') {
+            $events = $this->eventModel->getEventsByStatus('cancelled', $viewerScope);
         } elseif ($filter === 'active') {
-            $events = $this->eventModel->getEventsByStatus('active');
+            $events = $this->eventModel->getEventsByStatus('active', $viewerScope);
         } else {
-            $events = $this->eventModel->getAllEventsOrdered();
+            $events = $this->eventModel->getAllEventsOrdered($viewerScope);
         }
+
+        $poster = $this->resolvePosterFromSession();
 
         return $this->response->setJSON([
             'success' => true,
+            'current_user_id' => $poster['posted_by'],
             'data' => $events,
         ]);
     }
 
     public function get(int $id): ResponseInterface
     {
-        $event = $this->eventModel->find($id);
+        $viewerScope = $this->resolveViewerScope();
+        $event = $this->eventModel->findEventScoped($id, $viewerScope);
         if (! $event) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
@@ -132,28 +231,72 @@ class EventController extends BaseController
             ]);
         }
 
+        $campusId = null;
+        $collegeId = null;
+        $departmentId = null;
+
+        if ($this->isCoordinatorUser()) {
+            $scopeService = new AssignmentScopeService();
+            $scope = $scopeService->resolveCurrentUserScope();
+            if (! is_array($scope) || ($scope['valid'] ?? false) !== true) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => (string) ($scope['message'] ?? 'Your coordinator assignment could not be verified.'),
+                ]);
+            }
+
+            $campusId = (int) ($scope['campus_id'] ?? 0) ?: null;
+            $collegeId = (int) ($scope['college_id'] ?? 0) ?: null;
+
+            // College-level coordinator: can target all departments in their college (null)
+            // or a specific department belonging to their assigned college.
+            $rawDeptId = $this->request->getPost('department_id');
+            if ($rawDeptId !== null && trim((string) $rawDeptId) !== '' && ctype_digit(trim((string) $rawDeptId))) {
+                $requestedDeptId = (int) trim((string) $rawDeptId);
+                if ($requestedDeptId > 0) {
+                    if (! $scopeService->isDepartmentInScope($requestedDeptId, $scope, $collegeId)) {
+                        return $this->response->setStatusCode(403)->setJSON([
+                            'success' => false,
+                            'message' => 'Selected department does not belong to your assigned college.',
+                        ]);
+                    }
+                    $departmentId = $requestedDeptId;
+                }
+            }
+        }
+
         $poster = $this->resolvePosterFromSession();
+        $requestedCancel = strtolower(trim($payload['status'])) === 'cancelled';
+        $computedStatus = EventModel::computeEventStatus(
+            $payload['date'],
+            $payload['time'],
+            $requestedCancel ? 'Cancelled' : null
+        );
 
         $insertData = [
             'Name' => $payload['name'],
             'Date' => $payload['date'],
             'time' => $payload['time'],
             'Location' => $payload['location'],
-            'Status' => $payload['status'] !== '' ? $payload['status'] : 'Active',
+            'Status' => $computedStatus,
             'created_at' => (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format(\DateTimeInterface::ATOM),
             'short_description' => $payload['short_description'] !== '' ? $payload['short_description'] : null,
             'posted_by' => $poster['posted_by'],
             'posted_by_name' => $poster['posted_by_name'],
             'posted_by_role' => $poster['posted_by_role'],
+            'campus_id' => $campusId,
+            'college_id' => $collegeId,
+            'department_id' => $departmentId,
         ];
 
         $this->eventModel->insert($insertData);
         $newId = (int) $this->eventModel->getInsertID();
+        $saved = $this->eventModel->findEventScoped($newId, null);
 
         return $this->response->setStatusCode(201)->setJSON([
             'success' => true,
             'message' => 'Event created successfully.',
-            'data' => [
+            'data' => $saved ?? [
                 'id' => $newId,
                 'name' => $insertData['Name'],
                 'date' => $insertData['Date'],
@@ -165,6 +308,9 @@ class EventController extends BaseController
                 'posted_by' => $insertData['posted_by'],
                 'posted_by_name' => $insertData['posted_by_name'],
                 'posted_by_role' => $insertData['posted_by_role'],
+                'campus_id' => $campusId,
+                'college_id' => $collegeId,
+                'department_id' => $departmentId,
                 'datetime' => $insertData['Date'] . 'T' . $insertData['time'],
                 'created_at' => $insertData['created_at'],
             ],
@@ -181,7 +327,40 @@ class EventController extends BaseController
             ]);
         }
 
-        $raw = $this->request->getRawInput();
+        $raw = null;
+        try {
+            $raw = $this->request->getJSON(true);
+        } catch (\Throwable) {
+            $raw = null;
+        }
+        if (! is_array($raw) || $raw === []) {
+            $raw = $this->request->getRawInput();
+        }
+        if (! is_array($raw)) {
+            $raw = [];
+        }
+        $poster = $this->resolvePosterFromSession();
+
+        if ($this->isCoordinatorUser()) {
+            $scopeService = new AssignmentScopeService();
+            $scope = $scopeService->resolveCurrentUserScope();
+            if (! is_array($scope) || ($scope['valid'] ?? false) !== true) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => (string) ($scope['message'] ?? 'Your coordinator assignment could not be verified.'),
+                ]);
+            }
+
+            $currentUserId = (int) ($poster['posted_by'] ?? 0);
+            $eventOwnerId = (int) ($existing['posted_by'] ?? 0);
+            if ($currentUserId <= 0 || $eventOwnerId !== $currentUserId) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'You can only edit events that you created.',
+                ]);
+            }
+        }
+
         $hasDescKey = array_key_exists('short_description', $raw) || array_key_exists('description', $raw);
         $incomingDesc = $raw['short_description'] ?? $raw['description'] ?? ($existing['short_description'] ?? '');
 
@@ -211,31 +390,78 @@ class EventController extends BaseController
             ]);
         }
 
+        $existingIsCancelled = strtolower(trim((string) ($existing['Status'] ?? ''))) === 'cancelled';
+        $hasStatusInRequest = array_key_exists('status', $raw) && trim((string) $raw['status']) !== '';
+        $incomingStatus = $hasStatusInRequest ? strtolower(trim((string) $raw['status'])) : '';
+
+        $wantsCancelToggle = ($incomingStatus === 'cancelled' && ! $existingIsCancelled)
+            || ($hasStatusInRequest && $incomingStatus !== 'cancelled' && $existingIsCancelled);
+
+        if ($wantsCancelToggle) {
+            $currentUserId = (int) ($poster['posted_by'] ?? 0);
+            $eventOwnerId = (int) ($existing['posted_by'] ?? 0);
+            if ($currentUserId <= 0 || $eventOwnerId !== $currentUserId) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Only the creator of this event can cancel or restore it.',
+                ]);
+            }
+        }
+
+        $targetCancelled = $hasStatusInRequest
+            ? ($incomingStatus === 'cancelled')
+            : $existingIsCancelled;
+
+        $computedStatus = EventModel::computeEventStatus(
+            $payload['date'],
+            $payload['time'],
+            $targetCancelled ? 'Cancelled' : null
+        );
+
         $updateData = [
             'Name' => $payload['name'],
             'Date' => $payload['date'],
             'time' => $payload['time'],
             'Location' => $payload['location'],
-            'Status' => $payload['status'] !== '' ? $payload['status'] : 'Active',
+            'Status' => $computedStatus,
         ];
 
         if ($hasDescKey) {
             $updateData['short_description'] = $payload['short_description'] !== '' ? $payload['short_description'] : null;
         }
 
+        if ($this->isCoordinatorUser() && isset($scope, $scopeService)) {
+            $collegeId = (int) ($scope['college_id'] ?? 0) ?: null;
+            if (array_key_exists('department_id', $raw)) {
+                $rawDept = trim((string) ($raw['department_id'] ?? ''));
+                if ($rawDept === '' || $rawDept === '0') {
+                    $updateData['department_id'] = null;
+                } elseif (ctype_digit($rawDept)) {
+                    $requestedDeptId = (int) $rawDept;
+                    if (! $scopeService->isDepartmentInScope($requestedDeptId, $scope, $collegeId)) {
+                        return $this->response->setStatusCode(403)->setJSON([
+                            'success' => false,
+                            'message' => 'Selected department does not belong to your assigned college.',
+                        ]);
+                    }
+                    $updateData['department_id'] = $requestedDeptId;
+                }
+            }
+        }
+
         if (empty($existing['posted_by_name'])) {
-            $poster = $this->resolvePosterFromSession();
             $updateData['posted_by'] = $existing['posted_by'] ?? $poster['posted_by'];
             $updateData['posted_by_name'] = $poster['posted_by_name'];
             $updateData['posted_by_role'] = $existing['posted_by_role'] ?? $poster['posted_by_role'];
         }
 
         $this->eventModel->update($id, $updateData);
+        $saved = $this->eventModel->findEventScoped($id, null);
 
         return $this->response->setJSON([
             'success' => true,
             'message' => 'Event updated successfully.',
-            'data' => [
+            'data' => $saved ?? [
                 'id' => $id,
                 'name' => $updateData['Name'],
                 'date' => $updateData['Date'],
@@ -254,11 +480,24 @@ class EventController extends BaseController
 
     public function delete(int $id): ResponseInterface
     {
-        if (! $this->eventModel->find($id)) {
+        $existing = $this->eventModel->find($id);
+        if (! $existing) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
                 'message' => 'Event not found.',
             ]);
+        }
+
+        if ($this->isCoordinatorUser()) {
+            $poster = $this->resolvePosterFromSession();
+            $currentUserId = (int) ($poster['posted_by'] ?? 0);
+            $eventOwnerId = (int) ($existing['posted_by'] ?? 0);
+            if ($currentUserId <= 0 || $eventOwnerId !== $currentUserId) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'You can only delete events that you created.',
+                ]);
+            }
         }
 
         $this->eventModel->delete($id);
@@ -271,28 +510,34 @@ class EventController extends BaseController
 
     public function getUpcoming(): ResponseInterface
     {
+        $viewerScope = $this->resolveViewerScope();
+
         return $this->response->setJSON([
             'success' => true,
-            'data' => $this->eventModel->getUpcomingEvents(),
+            'data' => $this->eventModel->getUpcomingEvents(null, $viewerScope),
         ]);
     }
 
     public function getPast(): ResponseInterface
     {
+        $viewerScope = $this->resolveViewerScope();
+
         return $this->response->setJSON([
             'success' => true,
-            'data' => $this->eventModel->getPastEvents(),
+            'data' => $this->eventModel->getPastEvents(null, $viewerScope),
         ]);
     }
 
     public function getStatistics(): ResponseInterface
     {
+        $viewerScope = $this->resolveViewerScope();
+
         return $this->response->setJSON([
             'success' => true,
             'data' => [
-                'total' => $this->eventModel->getTotalEventsCount(),
-                'upcoming' => $this->eventModel->getUpcomingEventsCount(),
-                'past' => $this->eventModel->getPastEventsCount(),
+                'total' => $this->eventModel->getTotalEventsCount($viewerScope),
+                'upcoming' => $this->eventModel->getUpcomingEventsCount($viewerScope),
+                'past' => $this->eventModel->getPastEventsCount($viewerScope),
             ],
         ]);
     }

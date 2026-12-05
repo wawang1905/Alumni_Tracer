@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261205b">
+    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261205f">
     <script>
         (function() {
             document.documentElement.classList.add('coordinator-sidebar-preload');
@@ -71,10 +71,17 @@
                         <span class="coord-hero-badge"><i class="fas fa-calendar-days"></i> Campus &amp; Alumni Schedule</span>
                         <h2>Events Calendar</h2>
                     </div>
-                    <div class="coord-cal-filter-group" id="coordCalFilterGroup" role="tablist" aria-label="Filter events">
-                        <button type="button" class="coord-cal-filter-btn active" data-cal-filter="all">All Events</button>
-                        <button type="button" class="coord-cal-filter-btn" data-cal-filter="upcoming">Upcoming</button>
-                        <button type="button" class="coord-cal-filter-btn" data-cal-filter="past">Past</button>
+                    <div class="coord-events-banner-actions">
+                        <div class="coord-cal-filter-group" id="coordCalFilterGroup" role="tablist" aria-label="Filter events">
+                            <button type="button" class="coord-cal-filter-btn active" data-cal-filter="all">All Events</button>
+                            <button type="button" class="coord-cal-filter-btn" data-cal-filter="upcoming">Upcoming</button>
+                            <button type="button" class="coord-cal-filter-btn" data-cal-filter="ongoing">Ongoing</button>
+                            <button type="button" class="coord-cal-filter-btn" data-cal-filter="completed">Completed</button>
+                            <button type="button" class="coord-cal-filter-btn" data-cal-filter="cancelled">Cancelled</button>
+                        </div>
+                        <button type="button" class="coord-create-event-btn" id="coordCreateEventBtn" onclick="openCoordEventFormModal()">
+                            <i class="fas fa-plus" aria-hidden="true"></i> Create Event
+                        </button>
                     </div>
                 </section>
 
@@ -126,9 +133,80 @@
                 </div>
             </div>
             <div class="coord-event-modal-body" id="coordEventModalBody"></div>
-            <div class="coord-event-modal-foot">
+            <div class="coord-event-modal-foot" id="coordEventModalFoot">
                 <button type="button" class="coord-event-close-btn" onclick="closeCoordEventModal()">Close</button>
             </div>
+        </div>
+    </div>
+
+    <!-- Coordinator Create / Edit Event Modal -->
+    <div id="coordEventFormModal" class="coord-event-modal-backdrop" role="dialog" aria-modal="true" hidden onclick="if(event.target===this) closeCoordEventFormModal()">
+        <div class="coord-event-modal-dialog coord-event-form-dialog">
+            <div class="coord-event-modal-hero coord-event-form-hero">
+                <div class="coord-event-hero-top">
+                    <div>
+                        <span class="coord-em-type-pill"><i class="fas fa-calendar-plus"></i> COORDINATOR EVENT</span>
+                        <h3 id="coordEventFormTitle" class="coord-event-form-title">Create New Event</h3>
+                    </div>
+                    <button type="button" class="coord-event-modal-close" onclick="closeCoordEventFormModal()" aria-label="Close"><i class="fas fa-times"></i></button>
+                </div>
+                <p class="coord-event-form-sub">Visible strictly to alumni under your assigned campus, college, and department.</p>
+            </div>
+            <form id="coordEventForm" class="coord-event-form-body" onsubmit="submitCoordEventForm(event)">
+                <div class="coord-scope-notice" id="coordEventScopeNotice">
+                    <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                    <div>
+                        <small>Target Audience (Locked to Your Assignment)</small>
+                        <strong id="coordEventScopeSummary">Loading your assigned campus &amp; college…</strong>
+                    </div>
+                </div>
+
+                <div class="coord-form-error" id="coordEventFormError" hidden></div>
+
+                <div class="coord-form-field">
+                    <label for="coordEventName">Event Name <span class="coord-req">*</span></label>
+                    <input type="text" id="coordEventName" maxlength="200" required placeholder="e.g. College Alumni Career Talk">
+                </div>
+
+                <div class="coord-form-grid-2">
+                    <div class="coord-form-field">
+                        <label for="coordEventDate">Event Date <span class="coord-req">*</span></label>
+                        <input type="date" id="coordEventDate" required>
+                    </div>
+                    <div class="coord-form-field">
+                        <label for="coordEventTime">Event Time <span class="coord-req">*</span></label>
+                        <input type="time" id="coordEventTime" required>
+                    </div>
+                </div>
+
+                <div class="coord-form-field">
+                    <label for="coordEventLocation">Venue / Location <span class="coord-req">*</span></label>
+                    <input type="text" id="coordEventLocation" maxlength="200" required placeholder="e.g. Engineering Function Hall">
+                </div>
+
+                <div class="coord-form-field" id="coordEventDeptField">
+                    <label for="coordEventDepartment">Target Department</label>
+                    <select id="coordEventDepartment">
+                        <option value="">All Departments in Assigned College</option>
+                    </select>
+                    <small class="coord-field-hint" id="coordEventDeptHint">Select a specific department to limit visibility to that department's alumni, or leave as all departments in your college.</small>
+                </div>
+
+                <div class="coord-form-field">
+                    <div class="coord-form-label-row">
+                        <label for="coordEventDescription">Short Description</label>
+                        <span class="coord-char-count" id="coordEventDescCount">0 / 2000</span>
+                    </div>
+                    <textarea id="coordEventDescription" rows="3" maxlength="2000" placeholder="Share event details, agenda, or reminders for your alumni (optional)"></textarea>
+                </div>
+
+                <div class="coord-event-modal-foot coord-event-form-foot">
+                    <button type="button" class="coord-event-secondary-btn" onclick="closeCoordEventFormModal()">Cancel</button>
+                    <button type="submit" class="coord-event-primary-btn" id="coordEventSubmitBtn">
+                        <i class="fas fa-check" aria-hidden="true"></i> Create Event
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -141,6 +219,18 @@
                 year: new Date().getFullYear(),
                 month: new Date().getMonth(),
                 selectedDateKey: null,
+                editingEventId: null,
+                session: {
+                    user_id: 0,
+                    name: '',
+                    campus: '',
+                    campus_id: 0,
+                    college: '',
+                    college_id: 0,
+                    department: '',
+                    department_id: null,
+                    departments: [],
+                },
             };
 
             const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -170,12 +260,32 @@
                 return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
             };
 
+            function computeCoordAutoStatus(dateVal, timeVal, isCancelled = false) {
+                if (isCancelled) return 'Cancelled';
+                if (!dateVal) return 'Upcoming';
+                const t = timeVal || '00:00';
+                const start = new Date(`${dateVal}T${t.length === 5 ? t + ':00' : t}`);
+                if (Number.isNaN(start.getTime())) return 'Upcoming';
+                const now = Date.now();
+                const end = start.getTime() + 3 * 60 * 60 * 1000;
+                if (now < start.getTime()) return 'Upcoming';
+                if (now >= start.getTime() && now < end) return 'Ongoing';
+                return 'Completed';
+            }
+
+            function getCoordEventStatus(ev) {
+                const raw = String(ev.Status || ev.status || '').trim();
+                if (raw.toLowerCase() === 'cancelled') return 'Cancelled';
+                return computeCoordAutoStatus(toDateKey(ev.Date || ev.date), String(ev.time || ev.Time || '').slice(0, 5), false);
+            }
+
             function getFilteredEvents() {
-                const tk = todayKey();
                 return state.events.filter((ev) => {
-                    const dk = toDateKey(ev.Date || ev.date);
-                    if (state.filter === 'upcoming') return dk >= tk;
-                    if (state.filter === 'past') return dk !== '' && dk < tk;
+                    const st = getCoordEventStatus(ev).toLowerCase();
+                    if (state.filter === 'upcoming') return st === 'upcoming';
+                    if (state.filter === 'ongoing') return st === 'ongoing';
+                    if (state.filter === 'completed' || state.filter === 'past') return st === 'completed';
+                    if (state.filter === 'cancelled') return st === 'cancelled';
                     return true;
                 });
             }
@@ -194,7 +304,7 @@
                 const dk = toDateKey(ev.Date || ev.date);
                 const t = formatTime12(ev.time || ev.Time);
                 const loc = String(ev.Location || ev.location || '').trim();
-                const status = String(ev.Status || ev.status || 'Active').trim();
+                const status = getCoordEventStatus(ev);
                 const posterName = String(ev.posted_by_name || ev.organizer || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
                 const posterRole = String(ev.posted_by_role || '').trim();
                 const poster = posterRole ? `${posterName} · ${posterRole}` : posterName;
@@ -231,21 +341,50 @@
                     { icon: 'fa-user-tie', label: 'Posted By', val: poster },
                 ].filter(Boolean);
 
+                const audienceParts = [ev.campus_name, ev.college_name, ev.department_name].map((s) => String(s || '').trim()).filter(Boolean);
+                const audienceLabel = audienceParts.length > 0 ? audienceParts.join(' · ') : 'All Alumni (University-Wide)';
+                cards.push({ icon: 'fa-users', label: 'Target Audience', val: audienceLabel, full: true });
+
                 if (bodyEl) {
                     bodyEl.innerHTML = `
                         <div class="coord-em-grid">
                             ${cards.map((c) => `
-                                <div class="coord-em-card">
-                                    <span class="coord-em-card-icon"><i class="fas ${c.icon}"></i></span>
-                                    <div>
-                                        <small>${esc(c.label)}</small>
-                                        <strong>${esc(c.val)}</strong>
-                                    </div>
-                                </div>
+                                <p class="coord-em-line">
+                                    <i class="fas ${c.icon}" aria-hidden="true"></i>
+                                    <span class="coord-em-label">${esc(c.label)}:</span>
+                                    <strong class="coord-em-val">${esc(c.val)}</strong>
+                                </p>
                             `).join('')}
                         </div>
-                        ${desc ? `<div class="coord-em-desc"><h4>About This Event</h4><p>${esc(desc)}</p></div>` : ''}
+                        ${desc ? `<div class="coord-em-desc"><h4><i class="fas fa-align-left" aria-hidden="true"></i> About This Event</h4><p>${esc(desc)}</p></div>` : ''}
                     `;
+                }
+
+                const footEl = document.getElementById('coordEventModalFoot');
+                if (footEl) {
+                    const isOwner = state.session.user_id > 0 && Number(ev.posted_by || 0) === Number(state.session.user_id);
+                    const isCancelled = status.toLowerCase() === 'cancelled';
+                    const cancelBtn = isCancelled
+                        ? `<button type="button" class="coord-event-icon-btn is-restore" title="Restore Event" aria-label="Restore Event" onclick="toggleCancelCoordEvent(${Number(ev.id)}, false)">
+                                <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                           </button>`
+                        : `<button type="button" class="coord-event-icon-btn is-cancel" title="Cancel Event" aria-label="Cancel Event" onclick="toggleCancelCoordEvent(${Number(ev.id)}, true)">
+                                <i class="fas fa-ban" aria-hidden="true"></i>
+                           </button>`;
+                    footEl.innerHTML = isOwner
+                        ? `
+                            <div class="coord-event-foot-actions">
+                                ${cancelBtn}
+                                <button type="button" class="coord-event-icon-btn" title="Edit Event" aria-label="Edit Event" onclick="openCoordEventEditModal(${Number(ev.id)})">
+                                    <i class="fas fa-pen" aria-hidden="true"></i>
+                                </button>
+                                <button type="button" class="coord-event-icon-btn is-danger" title="Delete Event" aria-label="Delete Event" onclick="deleteCoordEvent(${Number(ev.id)})">
+                                    <i class="fas fa-trash-alt" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                            <button type="button" class="coord-event-close-btn" onclick="closeCoordEventModal()">Close</button>
+                        `
+                        : `<button type="button" class="coord-event-close-btn" onclick="closeCoordEventModal()">Close</button>`;
                 }
                 if (modal) modal.hidden = false;
             }
@@ -256,6 +395,268 @@
                 if (modal) modal.hidden = true;
             }
             window.closeCoordEventModal = closeCoordEventModal;
+
+            function updateCoordDescCount() {
+                const ta = document.getElementById('coordEventDescription');
+                const counter = document.getElementById('coordEventDescCount');
+                if (ta && counter) counter.textContent = `${ta.value.length} / 2000`;
+            }
+
+            function populateCoordScopeUi(selectedDeptId = null) {
+                const summaryEl = document.getElementById('coordEventScopeSummary');
+                const deptSelect = document.getElementById('coordEventDepartment');
+                const deptHint = document.getElementById('coordEventDeptHint');
+                const s = state.session;
+
+                const baseParts = [s.campus, s.college].filter(Boolean);
+                const depts = Array.isArray(s.departments) ? s.departments : [];
+
+                if (deptSelect) {
+                    deptSelect.disabled = false;
+                    deptSelect.innerHTML = [
+                        `<option value="">All Departments in ${esc(s.college || 'Assigned College')}</option>`,
+                        ...depts.map((d) => `<option value="${Number(d.id)}">${esc(d.name)}</option>`),
+                    ].join('');
+                    deptSelect.value = selectedDeptId ? String(selectedDeptId) : '';
+                    if (deptHint) {
+                        deptHint.textContent = 'Leave on "All Departments" to reach every alumni in your assigned college, or choose a specific department.';
+                    }
+                }
+
+                if (summaryEl) {
+                    const selectedOpt = deptSelect && deptSelect.value
+                        ? deptSelect.options[deptSelect.selectedIndex]?.textContent || ''
+                        : 'All Departments';
+                    summaryEl.textContent = baseParts.length > 0
+                        ? `${baseParts.join(' · ')} · ${selectedOpt}`
+                        : `Assigned College · ${selectedOpt}`;
+                }
+            }
+
+            function showCoordFormError(msg) {
+                const el = document.getElementById('coordEventFormError');
+                if (!el) return;
+                if (!msg) {
+                    el.hidden = true;
+                    el.textContent = '';
+                } else {
+                    el.textContent = msg;
+                    el.hidden = false;
+                }
+            }
+
+            function openCoordEventFormModal(ev = null) {
+                const modal = document.getElementById('coordEventFormModal');
+                const titleEl = document.getElementById('coordEventFormTitle');
+                const submitBtn = document.getElementById('coordEventSubmitBtn');
+                showCoordFormError('');
+
+                if (ev) {
+                    state.editingEventId = Number(ev.id);
+                    if (titleEl) titleEl.textContent = 'Edit Event';
+                    if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> Save Changes';
+                    document.getElementById('coordEventName').value = ev.Name || ev.name || '';
+                    document.getElementById('coordEventDate').value = toDateKey(ev.Date || ev.date);
+                    document.getElementById('coordEventTime').value = String(ev.time || ev.Time || '').slice(0, 5);
+                    document.getElementById('coordEventLocation').value = ev.Location || ev.location || '';
+                    document.getElementById('coordEventDescription').value = ev.short_description || ev.description || '';
+                    populateCoordScopeUi(ev.department_id || null);
+                } else {
+                    state.editingEventId = null;
+                    if (titleEl) titleEl.textContent = 'Create New Event';
+                    if (submitBtn) submitBtn.innerHTML = '<i class="fas fa-check" aria-hidden="true"></i> Create Event';
+                    document.getElementById('coordEventForm')?.reset();
+                    populateCoordScopeUi(null);
+                }
+
+                updateCoordDescCount();
+                if (modal) modal.hidden = false;
+            }
+            window.openCoordEventFormModal = openCoordEventFormModal;
+
+            window.openCoordEventEditModal = function (eventId) {
+                const ev = state.events.find((e) => String(e.id) === String(eventId));
+                if (!ev) return;
+                closeCoordEventModal();
+                openCoordEventFormModal(ev);
+            };
+
+            function closeCoordEventFormModal() {
+                const modal = document.getElementById('coordEventFormModal');
+                if (modal) modal.hidden = true;
+                state.editingEventId = null;
+                showCoordFormError('');
+            }
+            window.closeCoordEventFormModal = closeCoordEventFormModal;
+
+            async function refreshCoordinatorEvents() {
+                try {
+                    const res = await fetch('../events/list', { credentials: 'same-origin', cache: 'no-store' });
+                    const payload = await res.json().catch(() => ({}));
+                    state.events = Array.isArray(payload.data) ? payload.data : [];
+                } catch {
+                    state.events = [];
+                }
+                renderCalendar();
+            }
+
+            window.submitCoordEventForm = async function (evt) {
+                evt.preventDefault();
+                showCoordFormError('');
+
+                const name = (document.getElementById('coordEventName')?.value || '').trim();
+                const date = (document.getElementById('coordEventDate')?.value || '').trim();
+                const time = (document.getElementById('coordEventTime')?.value || '').trim();
+                const location = (document.getElementById('coordEventLocation')?.value || '').trim();
+                const short_description = (document.getElementById('coordEventDescription')?.value || '').trim();
+                const deptVal = (document.getElementById('coordEventDepartment')?.value || '').trim();
+
+                if (!name || !date || !time || !location) {
+                    showCoordFormError('Please fill in all required fields.');
+                    return;
+                }
+
+                const submitBtn = document.getElementById('coordEventSubmitBtn');
+                const prevHtml = submitBtn ? submitBtn.innerHTML : '';
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Saving…';
+                }
+
+                try {
+                    let res;
+                    if (state.editingEventId !== null) {
+                        res = await fetch(`../events/update/${encodeURIComponent(state.editingEventId)}`, {
+                            method: 'PUT',
+                            credentials: 'same-origin',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                name,
+                                date,
+                                time,
+                                location,
+                                short_description,
+                                department_id: deptVal || null,
+                            }),
+                        });
+                    } else {
+                        const fd = new FormData();
+                        fd.append('name', name);
+                        fd.append('date', date);
+                        fd.append('time', time);
+                        fd.append('location', location);
+                        fd.append('short_description', short_description);
+                        if (deptVal) fd.append('department_id', deptVal);
+
+                        res = await fetch('../events/create', {
+                            method: 'POST',
+                            credentials: 'same-origin',
+                            body: fd,
+                        });
+                    }
+
+                    const payload = await res.json().catch(() => ({}));
+                    if (!res.ok || !payload.success) {
+                        showCoordFormError(payload.message || 'Unable to save event. Please try again.');
+                        return;
+                    }
+
+                    closeCoordEventFormModal();
+                    await refreshCoordinatorEvents();
+                } catch {
+                    showCoordFormError('Network error while saving event. Please try again.');
+                } finally {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        submitBtn.innerHTML = prevHtml;
+                    }
+                }
+            };
+
+            window.toggleCancelCoordEvent = async function (eventId, shouldCancel) {
+                const ev = state.events.find((e) => String(e.id) === String(eventId));
+                const eventTitle = (ev && (ev.Name || ev.name)) || `Event #${eventId}`;
+                const ac = typeof ensureCoordinatorActionConfirm === 'function'
+                    ? await ensureCoordinatorActionConfirm()
+                    : window.ActionConfirm;
+
+                if (ac) {
+                    const confirmed = await ac.medium(shouldCancel ? {
+                        title: 'Cancel Event?',
+                        message: 'Are you sure you want to mark this event as cancelled?',
+                        record: eventTitle,
+                        consequence: 'The event status will change to Cancelled for all alumni in your target audience until you restore it.',
+                        confirmText: 'Yes, Cancel Event',
+                        cancelText: 'Keep Event',
+                        icon: 'fa-ban',
+                    } : {
+                        title: 'Restore Event?',
+                        message: 'Are you sure you want to restore this cancelled event?',
+                        record: eventTitle,
+                        consequence: 'The event status will automatically resume based on its scheduled date and time.',
+                        confirmText: 'Yes, Restore Event',
+                        cancelText: 'Keep Cancelled',
+                        icon: 'fa-rotate-left',
+                    });
+                    if (!confirmed) return;
+                }
+
+                try {
+                    const res = await fetch(`../events/update/${encodeURIComponent(eventId)}`, {
+                        method: 'PUT',
+                        credentials: 'same-origin',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: shouldCancel ? 'Cancelled' : 'auto' }),
+                    });
+                    const payload = await res.json().catch(() => ({}));
+                    if (!res.ok || !payload.success) {
+                        alert(payload.message || 'Unable to update event status.');
+                        return;
+                    }
+                    closeCoordEventModal();
+                    await refreshCoordinatorEvents();
+                } catch {
+                    alert('Network error while updating event status.');
+                }
+            };
+
+            window.deleteCoordEvent = async function (eventId) {
+                const ev = state.events.find((e) => String(e.id) === String(eventId));
+                const eventTitle = (ev && (ev.Name || ev.name)) || `Event #${eventId}`;
+                const ac = typeof ensureCoordinatorActionConfirm === 'function'
+                    ? await ensureCoordinatorActionConfirm()
+                    : window.ActionConfirm;
+
+                if (ac) {
+                    const confirmed = await ac.high({
+                        title: 'Delete Event Permanently?',
+                        message: 'You are about to permanently delete this event from the calendar.',
+                        record: eventTitle,
+                        consequence: 'This action cannot be undone and the event will be removed for all alumni.',
+                        requiredPhrase: 'DELETE',
+                        confirmText: 'Delete Permanently',
+                        cancelText: 'Cancel',
+                        icon: 'fa-trash-alt',
+                    });
+                    if (!confirmed) return;
+                }
+
+                try {
+                    const res = await fetch(`../events/delete/${encodeURIComponent(eventId)}`, {
+                        method: 'DELETE',
+                        credentials: 'same-origin',
+                    });
+                    const payload = await res.json().catch(() => ({}));
+                    if (!res.ok || !payload.success) {
+                        alert(payload.message || 'Unable to delete event.');
+                        return;
+                    }
+                    closeCoordEventModal();
+                    await refreshCoordinatorEvents();
+                } catch {
+                    alert('Network error while deleting event.');
+                }
+            };
 
             function renderCalendar() {
                 const grid = document.getElementById('coordCalGrid');
@@ -383,10 +784,41 @@
                     });
                 });
 
+                document.getElementById('coordEventDescription')?.addEventListener('input', updateCoordDescCount);
+                document.getElementById('coordEventDepartment')?.addEventListener('change', () => {
+                    const summaryEl = document.getElementById('coordEventScopeSummary');
+                    const deptSelect = document.getElementById('coordEventDepartment');
+                    if (!summaryEl || !deptSelect) return;
+                    const baseParts = [state.session.campus, state.session.college].filter(Boolean);
+                    const selectedOpt = deptSelect.value
+                        ? deptSelect.options[deptSelect.selectedIndex]?.textContent || ''
+                        : 'All Departments';
+                    summaryEl.textContent = baseParts.length > 0
+                        ? `${baseParts.join(' · ')} · ${selectedOpt}`
+                        : `Assigned College · ${selectedOpt}`;
+                });
+
                 try {
-                    const res = await fetch('../events/list', { credentials: 'same-origin', cache: 'no-store' });
-                    const payload = await res.json().catch(() => ({}));
-                    state.events = Array.isArray(payload.data) ? payload.data : [];
+                    const [sessRes, evRes] = await Promise.all([
+                        fetch('session', { credentials: 'same-origin', cache: 'no-store' }),
+                        fetch('../events/list', { credentials: 'same-origin', cache: 'no-store' }),
+                    ]);
+                    const sessPayload = await sessRes.json().catch(() => ({}));
+                    if (sessRes.ok && sessPayload.success) {
+                        state.session = {
+                            user_id: Number(sessPayload.user_id || 0),
+                            name: String(sessPayload.name || ''),
+                            campus: String(sessPayload.campus || ''),
+                            campus_id: Number(sessPayload.campus_id || 0),
+                            college: String(sessPayload.college || ''),
+                            college_id: Number(sessPayload.college_id || 0),
+                            department: String(sessPayload.department || ''),
+                            department_id: sessPayload.department_id ? Number(sessPayload.department_id) : null,
+                            departments: Array.isArray(sessPayload.departments) ? sessPayload.departments : [],
+                        };
+                    }
+                    const evPayload = await evRes.json().catch(() => ({}));
+                    state.events = Array.isArray(evPayload.data) ? evPayload.data : [];
                 } catch {
                     state.events = [];
                 }
@@ -394,7 +826,12 @@
             }
 
             document.addEventListener('DOMContentLoaded', initCoordinatorEvents);
-            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCoordEventModal(); });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeCoordEventModal();
+                    closeCoordEventFormModal();
+                }
+            });
         })();
     </script>
 </body>
