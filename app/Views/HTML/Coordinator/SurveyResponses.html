@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261205l">
+    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261205p">
     <!-- Coordinator sidebar state pre-applied before paint to prevent transition flash -->
     <script>
         (function() {
@@ -129,7 +129,7 @@
                                 <input id="coordinatorResponseSearch" type="search" placeholder="Search by name, email, or department…" autocomplete="off">
                             </label>
                             <button class="sr-export-btn sr-export-btn--compact" id="exportResponsesButton" type="button">
-                                <i class="fas fa-file-csv" aria-hidden="true"></i> Export CSV
+                                <i class="fas fa-download" aria-hidden="true"></i> Export
                             </button>
                         </div>
                     </div>
@@ -160,6 +160,64 @@
             </div>
         </main>
     </div>
-    <script src="CoordinatorCommon.js?v=20261205k"></script>
+    <!-- Single-Batch Export Modal (Excel or PDF List, 1 Batch per Export) -->
+    <div id="srExportBatchModal" class="sr-export-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="srExportModalTitle" hidden onclick="if(event.target===this) closeCoordinatorExportModal()">
+        <div class="sr-export-modal-dialog">
+            <div class="sr-export-modal-head">
+                <div>
+                    <span class="sr-export-eyebrow"><i class="fas fa-download" aria-hidden="true"></i> SINGLE-BATCH EXPORT</span>
+                    <h3 id="srExportModalTitle">Export Survey Report</h3>
+                </div>
+                <button type="button" class="sr-export-modal-close" onclick="closeCoordinatorExportModal()" aria-label="Close"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="sr-export-modal-body">
+                <p class="sr-export-modal-desc">
+                    Choose a file format and <strong>one graduation batch</strong> to export. Both formats include <strong>Responded</strong> and <strong>Not Responded</strong> alumni grouped by College &amp; Department.
+                </p>
+                <div class="sr-export-error" id="srExportModalError" hidden></div>
+
+                <div class="sr-export-field">
+                    <span>Export Format <strong class="sr-req">*</strong></span>
+                    <div class="sr-format-grid" role="radiogroup" aria-label="Export format">
+                        <label class="sr-format-card is-selected" data-format-card="xlsx">
+                            <input type="radio" name="srExportFormat" value="xlsx" checked>
+                            <span class="sr-format-icon is-excel"><i class="fas fa-file-excel" aria-hidden="true"></i></span>
+                            <div class="sr-format-copy">
+                                <strong>Excel Report (.xlsx)</strong>
+                                <small>Full 2-sheet report with details &amp; Summary Breakdown</small>
+                            </div>
+                        </label>
+                        <label class="sr-format-card" data-format-card="pdf">
+                            <input type="radio" name="srExportFormat" value="pdf">
+                            <span class="sr-format-icon is-pdf"><i class="fas fa-file-pdf" aria-hidden="true"></i></span>
+                            <div class="sr-format-copy">
+                                <strong>PDF List (.pdf)</strong>
+                                <small>Clean roster: Alumni ID, Name (Last, First M.I.) &amp; Status</small>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <label class="sr-export-field">
+                    <span>Graduation Batch <strong class="sr-req">*</strong></span>
+                    <select id="srExportBatchSelect">
+                        <option value="">Loading batches…</option>
+                    </select>
+                </label>
+                <div class="sr-export-meta-pill" id="srExportScopeHint">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                    <span>Survey &amp; Department scope will follow your current selection.</span>
+                </div>
+            </div>
+            <div class="sr-export-modal-foot">
+                <button type="button" class="sr-export-cancel-btn" onclick="closeCoordinatorExportModal()">Cancel</button>
+                <button type="button" class="sr-export-confirm-btn" id="srExportConfirmBtn" onclick="confirmCoordinatorBatchExport()">
+                    <i class="fas fa-download" aria-hidden="true"></i> Download Report
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="CoordinatorCommon.js?v=20261205p"></script>
 </body>
 </html>

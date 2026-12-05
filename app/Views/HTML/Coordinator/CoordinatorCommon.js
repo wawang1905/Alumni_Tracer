@@ -536,7 +536,7 @@ function renderCoordinatorPagination(total, startIndex, visibleCount) {
         previous = page;
         return `${gap}<button type="button" data-page="${page}" class="${page === coordinatorResponsePage ? 'active' : ''}" aria-current="${page === coordinatorResponsePage ? 'page' : 'false'}">${page}</button>`;
     }).join('');
-    pagination.innerHTML = `<button type="button" data-page="${coordinatorResponsePage - 1}" ${coordinatorResponsePage === 1 ? 'disabled' : ''}>Previous</button>${pageButtons}<button type="button" data-page="${coordinatorResponsePage + 1}" ${coordinatorResponsePage === totalPages ? 'disabled' : ''}>Next</button>`;
+    pagination.innerHTML = `<button type="button" data-page="${coordinatorResponsePage - 1}" aria-label="Previous page" title="Previous page" ${coordinatorResponsePage === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left" aria-hidden="true"></i></button>${pageButtons}<button type="button" data-page="${coordinatorResponsePage + 1}" aria-label="Next page" title="Next page" ${coordinatorResponsePage === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right" aria-hidden="true"></i></button>`;
 }
 
 function updateCoordinatorResponseStats(responses) {
@@ -576,17 +576,164 @@ function downloadCoordinatorCsv(filename, rows) {
     URL.revokeObjectURL(url);
 }
 
-function exportCoordinatorResponses() {
-    const responses = getFilteredCoordinatorResponses();
-    if (responses.length === 0) return;
-    const rows = [['First Name', 'Last Name', 'Email', 'Alumni ID', 'College', 'Department', 'Graduation Year', 'Status', 'Submitted At']];
-    responses.forEach((response) => rows.push([
-        response.firstName || '', response.lastName || '', response.respondentEmail || '', response.alumniRecordId || '',
-        response.college || '', response.course || '', response.graduationYear || '', getCoordinatorResponseStatus(response), response.submittedAt || ''
-    ]));
-    const title = String(coordinatorSelectedSurvey?.title || 'survey-responses').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase();
-    downloadCoordinatorCsv(`${title || 'survey-responses'}.csv`, rows);
+let __coordinatorAllBatches = [];
+
+async function ensureCoordinatorBatchesLoaded() {
+    if (__coordinatorAllBatches.length > 0) return __coordinatorAllBatches;
+    try {
+        const res = await fetch(coordinatorApiUrl('coordinator/session'), {
+            credentials: 'same-origin',
+            cache: 'no-store',
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.success && Array.isArray(data.batches)) {
+            __coordinatorAllBatches = data.batches.map((b) => String(b).trim()).filter(Boolean);
+        }
+    } catch (_) {}
+
+    // Merge any batches present in currently loaded responses as fallback
+    const merged = new Set(__coordinatorAllBatches);
+    (coordinatorResponses || []).forEach((r) => {
+        const yr = String(r.graduationYear || '').trim();
+        if (yr) merged.add(yr);
+    });
+    __coordinatorAllBatches = Array.from(merged).sort((a, b) => Number(b) - Number(a) || b.localeCompare(a));
+    return __coordinatorAllBatches;
 }
+
+function showCoordinatorExportError(msg) {
+    const el = document.getElementById('srExportModalError');
+    if (!el) return;
+    if (!msg) {
+        el.hidden = true;
+        el.textContent = '';
+    } else {
+        el.textContent = msg;
+        el.hidden = false;
+    }
+}
+
+async function exportCoordinatorResponses() {
+    const modal = document.getElementById('srExportBatchModal');
+    const selectEl = document.getElementById('srExportBatchSelect');
+    const hintEl = document.getElementById('srExportScopeHint');
+    if (!modal || !selectEl) return;
+
+    showCoordinatorExportError('');
+    selectEl.innerHTML = '<option value="">Loading batches…</option>';
+    modal.hidden = false;
+
+    const batches = await ensureCoordinatorBatchesLoaded();
+    if (batches.length === 0) {
+        selectEl.innerHTML = '<option value="">No alumni batches found in your college</option>';
+    } else {
+        const activeFilterBatch = String(document.getElementById('coordinatorBatchFilter')?.value || 'all').trim();
+        selectEl.innerHTML = '<option value="">— Choose a Graduation Batch —</option>' +
+            batches.map((yr) => `<option value="${escapeCoordinatorHtml(yr)}">Batch ${escapeCoordinatorHtml(yr)}</option>`).join('');
+        if (activeFilterBatch !== '' && activeFilterBatch !== 'all' && batches.includes(activeFilterBatch)) {
+            selectEl.value = activeFilterBatch;
+        }
+    }
+
+    // Wire format radio cards once
+    modal.querySelectorAll('input[name="srExportFormat"]').forEach((radio) => {
+        if (radio.dataset.bound === 'true') return;
+        radio.dataset.bound = 'true';
+        radio.addEventListener('change', () => {
+            modal.querySelectorAll('[data-format-card]').forEach((card) => {
+                card.classList.toggle('is-selected', card.dataset.formatCard === radio.value);
+            });
+        });
+    });
+
+    if (hintEl) {
+        const surveyName = String(coordinatorSelectedSurvey?.title || 'Selected Survey');
+        const deptSel = document.getElementById('coordinatorDeptFilter');
+        const deptLabel = deptSel && deptSel.value !== 'all' ? deptSel.value : 'All Departments in College';
+        hintEl.innerHTML = `<i class="fas fa-circle-info" aria-hidden="true"></i><span><strong>Survey:</strong> ${escapeCoordinatorHtml(surveyName)} &nbsp;·&nbsp; <strong>Scope:</strong> ${escapeCoordinatorHtml(deptLabel)}</span>`;
+    }
+}
+
+function closeCoordinatorExportModal() {
+    const modal = document.getElementById('srExportBatchModal');
+    if (modal) modal.hidden = true;
+    showCoordinatorExportError('');
+}
+window.closeCoordinatorExportModal = closeCoordinatorExportModal;
+
+async function confirmCoordinatorBatchExport() {
+    showCoordinatorExportError('');
+    const selectEl = document.getElementById('srExportBatchSelect');
+    const batch = String(selectEl?.value || '').trim();
+    if (!batch) {
+        showCoordinatorExportError('Please select a graduation batch to export.');
+        selectEl?.focus();
+        return;
+    }
+
+    const format = String(document.querySelector('input[name="srExportFormat"]:checked')?.value || 'xlsx').trim().toLowerCase();
+    const isPdf = format === 'pdf';
+
+    const btn = document.getElementById('srExportConfirmBtn');
+    const prevHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = `<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Generating ${isPdf ? 'PDF List' : 'Excel Report'}…`;
+    }
+
+    const deptSel = document.getElementById('coordinatorDeptFilter');
+    const surveySelect = document.getElementById('coordinatorSurveySelect');
+    const surveyId = Number(coordinatorSelectedSurvey?.id || surveySelect?.value || 0);
+    const surveyTitle = String(coordinatorSelectedSurvey?.title || 'Alumni Tracer Survey');
+
+    const payload = {
+        surveyId,
+        surveyTitle,
+        batch,
+        format,
+        departmentFilter: deptSel && deptSel.value !== 'all' ? deptSel.value : 'All Departments',
+    };
+
+    try {
+        const res = await fetch(coordinatorApiUrl('coordinator/survey-responses/export'), {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+
+        if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson.message || `Failed to generate ${isPdf ? 'PDF list' : 'Excel report'}.`);
+        }
+
+        const blob = await res.blob();
+        const disposition = res.headers.get('content-disposition') || '';
+        const match = disposition.match(/filename="?([^"]+)"?/i);
+        const titleSlug = surveyTitle.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '').toLowerCase() || 'survey_responses';
+        const fallbackExt = isPdf ? `batch_${batch}_list.pdf` : `batch_${batch}_report.xlsx`;
+        const filename = match ? match[1] : `${titleSlug}_${fallbackExt}`;
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+
+        closeCoordinatorExportModal();
+    } catch (err) {
+        showCoordinatorExportError(err.message || 'Unable to export Excel report. Please try again.');
+    } finally {
+        if (btn) {
+            btn.disabled = false;
+            btn.innerHTML = prevHtml;
+        }
+    }
+}
+window.confirmCoordinatorBatchExport = confirmCoordinatorBatchExport;
 
 async function initializeCoordinatorResponseDetails() {
     const list = document.getElementById('responseListItems');
