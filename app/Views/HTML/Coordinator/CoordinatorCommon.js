@@ -305,6 +305,14 @@ async function initializeCoordinatorSurveyResponses() {
         coordinatorResponsePage = 1;
         renderCoordinatorSurveyResponses();
     });
+    document.getElementById('coordinatorDeptFilter')?.addEventListener('change', () => {
+        coordinatorResponsePage = 1;
+        renderCoordinatorSurveyResponses();
+    });
+    document.getElementById('coordinatorBatchFilter')?.addEventListener('change', () => {
+        coordinatorResponsePage = 1;
+        renderCoordinatorSurveyResponses();
+    });
     document.getElementById('applyResponseFilters')?.addEventListener('click', () => {
         coordinatorResponsePage = 1;
         renderCoordinatorSurveyResponses();
@@ -320,7 +328,7 @@ async function initializeCoordinatorSurveyResponses() {
     surveySelect?.addEventListener('change', () => void loadCoordinatorSurveyResponses(Number(surveySelect.value)));
 
     if (window.SkeletonLoader) {
-        window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(10, 6, { avatarCol: 1, badgeCols: [6, 7], actionCol: true }));
+        window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(8, 6, { avatarCol: 1, badgeCols: [4], actionCol: true }));
     }
 
     try {
@@ -361,9 +369,9 @@ async function loadCoordinatorSurveyResponses(surveyId) {
     const tbody = document.getElementById('responsesTableBody');
     if (!tbody || !surveyId) return;
     if (window.SkeletonLoader) {
-        window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(10, 6, { avatarCol: 1, badgeCols: [6, 7], actionCol: true }));
+        window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(8, 6, { avatarCol: 1, badgeCols: [4], actionCol: true }));
     } else {
-        tbody.innerHTML = '<tr><td colspan="10" class="coordinator-table-state">Loading survey responses…</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="coordinator-table-state">Loading survey responses…</td></tr>';
     }
     coordinatorSelectedSurvey = coordinatorSurveys.find((survey) => Number(survey.id) === Number(surveyId)) || null;
     coordinatorResponsePage = 1;
@@ -372,6 +380,7 @@ async function loadCoordinatorSurveyResponses(surveyId) {
         const result = await fetchCoordinatorJson(`surveys/${encodeURIComponent(surveyId)}/responses`);
         coordinatorSelectedSurvey = result.survey || coordinatorSelectedSurvey;
         coordinatorResponses = Array.isArray(result.responses) ? result.responses : [];
+        populateCoordinatorResponseFilterOptions(coordinatorResponses);
         const url = new URL(window.location.href);
         url.searchParams.set('surveyId', String(surveyId));
         window.history.replaceState({}, '', url);
@@ -380,9 +389,10 @@ async function loadCoordinatorSurveyResponses(surveyId) {
         tbody.classList.add('sk-fade-in');
     } catch (error) {
         coordinatorResponses = [];
+        populateCoordinatorResponseFilterOptions([]);
         if (window.SkeletonLoader) {
             window.SkeletonLoader.showError(tbody, {
-                colspan: 10,
+                colspan: 8,
                 title: 'Unable to load responses',
                 message: error.message || 'Could not retrieve survey responses.',
                 onRetry: () => loadCoordinatorSurveyResponses(surveyId)
@@ -394,23 +404,50 @@ async function loadCoordinatorSurveyResponses(surveyId) {
     }
 }
 
+function populateCoordinatorResponseFilterOptions(responses) {
+    const deptSelect = document.getElementById('coordinatorDeptFilter');
+    const batchSelect = document.getElementById('coordinatorBatchFilter');
+
+    if (deptSelect) {
+        const prevDept = deptSelect.value || 'all';
+        const deptSet = new Set();
+        (responses || []).forEach((r) => {
+            const d = String(r.course || r.department || '').trim();
+            if (d) deptSet.add(d);
+        });
+        const sortedDepts = Array.from(deptSet).sort((a, b) => a.localeCompare(b));
+        deptSelect.innerHTML = '<option value="all">All Departments</option>' +
+            sortedDepts.map((d) => `<option value="${escapeCoordinatorHtml(d)}">${escapeCoordinatorHtml(d)}</option>`).join('');
+        deptSelect.value = sortedDepts.includes(prevDept) ? prevDept : 'all';
+    }
+
+    if (batchSelect) {
+        const prevBatch = batchSelect.value || 'all';
+        const batchSet = new Set();
+        (responses || []).forEach((r) => {
+            const yr = String(r.graduationYear || '').trim();
+            if (yr) batchSet.add(yr);
+        });
+        const sortedBatches = Array.from(batchSet).sort((a, b) => Number(b) - Number(a) || b.localeCompare(a));
+        batchSelect.innerHTML = '<option value="all">All Batches</option>' +
+            sortedBatches.map((yr) => `<option value="${escapeCoordinatorHtml(yr)}">Batch ${escapeCoordinatorHtml(yr)}</option>`).join('');
+        batchSelect.value = sortedBatches.includes(prevBatch) ? prevBatch : 'all';
+    }
+}
+
 function getFilteredCoordinatorResponses() {
     const query = String(document.getElementById('coordinatorResponseSearch')?.value || '').trim().toLowerCase();
-    const status = String(document.getElementById('coordinatorStatusFilter')?.value || 'all');
-    const dateFrom = document.getElementById('coordinatorDateFrom')?.value || '';
-    const dateTo = document.getElementById('coordinatorDateTo')?.value || '';
-    const start = dateFrom ? new Date(`${dateFrom}T00:00:00`).getTime() : null;
-    const end = dateTo ? new Date(`${dateTo}T23:59:59.999`).getTime() : null;
+    const dept = String(document.getElementById('coordinatorDeptFilter')?.value || 'all').trim();
+    const batch = String(document.getElementById('coordinatorBatchFilter')?.value || 'all').trim();
 
     return coordinatorResponses.filter((response) => {
-        const searchable = [response.firstName, response.lastName, response.alumniName, response.userName, response.respondentEmail, response.alumniRecordId, response.college, response.course]
+        const searchable = [response.firstName, response.lastName, response.alumniName, response.userName, response.respondentEmail, response.alumniRecordId, response.college, response.course, response.graduationYear]
             .map((value) => String(value || '').toLowerCase()).join(' ');
-        const responseStatus = getCoordinatorResponseStatus(response) === 'Completed' ? 'completed' : 'progress';
-        const submittedTime = new Date(String(response.submittedAt || '').replace(' ', 'T')).getTime();
+        const respDept = String(response.course || response.department || '').trim();
+        const respBatch = String(response.graduationYear || '').trim();
         return (!query || searchable.includes(query))
-            && (status === 'all' || status === responseStatus)
-            && (start === null || (!Number.isNaN(submittedTime) && submittedTime >= start))
-            && (end === null || (!Number.isNaN(submittedTime) && submittedTime <= end));
+            && (dept === 'all' || respDept === dept)
+            && (batch === 'all' || respBatch === batch);
     });
 }
 
@@ -419,6 +456,11 @@ function renderCoordinatorSurveyResponses() {
     if (!tbody) return;
     const filtered = getFilteredCoordinatorResponses();
     updateCoordinatorResponseStats(filtered);
+
+    const visibleBadge = document.getElementById('srVisibleBadge');
+    if (visibleBadge) {
+        visibleBadge.textContent = `${filtered.length} ${filtered.length === 1 ? 'entry' : 'entries'}`;
+    }
 
     if (filtered.length === 0) {
         const hasResponses = coordinatorResponses.length > 0;
@@ -435,25 +477,31 @@ function renderCoordinatorSurveyResponses() {
     const visible = filtered.slice(startIndex, startIndex + coordinatorResponsesPerPage);
 
     tbody.innerHTML = visible.map((response, index) => {
-        const name = response.alumniName || response.userName || 'Alumni respondent';
-        const firstName = response.firstName || String(name).split(/\s+/)[0] || '—';
-        const lastName = response.lastName || String(name).split(/\s+/).slice(1).join(' ') || '—';
+        const name = response.alumniName || response.userName || `${response.firstName || ''} ${response.lastName || ''}`.trim() || 'Alumni respondent';
         const email = response.respondentEmail || 'Email unavailable';
+        const dept = String(response.course || response.department || '').trim() || '—';
+        const batch = String(response.graduationYear || '').trim() || '—';
         const status = getCoordinatorResponseStatus(response);
         const rate = getCoordinatorResponseRate(response);
         const statusClass = status === 'Completed' ? 'completed' : 'progress';
         return `
             <tr>
-                <td>${startIndex + index + 1}</td>
-                <td>${escapeCoordinatorHtml(firstName)}</td>
-                <td>${escapeCoordinatorHtml(lastName)}</td>
-                <td>${escapeCoordinatorHtml(email)}</td>
-                <td>${escapeCoordinatorHtml(response.graduationYear || '—')}</td>
+                <td class="sr-idx-cell">${startIndex + index + 1}</td>
+                <td>
+                    <div class="sr-respondent-cell">
+                        <span class="sr-avatar">${escapeCoordinatorHtml(responseInitials(name) || 'AL')}</span>
+                        <div class="sr-respondent-copy">
+                            <strong>${escapeCoordinatorHtml(name)}</strong>
+                            <small>${escapeCoordinatorHtml(email)}</small>
+                        </div>
+                    </div>
+                </td>
+                <td><span class="sr-dept-pill">${escapeCoordinatorHtml(dept)}</span></td>
+                <td><span class="sr-batch-text">${escapeCoordinatorHtml(batch)}</span></td>
                 <td><span class="response-badge ${statusClass}">${escapeCoordinatorHtml(status)}</span></td>
-                <td>${escapeCoordinatorHtml(formatCoordinatorDateTime(response.submittedAt))}</td>
+                <td class="sr-date-cell">${escapeCoordinatorHtml(formatCoordinatorDateTime(response.submittedAt))}</td>
                 <td><div class="rate-cell"><span><i style="width:${rate}%"></i></span>${rate}%</div></td>
-                <td><a class="view-btn" href="SurveyResponseDetails.html?responseId=${Number(response.id)}&surveyId=${Number(coordinatorSelectedSurvey?.id || response.surveyId)}"><i class="far fa-eye"></i> View</a></td>
-                <td><button class="dots-btn" type="button"><i class="fas fa-ellipsis-vertical"></i></button></td>
+                <td><a class="view-btn sr-view-btn" href="SurveyResponseDetails.html?responseId=${Number(response.id)}&surveyId=${Number(coordinatorSelectedSurvey?.id || response.surveyId)}"><i class="far fa-eye"></i> View</a></td>
             </tr>
         `;
     }).join('');
@@ -464,7 +512,7 @@ function renderCoordinatorSurveyResponses() {
 function renderCoordinatorResponseState(title, message) {
     const tbody = document.getElementById('responsesTableBody');
     if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="10" class="coordinator-table-state"><strong>${escapeCoordinatorHtml(title)}</strong><span>${escapeCoordinatorHtml(message)}</span></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="coordinator-table-state"><strong>${escapeCoordinatorHtml(title)}</strong><span>${escapeCoordinatorHtml(message)}</span></td></tr>`;
     }
     const count = document.getElementById('coordinatorResponseCount');
     if (count) count.textContent = 'Showing 0 entries';
@@ -506,12 +554,12 @@ function updateCoordinatorResponseStats(responses) {
 }
 
 function resetCoordinatorResponseFilters() {
-    ['coordinatorResponseSearch', 'coordinatorDateFrom', 'coordinatorDateTo'].forEach((id) => {
-        const element = document.getElementById(id);
-        if (element) element.value = '';
-    });
-    const status = document.getElementById('coordinatorStatusFilter');
-    if (status) status.value = 'all';
+    const searchEl = document.getElementById('coordinatorResponseSearch');
+    if (searchEl) searchEl.value = '';
+    const dept = document.getElementById('coordinatorDeptFilter');
+    if (dept) dept.value = 'all';
+    const batch = document.getElementById('coordinatorBatchFilter');
+    if (batch) batch.value = 'all';
     coordinatorResponsePage = 1;
     renderCoordinatorSurveyResponses();
 }

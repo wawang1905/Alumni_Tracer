@@ -3,10 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Survey Responses | Coordinator | GradVision</title>
+    <title>Survey Responses | Coordinator | USTP Alumni Tracer</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261205">
+    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261205j">
     <!-- Coordinator sidebar state pre-applied before paint to prevent transition flash -->
     <script>
         (function() {
@@ -15,7 +18,8 @@
                 document.documentElement.classList.add('coordinator-sidebar-collapsed');
             }
         })();
-    </script></head>
+    </script>
+</head>
 <body class="survey-responses-page">
     <div class="coordinator-shell">
         <aside class="coordinator-sidebar">
@@ -62,38 +66,106 @@
                 </div>
             </header>
 
-            <section class="survey-page-head">
-                <div class="survey-title">
-                    <i class="fas fa-clipboard-list"></i>
-                    <div><h2>Survey Responses</h2><p>View and manage survey responses</p></div>
-                </div>
-                <button class="outline-btn" id="exportResponsesButton" type="button"><i class="fas fa-download"></i> Export Responses</button>
-            </section>
+            <div class="sr-page-wrap">
+                <section class="coord-page-banner">
+                    <div>
+                        <span class="coord-hero-badge"><i class="fas fa-clipboard-check"></i> College Tracer Monitoring</span>
+                        <h2>Survey Responses</h2>
+                    </div>
+                    <button class="sr-export-btn" id="exportResponsesButton" type="button">
+                        <i class="fas fa-file-csv" aria-hidden="true"></i> Export CSV
+                    </button>
+                </section>
 
-            <section class="filter-card">
-                <label>Select Survey<select id="coordinatorSurveySelect" disabled><option>Loading surveys…</option></select></label>
-                <label>Status<select id="coordinatorStatusFilter"><option value="all">All Responses</option><option value="completed">Completed</option><option value="progress">In Progress</option></select></label>
-                <label>Date Range<div class="date-range-inputs"><input id="coordinatorDateFrom" type="date" aria-label="Start date"><span>to</span><input id="coordinatorDateTo" type="date" aria-label="End date"></div></label>
-                <button class="blue-btn" id="applyResponseFilters" type="button"><i class="fas fa-filter"></i> Filter</button>
-                <button class="outline-btn" id="resetResponseFilters" type="button"><i class="fas fa-rotate-right"></i> Reset</button>
-            </section>
+                <section class="sr-kpi-strip" aria-label="Survey response summary">
+                    <article class="sr-kpi-card">
+                        <span class="sr-kpi-icon is-navy"><i class="fas fa-users"></i></span>
+                        <div class="sr-kpi-copy">
+                            <small>Total Responses</small>
+                            <strong id="totalResponsesStat">0</strong>
+                        </div>
+                    </article>
+                    <article class="sr-kpi-card">
+                        <span class="sr-kpi-icon is-green"><i class="fas fa-circle-check"></i></span>
+                        <div class="sr-kpi-copy">
+                            <small>Completed</small>
+                            <div class="sr-kpi-val-row">
+                                <strong id="completeResponsesStat">0</strong>
+                                <span class="sr-kpi-pill" id="completeResponsesRate">0%</span>
+                            </div>
+                        </div>
+                    </article>
+                    <article class="sr-kpi-card">
+                        <span class="sr-kpi-icon is-gold"><i class="fas fa-chart-pie"></i></span>
+                        <div class="sr-kpi-copy">
+                            <small>Average Completion</small>
+                            <strong id="averageCompletionStat">0%</strong>
+                        </div>
+                    </article>
+                </section>
 
+                <section class="sr-filter-bar" aria-label="Filter survey responses">
+                    <label class="sr-filter-field sr-filter-field--survey">
+                        <span><i class="fas fa-poll-h" aria-hidden="true"></i> Survey</span>
+                        <select id="coordinatorSurveySelect" disabled>
+                            <option>Loading surveys…</option>
+                        </select>
+                    </label>
+                    <label class="sr-filter-field">
+                        <span><i class="fas fa-building-columns" aria-hidden="true"></i> Department</span>
+                        <select id="coordinatorDeptFilter">
+                            <option value="all">All Departments</option>
+                        </select>
+                    </label>
+                    <label class="sr-filter-field sr-filter-field--batch">
+                        <span><i class="fas fa-graduation-cap" aria-hidden="true"></i> Batch</span>
+                        <select id="coordinatorBatchFilter">
+                            <option value="all">All Batches</option>
+                        </select>
+                    </label>
+                    <button class="sr-reset-btn" id="resetResponseFilters" type="button" title="Reset filters">
+                        <i class="fas fa-rotate-right" aria-hidden="true"></i> Reset
+                    </button>
+                </section>
 
-            <section class="responses-card">
-                <div class="responses-card-head">
-                    <h3>Responses List</h3>
-                    <label class="search-box"><input id="coordinatorResponseSearch" type="search" placeholder="Search by name, email..." autocomplete="off"><i class="fas fa-search"></i></label>
-                </div>
-                <div class="responses-table-wrap">
-                    <table class="responses-table">
-                        <thead><tr><th>#</th><th>First Name</th><th>Last Name</th><th>Email</th><th>Graduation Year</th><th>Status</th><th>Submitted At</th><th>Completion Rate</th><th>Action</th><th></th></tr></thead>
-                        <tbody id="responsesTableBody"><tr><td colspan="10" class="coordinator-table-state">Loading survey responses…</td></tr></tbody>
-                    </table>
-                </div>
-                <div class="table-footer"><span id="coordinatorResponseCount">Loading responses…</span><div class="pagination" id="coordinatorResponsePagination"></div></div>
-            </section>
+                <section class="sr-table-card">
+                    <div class="sr-table-head">
+                        <div class="sr-table-title-wrap">
+                            <h3>Submitted Responses</h3>
+                            <span class="sr-table-count-pill" id="srVisibleBadge">0 entries</span>
+                        </div>
+                        <label class="sr-search-box">
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                            <input id="coordinatorResponseSearch" type="search" placeholder="Search by name, email, or department…" autocomplete="off">
+                        </label>
+                    </div>
+                    <div class="responses-table-wrap">
+                        <table class="responses-table sr-table">
+                            <thead>
+                                <tr>
+                                    <th>#</th>
+                                    <th>Respondent</th>
+                                    <th>Department</th>
+                                    <th>Batch</th>
+                                    <th>Status</th>
+                                    <th>Submitted At</th>
+                                    <th>Completion</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="responsesTableBody">
+                                <tr><td colspan="8" class="coordinator-table-state">Loading survey responses…</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="table-footer sr-table-foot">
+                        <span id="coordinatorResponseCount">Loading responses…</span>
+                        <div class="pagination" id="coordinatorResponsePagination"></div>
+                    </div>
+                </section>
+            </div>
         </main>
     </div>
-    <script src="CoordinatorCommon.js"></script>
+    <script src="CoordinatorCommon.js?v=20261205j"></script>
 </body>
 </html>

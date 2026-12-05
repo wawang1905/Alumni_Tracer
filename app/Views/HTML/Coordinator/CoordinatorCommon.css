@@ -4706,3 +4706,374 @@ html.coordinator-sidebar-collapsed .coordinator-sidebar .coordinator-sidebar-tog
         border-radius: 999px;
     }
 }
+
+
+/* ==========================================================================
+   Coordinator Survey Responses Page — USTP Navy & Gold Desktop Redesign
+   ========================================================================== */
+.sr-page-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding: 0 28px 32px;
+}
+
+.sr-export-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #f4b41a 0%, #e09f0b 100%);
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(244, 180, 26, 0.28);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sr-export-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 10px 22px rgba(244, 180, 26, 0.36);
+}
+
+.sr-kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.sr-kpi-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+.sr-kpi-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    flex-shrink: 0;
+}
+
+.sr-kpi-icon.is-navy { background: #e0ecff; color: #1b365d; }
+.sr-kpi-icon.is-green { background: #dcfce7; color: #15803d; }
+.sr-kpi-icon.is-gold { background: #fef3c7; color: #b45309; }
+
+.sr-kpi-copy small {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #64748b;
+    margin-bottom: 3px;
+}
+
+.sr-kpi-copy strong {
+    font-size: 24px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.1;
+}
+
+.sr-kpi-val-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.sr-kpi-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #dcfce7;
+    color: #15803d;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.sr-filter-bar {
+    display: grid;
+    grid-template-columns: 1.5fr 1.2fr 0.85fr auto;
+    align-items: end;
+    gap: 14px;
+    padding: 18px 20px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+}
+
+.sr-filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    min-width: 0;
+}
+
+.sr-filter-field span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #475569;
+}
+
+.sr-filter-field span i {
+    color: #1b365d;
+    font-size: 12px;
+}
+
+.sr-filter-field select {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #0f172a;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.sr-filter-field select:focus {
+    background: #ffffff;
+    border-color: #1b365d;
+    box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.12);
+}
+
+.sr-reset-btn {
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.sr-reset-btn:hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.sr-table-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 16px;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05);
+    overflow: hidden;
+}
+
+.sr-table-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 22px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fafcff;
+}
+
+.sr-table-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.sr-table-title-wrap h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.sr-table-count-pill {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #e0ecff;
+    color: #1b365d;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.sr-search-box {
+    position: relative;
+    width: 310px;
+    display: flex;
+    align-items: center;
+}
+
+.sr-search-box i {
+    position: absolute;
+    left: 12px;
+    color: #94a3b8;
+    font-size: 13px;
+    pointer-events: none;
+}
+
+.sr-search-box input {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px 0 36px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #ffffff;
+    font-family: inherit;
+    font-size: 13px;
+    color: #0f172a;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.sr-search-box input:focus {
+    border-color: #1b365d;
+    box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.12);
+}
+
+.sr-table thead th {
+    background: #f8fafc;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    padding: 13px 16px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.sr-table tbody td {
+    padding: 13px 16px;
+    vertical-align: middle;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 13px;
+}
+
+.sr-table tbody tr:hover {
+    background: #f8fbff;
+}
+
+.sr-idx-cell {
+    color: #64748b;
+    font-weight: 700;
+    width: 44px;
+}
+
+.sr-respondent-cell {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+
+.sr-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #1b365d 0%, #2a4d82 100%);
+    color: #ffffff;
+    font-size: 12px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.sr-respondent-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.sr-respondent-copy strong {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.3;
+}
+
+.sr-respondent-copy small {
+    font-size: 12px;
+    color: #64748b;
+}
+
+.sr-dept-pill {
+    display: inline-block;
+    padding: 4px 10px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #1e293b;
+    font-size: 12px;
+    font-weight: 600;
+    max-width: 220px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.sr-batch-text {
+    font-weight: 700;
+    color: #1b365d;
+}
+
+.sr-date-cell {
+    color: #475569;
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+.sr-view-btn {
+    background: #eff6ff !important;
+    color: #1b365d !important;
+    border: 1px solid #bfdbfe !important;
+    border-radius: 8px !important;
+    padding: 6px 12px !important;
+    font-weight: 700 !important;
+    font-size: 12px !important;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.sr-view-btn:hover {
+    background: #1b365d !important;
+    color: #ffffff !important;
+    border-color: #1b365d !important;
+}
+
+.sr-table-foot {
+    padding: 14px 22px;
+    background: #fafcff;
+    border-top: 1px solid #e2e8f0;
+}
