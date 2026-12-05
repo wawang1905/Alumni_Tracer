@@ -8569,3 +8569,68 @@ select.minimal-input:disabled {
         font-size: 13.5px;
     }
 }
+
+
+/* Laptop/Desktop Only: Full-height Alumni Event Details Modal with Scrollable "About This Event" */
+@media (min-width: 769px) {
+    .alumni-event-modal {
+        height: calc(100vh - 64px) !important;
+        max-height: calc(100vh - 64px) !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    .alumni-event-modal-head,
+    .alumni-event-modal-foot {
+        flex: 0 0 auto;
+    }
+
+    .alumni-event-modal-body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow: hidden !important;
+        display: flex !important;
+        flex-direction: column !important;
+    }
+
+    .aem-hero-card,
+    .aem-cover,
+    .aem-meta-grid {
+        flex: 0 0 auto;
+    }
+
+    .aem-desc {
+        flex: 1 1 auto;
+        min-height: 0;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+    }
+
+    .aem-desc h4 {
+        flex: 0 0 auto;
+    }
+
+    .aem-desc p {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+        padding-right: 8px;
+        scrollbar-width: thin;
+        scrollbar-color: #d4a017 #fef3c7;
+    }
+
+    .aem-desc p::-webkit-scrollbar {
+        width: 6px;
+    }
+
+    .aem-desc p::-webkit-scrollbar-track {
+        background: #fef3c7;
+        border-radius: 999px;
+    }
+
+    .aem-desc p::-webkit-scrollbar-thumb {
+        background: #d4a017;
+        border-radius: 999px;
+    }
+}
