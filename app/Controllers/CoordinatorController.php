@@ -1413,6 +1413,440 @@ class CoordinatorController extends BaseController
         }
     }
 
+    // ── API: Export 1-page USTP Navy & Gold PDF Executive Summary for Coordinator Dashboard ──
+    public function exportDashboardSummary(): ResponseInterface
+    {
+        if (! $this->isCoordinatorAuthorized()) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Unauthorized.',
+            ]);
+        }
+
+        $body = null;
+        try {
+            $body = $this->request->getJSON(true);
+        } catch (\Throwable) {
+            $body = null;
+        }
+        if (! is_array($body)) {
+            $body = [];
+        }
+
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $verifiedScope = $scopeService->resolveCurrentUserScope();
+        if ($verifiedScope !== null && ($verifiedScope['valid'] ?? false) !== true) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => (string) ($verifiedScope['message'] ?? 'Forbidden.'),
+            ]);
+        }
+        $ctx = $this->resolveCoordinatorContext();
+
+        $campusId = (int) ($verifiedScope['campus_id'] ?? 0);
+        $campusName = trim((string) ($verifiedScope['campus_name'] ?? 'USTP'));
+        $collegeName = trim((string) ($verifiedScope['college_name'] ?? $ctx['college'] ?? 'Assigned College'));
+        $coordinatorName = trim((string) ($ctx['name'] ?? 'College Coordinator'));
+
+        $batchLabel = trim((string) ($body['batch'] ?? $body['batchFilter'] ?? 'all'));
+        $isAllBatches = ($batchLabel === '' || strtolower($batchLabel) === 'all');
+        $batchDisplay = $isAllBatches ? 'All Graduation Batches' : "Batch {$batchLabel}";
+
+        $db = \Config\Database::connect();
+
+        // 1. Identify the LATEST survey (preferring coordinator's campus or global surveys, newest first)
+        $latestSurvey = null;
+        try {
+            $surveyBuilder = $db->table('surveys')->select('id, title, campus_id, status');
+            if ($campusId > 0) {
+                $surveyBuilder->groupStart()
+                    ->where('campus_id', $campusId)
+                    ->orWhere('campus_id IS NULL', null, false)
+                    ->groupEnd();
+            }
+            $latestSurvey = $surveyBuilder->orderBy('id', 'DESC')->get(1)->getRowArray();
+            if (! is_array($latestSurvey)) {
+                $latestSurvey = $db->table('surveys')
+                    ->select('id, title, campus_id, status')
+                    ->orderBy('id', 'DESC')
+                    ->get(1)
+                    ->getRowArray();
+            }
+        } catch (\Throwable) {
+            $latestSurvey = null;
+        }
+
+        $latestSurveyId = is_array($latestSurvey) ? (int) ($latestSurvey['id'] ?? 0) : 0;
+        $latestSurveyTitle = is_array($latestSurvey) && trim((string) ($latestSurvey['title'] ?? '')) !== ''
+            ? trim((string) $latestSurvey['title'])
+            : 'No Survey Available';
+
+        // 2. Fetch alumni strictly within verified Campus -> College scope (and optional selected batch)
+        $alumniBuilder = $db->table('alumni a')
+            ->select('a.id, a.alumni_id, a."Email", a."GraduationYear"')
+            ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
+            ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left');
+
+        if ($verifiedScope !== null) {
+            $scopeService->applyAlumniScope($alumniBuilder, $verifiedScope, 'a', 'c', 'd');
+        }
+        if (! $isAllBatches) {
+            $alumniBuilder->where('CAST(a."GraduationYear" AS TEXT)', $batchLabel);
+        }
+
+        $scopedAlumni = $alumniBuilder->get()->getResultArray();
+
+        if ($scopedAlumni === [] && ! $isAllBatches) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => "No alumni records found in {$collegeName} for Batch {$batchLabel}.",
+            ]);
+        }
+
+        $scopedEmails = [];
+        foreach ($scopedAlumni as $al) {
+            $em = strtolower(trim((string) ($al['Email'] ?? '')));
+            if ($em !== '') {
+                $scopedEmails[$em] = true;
+            }
+        }
+
+        // 3. Map responses strictly from the LATEST survey for these alumni
+        $statusByEmail = []; // email => 'Employed' | 'Unemployed'
+        $totalResponses = 0;
+        $reviewedCount = 0;
+        $pendingCount = 0;
+        $needsRevisionCount = 0;
+
+        if ($latestSurveyId > 0 && $scopedEmails !== []) {
+            $respRows = $db->table('responses sr')
+                ->select('sr.id, sr.user_email, sr.review_status, sr.submitted_at')
+                ->where('sr.survey_id', $latestSurveyId)
+                ->orderBy('sr.submitted_at', 'DESC')
+                ->get()
+                ->getResultArray();
+
+            $latestRespIdByEmail = [];
+            $matchingResponseIds = [];
+            foreach ($respRows as $rr) {
+                $em = strtolower(trim((string) ($rr['user_email'] ?? '')));
+                if ($em !== '' && isset($scopedEmails[$em]) && ! isset($latestRespIdByEmail[$em])) {
+                    $rId = (int) ($rr['id'] ?? 0);
+                    $latestRespIdByEmail[$em] = $rId;
+                    $matchingResponseIds[] = $rId;
+                    $totalResponses++;
+
+                    $rev = strtolower(trim((string) ($rr['review_status'] ?? 'pending')));
+                    if ($rev === 'reviewed') {
+                        $reviewedCount++;
+                    } elseif ($rev === 'needs_revision') {
+                        $needsRevisionCount++;
+                    } else {
+                        $pendingCount++;
+                    }
+                }
+            }
+
+            $empByRespId = [];
+            if ($matchingResponseIds !== []) {
+                $ansRows = $db->table('answers a')
+                    ->select('a.response_id, a.answer_text, c.choice_text, q.question_text')
+                    ->join('choices c', 'c.id = a.choice_id', 'left')
+                    ->join('questions q', 'q.id = a.question_id', 'left')
+                    ->whereIn('a.response_id', $matchingResponseIds)
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($ansRows as $ans) {
+                    $qText = strtolower(trim((string) ($ans['question_text'] ?? '')));
+                    $val = strtolower(trim((string) ($ans['choice_text'] ?: $ans['answer_text'] ?: '')));
+                    if ($val === '') {
+                        continue;
+                    }
+                    if (str_contains($qText, 'employ') || str_contains($qText, 'status') || str_contains($qText, 'job') || str_contains($qText, 'work')) {
+                        if (
+                            str_contains($val, 'unemployed')
+                            || str_contains($val, 'not employed')
+                            || str_contains($val, 'never employed')
+                            || str_contains($val, 'jobless')
+                        ) {
+                            $empByRespId[(int) $ans['response_id']] = 'Unemployed';
+                        } elseif (
+                            str_contains($val, 'employed')
+                            || str_contains($val, 'self-employed')
+                            || str_contains($val, 'self employed')
+                            || str_contains($val, 'freelance')
+                            || str_contains($val, 'business owner')
+                        ) {
+                            $empByRespId[(int) $ans['response_id']] = 'Employed';
+                        }
+                    }
+                }
+            }
+
+            foreach ($latestRespIdByEmail as $em => $rId) {
+                $statusByEmail[$em] = $empByRespId[$rId] ?? 'Employed';
+            }
+        }
+
+        // 4. Aggregate totals & Graduation Cohort Breakdown by Batch
+        $employedCount = 0;
+        $unemployedCount = 0;
+        $notTrackedCount = 0;
+        $cohortBuckets = [];
+
+        foreach ($scopedAlumni as $al) {
+            $yr = trim((string) ($al['GraduationYear'] ?? '')) ?: 'Unlisted';
+            if (! isset($cohortBuckets[$yr])) {
+                $cohortBuckets[$yr] = ['total' => 0, 'employed' => 0, 'unemployed' => 0, 'notTracked' => 0];
+            }
+            $cohortBuckets[$yr]['total']++;
+
+            $em = strtolower(trim((string) ($al['Email'] ?? '')));
+            if ($em !== '' && isset($statusByEmail[$em])) {
+                if ($statusByEmail[$em] === 'Unemployed') {
+                    $unemployedCount++;
+                    $cohortBuckets[$yr]['unemployed']++;
+                } else {
+                    $employedCount++;
+                    $cohortBuckets[$yr]['employed']++;
+                }
+            } else {
+                $notTrackedCount++;
+                $cohortBuckets[$yr]['notTracked']++;
+            }
+        }
+
+        ksort($cohortBuckets);
+
+        $totalGraduates = count($scopedAlumni);
+        $tracedCount = $employedCount + $unemployedCount;
+        // Employment Rate = Employed / Total Alumni in Batch (per coordinator specification)
+        $employmentRate = $totalGraduates > 0 ? round(($employedCount / $totalGraduates) * 100, 1) : 0.0;
+        $responseRate = $totalGraduates > 0 ? round(($tracedCount / $totalGraduates) * 100, 1) : 0.0;
+
+        $pctEmp = $totalGraduates > 0 ? round(($employedCount / $totalGraduates) * 100, 1) : 0.0;
+        $pctUnemp = $totalGraduates > 0 ? round(($unemployedCount / $totalGraduates) * 100, 1) : 0.0;
+        $pctNot = $totalGraduates > 0 ? round(($notTrackedCount / $totalGraduates) * 100, 1) : 0.0;
+
+        $generatedAt = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format('F j, Y · g:i A');
+        $esc = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+
+        $cohortRowsHtml = '';
+        $rowIndex = 0;
+        foreach ($cohortBuckets as $yrLabel => $bucket) {
+            $tot = (int) $bucket['total'];
+            $e = (int) $bucket['employed'];
+            $u = (int) $bucket['unemployed'];
+            $n = (int) $bucket['notTracked'];
+            $eRate = $tot > 0 ? round(($e / $tot) * 100, 1) : 0.0;
+            $cls = ($rowIndex % 2 === 1) ? ' class="alt"' : '';
+            $cohortRowsHtml .= '<tr' . $cls . '>'
+                . '<td class="c-center bold">' . $esc($yrLabel) . '</td>'
+                . '<td class="c-center bold">' . number_format($tot) . '</td>'
+                . '<td class="c-center green bold">' . number_format($e) . '</td>'
+                . '<td class="c-center amber bold">' . number_format($u) . '</td>'
+                . '<td class="c-center rose">' . number_format($n) . '</td>'
+                . '<td class="c-right navy bold">' . number_format($eRate, 1) . '%</td>'
+                . '</tr>';
+            $rowIndex++;
+        }
+        if (count($cohortBuckets) > 1) {
+            $cohortRowsHtml .= '<tr class="tot-row">'
+                . '<td class="c-center">TOTAL</td>'
+                . '<td class="c-center">' . number_format($totalGraduates) . '</td>'
+                . '<td class="c-center">' . number_format($employedCount) . '</td>'
+                . '<td class="c-center">' . number_format($unemployedCount) . '</td>'
+                . '<td class="c-center">' . number_format($notTrackedCount) . '</td>'
+                . '<td class="c-right">' . number_format($employmentRate, 1) . '%</td>'
+                . '</tr>';
+        }
+        if ($cohortRowsHtml === '') {
+            $cohortRowsHtml = '<tr><td colspan="6" class="c-center muted">No graduation cohort data available for this selection.</td></tr>';
+        }
+
+        $html = '<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<style>
+    @page { margin: 14mm 13mm; }
+    body { font-family: DejaVu Sans, Helvetica, Arial, sans-serif; color: #0f172a; font-size: 9pt; margin: 0; line-height: 1.38; }
+    .banner { background: #0c1f3d; color: #ffffff; padding: 14px 18px; border-bottom: 4px solid #f4b41a; text-align: center; }
+    .banner-uni { font-size: 11pt; font-weight: bold; letter-spacing: 0.4px; }
+    .banner-title { font-size: 10pt; font-weight: bold; color: #f4b41a; margin-top: 3px; letter-spacing: 0.4px; }
+    .banner-sub { font-size: 8.6pt; color: #e2e8f0; margin-top: 3px; }
+    .meta-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 8.3pt; }
+    .meta-table td { padding: 5px 8px; border: 1px solid #cbd5e1; }
+    .meta-lbl { background: #f8fafc; color: #475569; font-weight: bold; width: 18%; }
+    .meta-val { color: #0f172a; font-weight: bold; width: 32%; }
+    .kpi-grid { width: 100%; border-collapse: separate; border-spacing: 7px 0; margin: 12px -7px 14px; }
+    .kpi-card { width: 25%; border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px 8px; text-align: center; }
+    .kpi-navy { background: #eff6ff; border-color: #bfdbfe; }
+    .kpi-green { background: #ecfdf5; border-color: #a7f3d0; }
+    .kpi-gold { background: #fffbeb; border-color: #fde68a; }
+    .kpi-rose { background: #fef2f2; border-color: #fecaca; }
+    .kpi-lbl { font-size: 7pt; font-weight: bold; color: #475569; text-transform: uppercase; }
+    .kpi-val { font-size: 14pt; font-weight: bold; margin: 2px 0; }
+    .kpi-sub { font-size: 7.3pt; color: #64748b; }
+    .kpi-navy .kpi-val { color: #0c1f3d; }
+    .kpi-green .kpi-val { color: #15803d; }
+    .kpi-gold .kpi-val { color: #b45309; }
+    .kpi-rose .kpi-val { color: #b91c1c; }
+    .sec-head { background: #1b365d; color: #ffffff; font-size: 8.8pt; font-weight: bold; text-transform: uppercase; padding: 6px 10px; border-left: 4px solid #f4b41a; margin: 12px 0 6px; letter-spacing: 0.3px; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
+    .data-table th { background: #f1f5f9; color: #334155; font-size: 7.5pt; font-weight: bold; text-transform: uppercase; padding: 6px 8px; border: 1px solid #cbd5e1; text-align: left; }
+    .data-table td { padding: 6px 8px; border: 1px solid #cbd5e1; vertical-align: middle; }
+    .data-table tr.alt td { background: #f8fafc; }
+    .data-table tr.tot-row td { background: #eff6ff; font-weight: bold; border-top: 1.5px solid #1b365d; color: #0c1f3d; }
+    .bar-track { width: 100%; height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 8px; border-radius: 4px; }
+    .c-center { text-align: center !important; }
+    .c-right { text-align: right !important; }
+    .bold { font-weight: bold; }
+    .navy { color: #0c1f3d; }
+    .green { color: #15803d; }
+    .amber { color: #b45309; }
+    .rose { color: #b91c1c; }
+    .muted { color: #64748b; font-style: italic; }
+    .review-grid { width: 100%; border-collapse: separate; border-spacing: 6px 0; margin: 6px -6px 0; }
+    .rev-box { width: 25%; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 5px; padding: 7px; text-align: center; }
+    .rev-num { font-size: 12pt; font-weight: bold; color: #0c1f3d; }
+    .rev-lbl { font-size: 7pt; font-weight: bold; color: #64748b; text-transform: uppercase; margin-top: 2px; }
+    .doc-footer { margin-top: 16px; padding-top: 6px; border-top: 1px solid #cbd5e1; font-size: 7.5pt; color: #64748b; text-align: right; }
+</style>
+</head>
+<body>
+    <div class="banner">
+        <div class="banner-uni">UNIVERSITY OF SCIENCE AND TECHNOLOGY OF SOUTHERN PHILIPPINES</div>
+        <div class="banner-title">COLLEGE ALUMNI TRACER EXECUTIVE SUMMARY</div>
+        <div class="banner-sub">' . $esc(($campusName !== '' ? $campusName . ' Campus — ' : '') . $collegeName) . '</div>
+    </div>
+
+    <table class="meta-table">
+        <tr>
+            <td class="meta-lbl">Assigned College</td>
+            <td class="meta-val">' . $esc($collegeName) . '</td>
+            <td class="meta-lbl">Batch Scope</td>
+            <td class="meta-val">' . $esc($batchDisplay) . '</td>
+        </tr>
+        <tr>
+            <td class="meta-lbl">Latest Survey Basis</td>
+            <td class="meta-val">' . $esc($latestSurveyTitle) . '</td>
+            <td class="meta-lbl">Generated On</td>
+            <td class="meta-val">' . $esc($generatedAt) . '</td>
+        </tr>
+        <tr>
+            <td class="meta-lbl">Prepared By</td>
+            <td class="meta-val" colspan="3">' . $esc($coordinatorName) . ' (College Coordinator)</td>
+        </tr>
+    </table>
+
+    <table class="kpi-grid">
+        <tr>
+            <td class="kpi-card kpi-navy"><div class="kpi-lbl">Total Alumni</div><div class="kpi-val">' . number_format($totalGraduates) . '</div><div class="kpi-sub">' . $esc($batchDisplay) . '</div></td>
+            <td class="kpi-card kpi-green"><div class="kpi-lbl">Employment Rate</div><div class="kpi-val">' . number_format($employmentRate, 1) . '%</div><div class="kpi-sub">' . number_format($employedCount) . ' of ' . number_format($totalGraduates) . ' alumni</div></td>
+            <td class="kpi-card kpi-gold"><div class="kpi-lbl">Response Rate</div><div class="kpi-val">' . number_format($responseRate, 1) . '%</div><div class="kpi-sub">' . number_format($totalResponses) . ' latest survey responses</div></td>
+            <td class="kpi-card kpi-rose"><div class="kpi-lbl">Not Tracked</div><div class="kpi-val">' . number_format($notTrackedCount) . '</div><div class="kpi-sub">' . number_format($pctNot, 1) . '% of cohort</div></td>
+        </tr>
+    </table>
+
+    <div class="sec-head">Employment &amp; Tracking Breakdown</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width:26%;">Status</th>
+                <th style="width:42%;">Distribution</th>
+                <th class="c-center" style="width:16%;">Alumni Count</th>
+                <th class="c-right" style="width:16%;">Share (%)</th>
+            </tr>
+        </thead>
+        <tbody>
+            <tr>
+                <td class="bold green">Employed</td>
+                <td><div class="bar-track"><div class="bar-fill" style="width:' . min(100, $pctEmp) . '%; background:#15803d;"></div></div></td>
+                <td class="c-center bold green">' . number_format($employedCount) . '</td>
+                <td class="c-right bold">' . number_format($pctEmp, 1) . '%</td>
+            </tr>
+            <tr class="alt">
+                <td class="bold amber">Unemployed</td>
+                <td><div class="bar-track"><div class="bar-fill" style="width:' . min(100, $pctUnemp) . '%; background:#d97706;"></div></div></td>
+                <td class="c-center bold amber">' . number_format($unemployedCount) . '</td>
+                <td class="c-right bold">' . number_format($pctUnemp, 1) . '%</td>
+            </tr>
+            <tr>
+                <td class="bold rose">Not Tracked</td>
+                <td><div class="bar-track"><div class="bar-fill" style="width:' . min(100, $pctNot) . '%; background:#dc2626;"></div></div></td>
+                <td class="c-center bold rose">' . number_format($notTrackedCount) . '</td>
+                <td class="c-right bold">' . number_format($pctNot, 1) . '%</td>
+            </tr>
+            <tr class="tot-row">
+                <td colspan="2">TOTAL COLLEGE GRADUATES</td>
+                <td class="c-center">' . number_format($totalGraduates) . '</td>
+                <td class="c-right">100.0%</td>
+            </tr>
+        </tbody>
+    </table>
+
+    <div class="sec-head">Graduation Cohort Breakdown &mdash; Latest Survey Basis</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th class="c-center" style="width:16%;">Batch</th>
+                <th class="c-center" style="width:16%;">Total Alumni</th>
+                <th class="c-center" style="width:16%;">Employed</th>
+                <th class="c-center" style="width:16%;">Unemployed</th>
+                <th class="c-center" style="width:16%;">Not Tracked</th>
+                <th class="c-right" style="width:20%;">Employment Rate (%)</th>
+            </tr>
+        </thead>
+        <tbody>' . $cohortRowsHtml . '</tbody>
+    </table>
+    <div style="font-size:7.4pt; color:#64748b; margin-top:4px;"><em>Note: Counts reflect responses from the latest survey (' . $esc($latestSurveyTitle) . '). Employment Rate is calculated as Employed &divide; Total Alumni in Batch.</em></div>
+
+    <div class="sec-head">Survey Review Status</div>
+    <table class="review-grid">
+        <tr>
+            <td class="rev-box"><div class="rev-num">' . number_format($totalResponses) . '</div><div class="rev-lbl">Total Submitted</div></td>
+            <td class="rev-box"><div class="rev-num green">' . number_format($reviewedCount) . '</div><div class="rev-lbl">Reviewed</div></td>
+            <td class="rev-box"><div class="rev-num amber">' . number_format($pendingCount) . '</div><div class="rev-lbl">Pending Review</div></td>
+            <td class="rev-box"><div class="rev-num rose">' . number_format($needsRevisionCount) . '</div><div class="rev-lbl">Needs Revision</div></td>
+        </tr>
+    </table>
+
+    <div class="doc-footer">Official System-Generated Executive Summary &middot; USTP Alumni Tracer System &middot; ' . $esc($generatedAt) . '</div>
+</body>
+</html>';
+
+        try {
+            $options = new \Dompdf\Options();
+            $options->set('isRemoteEnabled', false);
+            $options->set('defaultFont', 'DejaVu Sans');
+            $dompdf = new \Dompdf\Dompdf($options);
+            $dompdf->loadHtml($html, 'UTF-8');
+            $dompdf->setPaper('A4', 'portrait');
+            $dompdf->render();
+            $pdfBinary = $dompdf->output();
+
+            $slug = preg_replace('/[^a-z0-9]+/i', '_', $collegeName);
+            $slug = trim((string) $slug, '_') ?: 'college';
+            $batchSlug = ($batchLabel === '' || strtolower($batchLabel) === 'all') ? 'all_batches' : 'batch_' . preg_replace('/[^a-z0-9]+/i', '', $batchLabel);
+            $filename = strtolower($slug) . "_executive_summary_{$batchSlug}_" . date('Ymd') . '.pdf';
+
+            return $this->response
+                ->setHeader('Content-Type', 'application/pdf')
+                ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
+                ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+                ->setBody($pdfBinary);
+        } catch (\Throwable $e) {
+            log_message('error', 'CoordinatorController::exportDashboardSummary error: ' . $e->getMessage());
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Failed to generate executive summary PDF.',
+            ]);
+        }
+    }
+
     private function renderProtectedView(string $view): ResponseInterface
     {
         if (! session()->has('auth_user')) {

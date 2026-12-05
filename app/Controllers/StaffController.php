@@ -2084,96 +2084,106 @@ class StaffController extends BaseController
         $totalRespondents = count($matchingResponses);
         $totalQuestions = count($selectedQuestions);
         $totalCohortAlumni = (int) ($tracerOverview['total_alumni'] ?? $totalRespondents);
-        $generatedAt = date('F d, Y h:i A');
+        $overallRespPct = $totalCohortAlumni > 0 ? round(($totalRespondents / $totalCohortAlumni) * 100, 1) : 0.0;
+        $generatedAt = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format('F j, Y · g:i A');
 
         $html = '<!DOCTYPE html><html><head><meta charset="UTF-8">';
         $html .= '<style>
-            @page { margin: 9mm 9mm; }
-            body { font-family: Helvetica, Arial, sans-serif; font-size: 8pt; color: #1e293b; line-height: 1.32; margin: 0; padding: 0; }
-            .header-banner { border-bottom: 2px solid #1e4a76; padding-bottom: 6px; margin-bottom: 8px; }
-            .inst-name { font-size: 12.5pt; font-weight: bold; color: #1e4a76; text-transform: uppercase; margin-bottom: 2px; }
-            .doc-title { font-size: 10.5pt; font-weight: bold; color: #0f172a; margin-bottom: 2px; letter-spacing: 0.02em; }
-            .survey-title { font-size: 8.5pt; color: #475569; font-weight: 600; }
+            @page { margin: 11mm 10mm; }
+            body { font-family: DejaVu Sans, Helvetica, Arial, sans-serif; font-size: 8.2pt; color: #0f172a; line-height: 1.35; margin: 0; padding: 0; }
+            .header-banner { background: #0c1f3d; color: #ffffff; padding: 13px 16px; border-bottom: 4px solid #f4b41a; text-align: center; margin-bottom: 10px; }
+            .inst-name { font-size: 11pt; font-weight: bold; color: #ffffff; text-transform: uppercase; letter-spacing: 0.4px; }
+            .doc-title { font-size: 9.8pt; font-weight: bold; color: #f4b41a; margin-top: 3px; letter-spacing: 0.4px; }
+            .survey-title { font-size: 8.5pt; color: #e2e8f0; margin-top: 3px; }
 
-            .meta-kpi-table { width: 100%; border-collapse: collapse; margin-bottom: 8px; }
-            .kpi-box { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 6px; text-align: center; }
-            .kpi-value { font-size: 11pt; font-weight: bold; color: #1e4a76; margin-bottom: 1px; }
-            .kpi-label { font-size: 6.5pt; font-weight: bold; color: #64748b; text-transform: uppercase; }
+            .meta-kpi-table { width: 100%; border-collapse: separate; border-spacing: 6px 0; margin: 0 -6px 9px; }
+            .kpi-box { border: 1px solid #cbd5e1; border-radius: 5px; padding: 6px 8px; text-align: center; }
+            .kpi-navy { background: #eff6ff; border-color: #bfdbfe; }
+            .kpi-green { background: #ecfdf5; border-color: #a7f3d0; }
+            .kpi-gold { background: #fffbeb; border-color: #fde68a; }
+            .kpi-slate { background: #f8fafc; border-color: #e2e8f0; }
+            .kpi-value { font-size: 12pt; font-weight: bold; color: #0c1f3d; margin-bottom: 1px; }
+            .kpi-green .kpi-value { color: #15803d; }
+            .kpi-gold .kpi-value { color: #b45309; }
+            .kpi-label { font-size: 6.7pt; font-weight: bold; color: #475569; text-transform: uppercase; }
 
-            .meta-info-box { background: #f1f5f9; border-left: 3px solid #1e4a76; padding: 4px 8px; font-size: 7.5pt; margin-bottom: 10px; }
+            .meta-info-box { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #1b365d; padding: 5px 9px; font-size: 7.7pt; color: #334155; margin-bottom: 11px; }
 
             /* Unified Card Container */
-            .report-graph-card { border: 1px solid #cbd5e1; border-radius: 5px; margin-bottom: 14px; background: #ffffff; }
-            .card-main-banner { background: #1e4a76; color: #ffffff; padding: 6px 10px; font-size: 9pt; font-weight: bold; }
+            .report-graph-card { border: 1px solid #cbd5e1; border-radius: 5px; margin-bottom: 13px; background: #ffffff; }
+            .card-main-banner { background: #0c1f3d; color: #ffffff; padding: 7px 10px; font-size: 8.8pt; font-weight: bold; border-bottom: 2px solid #f4b41a; }
 
-            .category-banner { background: #0f172a; color: #ffffff; padding: 5px 10px; font-size: 9pt; font-weight: bold; text-transform: uppercase; border-radius: 4px; margin-top: 12px; margin-bottom: 8px; letter-spacing: 0.03em; }
+            .category-banner { background: #1b365d; color: #ffffff; padding: 6px 10px; font-size: 8.8pt; font-weight: bold; text-transform: uppercase; border-left: 4px solid #f4b41a; margin-top: 13px; margin-bottom: 9px; letter-spacing: 0.4px; }
 
-            .q-card-header { background: #f8fafc; border-bottom: 1px solid #cbd5e1; padding: 6px 10px; }
-            .q-num { font-weight: bold; color: #1e4a76; font-size: 9pt; margin-right: 4px; }
-            .q-text { font-weight: bold; color: #0f172a; font-size: 8.5pt; }
-            .q-badge { display: inline-block; background: #e0e7ff; color: #3730a3; font-size: 6.5pt; font-weight: bold; padding: 1px 5px; border-radius: 4px; margin-left: 5px; text-transform: uppercase; }
-            .q-meta-line { font-size: 7pt; color: #64748b; margin-top: 2px; }
+            .q-card-header { background: #f8fafc; border-bottom: 1px solid #cbd5e1; padding: 7px 10px; }
+            .q-head-tbl { width: 100%; border-collapse: collapse; }
+            .q-head-tbl td { padding: 0; vertical-align: middle; }
+            .q-num { display: inline-block; background: #1b365d; color: #f4b41a; font-weight: bold; font-size: 7.8pt; padding: 2px 6px; border-radius: 4px; margin-right: 5px; }
+            .q-text { font-weight: bold; color: #0f172a; font-size: 8.7pt; }
+            .q-badge { display: inline-block; background: #e0ecff; color: #1b365d; font-size: 6.6pt; font-weight: bold; padding: 1px 6px; border-radius: 999px; margin-left: 5px; text-transform: uppercase; }
+            .q-meta-line { font-size: 7.4pt; color: #475569; text-align: right; white-space: nowrap; }
+            .q-meta-line strong { color: #0c1f3d; }
 
             /* Top Centered GRAPH Showcase Block */
-            .graph-top-showcase { background: #ffffff; border-bottom: 2px solid #cbd5e1; page-break-inside: avoid; }
-            .graph-top-header { background: #eff6ff; color: #1e4a76; text-align: center; font-weight: bold; font-size: 7.5pt; letter-spacing: 0.06em; padding: 4px 8px; border-bottom: 1px solid #dbeafe; text-transform: uppercase; }
+            .graph-top-showcase { background: #ffffff; border-bottom: 1.5px solid #cbd5e1; page-break-inside: avoid; }
+            .graph-top-header { background: #eff6ff; color: #0c1f3d; text-align: center; font-weight: bold; font-size: 7.4pt; letter-spacing: 0.05em; padding: 4px 8px; border-bottom: 1px solid #bfdbfe; text-transform: uppercase; }
             .graph-top-table { width: 100%; border-collapse: collapse; }
-            .graph-top-pie-cell { width: 46%; padding: 8px 10px; text-align: center; vertical-align: middle; border-right: 1px dashed #e2e8f0; }
+            .graph-top-pie-cell { width: 46%; padding: 8px 10px; text-align: center; vertical-align: middle; border-right: 1px dashed #cbd5e1; }
             .graph-top-bars-cell { width: 54%; padding: 8px 12px; vertical-align: middle; }
-            .graph-bars-heading { font-size: 7.5pt; font-weight: bold; color: #334155; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 0.03em; }
+            .graph-bars-heading { font-size: 7.4pt; font-weight: bold; color: #1b365d; text-transform: uppercase; margin-bottom: 5px; letter-spacing: 0.03em; }
 
             .overall-bars-table { width: 100%; border-collapse: collapse; }
             .overall-bars-table td { padding: 2.5px 3px; vertical-align: middle; font-size: 7.5pt; }
             .ob-label-cell { width: 38%; color: #0f172a; font-weight: 600; }
             .ob-bar-cell { width: 36%; }
-            .ob-stat-cell { width: 26%; text-align: right; color: #1e4a76; white-space: nowrap; }
+            .ob-stat-cell { width: 26%; text-align: right; color: #0c1f3d; font-weight: bold; white-space: nowrap; }
             .progress-track-table { width: 100%; border-collapse: collapse; border-radius: 3px; overflow: hidden; }
 
             .color-dot { display: inline-block; width: 7px; height: 7px; border-radius: 2px; margin-right: 4px; vertical-align: middle; }
 
-            /* Bottom Multi-Column College | College | College & Department Matrix */
+            /* Bottom College & Department Breakdown Matrix */
             .college-dept-matrix { width: 100%; border-collapse: collapse; table-layout: fixed; }
-            .matrix-college-row td.matrix-college-cell { background: #1e3a5f; color: #ffffff; padding: 6px 8px; vertical-align: top; border-right: 1px solid #335c85; border-bottom: 2px solid #0f172a; text-align: center; }
+            .matrix-college-row td.matrix-college-cell { background: #1b365d; color: #ffffff; padding: 6px 9px; vertical-align: top; border-right: 1px solid #335c85; border-bottom: 2px solid #f4b41a; text-align: center; }
             .matrix-college-row td.matrix-college-cell:last-child { border-right: none; }
             .mc-title { font-size: 8.5pt; font-weight: bold; color: #ffffff; margin-bottom: 2px; }
-            .mc-sub { font-size: 7pt; color: #bae6fd; margin-bottom: 3px; }
-            .mc-summary-strip { font-size: 6.5pt; color: #f8fafc; background: #152c4a; padding: 2px 5px; border-radius: 3px; display: inline-block; }
+            .mc-sub { font-size: 7pt; color: #f4b41a; margin-bottom: 3px; font-weight: bold; }
+            .mc-summary-strip { font-size: 6.7pt; color: #f8fafc; background: #0c1f3d; padding: 2px 6px; border-radius: 3px; display: inline-block; }
 
-            .matrix-dept-row td.matrix-dept-cell { padding: 6px 8px; vertical-align: top; border-right: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; background: #ffffff; }
+            .matrix-dept-row td.matrix-dept-cell { padding: 7px 9px; vertical-align: top; border-right: 1px solid #cbd5e1; border-bottom: 1px solid #cbd5e1; background: #ffffff; }
             .matrix-dept-row td.matrix-dept-cell:last-child { border-right: none; }
             .matrix-dept-row td.matrix-dept-cell.is-empty { background: #f8fafc; text-align: center; vertical-align: middle; }
             .dept-empty-dash { color: #cbd5e1; font-size: 11pt; font-weight: bold; padding: 12px 0; }
 
             .dept-hdr-line { width: 100%; border-collapse: collapse; margin-bottom: 2px; }
             .dept-hdr-line td { padding: 0; vertical-align: top; }
-            .dh-name { font-size: 7.5pt; color: #0f172a; padding-right: 4px; }
+            .dh-name { font-size: 7.7pt; color: #0c1f3d; font-weight: bold; padding-right: 4px; }
             .dh-badge { text-align: right; white-space: nowrap; }
-            .dh-badge span { display: inline-block; background: #eff6ff; color: #1e4a76; border: 1px solid #bfdbfe; font-size: 6.5pt; font-weight: bold; padding: 1px 4px; border-radius: 3px; }
-            .dept-share-meta { font-size: 6.5pt; color: #64748b; margin-bottom: 4px; }
+            .dh-badge span { display: inline-block; background: #eff6ff; color: #1b365d; border: 1px solid #bfdbfe; font-size: 6.6pt; font-weight: bold; padding: 1px 5px; border-radius: 3px; }
+            .dept-share-meta { font-size: 6.7pt; color: #64748b; margin-bottom: 4px; }
 
             .dept-stacked-bar { width: 100%; border-collapse: collapse; margin-bottom: 4px; }
 
             .dept-items-table { width: 100%; border-collapse: collapse; }
-            .dept-items-table td { padding: 1.5px 0; font-size: 7pt; border-bottom: 1px dotted #f1f5f9; }
+            .dept-items-table td { padding: 2px 0; font-size: 7.2pt; border-bottom: 1px dotted #e2e8f0; }
             .dept-items-table tr:last-child td { border-bottom: none; }
             .di-lbl { color: #334155; }
-            .di-val { text-align: right; color: #0f172a; white-space: nowrap; }
+            .di-val { text-align: right; color: #0f172a; font-weight: bold; white-space: nowrap; }
 
-            .mean-pill { margin: 5px 8px 6px 8px; padding: 4px 8px; background: #eff6ff; border-left: 3px solid #2563eb; font-size: 7.5pt; color: #1e40af; }
-            .footer-note { font-size: 7pt; color: #94a3b8; text-align: center; margin-top: 16px; border-top: 1px solid #e2e8f0; padding-top: 5px; }
+            .mean-pill { margin: 6px 9px 7px 9px; padding: 5px 9px; background: #fffdf5; border: 1px solid #f5d67b; border-left: 4px solid #f4b41a; font-size: 7.6pt; color: #92400e; }
+            .footer-note { font-size: 7.2pt; color: #64748b; text-align: right; margin-top: 14px; border-top: 1px solid #cbd5e1; padding-top: 5px; }
         </style></head><body>';
 
         $html .= '<div class="header-banner">
             <div class="inst-name">' . $institutionName . '</div>
-            <div class="doc-title">SURVEY RESULTS &amp; GRAPHICAL ANALYSIS REPORT</div>
+            <div class="doc-title">SURVEY VISUAL GRAPHS &amp; DISTRIBUTION ANALYSIS</div>
             <div class="survey-title">Survey: ' . $surveyTitle . '</div>
         </div>';
 
         $html .= '<table class="meta-kpi-table"><tr>
-            <td style="width: 25%; padding-right: 4px;"><div class="kpi-box"><div class="kpi-value">' . number_format($totalCohortAlumni) . '</div><div class="kpi-label">Total Alumni Cohort</div></div></td>
-            <td style="width: 25%; padding: 0 2px;"><div class="kpi-box"><div class="kpi-value">' . number_format($totalRespondents) . '</div><div class="kpi-label">Total Survey Responses</div></div></td>
-            <td style="width: 25%; padding: 0 2px;"><div class="kpi-box"><div class="kpi-value">' . number_format($totalQuestions) . '</div><div class="kpi-label">Questions Analyzed</div></div></td>
-            <td style="width: 25%; padding-left: 4px;"><div class="kpi-box"><div class="kpi-value">Visual</div><div class="kpi-label">Report Type: Graphs</div></div></td>
+            <td style="width: 25%;"><div class="kpi-box kpi-navy"><div class="kpi-value">' . number_format($totalCohortAlumni) . '</div><div class="kpi-label">Total Alumni Cohort</div></div></td>
+            <td style="width: 25%;"><div class="kpi-box kpi-green"><div class="kpi-value">' . number_format($totalRespondents) . '</div><div class="kpi-label">Survey Responses</div></div></td>
+            <td style="width: 25%;"><div class="kpi-box kpi-gold"><div class="kpi-value">' . number_format($overallRespPct, 1) . '%</div><div class="kpi-label">Response Rate</div></div></td>
+            <td style="width: 25%;"><div class="kpi-box kpi-slate"><div class="kpi-value">' . number_format($totalQuestions) . '</div><div class="kpi-label">Questions Analyzed</div></div></td>
         </tr></table>';
 
         $html .= '<div class="meta-info-box">
@@ -2181,13 +2191,13 @@ class StaffController extends BaseController
             <strong>Filter Scope:</strong> ' . $filterSummary . '
         </div>';
 
-        // 1. Graduate Tracer Status Overview Card: Top GRAPH + Bottom College | College -> Department Matrix
+        // 1. Graduate Tracer Status Overview Card
         $html .= '<div class="report-graph-card">';
         $html .= '<div class="card-main-banner">
             <table style="width: 100%; border-collapse: collapse;">
                 <tr>
                     <td style="color: #ffffff; font-weight: bold; font-size: 8.5pt; text-transform: uppercase;">Graduate Tracer Status &amp; College / Department Breakdown</td>
-                    <td style="color: #cbd5e1; font-size: 7pt; text-align: right; font-weight: normal;">Cohort Denominator: ' . number_format($totalCohortAlumni) . ' Alumni</td>
+                    <td style="color: #f4b41a; font-size: 7.2pt; text-align: right; font-weight: bold;">Cohort: ' . number_format($totalCohortAlumni) . ' Alumni</td>
                 </tr>
             </table>
         </div>';
@@ -2196,7 +2206,7 @@ class StaffController extends BaseController
         $html .= $this->renderPdfCollegeDepartmentMatrixHtml($tracerOverview['college_matrix'] ?? [], $totalCohortAlumni, 'Alumni');
         $html .= '</div>';
 
-        // 2. Categorical Question Hierarchy: Top GRAPH + Bottom College | College -> Department Matrix
+        // 2. Categorical Question Hierarchy
         $globalQIdx = 1;
 
         foreach ($selectedCategories as $cat) {
@@ -2221,10 +2231,10 @@ class StaffController extends BaseController
                 };
 
                 $html .= '<div class="report-graph-card">';
-                $html .= '<div class="q-card-header">';
-                $html .= '<span class="q-num">Q' . $globalQIdx . '.</span> <span class="q-text">' . $qText . '</span> <span class="q-badge">' . $typeBadge . '</span>';
-                $html .= '<div class="q-meta-line">Total Answers Gathered: <strong>' . number_format($qTotalResponses) . '</strong> (' . number_format($respRate, 1) . '% Response Rate)</div>';
-                $html .= '</div>';
+                $html .= '<div class="q-card-header"><table class="q-head-tbl"><tr>';
+                $html .= '<td><span class="q-num">Q' . $globalQIdx . '</span><span class="q-text">' . $qText . '</span><span class="q-badge">' . $typeBadge . '</span></td>';
+                $html .= '<td class="q-meta-line"><strong>' . number_format($qTotalResponses) . '</strong> answers &middot; <strong>' . number_format($respRate, 1) . '%</strong> rate</td>';
+                $html .= '</tr></table></div>';
 
                 if (! empty($choiceStats)) {
                     $qSlices = [];
@@ -2236,7 +2246,7 @@ class StaffController extends BaseController
                             'label' => $cs['choice'],
                             'value' => $cs['count'],
                             'percentage' => $cs['percentage'] ?? 0.0,
-                            'color' => $cs['color'] ?? '#1e4a76',
+                            'color' => $cs['color'] ?? '#1b365d',
                         ];
 
                         if ($qType === 'rating') {
@@ -2251,10 +2261,7 @@ class StaffController extends BaseController
                     $tempFilesToClean[] = $qPieFile;
                     $qPieBase64 = $this->getFileAsBase64Png($qPieFile);
 
-                    // Top GRAPH section
                     $html .= $this->renderPdfTopGraphShowcaseHtml($qPieBase64, $qSlices, $qTotalResponses, 'Responses');
-
-                    // Bottom College | College | College -> Department Matrix
                     $html .= $this->renderPdfCollegeDepartmentMatrixHtml($collegeMatrix, $qTotalResponses, 'Responses');
 
                     if ($qType === 'rating' && $sumCount > 0) {
@@ -2263,7 +2270,7 @@ class StaffController extends BaseController
                         $html .= '<div class="mean-pill"><strong>Rating Mean Score:</strong> ' . number_format($meanRating, 2) . ' / ' . $maxRating . ' &nbsp;|&nbsp; <em>Total Rated Responses: ' . number_format($sumCount) . '</em></div>';
                     }
                 } else {
-                    $html .= '<div style="padding: 10px; font-style: italic; color: #94a3b8;">No response choices recorded for this question.</div>';
+                    $html .= '<div style="padding: 10px; font-style: italic; color: #64748b;">No response choices recorded for this question.</div>';
                 }
 
                 $html .= '</div>';
@@ -2271,12 +2278,13 @@ class StaffController extends BaseController
             }
         }
 
-        $html .= '<div class="footer-note">Confidential — System Generated Survey Graphical Analysis Report — ' . $institutionName . '</div>';
+        $html .= '<div class="footer-note">Official System-Generated Graphical Analysis Report &middot; ' . $institutionName . '</div>';
         $html .= '</body></html>';
 
         $options = new Options();
         $options->set('isRemoteEnabled', true);
         $options->set('isHtml5ParserEnabled', true);
+        $options->set('defaultFont', 'DejaVu Sans');
 
         $dompdf = new Dompdf($options);
         $dompdf->loadHtml($html, 'UTF-8');
@@ -2285,7 +2293,6 @@ class StaffController extends BaseController
 
         file_put_contents($filepath, $dompdf->output());
 
-        // Clean up temporary generated PNG files
         foreach ($tempFilesToClean as $tf) {
             if (file_exists($tf)) {
                 @unlink($tf);
@@ -2296,7 +2303,7 @@ class StaffController extends BaseController
     }
 
     /**
-     * Helper to add the Top GRAPH + Multi-Column College & Department Breakdown table to a Word section
+     * Helper to add the Top GRAPH + College & Department Breakdown table to a Word section (USTP Navy & Gold)
      */
     private function addWordGraphAndCollegeDeptMatrix(
         \PhpOffice\PhpWord\Element\Section $section,
@@ -2306,15 +2313,21 @@ class StaffController extends BaseController
         int $grandTotal,
         string $unitLabel = 'Responses'
     ): void {
-        // 1. Top Centered GRAPH Table (Pie Chart + Overall Summary)
+        // 1. Top Centered GRAPH Table (Pie Chart + Overall Distribution Summary)
         $graphTable = $section->addTable(['borderSize' => 6, 'borderColor' => 'CBD5E1', 'cellMargin' => 80]);
         $graphTable->addRow();
         $topBannerCell = $graphTable->addCell(9600, ['gridSpan' => 2, 'bgColor' => 'EFF6FF']);
         $topBannerCell->addText(
-            'GRAPH — OVERALL VISUAL DISTRIBUTION (' . number_format($grandTotal) . ' ' . strtoupper($unitLabel) . ')',
-            ['bold' => true, 'size' => 8.5, 'color' => '1E4A76'],
+            'OVERALL VISUAL DISTRIBUTION (' . number_format($grandTotal) . ' ' . strtoupper($unitLabel) . ')',
+            ['bold' => true, 'size' => 8.5, 'color' => '0C1F3D'],
             ['alignment' => \PhpOffice\PhpWord\SimpleType\Jc::CENTER, 'spaceAfter' => 20]
         );
+
+        $maxVal = 0;
+        foreach ($slices as $s) {
+            $v = (int) ($s['value'] ?? 0);
+            if ($v > $maxVal) $maxVal = $v;
+        }
 
         $graphTable->addRow();
         $pieCell = $graphTable->addCell(4600, ['bgColor' => 'FFFFFF', 'valign' => 'center']);
@@ -2327,19 +2340,19 @@ class StaffController extends BaseController
         }
 
         $summaryCell = $graphTable->addCell(5000, ['bgColor' => 'F8FAFC', 'valign' => 'center']);
-        $summaryCell->addText('Overall Distribution Summary', ['bold' => true, 'size' => 8.5, 'color' => '1E4A76'], ['spaceAfter' => 40]);
+        $summaryCell->addText('Distribution Summary', ['bold' => true, 'size' => 8.8, 'color' => '1B365D'], ['spaceAfter' => 50]);
         foreach ($slices as $s) {
             $lbl = (string) ($s['label'] ?? 'Option');
             $val = (int) ($s['value'] ?? 0);
             $pct = (float) ($s['percentage'] ?? ($grandTotal > 0 ? round(($val / $grandTotal) * 100, 1) : 0.0));
+            $isTop = $maxVal > 0 && $val === $maxVal;
             $summaryCell->addText(
-                '• ' . $lbl . ': ' . number_format($val) . ' (' . number_format($pct, 1) . '%)',
-                ['bold' => true, 'size' => 8.5, 'color' => '0F172A'],
+                '• ' . $lbl . ': ' . number_format($val) . ' (' . number_format($pct, 1) . '%)' . ($isTop ? '  [Top]' : ''),
+                ['bold' => $isTop, 'size' => 8.5, 'color' => $isTop ? '15803D' : '0F172A'],
                 ['spaceAfter' => 25]
             );
         }
 
-        // 2. Bottom Single-Column College -> Department Breakdown Table (one college per column block)
         if (empty($collegeMatrix)) {
             return;
         }
@@ -2351,7 +2364,6 @@ class StaffController extends BaseController
 
             $matrixTable = $section->addTable(['borderSize' => 6, 'borderColor' => 'CBD5E1', 'cellMargin' => 70]);
 
-            // Row 1: College Headers (College | College | College)
             $matrixTable->addRow();
             foreach ($chunk as $colKey => $colData) {
                 $cAbbr = (string) ($colData['abbr'] ?? $colKey);
@@ -2359,7 +2371,7 @@ class StaffController extends BaseController
                 $cTotal = (int) ($colData['total'] ?? 0);
                 $cPct = (float) ($colData['percentage'] ?? 0.0);
 
-                $colHdrCell = $matrixTable->addCell($cellWidth, ['bgColor' => '1E3A5F']);
+                $colHdrCell = $matrixTable->addCell($cellWidth, ['bgColor' => '1B365D']);
                 $colHdrCell->addText(
                     $cAbbr . ' — ' . $cName,
                     ['bold' => true, 'size' => 9, 'color' => 'FFFFFF'],
@@ -2367,12 +2379,11 @@ class StaffController extends BaseController
                 );
                 $colHdrCell->addText(
                     'College Total: ' . number_format($cTotal) . ' (' . number_format($cPct, 1) . '%)',
-                    ['size' => 8, 'color' => 'BAE6FD'],
+                    ['bold' => true, 'size' => 8, 'color' => 'F4B41A'],
                     ['alignment' => \PhpOffice\PhpWord\SimpleType\Jc::CENTER, 'spaceAfter' => 10]
                 );
             }
 
-            // Prepare aligned Department rows under each College column
             $deptLists = [];
             $maxDeptRows = 1;
             foreach ($chunk as $colKey => $colData) {
@@ -2383,9 +2394,9 @@ class StaffController extends BaseController
                 }
             }
 
-            // Rows 2..N: Department | Department | Department
             for ($r = 0; $r < $maxDeptRows; $r++) {
                 $matrixTable->addRow();
+                $rowBg = ($r % 2 === 1) ? 'F8FAFC' : 'FFFFFF';
                 foreach ($chunk as $colKey => $colData) {
                     $dept = $deptLists[$colKey][$r] ?? null;
                     if ($dept !== null) {
@@ -2398,11 +2409,11 @@ class StaffController extends BaseController
                         $dPctAll = (float) ($dept['percentage_of_all'] ?? 0.0);
                         $dPctCol = (float) ($dept['percentage_of_college'] ?? 0.0);
 
-                        $dCell = $matrixTable->addCell($cellWidth, ['bgColor' => 'FFFFFF']);
-                        $dCell->addText($dTitle, ['bold' => true, 'size' => 8.5, 'color' => '0F172A'], ['spaceAfter' => 15]);
+                        $dCell = $matrixTable->addCell($cellWidth, ['bgColor' => $rowBg]);
+                        $dCell->addText($dTitle, ['bold' => true, 'size' => 8.7, 'color' => '0C1F3D'], ['spaceAfter' => 15]);
                         $dCell->addText(
-                            'Total: ' . number_format($dTotal) . ' (' . number_format($dPctAll, 1) . '% Overall | ' . number_format($dPctCol, 1) . '% of College)',
-                            ['italic' => true, 'size' => 7.5, 'color' => '1E4A76'],
+                            'Total: ' . number_format($dTotal) . ' (' . number_format($dPctAll, 1) . '% Overall · ' . number_format($dPctCol, 1) . '% of College)',
+                            ['italic' => true, 'size' => 7.6, 'color' => '475569'],
                             ['spaceAfter' => 30]
                         );
 
@@ -2412,7 +2423,7 @@ class StaffController extends BaseController
                             $itPct = (float) ($it['percentage'] ?? 0.0);
                             $dCell->addText(
                                 '  • ' . $itLbl . ': ' . number_format($itCnt) . ' (' . number_format($itPct, 1) . '%)',
-                                ['size' => 8, 'color' => '334155'],
+                                ['size' => 8, 'color' => '1E293B'],
                                 ['spaceAfter' => 10]
                             );
                         }
@@ -2426,7 +2437,7 @@ class StaffController extends BaseController
     }
 
     /**
-     * Generates Word DOCX Export for Survey Graphs Report with Top GRAPH and Multi-Column College & Department Breakdown
+     * Generates Word DOCX Export for Survey Graphs Report (USTP Navy & Gold)
      */
     private function generateSurveyGraphsDocxReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters): string
     {
@@ -2437,7 +2448,6 @@ class StaffController extends BaseController
 
         $tempFilesToClean = [];
 
-        // 1. Compile Graduate Tracer Overview
         $tracerOverview = $this->compileTracerStatusOverview($survey, $matchingResponses, $filters);
         $overviewPieFile = $this->generateGdPieChartFile($tracerOverview['slices'], 360, 195);
         $tempFilesToClean[] = $overviewPieFile;
@@ -2445,7 +2455,7 @@ class StaffController extends BaseController
         \PhpOffice\PhpWord\Settings::setZipClass(\PhpOffice\PhpWord\Settings::PCLZIP);
 
         $phpWord = new PhpWord();
-        $phpWord->setDefaultFontName('Tahoma');
+        $phpWord->setDefaultFontName('Calibri');
         $phpWord->setDefaultFontSize(9.5);
 
         $section = $phpWord->addSection([
@@ -2460,28 +2470,36 @@ class StaffController extends BaseController
         $surveyTitle = (string) ($survey['title'] ?? 'Survey Report');
         $filterSummary = $this->buildFilterSummaryString($filters) ?: 'All survey respondents (No filters applied)';
         $totalRespondents = count($matchingResponses);
+        $totalQuestions = count($selectedQuestions);
         $totalCohortAlumni = (int) ($tracerOverview['total_alumni'] ?? $totalRespondents);
+        $overallRespPct = $totalCohortAlumni > 0 ? round(($totalRespondents / $totalCohortAlumni) * 100, 1) : 0.0;
+        $generatedAt = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format('F j, Y · g:i A');
 
-        // Document Title
-        $section->addText($institutionName, ['bold' => true, 'size' => 13, 'color' => '1E4A76'], ['spaceAfter' => 40]);
-        $section->addText('SURVEY RESULTS & GRAPHICAL ANALYSIS REPORT', ['bold' => true, 'size' => 11.5, 'color' => '0F172A'], ['spaceAfter' => 40]);
-        $section->addText('Survey: ' . $surveyTitle, ['bold' => true, 'size' => 9.5, 'color' => '475569'], ['spaceAfter' => 100]);
+        // USTP Navy Header Banner
+        $bannerTable = $section->addTable(['borderSize' => 0, 'cellMargin' => 100]);
+        $bannerTable->addRow();
+        $bCell = $bannerTable->addCell(9600, ['bgColor' => '0C1F3D']);
+        $bCell->addText(strtoupper($institutionName), ['bold' => true, 'size' => 12, 'color' => 'FFFFFF'], ['alignment' => Jc::CENTER, 'spaceAfter' => 35]);
+        $bCell->addText('SURVEY VISUAL GRAPHS & DISTRIBUTION ANALYSIS', ['bold' => true, 'size' => 10.5, 'color' => 'F4B41A'], ['alignment' => Jc::CENTER, 'spaceAfter' => 25]);
+        $bCell->addText('Survey: ' . $surveyTitle, ['size' => 9.2, 'color' => 'E2E8F0'], ['alignment' => Jc::CENTER, 'spaceAfter' => 0]);
 
-        // Metadata box
-        $metaTable = $section->addTable(['borderSize' => 6, 'borderColor' => 'CBD5E1', 'cellMargin' => 70]);
-        $metaTable->addRow();
-        $metaTable->addCell(4800, ['bgColor' => 'F8FAFC'])->addText('Total Alumni Cohort: ' . number_format($totalCohortAlumni), ['bold' => true, 'size' => 9]);
-        $metaTable->addCell(4800, ['bgColor' => 'F8FAFC'])->addText('Total Responses: ' . number_format($totalRespondents) . ' | Graphs Report', ['bold' => true, 'size' => 9]);
-        $metaTable->addRow();
-        $metaCell = $metaTable->addCell(9600, ['gridSpan' => 2, 'bgColor' => 'F1F5F9']);
-        $metaCell->addText('Filters: ' . $filterSummary, ['size' => 8.5, 'color' => '475569']);
         $section->addTextBreak(1);
 
-        // 1. Graduate Tracer Status Overview: Top GRAPH + College | College -> Department Matrix
+        // KPI + Metadata Table
+        $metaTable = $section->addTable(['borderSize' => 6, 'borderColor' => 'CBD5E1', 'cellMargin' => 70]);
+        $metaTable->addRow();
+        $metaTable->addCell(3200, ['bgColor' => 'EFF6FF'])->addText('Cohort: ' . number_format($totalCohortAlumni) . ' Alumni', ['bold' => true, 'size' => 9, 'color' => '0C1F3D'], ['alignment' => Jc::CENTER]);
+        $metaTable->addCell(3200, ['bgColor' => 'ECFDF5'])->addText('Responses: ' . number_format($totalRespondents) . ' (' . number_format($overallRespPct, 1) . '%)', ['bold' => true, 'size' => 9, 'color' => '15803D'], ['alignment' => Jc::CENTER]);
+        $metaTable->addCell(3200, ['bgColor' => 'FFFBEB'])->addText('Questions Analyzed: ' . number_format($totalQuestions), ['bold' => true, 'size' => 9, 'color' => 'B45309'], ['alignment' => Jc::CENTER]);
+        $metaTable->addRow();
+        $metaTable->addCell(9600, ['gridSpan' => 3, 'bgColor' => 'F8FAFC'])->addText('Generated: ' . $generatedAt . '   |   Filters: ' . $filterSummary, ['size' => 8.2, 'color' => '475569']);
+        $section->addTextBreak(1);
+
+        // 1. Graduate Tracer Status Overview
         $section->addText(
             'GRADUATE TRACER STATUS & COLLEGE / DEPARTMENT BREAKDOWN',
             ['bold' => true, 'size' => 10, 'color' => 'FFFFFF'],
-            ['shading' => ['fill' => '1E4A76'], 'spaceBefore' => 80, 'spaceAfter' => 40]
+            ['shading' => ['fill' => '0C1F3D'], 'spaceBefore' => 60, 'spaceAfter' => 40]
         );
         $this->addWordGraphAndCollegeDeptMatrix(
             $section,
@@ -2493,7 +2511,7 @@ class StaffController extends BaseController
         );
         $section->addTextBreak(1);
 
-        // 2. Questions: Top GRAPH + College | College -> Department Matrix
+        // 2. Questions
         $globalQIdx = 1;
 
         foreach ($selectedCategories as $cat) {
@@ -2504,7 +2522,7 @@ class StaffController extends BaseController
             $section->addText(
                 strtoupper($catName),
                 ['bold' => true, 'size' => 10.5, 'color' => 'FFFFFF'],
-                ['shading' => ['fill' => '0F172A'], 'spaceBefore' => 140, 'spaceAfter' => 80]
+                ['shading' => ['fill' => '1B365D'], 'spaceBefore' => 140, 'spaceAfter' => 80]
             );
 
             foreach ($questions as $q) {
@@ -2514,10 +2532,10 @@ class StaffController extends BaseController
                 $qTotalResponses = (int) ($q['totalResponses'] ?? 0);
                 $respRate = $totalRespondents > 0 ? round(($qTotalResponses / $totalRespondents) * 100, 1) : 0.0;
 
-                $section->addText('Q' . $globalQIdx . '. ' . $qText, ['bold' => true, 'size' => 9.5, 'color' => '0F172A'], ['spaceBefore' => 100, 'spaceAfter' => 20]);
+                $section->addText('Q' . $globalQIdx . '. ' . $qText, ['bold' => true, 'size' => 9.8, 'color' => '0C1F3D'], ['spaceBefore' => 100, 'spaceAfter' => 20]);
                 $section->addText(
-                    'Total Answers Gathered: ' . number_format($qTotalResponses) . ' (' . number_format($respRate, 1) . '% Response Rate)',
-                    ['italic' => true, 'size' => 8, 'color' => '64748B'],
+                    number_format($qTotalResponses) . ' answers gathered  (' . number_format($respRate, 1) . '% response rate)',
+                    ['italic' => true, 'size' => 8, 'color' => '475569'],
                     ['spaceAfter' => 40]
                 );
 
@@ -2528,7 +2546,7 @@ class StaffController extends BaseController
                             'label' => $cs['choice'],
                             'value' => $cs['count'],
                             'percentage' => $cs['percentage'] ?? 0.0,
-                            'color' => $cs['color'] ?? '#1e4a76',
+                            'color' => $cs['color'] ?? '#1b365d',
                         ];
                     }
                     $qPieFile = $this->generateGdPieChartFile($qSlices, 360, 185);
@@ -2550,7 +2568,6 @@ class StaffController extends BaseController
         $writer = IOFactory::createWriter($phpWord, 'Word2007');
         $writer->save($filepath);
 
-        // Clean up temporary generated PNG files
         foreach ($tempFilesToClean as $tf) {
             if (file_exists($tf)) {
                 @unlink($tf);
@@ -2561,7 +2578,7 @@ class StaffController extends BaseController
     }
 
     /**
-     * Helper to write a Top GRAPH + Multi-Column College | College -> Department Breakdown block into an Excel Worksheet
+     * Helper to write a USTP Navy & Gold Top GRAPH + Structured College & Department Breakdown into Excel
      */
     private function writeExcelGraphAndCollegeDeptBlock(
         \PhpOffice\PhpSpreadsheet\Worksheet\Worksheet $sheet,
@@ -2573,75 +2590,98 @@ class StaffController extends BaseController
         int $grandTotal,
         string $unitLabel = 'Responses'
     ): void {
-        $collegeList = array_values($collegeMatrix);
-        // Single-column layout per college across 4 sheet columns (A:D)
-        $totalSheetCols = 4;
-        $lastColLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($totalSheetCols);
+        $navyDark = '0C1F3D';
+        $navyMid = '1B365D';
+        $borderColor = 'CBD5E1';
 
         // 1. Section Title Banner
-        $sheet->mergeCells("A{$row}:{$lastColLetter}{$row}");
-        $sheet->setCellValue("A{$row}", $blockTitle . ' (Total: ' . number_format($grandTotal) . ' ' . $unitLabel . ')');
-        $sheet->getStyle("A{$row}:{$lastColLetter}{$row}")->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10],
-            'fill' => [
-                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                'startColor' => ['rgb' => '1E4A76'],
-            ],
-            'alignment' => [
-                'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT,
-                'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
-            ],
+        $sheet->mergeCells("A{$row}:D{$row}");
+        $sheet->setCellValue("A{$row}", $blockTitle . '  (Total: ' . number_format($grandTotal) . ' ' . $unitLabel . ')');
+        $sheet->getStyle("A{$row}:D{$row}")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 10.5],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyDark]],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
         ]);
-        $sheet->getRowDimension($row)->setRowHeight(22);
+        $sheet->getRowDimension($row)->setRowHeight(24);
         $row++;
 
         // 2. Top GRAPH Sub-banner
-        $sheet->mergeCells("A{$row}:{$lastColLetter}{$row}");
-        $sheet->setCellValue("A{$row}", 'GRAPH — OVERALL VISUAL DISTRIBUTION');
-        $sheet->getStyle("A{$row}:{$lastColLetter}{$row}")->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => '1E4A76'], 'size' => 9],
-            'fill' => [
-                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                'startColor' => ['rgb' => 'EFF6FF'],
-            ],
-            'alignment' => [
-                'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
-                'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
-            ],
+        $sheet->mergeCells("A{$row}:D{$row}");
+        $sheet->setCellValue("A{$row}", 'OVERALL VISUAL DISTRIBUTION');
+        $sheet->getStyle("A{$row}:D{$row}")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => $navyMid], 'size' => 9],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'EFF6FF']],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+            'borders' => ['bottom' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => 'BFDBFE']]],
         ]);
+        $sheet->getRowDimension($row)->setRowHeight(19);
         $row++;
 
-        // Embed Pie Chart on Left (Col A-B) and Overall Choice Summary Table on Right (Col C-D)
+        // Embed Pie Chart on Left (A) and Clean Distribution Table on Right (B:D)
         $graphStartRow = $row;
         if (file_exists($pieFile)) {
             $drawing = new \PhpOffice\PhpSpreadsheet\Worksheet\Drawing();
             $drawing->setName($blockTitle);
             $drawing->setPath($pieFile);
             $drawing->setCoordinates("A{$graphStartRow}");
-            $drawing->setOffsetX(10);
+            $drawing->setOffsetX(8);
             $drawing->setOffsetY(4);
-            $drawing->setWidth(240);
-            $drawing->setHeight(130);
+            $drawing->setWidth(235);
+            $drawing->setHeight(128);
             $drawing->setWorksheet($sheet);
         }
 
-        $sheet->setCellValue("C{$row}", 'Option / Status');
-        $sheet->setCellValue("D{$row}", 'Overall Count & Share');
-        $sheet->getStyle("C{$row}:D{$row}")->getFont()->setBold(true)->getColor()->setRGB('1E4A76');
-        $sRow = $row + 1;
+        $sheet->setCellValue("B{$row}", 'Option / Status');
+        $sheet->setCellValue("C{$row}", 'Count');
+        $sheet->setCellValue("D{$row}", 'Share (%)');
+        $sheet->getStyle("B{$row}:D{$row}")->applyFromArray([
+            'font' => ['bold' => true, 'size' => 9, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyMid]],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getStyle("B{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT);
+        $sheet->getRowDimension($row)->setRowHeight(20);
+
+        $maxVal = 0;
         foreach ($slices as $s) {
+            $v = (int) ($s['value'] ?? 0);
+            if ($v > $maxVal) $maxVal = $v;
+        }
+
+        $sRow = $row + 1;
+        foreach ($slices as $idx => $s) {
             $lbl = (string) ($s['label'] ?? 'Option');
             $val = (int) ($s['value'] ?? 0);
             $pct = (float) ($s['percentage'] ?? ($grandTotal > 0 ? round(($val / $grandTotal) * 100, 1) : 0.0));
-            $sheet->setCellValue("C{$sRow}", $lbl);
-            $sheet->setCellValue("D{$sRow}", number_format($val) . ' (' . number_format($pct, 1) . '%)');
+            $isTop = $maxVal > 0 && $val === $maxVal;
+
+            $sheet->setCellValue("B{$sRow}", $lbl);
+            $sheet->setCellValue("C{$sRow}", $val);
+            $sheet->setCellValue("D{$sRow}", $pct / 100);
+
+            $bg = $isTop ? 'ECFDF5' : (($idx % 2 === 1) ? 'F8FAFC' : 'FFFFFF');
+            $sheet->getStyle("B{$sRow}:D{$sRow}")->applyFromArray([
+                'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $bg]],
+                'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => $borderColor]]],
+                'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+            ]);
+            $sheet->getStyle("C{$sRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sheet->getStyle("C{$sRow}")->getFont()->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color($isTop ? '15803D' : $navyDark));
+            $sheet->getStyle("D{$sRow}")->getNumberFormat()->setFormatCode('0.0%');
+            $sheet->getStyle("D{$sRow}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+            if ($isTop) {
+                $sheet->getStyle("B{$sRow}")->getFont()->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('15803D'));
+            }
+            $sheet->getRowDimension($sRow)->setRowHeight(19);
             $sRow++;
         }
 
-        $row = max($graphStartRow + 7, $sRow + 1);
+        $row = max($graphStartRow + 8, $sRow + 1);
 
-        // 3. Bottom Single-Column College -> Department Stack (one college after another vertically)
+        // 3. Structured College -> Department Breakdown Table
+        $collegeList = array_values($collegeMatrix);
         if (empty($collegeList)) {
+            $row += 1;
             return;
         }
 
@@ -2651,94 +2691,83 @@ class StaffController extends BaseController
             $cTotal = (int) ($colData['total'] ?? 0);
             $cPct = (float) ($colData['percentage'] ?? 0.0);
 
-            $sheet->mergeCells("A{$row}:{$lastColLetter}{$row}");
-            $sheet->setCellValue("A{$row}", "{$cAbbr} — {$cName}\nCollege Total: " . number_format($cTotal) . ' (' . number_format($cPct, 1) . '%)');
-            $sheet->getStyle("A{$row}:{$lastColLetter}{$row}")->applyFromArray([
-                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 9],
-                'fill' => [
-                    'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                    'startColor' => ['rgb' => '1E3A5F'],
-                ],
-                'alignment' => [
-                    'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
-                    'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
-                    'wrapText' => true,
-                ],
-                'borders' => [
-                    'allBorders' => [
-                        'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
-                        'color' => ['rgb' => 'CBD5E1'],
-                    ],
-                ],
+            $sheet->mergeCells("A{$row}:D{$row}");
+            $sheet->setCellValue("A{$row}", strtoupper("{$cAbbr} — {$cName}") . '   |   College Total: ' . number_format($cTotal) . ' (' . number_format($cPct, 1) . '%)');
+            $sheet->getStyle("A{$row}:D{$row}")->applyFromArray([
+                'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 9.5],
+                'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyMid]],
+                'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
             ]);
-            $sheet->getRowDimension($row)->setRowHeight(30);
+            $sheet->getRowDimension($row)->setRowHeight(22);
+            $row++;
+
+            // Clean Department Breakdown Header Row
+            $sheet->setCellValue("A{$row}", 'Department / Program');
+            $sheet->setCellValue("B{$row}", 'Choice / Status');
+            $sheet->setCellValue("C{$row}", 'Count');
+            $sheet->setCellValue("D{$row}", 'Share (%)');
+            $sheet->getStyle("A{$row}:D{$row}")->applyFromArray([
+                'font' => ['bold' => true, 'size' => 9, 'color' => ['rgb' => '334155']],
+                'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F1F5F9']],
+                'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => $borderColor]]],
+                'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+            ]);
+            $sheet->getStyle("A{$row}:B{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT);
+            $sheet->getRowDimension($row)->setRowHeight(20);
             $row++;
 
             $depts = array_values($colData['departments'] ?? []);
             if (! empty($depts)) {
-                foreach ($depts as $dept) {
-                    $sheet->mergeCells("A{$row}:{$lastColLetter}{$row}");
-
+                foreach ($depts as $dIdx => $dept) {
                     $dAbbr = (string) ($dept['abbr'] ?? '');
                     $dName = (string) ($dept['name'] ?? '');
                     $dTitle = ($dAbbr !== '' && $dName !== '' && strcasecmp($dAbbr, $dName) !== 0)
                         ? ($dAbbr . ' — ' . $dName)
                         : ($dName ?: $dAbbr);
                     $dTotal = (int) ($dept['total'] ?? 0);
-                    $dPctAll = (float) ($dept['percentage_of_all'] ?? 0.0);
                     $dPctCol = (float) ($dept['percentage_of_college'] ?? 0.0);
+                    $items = array_values($dept['items'] ?? []);
 
-                    $lines = [
-                        $dTitle,
-                        'Total: ' . number_format($dTotal) . ' (' . number_format($dPctAll, 1) . '% Overall | ' . number_format($dPctCol, 1) . '% College)',
-                    ];
-                    foreach (($dept['items'] ?? []) as $it) {
+                    if (empty($items)) {
+                        $sheet->setCellValue("A{$row}", $dTitle);
+                        $sheet->setCellValue("B{$row}", 'No recorded responses');
+                        $sheet->setCellValue("C{$row}", $dTotal);
+                        $sheet->setCellValue("D{$row}", $dPctCol / 100);
+                        $sheet->getStyle("A{$row}:D{$row}")->applyFromArray([
+                            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => $borderColor]]],
+                        ]);
+                        $sheet->getStyle("D{$row}")->getNumberFormat()->setFormatCode('0.0%');
+                        $row++;
+                        continue;
+                    }
+
+                    foreach ($items as $iIdx => $it) {
                         $itLbl = (string) ($it['label'] ?? '');
                         $itCnt = (int) ($it['count'] ?? 0);
                         $itPct = (float) ($it['percentage'] ?? 0.0);
-                        $lines[] = '• ' . $itLbl . ': ' . number_format($itCnt) . ' (' . number_format($itPct, 1) . '%)';
-                    }
 
-                    $sheet->setCellValue("A{$row}", implode("\n", $lines));
-                    $sheet->getStyle("A{$row}:{$lastColLetter}{$row}")->applyFromArray([
-                        'font' => ['size' => 8.5, 'color' => ['rgb' => '0F172A']],
-                        'alignment' => [
-                            'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT,
-                            'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_TOP,
-                            'wrapText' => true,
-                        ],
-                        'borders' => [
-                            'allBorders' => [
-                                'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
-                                'color' => ['rgb' => 'CBD5E1'],
-                            ],
-                        ],
-                    ]);
-                    $sheet->getRowDimension($row)->setRowHeight(max(36, count($lines) * 14));
-                    $row++;
+                        $sheet->setCellValue("A{$row}", $iIdx === 0 ? "{$dTitle} (n={$dTotal})" : '');
+                        $sheet->setCellValue("B{$row}", $itLbl);
+                        $sheet->setCellValue("C{$row}", $itCnt);
+                        $sheet->setCellValue("D{$row}", $itPct / 100);
+
+                        $bg = ($dIdx % 2 === 1) ? 'F8FAFC' : 'FFFFFF';
+                        $sheet->getStyle("A{$row}:D{$row}")->applyFromArray([
+                            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $bg]],
+                            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => $borderColor]]],
+                            'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER, 'wrapText' => true],
+                        ]);
+                        if ($iIdx === 0) {
+                            $sheet->getStyle("A{$row}")->getFont()->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color($navyDark));
+                        }
+                        $sheet->getStyle("C{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                        $sheet->getStyle("C{$row}")->getFont()->setBold(true);
+                        $sheet->getStyle("D{$row}")->getNumberFormat()->setFormatCode('0.0%');
+                        $sheet->getStyle("D{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+                        $sheet->getRowDimension($row)->setRowHeight(20);
+                        $row++;
+                    }
                 }
-            } else {
-                $sheet->mergeCells("A{$row}:{$lastColLetter}{$row}");
-                $sheet->setCellValue("A{$row}", '—');
-                $sheet->getStyle("A{$row}:{$lastColLetter}{$row}")->applyFromArray([
-                    'font' => ['bold' => true, 'size' => 9, 'color' => ['rgb' => 'CBD5E1']],
-                    'fill' => [
-                        'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                        'startColor' => ['rgb' => 'F8FAFC'],
-                    ],
-                    'alignment' => [
-                        'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
-                        'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
-                    ],
-                    'borders' => [
-                        'allBorders' => [
-                            'borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN,
-                            'color' => ['rgb' => 'CBD5E1'],
-                        ],
-                    ],
-                ]);
-                $sheet->getRowDimension($row)->setRowHeight(36);
-                $row++;
             }
         }
 
@@ -2746,7 +2775,7 @@ class StaffController extends BaseController
     }
 
     /**
-     * Generates Excel Spreadsheet Export for Survey Graphs Report with Top GRAPH and Multi-Column College & Department Breakdown
+     * Generates Styled USTP Excel Workbook for Survey Graphs Report
      */
     private function generateSurveyGraphsSpreadsheetReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters): string
     {
@@ -2757,13 +2786,12 @@ class StaffController extends BaseController
 
         $tempFilesToClean = [];
 
-        // 1. Compile Graduate Tracer Overview
         $tracerOverview = $this->compileTracerStatusOverview($survey, $matchingResponses, $filters);
         $overviewPieFile = $this->generateGdPieChartFile($tracerOverview['slices'], 360, 195);
         $tempFilesToClean[] = $overviewPieFile;
 
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
-        $spreadsheet->getDefaultStyle()->getFont()->setName('Tahoma')->setSize(9.5);
+        $spreadsheet->getDefaultStyle()->getFont()->setName('Calibri')->setSize(10);
         $sheet = $spreadsheet->getActiveSheet();
         $sheet->setTitle('Graphical Analysis');
 
@@ -2772,23 +2800,57 @@ class StaffController extends BaseController
         $filterSummary = $this->buildFilterSummaryString($filters) ?: 'All survey respondents (No filters applied)';
         $totalRespondents = count($matchingResponses);
         $totalCohortAlumni = (int) ($tracerOverview['total_alumni'] ?? $totalRespondents);
+        $overallRespPct = $totalCohortAlumni > 0 ? round(($totalRespondents / $totalCohortAlumni) * 100, 1) : 0.0;
+        $generatedAt = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format('F j, Y · g:i A');
 
-        // Title Block
-        $sheet->setCellValue('A1', $institutionName);
-        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13)->getColor()->setRGB('1E4A76');
+        $navyDark = '0C1F3D';
+        $gold = 'F4B41A';
 
-        $sheet->setCellValue('A2', 'SURVEY RESULTS & GRAPHICAL ANALYSIS REPORT');
-        $sheet->getStyle('A2')->getFont()->setBold(true)->setSize(11);
+        // Institutional Banner (Rows 1-3)
+        $sheet->mergeCells('A1:D1');
+        $sheet->setCellValue('A1', strtoupper($institutionName));
+        $sheet->getStyle('A1:D1')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 13, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyDark]],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(28);
 
-        $sheet->setCellValue('A3', 'Survey: ' . $surveyTitle . ' | Total Alumni Cohort: ' . number_format($totalCohortAlumni) . ' | Total Responses: ' . number_format($totalRespondents) . ' | Generated: ' . date('Y-m-d H:i'));
-        $sheet->getStyle('A3')->getFont()->setSize(9)->setItalic(true)->getColor()->setRGB('475569');
+        $sheet->mergeCells('A2:D2');
+        $sheet->setCellValue('A2', 'SURVEY VISUAL GRAPHS & DISTRIBUTION ANALYSIS — ' . $surveyTitle);
+        $sheet->getStyle('A2:D2')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 10.5, 'color' => ['rgb' => $gold]],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyDark]],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getRowDimension(2)->setRowHeight(22);
 
-        $sheet->setCellValue('A4', 'Filters: ' . $filterSummary);
-        $sheet->getStyle('A4')->getFont()->setSize(8.5)->getColor()->setRGB('64748B');
+        $sheet->mergeCells('A3:D3');
+        $sheet->getStyle('A3:D3')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB($gold);
+        $sheet->getRowDimension(3)->setRowHeight(5);
 
-        $row = 6;
+        // Metadata Summary (Rows 5-6)
+        $sheet->setCellValue('A5', 'Total Cohort / Responses:');
+        $sheet->setCellValue('B5', number_format($totalCohortAlumni) . ' Alumni  |  ' . number_format($totalRespondents) . ' Responses (' . number_format($overallRespPct, 1) . '%)');
+        $sheet->mergeCells('B5:D5');
 
-        // 1. Graduate Tracer Status Overview Block (Top GRAPH + College | College -> Department Matrix)
+        $sheet->setCellValue('A6', 'Generated / Filters:');
+        $sheet->setCellValue('B6', $generatedAt . '  |  ' . $filterSummary);
+        $sheet->mergeCells('B6:D6');
+
+        foreach ([5, 6] as $mr) {
+            $sheet->getStyle("A{$mr}")->getFont()->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('475569'));
+            $sheet->getStyle("A{$mr}:D{$mr}")->applyFromArray([
+                'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F8FAFC']],
+                'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => 'E2E8F0']]],
+                'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+            ]);
+            $sheet->getRowDimension($mr)->setRowHeight(20);
+        }
+
+        $row = 8;
+
+        // 1. Graduate Tracer Status Overview Block
         $this->writeExcelGraphAndCollegeDeptBlock(
             $sheet,
             $row,
@@ -2800,7 +2862,7 @@ class StaffController extends BaseController
             'Alumni'
         );
 
-        // 2. Questions Blocks (Top GRAPH + College | College -> Department Matrix)
+        // 2. Questions Blocks
         $globalQIdx = 1;
         foreach ($selectedCategories as $cat) {
             $catName = (string) ($cat['name'] ?? 'Category');
@@ -2819,7 +2881,7 @@ class StaffController extends BaseController
                         'label' => $cs['choice'],
                         'value' => $cs['count'],
                         'percentage' => $cs['percentage'] ?? 0.0,
-                        'color' => $cs['color'] ?? '#1e4a76',
+                        'color' => $cs['color'] ?? '#1b365d',
                     ];
                 }
 
@@ -2841,16 +2903,13 @@ class StaffController extends BaseController
             }
         }
 
-        $totalCols = 4;
-        for ($c = 1; $c <= $totalCols; $c++) {
-            $colLetter = \PhpOffice\PhpSpreadsheet\Cell\Coordinate::stringFromColumnIndex($c);
-            $sheet->getColumnDimension($colLetter)->setWidth(24);
+        foreach (['A' => 36, 'B' => 34, 'C' => 14, 'D' => 16] as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
         }
 
         $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
         $writer->save($filepath);
 
-        // Clean up temporary generated PNG files
         foreach ($tempFilesToClean as $tf) {
             if (file_exists($tf)) {
                 @unlink($tf);
@@ -2875,79 +2934,105 @@ class StaffController extends BaseController
         $filterSummary = htmlspecialchars($this->buildFilterSummaryString($filters) ?: 'All survey respondents (No filters applied)', ENT_QUOTES, 'UTF-8');
         $totalRespondents = count($matchingResponses);
         $totalQuestions = count($selectedQuestions);
-        $totalCategories = count($selectedCategories);
-        $generatedAt = date('F d, Y h:i A');
+        $generatedAt = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format('F j, Y · g:i A');
 
-        // Calculate grand total raw answers across all questions
+        // Calculate grand total raw answers and average coverage across all questions
         $grandTotalRawAnswers = 0;
+        $questionRates = [];
         foreach ($selectedCategories as $cat) {
             foreach (($cat['questions'] ?? []) as $q) {
-                $grandTotalRawAnswers += (int) ($q['totalResponses'] ?? 0);
+                $qTot = (int) ($q['totalResponses'] ?? 0);
+                $grandTotalRawAnswers += $qTot;
+                $questionRates[] = $totalRespondents > 0 ? round(($qTot / $totalRespondents) * 100, 1) : 0.0;
             }
         }
+        $avgCoverageRate = count($questionRates) > 0 ? round(array_sum($questionRates) / count($questionRates), 1) : 0.0;
 
         $html = '<!DOCTYPE html><html><head><meta charset="UTF-8">';
         $html .= '<style>
-            @page { margin: 12mm 10mm; }
-            body { font-family: Helvetica, Arial, sans-serif; font-size: 9pt; color: #1e293b; line-height: 1.35; margin: 0; padding: 0; }
-            .header-banner { border-bottom: 2px solid #1e4a76; padding-bottom: 8px; margin-bottom: 12px; }
-            .inst-name { font-size: 13pt; font-weight: bold; color: #1e4a76; text-transform: uppercase; margin-bottom: 2px; }
-            .doc-title { font-size: 11pt; font-weight: bold; color: #0f172a; margin-bottom: 2px; }
-            .doc-sub { font-size: 8.5pt; color: #64748b; font-weight: bold; text-transform: uppercase; margin-bottom: 4px; }
-            .survey-title { font-size: 9.5pt; color: #475569; font-weight: 600; }
-            
-            .meta-kpi-table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
-            .kpi-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 6px 10px; text-align: center; }
-            .kpi-value { font-size: 13pt; font-weight: bold; color: #1e4a76; margin-bottom: 1px; }
-            .kpi-label { font-size: 7.5pt; font-weight: bold; color: #64748b; text-transform: uppercase; }
+            @page { margin: 13mm 11mm; }
+            body { font-family: DejaVu Sans, Helvetica, Arial, sans-serif; font-size: 8.8pt; color: #0f172a; line-height: 1.38; margin: 0; padding: 0; }
+            .banner { background: #0c1f3d; color: #ffffff; padding: 13px 16px; border-bottom: 4px solid #f4b41a; text-align: center; margin-bottom: 11px; }
+            .banner-inst { font-size: 11pt; font-weight: bold; letter-spacing: 0.4px; text-transform: uppercase; }
+            .banner-title { font-size: 10pt; font-weight: bold; color: #f4b41a; margin-top: 3px; letter-spacing: 0.4px; }
+            .banner-survey { font-size: 8.8pt; color: #e2e8f0; margin-top: 3px; }
 
-            .meta-info-box { background: #f1f5f9; border-left: 3px solid #1e4a76; padding: 5px 8px; font-size: 8pt; margin-bottom: 14px; }
+            .kpi-table { width: 100%; border-collapse: separate; border-spacing: 6px 0; margin: 0 -6px 10px; }
+            .kpi-cell { width: 25%; border: 1px solid #cbd5e1; border-radius: 5px; padding: 7px 8px; text-align: center; }
+            .kpi-navy { background: #eff6ff; border-color: #bfdbfe; }
+            .kpi-green { background: #ecfdf5; border-color: #a7f3d0; }
+            .kpi-gold { background: #fffbeb; border-color: #fde68a; }
+            .kpi-slate { background: #f8fafc; border-color: #e2e8f0; }
+            .kpi-val { font-size: 13pt; font-weight: bold; color: #0c1f3d; }
+            .kpi-green .kpi-val { color: #15803d; }
+            .kpi-gold .kpi-val { color: #b45309; }
+            .kpi-lbl { font-size: 7pt; font-weight: bold; color: #475569; text-transform: uppercase; margin-top: 2px; }
 
-            .category-banner { background: #1e4a76; color: #ffffff; padding: 5px 8px; font-size: 9.5pt; font-weight: bold; text-transform: uppercase; border-radius: 4px; margin-top: 14px; margin-bottom: 10px; }
-            
-            .q-card { border: 1px solid #cbd5e1; border-radius: 5px; margin-bottom: 14px; page-break-inside: avoid; background: #ffffff; }
-            .q-card-header { background: #f8fafc; border-bottom: 1px solid #e2e8f0; padding: 6px 8px; }
-            .q-num { font-weight: bold; color: #1e4a76; margin-right: 4px; }
-            .q-text { font-weight: bold; color: #0f172a; font-size: 9pt; }
-            .q-badge { display: inline-block; background: #fef3c7; color: #92400e; font-size: 7pt; font-weight: bold; padding: 1px 5px; border-radius: 6px; margin-left: 4px; text-transform: uppercase; }
+            .meta-box { background: #f8fafc; border: 1px solid #e2e8f0; border-left: 4px solid #1b365d; padding: 6px 10px; font-size: 8pt; color: #334155; margin-bottom: 8px; }
+            .legend-box { background: #fffdf5; border: 1px solid #f5d67b; padding: 5px 10px; font-size: 7.6pt; color: #475569; margin-bottom: 12px; }
+            .legend-box strong { color: #0c1f3d; }
 
-            .raw-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; }
-            .raw-table th { background: #f1f5f9; color: #334155; font-size: 7.5pt; font-weight: bold; text-transform: uppercase; padding: 5px 6px; border-bottom: 1.5px solid #cbd5e1; border-top: 1px solid #e2e8f0; }
-            .raw-table td { padding: 4px 6px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
-            .raw-table tr.total-row td { background-color: #f8fafc; font-weight: bold; border-top: 1.5px solid #1e4a76; border-bottom: 1px solid #cbd5e1; color: #0f172a; }
-            
-            .td-opt-num { width: 8%; text-align: center; color: #64748b; font-weight: bold; }
-            .td-choice-text { width: 44%; color: #1e293b; }
-            .td-raw-count { width: 16%; text-align: center; font-weight: bold; font-size: 9pt; color: #1e4a76; }
-            .td-pct-share { width: 16%; text-align: right; font-weight: bold; color: #0f172a; padding-right: 6px; }
-            .td-resp-rate { width: 16%; text-align: right; color: #475569; padding-right: 6px; }
+            .cat-banner { background: #1b365d; color: #ffffff; padding: 6px 10px; font-size: 9pt; font-weight: bold; text-transform: uppercase; letter-spacing: 0.4px; border-left: 4px solid #f4b41a; margin-top: 14px; margin-bottom: 9px; }
 
-            .summary-matrix-table { width: 100%; border-collapse: collapse; font-size: 8.5pt; margin-top: 16px; margin-bottom: 16px; page-break-inside: avoid; }
-            .summary-matrix-table th { background: #1e4a76; color: #ffffff; font-size: 8pt; font-weight: bold; text-transform: uppercase; padding: 5px 6px; border: 1px solid #1e4a76; text-align: left; }
-            .summary-matrix-table td { padding: 4px 6px; border: 1px solid #cbd5e1; vertical-align: middle; }
-            .summary-matrix-table tr:nth-child(even) td { background-color: #f8fafc; }
-            .summary-matrix-table tr.grand-total-row td { background-color: #e0f2fe; font-weight: bold; border-top: 2px solid #1e4a76; color: #0f172a; }
+            .q-card { border: 1px solid #cbd5e1; border-radius: 5px; margin-bottom: 12px; page-break-inside: avoid; background: #ffffff; }
+            .q-head { width: 100%; border-collapse: collapse; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+            .q-head td { padding: 7px 9px; vertical-align: middle; }
+            .q-pill { display: inline-block; background: #1b365d; color: #f4b41a; font-size: 7.8pt; font-weight: bold; padding: 2px 6px; border-radius: 4px; margin-right: 5px; }
+            .q-title { font-weight: bold; color: #0f172a; font-size: 8.9pt; }
+            .q-type { display: inline-block; background: #e0ecff; color: #1b365d; font-size: 7pt; font-weight: bold; padding: 1px 6px; border-radius: 999px; margin-left: 5px; }
+            .q-stat { text-align: right; font-size: 7.6pt; color: #475569; white-space: nowrap; }
+            .q-stat strong { color: #0c1f3d; }
 
-            .footer-note { font-size: 7.5pt; color: #94a3b8; text-align: center; margin-top: 20px; border-top: 1px solid #e2e8f0; padding-top: 5px; }
+            .raw-table { width: 100%; border-collapse: collapse; font-size: 8.3pt; }
+            .raw-table th { background: #f1f5f9; color: #334155; font-size: 7.3pt; font-weight: bold; text-transform: uppercase; padding: 5px 7px; border-bottom: 1.5px solid #cbd5e1; text-align: left; }
+            .raw-table td { padding: 5px 7px; border-bottom: 1px solid #e2e8f0; vertical-align: middle; }
+            .raw-table tr.alt td { background: #fafcff; }
+            .raw-table tr.top-choice td { background: #ecfdf5; }
+            .raw-table tr.total-row td { background: #eff6ff; font-weight: bold; border-top: 1.5px solid #1b365d; border-bottom: none; color: #0c1f3d; }
+
+            .c-opt { width: 6%; text-align: center !important; color: #64748b; font-weight: bold; }
+            .c-choice { width: 38%; color: #0f172a; }
+            .c-bar { width: 20%; }
+            .c-count { width: 12%; text-align: center !important; font-weight: bold; color: #0c1f3d; font-size: 8.8pt; }
+            .c-share { width: 12%; text-align: right !important; font-weight: bold; color: #0f172a; }
+            .c-rate { width: 12%; text-align: right !important; color: #475569; }
+
+            .bar-track { width: 100%; height: 7px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+            .bar-fill { height: 7px; background: #1b365d; border-radius: 4px; }
+            .bar-fill.is-top { background: #15803d; }
+            .top-tag { display: inline-block; background: #dcfce7; color: #15803d; font-size: 6.6pt; font-weight: bold; padding: 1px 5px; border-radius: 999px; margin-left: 4px; text-transform: uppercase; }
+
+            .summary-table { width: 100%; border-collapse: collapse; font-size: 8.2pt; margin-top: 8px; }
+            .summary-table th { background: #0c1f3d; color: #ffffff; font-size: 7.4pt; font-weight: bold; text-transform: uppercase; padding: 6px 7px; border: 1px solid #0c1f3d; text-align: left; }
+            .summary-table td { padding: 5px 7px; border: 1px solid #cbd5e1; vertical-align: middle; }
+            .summary-table tr:nth-child(even) td { background: #f8fafc; }
+            .summary-table tr.grand-total-row td { background: #eff6ff; font-weight: bold; border-top: 2px solid #0c1f3d; color: #0c1f3d; }
+
+            .footer-note { font-size: 7.4pt; color: #64748b; text-align: right; margin-top: 16px; border-top: 1px solid #cbd5e1; padding-top: 5px; }
         </style></head><body>';
 
-        $html .= '<div class="header-banner">
-            <div class="inst-name">' . $institutionName . '</div>
-            <div class="doc-title">SURVEY RAW RESPONSE FREQUENCY &amp; TOTALS REPORT</div>
-            <div class="doc-sub">Detailed Count of Every Answer Choice Gathered per Survey Question</div>
-            <div class="survey-title">Survey: ' . $surveyTitle . '</div>
+        $html .= '<div class="banner">
+            <div class="banner-inst">' . $institutionName . '</div>
+            <div class="banner-title">SURVEY RAW FREQUENCY &amp; TOTALS REPORT</div>
+            <div class="banner-survey">Survey: ' . $surveyTitle . '</div>
         </div>';
 
-        $html .= '<table class="meta-kpi-table"><tr>
-            <td style="width: 25%; padding-right: 6px;"><div class="kpi-box"><div class="kpi-value">' . number_format($totalRespondents) . '</div><div class="kpi-label">Survey Respondents</div></div></td>
-            <td style="width: 25%; padding: 0 3px;"><div class="kpi-box"><div class="kpi-value">' . number_format($totalQuestions) . '</div><div class="kpi-label">Questions Evaluated</div></div></td>
-            <td style="width: 25%; padding: 0 3px;"><div class="kpi-box"><div class="kpi-value">' . number_format($grandTotalRawAnswers) . '</div><div class="kpi-label">Total Answers Gathered</div></div></td>
-            <td style="width: 25%; padding-left: 6px;"><div class="kpi-box"><div class="kpi-value">Raw Counts</div><div class="kpi-label">Report Type: Raw Numbers</div></div></td>
+        $html .= '<table class="kpi-table"><tr>
+            <td class="kpi-cell kpi-navy"><div class="kpi-val">' . number_format($totalRespondents) . '</div><div class="kpi-lbl">Survey Respondents</div></td>
+            <td class="kpi-cell kpi-slate"><div class="kpi-val">' . number_format($totalQuestions) . '</div><div class="kpi-lbl">Questions Evaluated</div></td>
+            <td class="kpi-cell kpi-gold"><div class="kpi-val">' . number_format($grandTotalRawAnswers) . '</div><div class="kpi-lbl">Total Answers Gathered</div></td>
+            <td class="kpi-cell kpi-green"><div class="kpi-val">' . number_format($avgCoverageRate, 1) . '%</div><div class="kpi-lbl">Avg. Response Rate</div></td>
         </tr></table>';
 
-        $html .= '<div class="meta-info-box">
-            <strong>Generated On:</strong> ' . $generatedAt . ' &nbsp;|&nbsp; 
+        $html .= '<div class="meta-box">
+            <strong>Generated On:</strong> ' . $generatedAt . ' &nbsp;|&nbsp;
             <strong>Filter Scope:</strong> ' . $filterSummary . '
+        </div>';
+
+        $html .= '<div class="legend-box">
+            <strong>Guide:</strong> <strong>Responses (n)</strong> = exact count per choice &nbsp;&middot;&nbsp;
+            <strong>% of Question</strong> = share among answers for that question &nbsp;&middot;&nbsp;
+            <strong>% of Respondents</strong> = share of all ' . number_format($totalRespondents) . ' survey respondents.
         </div>';
 
         $globalQIdx = 1;
@@ -2958,7 +3043,7 @@ class StaffController extends BaseController
             $questions = $cat['questions'] ?? [];
             if (empty($questions)) continue;
 
-            $html .= '<div class="category-banner">' . $catName . '</div>';
+            $html .= '<div class="cat-banner">' . $catName . '</div>';
 
             foreach ($questions as $q) {
                 $qText = htmlspecialchars((string) ($q['text'] ?? 'Question'), ENT_QUOTES, 'UTF-8');
@@ -2983,21 +3068,28 @@ class StaffController extends BaseController
                     'respRate' => $respRate,
                 ];
 
+                $maxCount = 0;
+                foreach ($choiceStats as $ci) {
+                    $cVal = (int) ($ci['count'] ?? 0);
+                    if ($cVal > $maxCount) $maxCount = $cVal;
+                }
+
                 $html .= '<div class="q-card">';
-                $html .= '<div class="q-card-header">';
-                $html .= '<span class="q-num">Q' . $globalQIdx . '.</span> <span class="q-text">' . $qText . '</span> <span class="q-badge">' . $typeBadge . '</span>';
-                $html .= '</div>';
+                $html .= '<table class="q-head"><tr>';
+                $html .= '<td><span class="q-pill">Q' . $globalQIdx . '</span><span class="q-title">' . $qText . '</span><span class="q-type">' . $typeBadge . '</span></td>';
+                $html .= '<td class="q-stat"><strong>' . number_format($qTotalResponses) . '</strong> answers &middot; <strong>' . number_format($respRate, 1) . '%</strong> rate</td>';
+                $html .= '</tr></table>';
 
                 if (! empty($choiceStats)) {
                     $html .= '<table class="raw-table">';
                     $html .= '<thead><tr>
-                        <th class="td-opt-num">Opt #</th>
-                        <th class="td-choice-text">Answer Choice / Response Value</th>
-                        <th class="td-raw-count">Raw Total Answers Gathered</th>
-                        <th class="td-pct-share">Share of Question (%)</th>
-                        <th class="td-resp-rate">Response Rate vs Alumni (%)</th>
-                    </tr></thead>';
-                    $html .= '<tbody>';
+                        <th class="c-opt">#</th>
+                        <th class="c-choice">Answer Choice</th>
+                        <th class="c-bar">Distribution</th>
+                        <th class="c-count">Responses (n)</th>
+                        <th class="c-share">% of Question</th>
+                        <th class="c-rate">% of Respondents</th>
+                    </tr></thead><tbody>';
 
                     $optIdx = 1;
                     $sumCount = 0;
@@ -3009,12 +3101,17 @@ class StaffController extends BaseController
                         $rateVsAlumni = $totalRespondents > 0 ? round(($count / $totalRespondents) * 100, 1) : 0.0;
                         $sumCount += $count;
 
-                        $html .= '<tr>';
-                        $html .= '<td class="td-opt-num">' . $optIdx . '</td>';
-                        $html .= '<td class="td-choice-text">' . $cText . '</td>';
-                        $html .= '<td class="td-raw-count">' . number_format($count) . '</td>';
-                        $html .= '<td class="td-pct-share">' . number_format($pct, 1) . '%</td>';
-                        $html .= '<td class="td-resp-rate">' . number_format($rateVsAlumni, 1) . '%</td>';
+                        $isTop = $maxCount > 0 && $count === $maxCount;
+                        $barWidth = max(0, min(100, round($pct, 1)));
+                        $rowCls = $isTop ? ' class="top-choice"' : (($optIdx % 2 === 0) ? ' class="alt"' : '');
+
+                        $html .= '<tr' . $rowCls . '>';
+                        $html .= '<td class="c-opt">' . $optIdx . '</td>';
+                        $html .= '<td class="c-choice">' . $cText . ($isTop ? '<span class="top-tag">Top</span>' : '') . '</td>';
+                        $html .= '<td class="c-bar"><div class="bar-track"><div class="bar-fill' . ($isTop ? ' is-top' : '') . '" style="width:' . $barWidth . '%;"></div></div></td>';
+                        $html .= '<td class="c-count">' . number_format($count) . '</td>';
+                        $html .= '<td class="c-share">' . number_format($pct, 1) . '%</td>';
+                        $html .= '<td class="c-rate">' . number_format($rateVsAlumni, 1) . '%</td>';
                         $html .= '</tr>';
 
                         $optIdx++;
@@ -3023,16 +3120,16 @@ class StaffController extends BaseController
                     $totalCoverageRate = $totalRespondents > 0 ? round(($sumCount / $totalRespondents) * 100, 1) : 0.0;
 
                     $html .= '<tr class="total-row">';
-                    $html .= '<td class="td-opt-num">Σ</td>';
-                    $html .= '<td class="td-choice-text">TOTAL ANSWERS GATHERED FOR THIS QUESTION</td>';
-                    $html .= '<td class="td-raw-count">' . number_format($sumCount) . '</td>';
-                    $html .= '<td class="td-pct-share">100.0%</td>';
-                    $html .= '<td class="td-resp-rate">' . number_format($totalCoverageRate, 1) . '%</td>';
+                    $html .= '<td class="c-opt">&Sigma;</td>';
+                    $html .= '<td colspan="2">TOTAL ANSWERS FOR QUESTION Q' . $globalQIdx . '</td>';
+                    $html .= '<td class="c-count">' . number_format($sumCount) . '</td>';
+                    $html .= '<td class="c-share">100.0%</td>';
+                    $html .= '<td class="c-rate">' . number_format($totalCoverageRate, 1) . '%</td>';
                     $html .= '</tr>';
 
                     $html .= '</tbody></table>';
                 } else {
-                    $html .= '<div style="padding: 10px; font-style: italic; color: #94a3b8;">No response choices recorded for this question.</div>';
+                    $html .= '<div style="padding: 9px 10px; font-style: italic; color: #64748b; font-size: 8.2pt;">No responses recorded for this question.</div>';
                 }
 
                 $html .= '</div>';
@@ -3042,51 +3139,48 @@ class StaffController extends BaseController
 
         // Questions Grand Summary Matrix
         if (! empty($summaryMatrixRows)) {
-            $html .= '<div class="category-banner" style="background:#0f172a; margin-top:20px;">SURVEY QUESTIONS RAW TOTALS SUMMARY</div>';
-            $html .= '<table class="summary-matrix-table">';
+            $html .= '<div class="cat-banner" style="background:#0c1f3d; margin-top:16px;">OVERALL QUESTIONS SUMMARY</div>';
+            $html .= '<table class="summary-table">';
             $html .= '<thead><tr>
                 <th style="width:7%; text-align:center;">Q#</th>
                 <th style="width:20%;">Category</th>
-                <th style="width:38%;">Question Text</th>
-                <th style="width:13%;">Type</th>
-                <th style="width:11%; text-align:center;">Raw Total Answers</th>
-                <th style="width:11%; text-align:right;">Response Rate</th>
+                <th style="width:39%;">Question</th>
+                <th style="width:12%;">Type</th>
+                <th style="width:11%; text-align:center;">Answers (n)</th>
+                <th style="width:11%; text-align:right;">Resp. Rate</th>
             </tr></thead><tbody>';
 
-            $totalChoicesAll = 0;
             $totalAnswersAll = 0;
-
             foreach ($summaryMatrixRows as $sm) {
-                $totalChoicesAll += (int) $sm['choicesCount'];
                 $totalAnswersAll += (int) $sm['totalAnswers'];
-
                 $html .= '<tr>';
-                $html .= '<td style="text-align:center; font-weight:bold; color:#1e4a76;">' . $sm['qNum'] . '</td>';
+                $html .= '<td style="text-align:center; font-weight:bold; color:#1b365d;">' . $sm['qNum'] . '</td>';
                 $html .= '<td>' . $sm['catName'] . '</td>';
                 $html .= '<td>' . $sm['qText'] . '</td>';
                 $html .= '<td>' . $sm['type'] . '</td>';
-                $html .= '<td style="text-align:center; font-weight:bold;">' . number_format($sm['totalAnswers']) . '</td>';
-                $html .= '<td style="text-align:right; font-weight:bold; color:#1e4a76;">' . number_format($sm['respRate'], 1) . '%</td>';
+                $html .= '<td style="text-align:center; font-weight:bold; color:#0c1f3d;">' . number_format($sm['totalAnswers']) . '</td>';
+                $html .= '<td style="text-align:right; font-weight:bold; color:#15803d;">' . number_format($sm['respRate'], 1) . '%</td>';
                 $html .= '</tr>';
             }
 
             $overallAvgRate = count($summaryMatrixRows) > 0 ? round(array_sum(array_column($summaryMatrixRows, 'respRate')) / count($summaryMatrixRows), 1) : 0.0;
 
             $html .= '<tr class="grand-total-row">';
-            $html .= '<td colspan="4" style="text-align:right; text-transform:uppercase;">GRAND TOTAL ANSWERS GATHERED ACROSS ALL QUESTIONS:</td>';
-            $html .= '<td style="text-align:center; font-size:10pt; color:#1e4a76;">' . number_format($totalAnswersAll) . '</td>';
-            $html .= '<td style="text-align:right; font-size:9.5pt; color:#1e4a76;">' . number_format($overallAvgRate, 1) . '% (Avg)</td>';
+            $html .= '<td colspan="4" style="text-align:right; text-transform:uppercase;">Grand Total Across All Questions:</td>';
+            $html .= '<td style="text-align:center; font-size:9.2pt;">' . number_format($totalAnswersAll) . '</td>';
+            $html .= '<td style="text-align:right; font-size:9pt;">' . number_format($overallAvgRate, 1) . '% avg</td>';
             $html .= '</tr>';
 
             $html .= '</tbody></table>';
         }
 
-        $html .= '<div class="footer-note">Confidential — System Generated Survey Raw Frequency &amp; Totals Report — ' . $institutionName . '</div>';
+        $html .= '<div class="footer-note">Official System-Generated Raw Frequency Report &middot; ' . $institutionName . '</div>';
         $html .= '</body></html>';
 
         $options = new Options();
         $options->set('isRemoteEnabled', true);
         $options->set('isHtml5ParserEnabled', true);
+        $options->set('defaultFont', 'DejaVu Sans');
 
         $dompdf = new Dompdf($options);
         $dompdf->loadHtml($html, 'UTF-8');
@@ -3110,7 +3204,7 @@ class StaffController extends BaseController
         \PhpOffice\PhpWord\Settings::setZipClass(\PhpOffice\PhpWord\Settings::PCLZIP);
 
         $phpWord = new PhpWord();
-        $phpWord->setDefaultFontName('Tahoma');
+        $phpWord->setDefaultFontName('Calibri');
         $phpWord->setDefaultFontSize(10);
 
         $section = $phpWord->addSection([
@@ -3125,49 +3219,85 @@ class StaffController extends BaseController
         $surveyTitle = (string) ($survey['title'] ?? 'Survey Report');
         $filterSummary = $this->buildFilterSummaryString($filters) ?: 'All survey respondents (No filters applied)';
         $totalRespondents = count($matchingResponses);
+        $totalQuestions = count($selectedQuestions);
+        $generatedAt = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format('F j, Y · g:i A');
 
-        // Document Title
-        $section->addText($institutionName, ['bold' => true, 'size' => 13, 'color' => '1E4A76'], ['spaceAfter' => 60]);
-        $section->addText('SURVEY RAW RESPONSE FREQUENCY & TOTALS REPORT', ['bold' => true, 'size' => 12, 'color' => '0F172A'], ['spaceAfter' => 40]);
-        $section->addText('Detailed Count of Every Answer Choice Gathered per Survey Question', ['italic' => true, 'size' => 9.5, 'color' => '64748B'], ['spaceAfter' => 60]);
-        $section->addText('Survey: ' . $surveyTitle, ['bold' => true, 'size' => 10, 'color' => '475569'], ['spaceAfter' => 120]);
+        $grandTotalRawAnswers = 0;
+        foreach ($selectedCategories as $cat) {
+            foreach (($cat['questions'] ?? []) as $q) {
+                $grandTotalRawAnswers += (int) ($q['totalResponses'] ?? 0);
+            }
+        }
 
-        // Metadata box
-        $metaTable = $section->addTable(['borderSize' => 6, 'borderColor' => 'CBD5E1', 'cellMargin' => 80]);
-        $metaTable->addRow();
-        $metaTable->addCell(4500, ['bgColor' => 'F8FAFC'])->addText('Total Survey Respondents: ' . number_format($totalRespondents), ['bold' => true, 'size' => 9.5]);
-        $metaTable->addCell(4500, ['bgColor' => 'F8FAFC'])->addText('Report Type: Raw Numbers & Totals', ['bold' => true, 'size' => 9.5]);
-        $metaTable->addRow();
-        $metaCell = $metaTable->addCell(9000, ['gridSpan' => 2, 'bgColor' => 'F1F5F9']);
-        $metaCell->addText('Filters: ' . $filterSummary, ['size' => 8.5, 'color' => '475569']);
+        // USTP Navy Header Banner Table
+        $bannerTable = $section->addTable(['borderSize' => 0, 'cellMargin' => 100]);
+        $bannerTable->addRow();
+        $bCell = $bannerTable->addCell(9600, ['bgColor' => '0C1F3D']);
+        $bCell->addText(strtoupper($institutionName), ['bold' => true, 'size' => 12, 'color' => 'FFFFFF'], ['alignment' => Jc::CENTER, 'spaceAfter' => 40]);
+        $bCell->addText('SURVEY RAW FREQUENCY & TOTALS REPORT', ['bold' => true, 'size' => 10.5, 'color' => 'F4B41A'], ['alignment' => Jc::CENTER, 'spaceAfter' => 30]);
+        $bCell->addText('Survey: ' . $surveyTitle, ['size' => 9.5, 'color' => 'E2E8F0'], ['alignment' => Jc::CENTER, 'spaceAfter' => 0]);
+
         $section->addTextBreak(1);
 
+        // KPI + Metadata Table
+        $metaTable = $section->addTable(['borderSize' => 6, 'borderColor' => 'CBD5E1', 'cellMargin' => 70]);
+        $metaTable->addRow();
+        $metaTable->addCell(3200, ['bgColor' => 'EFF6FF'])->addText('Respondents: ' . number_format($totalRespondents), ['bold' => true, 'size' => 9.5, 'color' => '0C1F3D'], ['alignment' => Jc::CENTER]);
+        $metaTable->addCell(3200, ['bgColor' => 'FFFBEB'])->addText('Questions: ' . number_format($totalQuestions), ['bold' => true, 'size' => 9.5, 'color' => 'B45309'], ['alignment' => Jc::CENTER]);
+        $metaTable->addCell(3200, ['bgColor' => 'ECFDF5'])->addText('Total Answers: ' . number_format($grandTotalRawAnswers), ['bold' => true, 'size' => 9.5, 'color' => '15803D'], ['alignment' => Jc::CENTER]);
+        $metaTable->addRow();
+        $metaTable->addCell(9600, ['gridSpan' => 3, 'bgColor' => 'F8FAFC'])->addText('Generated: ' . $generatedAt . '   |   Filters: ' . $filterSummary, ['size' => 8.5, 'color' => '475569']);
+
+        $section->addText('Guide: Responses (n) = exact count per choice · % of Question = share within question · % of Respondents = share of all respondents.', ['italic' => true, 'size' => 8.2, 'color' => '64748B'], ['spaceBefore' => 80, 'spaceAfter' => 80]);
+
         $globalQIdx = 1;
+        $summaryRows = [];
 
         foreach ($selectedCategories as $cat) {
             $catName = (string) ($cat['name'] ?? 'Category');
             $questions = $cat['questions'] ?? [];
             if (empty($questions)) continue;
 
-            $section->addText(strtoupper($catName), ['bold' => true, 'size' => 11, 'color' => 'FFFFFF'], ['shading' => ['fill' => '1E4A76'], 'spaceBefore' => 180, 'spaceAfter' => 100]);
+            $section->addText(strtoupper($catName), ['bold' => true, 'size' => 10.5, 'color' => 'FFFFFF'], ['shading' => ['fill' => '1B365D'], 'spaceBefore' => 160, 'spaceAfter' => 80]);
 
             foreach ($questions as $q) {
                 $qText = (string) ($q['text'] ?? 'Question');
+                $qType = strtolower(trim((string) ($q['type'] ?? 'text')));
                 $choiceStats = $q['choiceStats'] ?? [];
                 $qTotalResponses = (int) ($q['totalResponses'] ?? 0);
+                $respRate = $totalRespondents > 0 ? round(($qTotalResponses / $totalRespondents) * 100, 1) : 0.0;
 
-                $section->addText('Q' . $globalQIdx . '. ' . $qText, ['bold' => true, 'size' => 10, 'color' => '0F172A'], ['spaceBefore' => 120, 'spaceAfter' => 40]);
+                $typeBadge = match ($qType) {
+                    'multiple_choice' => 'Multiple Choice',
+                    'rating' => 'Rating Scale',
+                    default => 'Open Response',
+                };
+
+                $summaryRows[] = [
+                    'qNum' => 'Q' . $globalQIdx,
+                    'catName' => $catName,
+                    'qText' => $qText,
+                    'type' => $typeBadge,
+                    'totalAnswers' => $qTotalResponses,
+                    'respRate' => $respRate,
+                ];
+
+                $section->addText('Q' . $globalQIdx . '. ' . $qText . '  [' . $typeBadge . ' · ' . number_format($qTotalResponses) . ' answers]', ['bold' => true, 'size' => 9.8, 'color' => '0C1F3D'], ['spaceBefore' => 110, 'spaceAfter' => 40]);
 
                 if (! empty($choiceStats)) {
-                    $table = $section->addTable(['borderSize' => 6, 'borderColor' => 'E2E8F0', 'cellMargin' => 60]);
-                    
-                    // Table Header
+                    $maxCount = 0;
+                    foreach ($choiceStats as $ci) {
+                        $cv = (int) ($ci['count'] ?? 0);
+                        if ($cv > $maxCount) $maxCount = $cv;
+                    }
+
+                    $table = $section->addTable(['borderSize' => 6, 'borderColor' => 'CBD5E1', 'cellMargin' => 60]);
                     $table->addRow();
-                    $table->addCell(800, ['bgColor' => 'F1F5F9'])->addText('Opt #', ['bold' => true, 'size' => 8.5, 'color' => '334155'], ['alignment' => Jc::CENTER]);
-                    $table->addCell(3800, ['bgColor' => 'F1F5F9'])->addText('Answer Choice / Response', ['bold' => true, 'size' => 8.5, 'color' => '334155']);
-                    $table->addCell(1600, ['bgColor' => 'F1F5F9'])->addText('Raw Answers Gathered', ['bold' => true, 'size' => 8.5, 'color' => '334155'], ['alignment' => Jc::CENTER]);
-                    $table->addCell(1400, ['bgColor' => 'F1F5F9'])->addText('Share (%)', ['bold' => true, 'size' => 8.5, 'color' => '334155'], ['alignment' => Jc::CENTER]);
-                    $table->addCell(1400, ['bgColor' => 'F1F5F9'])->addText('Response Rate (%)', ['bold' => true, 'size' => 8.5, 'color' => '334155'], ['alignment' => Jc::CENTER]);
+                    $table->addCell(700, ['bgColor' => '1B365D'])->addText('#', ['bold' => true, 'size' => 8.5, 'color' => 'FFFFFF'], ['alignment' => Jc::CENTER]);
+                    $table->addCell(4500, ['bgColor' => '1B365D'])->addText('Answer Choice', ['bold' => true, 'size' => 8.5, 'color' => 'FFFFFF']);
+                    $table->addCell(1500, ['bgColor' => '1B365D'])->addText('Responses (n)', ['bold' => true, 'size' => 8.5, 'color' => 'FFFFFF'], ['alignment' => Jc::CENTER]);
+                    $table->addCell(1450, ['bgColor' => '1B365D'])->addText('% of Question', ['bold' => true, 'size' => 8.5, 'color' => 'FFFFFF'], ['alignment' => Jc::CENTER]);
+                    $table->addCell(1450, ['bgColor' => '1B365D'])->addText('% of Respondents', ['bold' => true, 'size' => 8.5, 'color' => 'FFFFFF'], ['alignment' => Jc::CENTER]);
 
                     $optIdx = 1;
                     $sumCount = 0;
@@ -3179,27 +3309,57 @@ class StaffController extends BaseController
                         $rateVsAlumni = $totalRespondents > 0 ? round(($cnt / $totalRespondents) * 100, 1) : 0.0;
                         $sumCount += $cnt;
 
+                        $isTop = $maxCount > 0 && $cnt === $maxCount;
+                        $rowBg = $isTop ? 'ECFDF5' : (($optIdx % 2 === 0) ? 'F8FAFC' : 'FFFFFF');
+
                         $table->addRow();
-                        $table->addCell(800)->addText((string) $optIdx, ['size' => 8.5], ['alignment' => Jc::CENTER]);
-                        $table->addCell(3800)->addText($cText, ['size' => 8.5]);
-                        $table->addCell(1600)->addText(number_format($cnt), ['bold' => true, 'size' => 8.5, 'color' => '1E4A76'], ['alignment' => Jc::CENTER]);
-                        $table->addCell(1400)->addText(number_format($pct, 1) . '%', ['bold' => true, 'size' => 8.5], ['alignment' => Jc::CENTER]);
-                        $table->addCell(1400)->addText(number_format($rateVsAlumni, 1) . '%', ['size' => 8.5], ['alignment' => Jc::CENTER]);
+                        $table->addCell(700, ['bgColor' => $rowBg])->addText((string) $optIdx, ['size' => 8.5, 'color' => '64748B'], ['alignment' => Jc::CENTER]);
+                        $table->addCell(4500, ['bgColor' => $rowBg])->addText($cText . ($isTop ? '  (Top)' : ''), ['bold' => $isTop, 'size' => 8.5, 'color' => $isTop ? '15803D' : '0F172A']);
+                        $table->addCell(1500, ['bgColor' => $rowBg])->addText(number_format($cnt), ['bold' => true, 'size' => 8.5, 'color' => $isTop ? '15803D' : '0C1F3D'], ['alignment' => Jc::CENTER]);
+                        $table->addCell(1450, ['bgColor' => $rowBg])->addText(number_format($pct, 1) . '%', ['bold' => true, 'size' => 8.5], ['alignment' => Jc::CENTER]);
+                        $table->addCell(1450, ['bgColor' => $rowBg])->addText(number_format($rateVsAlumni, 1) . '%', ['size' => 8.5, 'color' => '475569'], ['alignment' => Jc::CENTER]);
 
                         $optIdx++;
                     }
 
-                    // Total Row
                     $totalCoverage = $totalRespondents > 0 ? round(($sumCount / $totalRespondents) * 100, 1) : 0.0;
                     $table->addRow();
-                    $table->addCell(800, ['bgColor' => 'F8FAFC'])->addText('Σ', ['bold' => true, 'size' => 8.5], ['alignment' => Jc::CENTER]);
-                    $table->addCell(3800, ['bgColor' => 'F8FAFC'])->addText('TOTAL ANSWERS GATHERED FOR QUESTION', ['bold' => true, 'size' => 8.5]);
-                    $table->addCell(1600, ['bgColor' => 'F8FAFC'])->addText(number_format($sumCount), ['bold' => true, 'size' => 9, 'color' => '1E4A76'], ['alignment' => Jc::CENTER]);
-                    $table->addCell(1400, ['bgColor' => 'F8FAFC'])->addText('100.0%', ['bold' => true, 'size' => 8.5], ['alignment' => Jc::CENTER]);
-                    $table->addCell(1400, ['bgColor' => 'F8FAFC'])->addText(number_format($totalCoverage, 1) . '%', ['bold' => true, 'size' => 8.5], ['alignment' => Jc::CENTER]);
+                    $table->addCell(700, ['bgColor' => 'EFF6FF'])->addText('Σ', ['bold' => true, 'size' => 8.5, 'color' => '0C1F3D'], ['alignment' => Jc::CENTER]);
+                    $table->addCell(4500, ['bgColor' => 'EFF6FF'])->addText('TOTAL ANSWERS FOR QUESTION Q' . $globalQIdx, ['bold' => true, 'size' => 8.5, 'color' => '0C1F3D']);
+                    $table->addCell(1500, ['bgColor' => 'EFF6FF'])->addText(number_format($sumCount), ['bold' => true, 'size' => 9, 'color' => '0C1F3D'], ['alignment' => Jc::CENTER]);
+                    $table->addCell(1450, ['bgColor' => 'EFF6FF'])->addText('100.0%', ['bold' => true, 'size' => 8.5, 'color' => '0C1F3D'], ['alignment' => Jc::CENTER]);
+                    $table->addCell(1450, ['bgColor' => 'EFF6FF'])->addText(number_format($totalCoverage, 1) . '%', ['bold' => true, 'size' => 8.5, 'color' => '0C1F3D'], ['alignment' => Jc::CENTER]);
                 }
                 $globalQIdx++;
             }
+        }
+
+        if (! empty($summaryRows)) {
+            $section->addText('OVERALL QUESTIONS SUMMARY', ['bold' => true, 'size' => 10.5, 'color' => 'FFFFFF'], ['shading' => ['fill' => '0C1F3D'], 'spaceBefore' => 200, 'spaceAfter' => 80]);
+            $sTable = $section->addTable(['borderSize' => 6, 'borderColor' => 'CBD5E1', 'cellMargin' => 60]);
+            $sTable->addRow();
+            $sTable->addCell(700, ['bgColor' => '0C1F3D'])->addText('Q#', ['bold' => true, 'size' => 8.5, 'color' => 'FFFFFF'], ['alignment' => Jc::CENTER]);
+            $sTable->addCell(2100, ['bgColor' => '0C1F3D'])->addText('Category', ['bold' => true, 'size' => 8.5, 'color' => 'FFFFFF']);
+            $sTable->addCell(3800, ['bgColor' => '0C1F3D'])->addText('Question', ['bold' => true, 'size' => 8.5, 'color' => 'FFFFFF']);
+            $sTable->addCell(1500, ['bgColor' => '0C1F3D'])->addText('Answers (n)', ['bold' => true, 'size' => 8.5, 'color' => 'FFFFFF'], ['alignment' => Jc::CENTER]);
+            $sTable->addCell(1500, ['bgColor' => '0C1F3D'])->addText('Resp. Rate', ['bold' => true, 'size' => 8.5, 'color' => 'FFFFFF'], ['alignment' => Jc::CENTER]);
+
+            $totalAll = 0;
+            foreach ($summaryRows as $idx => $sm) {
+                $totalAll += (int) $sm['totalAnswers'];
+                $bg = ($idx % 2 === 1) ? 'F8FAFC' : 'FFFFFF';
+                $sTable->addRow();
+                $sTable->addCell(700, ['bgColor' => $bg])->addText($sm['qNum'], ['bold' => true, 'size' => 8.5, 'color' => '1B365D'], ['alignment' => Jc::CENTER]);
+                $sTable->addCell(2100, ['bgColor' => $bg])->addText($sm['catName'], ['size' => 8.5]);
+                $sTable->addCell(3800, ['bgColor' => $bg])->addText($sm['qText'], ['size' => 8.5]);
+                $sTable->addCell(1500, ['bgColor' => $bg])->addText(number_format($sm['totalAnswers']), ['bold' => true, 'size' => 8.5], ['alignment' => Jc::CENTER]);
+                $sTable->addCell(1500, ['bgColor' => $bg])->addText(number_format($sm['respRate'], 1) . '%', ['bold' => true, 'size' => 8.5, 'color' => '15803D'], ['alignment' => Jc::CENTER]);
+            }
+            $avgRate = round(array_sum(array_column($summaryRows, 'respRate')) / count($summaryRows), 1);
+            $sTable->addRow();
+            $sTable->addCell(6600, ['gridSpan' => 3, 'bgColor' => 'EFF6FF'])->addText('GRAND TOTAL ACROSS ALL QUESTIONS', ['bold' => true, 'size' => 8.5, 'color' => '0C1F3D'], ['alignment' => Jc::RIGHT]);
+            $sTable->addCell(1500, ['bgColor' => 'EFF6FF'])->addText(number_format($totalAll), ['bold' => true, 'size' => 9, 'color' => '0C1F3D'], ['alignment' => Jc::CENTER]);
+            $sTable->addCell(1500, ['bgColor' => 'EFF6FF'])->addText(number_format($avgRate, 1) . '% avg', ['bold' => true, 'size' => 8.5, 'color' => '0C1F3D'], ['alignment' => Jc::CENTER]);
         }
 
         $writer = IOFactory::createWriter($phpWord, 'Word2007');
@@ -3208,7 +3368,7 @@ class StaffController extends BaseController
     }
 
     /**
-     * Generates Excel Spreadsheet Export for Survey Raw Response Counts & Frequency Report
+     * Generates Styled 2-Sheet USTP Excel Workbook for Survey Raw Response Counts & Frequency Report
      */
     private function generateSurveyRawNumbersSpreadsheetReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters): string
     {
@@ -3218,64 +3378,156 @@ class StaffController extends BaseController
         }
 
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
-        $spreadsheet->getDefaultStyle()->getFont()->setName('Tahoma')->setSize(10);
+        $spreadsheet->getDefaultStyle()->getFont()->setName('Calibri')->setSize(10.5);
         $sheet = $spreadsheet->getActiveSheet();
-        $sheet->setTitle('Raw Frequency Counts');
+        $sheet->setTitle('Raw Frequency Report');
 
         $institutionName = $this->getInstitutionHeaderName();
         $surveyTitle = (string) ($survey['title'] ?? 'Survey Report');
         $filterSummary = $this->buildFilterSummaryString($filters) ?: 'All survey respondents (No filters applied)';
         $totalRespondents = count($matchingResponses);
+        $generatedAt = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format('F j, Y · g:i A');
 
-        // Title Block
-        $sheet->setCellValue('A1', $institutionName);
-        $sheet->getStyle('A1')->getFont()->setBold(true)->setSize(13)->getColor()->setRGB('1E4A76');
+        $grandTotalRawAnswers = 0;
+        $qRates = [];
+        foreach ($selectedCategories as $cat) {
+            foreach (($cat['questions'] ?? []) as $q) {
+                $qt = (int) ($q['totalResponses'] ?? 0);
+                $grandTotalRawAnswers += $qt;
+                $qRates[] = $totalRespondents > 0 ? round(($qt / $totalRespondents) * 100, 1) : 0.0;
+            }
+        }
+        $avgCoverage = count($qRates) > 0 ? round(array_sum($qRates) / count($qRates), 1) : 0.0;
 
-        $sheet->setCellValue('A2', 'SURVEY RAW RESPONSE FREQUENCY & TOTALS REPORT');
-        $sheet->getStyle('A2')->getFont()->setBold(true)->setSize(11);
+        $navyDark = '0C1F3D';
+        $navyMid = '1B365D';
+        $gold = 'F4B41A';
+        $borderColor = 'CBD5E1';
 
-        $sheet->setCellValue('A3', 'Detailed Count of Every Answer Choice Gathered per Survey Question');
-        $sheet->getStyle('A3')->getFont()->setSize(9.5)->setItalic(true)->getColor()->setRGB('475569');
+        // Banner (Rows 1-3)
+        $sheet->mergeCells('A1:F1');
+        $sheet->setCellValue('A1', strtoupper($institutionName));
+        $sheet->getStyle('A1:F1')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 13, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyDark]],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getRowDimension(1)->setRowHeight(28);
 
-        $sheet->setCellValue('A4', 'Survey: ' . $surveyTitle . ' | Total Respondents: ' . number_format($totalRespondents) . ' | Generated: ' . date('Y-m-d H:i'));
-        $sheet->getStyle('A4')->getFont()->setSize(9)->getColor()->setRGB('475569');
+        $sheet->mergeCells('A2:F2');
+        $sheet->setCellValue('A2', 'SURVEY RAW FREQUENCY & TOTALS REPORT — ' . $surveyTitle);
+        $sheet->getStyle('A2:F2')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 10.5, 'color' => ['rgb' => $gold]],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyDark]],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+        ]);
+        $sheet->getRowDimension(2)->setRowHeight(22);
 
-        $sheet->setCellValue('A5', 'Filters: ' . $filterSummary);
-        $sheet->getStyle('A5')->getFont()->setSize(8.5)->getColor()->setRGB('64748B');
+        $sheet->mergeCells('A3:F3');
+        $sheet->getStyle('A3:F3')->getFill()->setFillType(\PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID)->getStartColor()->setRGB($gold);
+        $sheet->getRowDimension(3)->setRowHeight(5);
 
-        // Header Row
-        $headerRow = 7;
-        $headers = ['Category', 'Q#', 'Question Text', 'Question Type', 'Opt #', 'Answer Choice / Option', 'Raw Answers Gathered (Count)', 'Question Total Answers', 'Share of Question (%)', 'Response Rate vs All Alumni (%)'];
-        $cols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
-        foreach ($headers as $idx => $hdr) {
-            $sheet->setCellValue($cols[$idx] . $headerRow, $hdr);
+        // Metadata (Rows 5-6)
+        $sheet->setCellValue('A5', 'Generated On:');
+        $sheet->setCellValue('B5', $generatedAt);
+        $sheet->mergeCells('B5:C5');
+        $sheet->setCellValue('D5', 'Survey Respondents:');
+        $sheet->setCellValue('E5', $totalRespondents);
+        $sheet->mergeCells('E5:F5');
+
+        $sheet->setCellValue('A6', 'Filter Scope:');
+        $sheet->setCellValue('B6', $filterSummary);
+        $sheet->mergeCells('B6:C6');
+        $sheet->setCellValue('D6', 'Total Answers / Avg Rate:');
+        $sheet->setCellValue('E6', number_format($grandTotalRawAnswers) . ' answers (' . number_format($avgCoverage, 1) . '% avg)');
+        $sheet->mergeCells('E6:F6');
+
+        foreach ([5, 6] as $mr) {
+            $sheet->getStyle("A{$mr}")->getFont()->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('475569'));
+            $sheet->getStyle("D{$mr}")->getFont()->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('475569'));
+            $sheet->getStyle("A{$mr}:F{$mr}")->applyFromArray([
+                'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F8FAFC']],
+                'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => 'E2E8F0']]],
+                'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+            ]);
+            $sheet->getRowDimension($mr)->setRowHeight(20);
         }
 
-        $sheet->getStyle("A{$headerRow}:J{$headerRow}")->applyFromArray([
-            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 9.5],
-            'fill' => [
-                'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                'startColor' => ['rgb' => '1E4A76'],
-            ],
-            'alignment' => [
-                'horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER,
-                'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER,
-            ],
-        ]);
-
+        // Grouped Question Tables (Row 8+)
         $row = 8;
         $globalQIdx = 1;
+        $summaryRows = [];
 
         foreach ($selectedCategories as $cat) {
             $catName = (string) ($cat['name'] ?? 'Category');
             $questions = $cat['questions'] ?? [];
             if (empty($questions)) continue;
 
+            // Category Banner
+            $sheet->mergeCells("A{$row}:F{$row}");
+            $sheet->setCellValue("A{$row}", 'CATEGORY: ' . strtoupper($catName));
+            $sheet->getStyle("A{$row}:F{$row}")->applyFromArray([
+                'font' => ['bold' => true, 'size' => 10.5, 'color' => ['rgb' => 'FFFFFF']],
+                'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyMid]],
+                'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+            ]);
+            $sheet->getRowDimension($row)->setRowHeight(24);
+            $row++;
+
             foreach ($questions as $q) {
                 $qText = (string) ($q['text'] ?? 'Question');
                 $qType = strtolower(trim((string) ($q['type'] ?? 'text')));
                 $choiceStats = $q['choiceStats'] ?? [];
                 $qTotalResponses = (int) ($q['totalResponses'] ?? 0);
+                $respRate = $totalRespondents > 0 ? ($qTotalResponses / $totalRespondents) : 0.0;
+                $typeLabel = match ($qType) {
+                    'multiple_choice' => 'Multiple Choice',
+                    'rating' => 'Rating Scale',
+                    default => 'Open Response',
+                };
+
+                $summaryRows[] = [
+                    'qNum' => 'Q' . $globalQIdx,
+                    'catName' => $catName,
+                    'qText' => $qText,
+                    'type' => $typeLabel,
+                    'totalAnswers' => $qTotalResponses,
+                    'respRate' => $respRate,
+                ];
+
+                // Question Title Bar
+                $sheet->mergeCells("A{$row}:F{$row}");
+                $sheet->setCellValue("A{$row}", "Q{$globalQIdx}. {$qText}   [{$typeLabel}]");
+                $sheet->getStyle("A{$row}:F{$row}")->applyFromArray([
+                    'font' => ['bold' => true, 'size' => 10, 'color' => ['rgb' => $navyDark]],
+                    'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E0ECFF']],
+                    'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => '93C5FD']]],
+                    'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER, 'wrapText' => true],
+                ]);
+                $sheet->getRowDimension($row)->setRowHeight(23);
+                $row++;
+
+                // Sub-headers
+                $subHeaders = ['Opt #', 'Answer Choice', 'Responses (n)', '% of Question', '% of Respondents', 'Highlight'];
+                $subCols = ['A', 'B', 'C', 'D', 'E', 'F'];
+                foreach ($subHeaders as $idx => $sh) {
+                    $sheet->setCellValue($subCols[$idx] . $row, $sh);
+                }
+                $sheet->getStyle("A{$row}:F{$row}")->applyFromArray([
+                    'font' => ['bold' => true, 'size' => 9.5, 'color' => ['rgb' => '334155']],
+                    'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'F1F5F9']],
+                    'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => $borderColor]]],
+                    'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+                ]);
+                $sheet->getStyle("B{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT);
+                $sheet->getRowDimension($row)->setRowHeight(20);
+                $row++;
+
+                $maxCount = 0;
+                foreach ($choiceStats as $ci) {
+                    $cv = (int) ($ci['count'] ?? 0);
+                    if ($cv > $maxCount) $maxCount = $cv;
+                }
 
                 $optIdx = 1;
                 foreach ($choiceStats as $cItem) {
@@ -3283,71 +3535,138 @@ class StaffController extends BaseController
                     $cnt = (int) ($cItem['count'] ?? 0);
                     $pct = (float) ($cItem['percentage'] ?? 0.0);
                     $rateVsAlumni = $totalRespondents > 0 ? ($cnt / $totalRespondents) : 0.0;
+                    $isTop = $maxCount > 0 && $cnt === $maxCount;
 
-                    $sheet->setCellValue("A{$row}", $catName);
-                    $sheet->setCellValue("B{$row}", 'Q' . $globalQIdx);
-                    $sheet->setCellValue("C{$row}", $qText);
-                    $sheet->setCellValue("D{$row}", ucfirst(str_replace('_', ' ', $qType)));
-                    $sheet->setCellValue("E{$row}", $optIdx);
-                    $sheet->setCellValue("F{$row}", $cText);
-                    $sheet->setCellValue("G{$row}", $cnt);
-                    $sheet->setCellValue("H{$row}", $qTotalResponses);
-                    $sheet->setCellValue("I{$row}", $pct / 100);
-                    $sheet->setCellValue("J{$row}", $rateVsAlumni);
+                    $sheet->setCellValue("A{$row}", $optIdx);
+                    $sheet->setCellValue("B{$row}", $cText);
+                    $sheet->setCellValue("C{$row}", $cnt);
+                    $sheet->setCellValue("D{$row}", $pct / 100);
+                    $sheet->setCellValue("E{$row}", $rateVsAlumni);
+                    $sheet->setCellValue("F{$row}", $isTop ? 'Top Choice' : '');
 
-                    $sheet->getStyle("B{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-                    $sheet->getStyle("D{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-                    $sheet->getStyle("E{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-                    $sheet->getStyle("G{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-                    $sheet->getStyle("G{$row}")->getFont()->setBold(true)->getColor()->setRGB('1E4A76');
-                    $sheet->getStyle("H{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-                    $sheet->getStyle("I{$row}")->getNumberFormat()->setFormatCode(\PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_PERCENTAGE_00);
-                    $sheet->getStyle("I{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
-                    $sheet->getStyle("J{$row}")->getNumberFormat()->setFormatCode(\PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_PERCENTAGE_00);
-                    $sheet->getStyle("J{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+                    $rowBg = $isTop ? 'ECFDF5' : (($optIdx % 2 === 0) ? 'F8FAFC' : 'FFFFFF');
+                    $sheet->getStyle("A{$row}:F{$row}")->applyFromArray([
+                        'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $rowBg]],
+                        'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => $borderColor]]],
+                        'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER, 'wrapText' => true],
+                    ]);
+                    $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                    $sheet->getStyle("C{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                    $sheet->getStyle("C{$row}")->getFont()->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color($isTop ? '15803D' : $navyDark));
+                    $sheet->getStyle("D{$row}")->getNumberFormat()->setFormatCode('0.0%');
+                    $sheet->getStyle("D{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+                    $sheet->getStyle("E{$row}")->getNumberFormat()->setFormatCode('0.0%');
+                    $sheet->getStyle("E{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+                    $sheet->getStyle("F{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                    if ($isTop) {
+                        $sheet->getStyle("B{$row}")->getFont()->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('15803D'));
+                        $sheet->getStyle("F{$row}")->getFont()->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('15803D'));
+                    }
+                    $sheet->getRowDimension($row)->setRowHeight(21);
 
                     $row++;
                     $optIdx++;
                 }
 
-                // Question Subtotal Row
-                $sheet->setCellValue("A{$row}", $catName);
-                $sheet->setCellValue("B{$row}", 'Q' . $globalQIdx);
-                $sheet->setCellValue("C{$row}", $qText);
-                $sheet->setCellValue("D{$row}", 'Total');
-                $sheet->setCellValue("E{$row}", 'Σ');
-                $sheet->setCellValue("F{$row}", 'TOTAL RAW ANSWERS GATHERED');
-                $sheet->setCellValue("G{$row}", $qTotalResponses);
-                $sheet->setCellValue("H{$row}", $qTotalResponses);
-                $sheet->setCellValue("I{$row}", 1.0);
-                $sheet->setCellValue("J{$row}", $totalRespondents > 0 ? ($qTotalResponses / $totalRespondents) : 0.0);
-
-                $sheet->getStyle("A{$row}:J{$row}")->applyFromArray([
-                    'font' => ['bold' => true, 'size' => 9],
-                    'fill' => [
-                        'fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID,
-                        'startColor' => ['rgb' => 'E0F2FE'],
-                    ],
+                // Question Total Row
+                $sheet->setCellValue("A{$row}", 'Σ');
+                $sheet->setCellValue("B{$row}", "TOTAL ANSWERS FOR QUESTION Q{$globalQIdx}");
+                $sheet->setCellValue("C{$row}", $qTotalResponses);
+                $sheet->setCellValue("D{$row}", 1.0);
+                $sheet->setCellValue("E{$row}", $respRate);
+                $sheet->setCellValue("F{$row}", '');
+                $sheet->getStyle("A{$row}:F{$row}")->applyFromArray([
+                    'font' => ['bold' => true, 'size' => 9.5, 'color' => ['rgb' => $navyDark]],
+                    'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'EFF6FF']],
+                    'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => '93C5FD']]],
+                    'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
                 ]);
-                $sheet->getStyle("B{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle("D{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle("E{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle("G{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle("H{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
-                $sheet->getStyle("I{$row}")->getNumberFormat()->setFormatCode(\PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_PERCENTAGE_00);
-                $sheet->getStyle("I{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
-                $sheet->getStyle("J{$row}")->getNumberFormat()->setFormatCode(\PhpOffice\PhpSpreadsheet\Style\NumberFormat::FORMAT_PERCENTAGE_00);
-                $sheet->getStyle("J{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+                $sheet->getStyle("A{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("C{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+                $sheet->getStyle("D{$row}")->getNumberFormat()->setFormatCode('0.0%');
+                $sheet->getStyle("D{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+                $sheet->getStyle("E{$row}")->getNumberFormat()->setFormatCode('0.0%');
+                $sheet->getStyle("E{$row}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+                $sheet->getRowDimension($row)->setRowHeight(22);
 
-                $row += 2; // Spacing
+                $row += 2;
                 $globalQIdx++;
             }
         }
 
-        foreach ($cols as $col) {
-            $sheet->getColumnDimension($col)->setAutoSize(true);
+        $widths = ['A' => 10, 'B' => 46, 'C' => 16, 'D' => 16, 'E' => 18, 'F' => 16];
+        foreach ($widths as $col => $w) {
+            $sheet->getColumnDimension($col)->setWidth($w);
         }
 
+        // Sheet 2: Questions Summary Matrix
+        $sumSheet = $spreadsheet->createSheet();
+        $sumSheet->setTitle('Questions Summary');
+        $sumSheet->mergeCells('A1:F1');
+        $sumSheet->setCellValue('A1', 'OVERALL QUESTIONS SUMMARY — ' . $surveyTitle);
+        $sumSheet->getStyle('A1:F1')->applyFromArray([
+            'font' => ['bold' => true, 'size' => 12, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyDark]],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+        ]);
+        $sumSheet->getRowDimension(1)->setRowHeight(26);
+
+        $sHeaders = ['Q#', 'Category', 'Question', 'Type', 'Total Answers (n)', 'Response Rate (%)'];
+        foreach ($sHeaders as $idx => $hTitle) {
+            $sumSheet->setCellValue(['A', 'B', 'C', 'D', 'E', 'F'][$idx] . '3', $hTitle);
+        }
+        $sumSheet->getStyle('A3:F3')->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF']],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyMid]],
+            'alignment' => ['horizontal' => \PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER, 'vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER],
+        ]);
+        $sumSheet->getRowDimension(3)->setRowHeight(24);
+
+        $sr = 4;
+        $totAns = 0;
+        foreach ($summaryRows as $idx => $sm) {
+            $totAns += (int) $sm['totalAnswers'];
+            $sumSheet->setCellValue("A{$sr}", $sm['qNum']);
+            $sumSheet->setCellValue("B{$sr}", $sm['catName']);
+            $sumSheet->setCellValue("C{$sr}", $sm['qText']);
+            $sumSheet->setCellValue("D{$sr}", $sm['type']);
+            $sumSheet->setCellValue("E{$sr}", $sm['totalAnswers']);
+            $sumSheet->setCellValue("F{$sr}", $sm['respRate']);
+            $bg = ($idx % 2 === 1) ? 'F8FAFC' : 'FFFFFF';
+            $sumSheet->getStyle("A{$sr}:F{$sr}")->applyFromArray([
+                'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $bg]],
+                'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => $borderColor]]],
+                'alignment' => ['vertical' => \PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER, 'wrapText' => true],
+            ]);
+            $sumSheet->getStyle("A{$sr}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sumSheet->getStyle("E{$sr}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+            $sumSheet->getStyle("F{$sr}")->getNumberFormat()->setFormatCode('0.0%');
+            $sumSheet->getStyle("F{$sr}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+            $sumSheet->getRowDimension($sr)->setRowHeight(21);
+            $sr++;
+        }
+
+        $avgRateDec = count($summaryRows) > 0 ? array_sum(array_column($summaryRows, 'respRate')) / count($summaryRows) : 0.0;
+        $sumSheet->mergeCells("A{$sr}:D{$sr}");
+        $sumSheet->setCellValue("A{$sr}", 'GRAND TOTAL ACROSS ALL QUESTIONS');
+        $sumSheet->setCellValue("E{$sr}", $totAns);
+        $sumSheet->setCellValue("F{$sr}", $avgRateDec);
+        $sumSheet->getStyle("A{$sr}:F{$sr}")->applyFromArray([
+            'font' => ['bold' => true, 'color' => ['rgb' => $navyDark]],
+            'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'EFF6FF']],
+            'borders' => ['allBorders' => ['borderStyle' => \PhpOffice\PhpSpreadsheet\Style\Border::BORDER_THIN, 'color' => ['rgb' => '93C5FD']]],
+        ]);
+        $sumSheet->getStyle("A{$sr}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+        $sumSheet->getStyle("E{$sr}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER);
+        $sumSheet->getStyle("F{$sr}")->getNumberFormat()->setFormatCode('0.0%');
+        $sumSheet->getStyle("F{$sr}")->getAlignment()->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_RIGHT);
+        $sumSheet->getRowDimension($sr)->setRowHeight(23);
+
+        foreach (['A' => 8, 'B' => 26, 'C' => 46, 'D' => 16, 'E' => 18, 'F' => 18] as $col => $w) {
+            $sumSheet->getColumnDimension($col)->setWidth($w);
+        }
+
+        $spreadsheet->setActiveSheetIndex(0);
         $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
         $writer->save($filepath);
         return $filepath;

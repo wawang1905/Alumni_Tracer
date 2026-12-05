@@ -3,10 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reports | Coordinator | GradVision</title>
+    <title>Reports | Coordinator | USTP Alumni Tracer</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261205">
+    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261206b">
     <script>
         (function() {
             document.documentElement.classList.add('coordinator-sidebar-preload');
@@ -15,294 +18,8 @@
             }
         })();
     </script>
-    <style>
-        .coord-reports-wrap {
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
-        .coord-scope-banner {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 14px;
-            background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
-            color: #ffffff;
-            padding: 18px 22px;
-            border-radius: 14px;
-            box-shadow: 0 6px 20px rgba(15, 23, 42, 0.12);
-        }
-        .coord-scope-banner h3 {
-            margin: 0 0 4px 0;
-            font-size: 18px;
-            font-weight: 700;
-        }
-        .coord-scope-banner p {
-            margin: 0;
-            font-size: 13px;
-            color: #cbd5e1;
-        }
-        .coord-scope-pills {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-        .coord-scope-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: rgba(255, 255, 255, 0.14);
-            border: 1px solid rgba(255, 255, 255, 0.22);
-            padding: 6px 12px;
-            border-radius: 999px;
-            font-size: 12px;
-            font-weight: 600;
-            color: #f8fafc;
-        }
-        .coord-report-kpi-grid {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(0, 1fr));
-            gap: 14px;
-        }
-        .coord-report-kpi {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 16px 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        .coord-report-kpi-label {
-            font-size: 12px;
-            font-weight: 600;
-            color: #64748b;
-            text-transform: uppercase;
-            letter-spacing: 0.03em;
-        }
-        .coord-report-kpi-value {
-            font-size: 24px;
-            font-weight: 800;
-            color: #0f172a;
-        }
-        .coord-report-kpi-sub {
-            font-size: 12px;
-            color: #64748b;
-        }
-        .coord-report-builder-card {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 22px 24px;
-            display: flex;
-            flex-direction: column;
-            gap: 20px;
-        }
-        .coord-builder-header {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 12px;
-            border-bottom: 1px solid #e2e8f0;
-            padding-bottom: 14px;
-        }
-        .coord-builder-header h3 {
-            margin: 0;
-            font-size: 17px;
-            color: #0f172a;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .coord-preview-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: #eff6ff;
-            color: #1d4ed8;
-            border: 1px solid #bfdbfe;
-            padding: 6px 12px;
-            border-radius: 999px;
-            font-size: 12.5px;
-            font-weight: 700;
-        }
-        .coord-form-grid {
-            display: grid;
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 16px;
-        }
-        .coord-field {
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-        }
-        .coord-field.full-span {
-            grid-column: 1 / -1;
-        }
-        .coord-field label {
-            font-size: 12.5px;
-            font-weight: 600;
-            color: #334155;
-        }
-        .coord-field select,
-        .coord-field input {
-            padding: 10px 12px;
-            border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            font-size: 13.5px;
-            color: #0f172a;
-            background: #ffffff;
-            font-family: inherit;
-        }
-        .coord-field input[readonly] {
-            background: #f8fafc;
-            color: #475569;
-            font-weight: 600;
-            cursor: not-allowed;
-        }
-        .coord-type-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 12px;
-        }
-        .coord-type-card {
-            border: 1.5px solid #e2e8f0;
-            border-radius: 10px;
-            padding: 14px;
-            cursor: pointer;
-            transition: all 0.16s ease;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            background: #ffffff;
-        }
-        .coord-type-card:hover {
-            border-color: #93c5fd;
-            background: #f8fafc;
-        }
-        .coord-type-card.is-selected {
-            border-color: #2563eb;
-            background: #eff6ff;
-            box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.12);
-        }
-        .coord-type-card input {
-            display: none;
-        }
-        .coord-type-title {
-            font-size: 14px;
-            font-weight: 700;
-            color: #0f172a;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-        }
-        .coord-type-desc {
-            font-size: 12px;
-            color: #475569;
-            line-height: 1.45;
-        }
-        .coord-format-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        .coord-format-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            padding: 9px 16px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 8px;
-            cursor: pointer;
-            font-size: 13px;
-            font-weight: 600;
-            color: #334155;
-            background: #ffffff;
-            transition: all 0.15s ease;
-        }
-        .coord-format-pill input {
-            display: none;
-        }
-        .coord-format-pill.is-selected {
-            border-color: #2563eb;
-            background: #2563eb;
-            color: #ffffff;
-        }
-        .coord-builder-actions {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 12px;
-            border-top: 1px solid #e2e8f0;
-            padding-top: 16px;
-        }
-        .coord-report-status {
-            font-size: 13px;
-            font-weight: 600;
-            color: #475569;
-        }
-        .coord-report-status.is-error {
-            color: #dc2626;
-        }
-        .coord-report-status.is-success {
-            color: #059669;
-        }
-        .coord-quick-grid {
-            display: grid;
-            grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 14px;
-        }
-        .coord-quick-card {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 16px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            gap: 12px;
-        }
-        .coord-quick-card h4 {
-            margin: 0 0 4px 0;
-            font-size: 14.5px;
-            color: #0f172a;
-        }
-        .coord-quick-card p {
-            margin: 0;
-            font-size: 12.5px;
-            color: #64748b;
-            line-height: 1.45;
-        }
-        .coord-quick-btn {
-            align-self: flex-start;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 8px 13px;
-            border-radius: 8px;
-            border: 1px solid #cbd5e1;
-            background: #f8fafc;
-            color: #0f172a;
-            font-size: 12.5px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: all 0.15s ease;
-        }
-        .coord-quick-btn:hover {
-            border-color: #2563eb;
-            color: #2563eb;
-            background: #eff6ff;
-        }
-        @media (max-width: 960px) {
-            .coord-report-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .coord-type-grid, .coord-quick-grid, .coord-form-grid { grid-template-columns: 1fr; }
-        }
-    </style>
 </head>
-<body>
+<body class="coord-reports-page">
     <div class="coordinator-shell">
         <aside class="coordinator-sidebar">
             <div class="brand-block">
@@ -348,199 +65,179 @@
                 </div>
             </header>
 
-            <div class="coord-reports-wrap">
-                <!-- Role & College Scope Banner -->
-                <section class="coord-scope-banner">
-                    <div>
-                        <h3 id="reportScopeHeading">College Tracer &amp; Survey Reports</h3>
-                        <p id="reportScopeSubtext">Reports generated from this portal cover all departments within your assigned college.</p>
-                    </div>
-                    <div class="coord-scope-pills">
-                        <span class="coord-scope-pill"><i class="fas fa-user-shield"></i> <span id="reportRoleBadge">Coordinator</span></span>
-                        <span class="coord-scope-pill"><i class="fas fa-building-columns"></i> <span id="reportCollegeBadge">Loading college...</span></span>
-                        <span class="coord-scope-pill"><i class="fas fa-network-wired"></i> <span id="reportDeptBadge">All Departments</span></span>
-                    </div>
-                </section>
-
-                <!-- Live College KPI Summary -->
-                <section class="coord-report-kpi-grid">
-                    <div class="coord-report-kpi">
-                        <span class="coord-report-kpi-label">College Alumni</span>
-                        <span class="coord-report-kpi-value" id="rptTotalAlumni">—</span>
-                        <span class="coord-report-kpi-sub">Total graduates in college</span>
-                    </div>
-                    <div class="coord-report-kpi">
-                        <span class="coord-report-kpi-label">Employment Rate</span>
-                        <span class="coord-report-kpi-value" id="rptEmploymentRate">—</span>
-                        <span class="coord-report-kpi-sub" id="rptEmployedSub">0 employed</span>
-                    </div>
-                    <div class="coord-report-kpi">
-                        <span class="coord-report-kpi-label">Survey Responses</span>
-                        <span class="coord-report-kpi-value" id="rptSurveyResponses">—</span>
-                        <span class="coord-report-kpi-sub" id="rptResponseRateSub">0% response rate</span>
-                    </div>
-                    <div class="coord-report-kpi">
-                        <span class="coord-report-kpi-label">Not Tracked</span>
-                        <span class="coord-report-kpi-value" id="rptNotTracked">—</span>
-                        <span class="coord-report-kpi-sub">No survey response yet</span>
-                    </div>
-                </section>
-
-                <!-- Department Report Generator -->
-                <section class="coord-report-builder-card">
-                    <div class="coord-builder-header">
-                        <h3><i class="fas fa-file-export" style="color:#2563eb;"></i> Generate College Report</h3>
-                        <span class="coord-preview-badge">
-                            <i class="fas fa-users"></i>
-                            <span id="coordPreviewCount">0</span> matching alumni
-                        </span>
-                    </div>
-
-                    <div class="coord-form-grid">
-                        <div class="coord-field full-span">
-                            <label for="coordReportSurvey">Select Survey</label>
-                            <select id="coordReportSurvey">
-                                <option value="">Loading surveys...</option>
-                            </select>
+            <div class="cr-page-wrap">
+                <!-- Live College KPI Strip -->
+                <section class="cr-kpi-strip" aria-label="College report metrics">
+                    <article class="cr-kpi-card">
+                        <span class="cr-kpi-icon is-navy"><i class="fas fa-user-graduate"></i></span>
+                        <div class="cr-kpi-copy">
+                            <small>College Alumni</small>
+                            <strong id="rptTotalAlumni">—</strong>
+                            <span class="cr-kpi-sub">Total graduates in college</span>
                         </div>
-
-                        <div class="coord-field">
-                            <label for="coordLockedCollege">Assigned College (Locked)</label>
-                            <input type="text" id="coordLockedCollege" value="Loading..." readonly>
-                        </div>
-
-                        <div class="coord-field">
-                            <label for="coordLockedDepartment">Department Scope</label>
-                            <input type="text" id="coordLockedDepartment" value="All Departments in College" readonly>
-                        </div>
-
-                        <div class="coord-field">
-                            <label for="coordFilterYear">Graduation Batch Year</label>
-                            <select id="coordFilterYear">
-                                <option value="">All graduation years</option>
-                            </select>
-                        </div>
-
-                        <div class="coord-field">
-                            <label for="coordFilterReview">Response Review Status</label>
-                            <select id="coordFilterReview">
-                                <option value="all">All statuses</option>
-                                <option value="reviewed">Reviewed</option>
-                                <option value="pending">Pending</option>
-                                <option value="needs_revision">Needs Revision</option>
-                            </select>
-                        </div>
-
-                        <div class="coord-field">
-                            <label for="coordFilterDateFrom">Submitted From (Optional)</label>
-                            <input type="date" id="coordFilterDateFrom">
-                        </div>
-
-                        <div class="coord-field">
-                            <label for="coordFilterDateTo">Submitted To (Optional)</label>
-                            <input type="date" id="coordFilterDateTo">
-                        </div>
-                    </div>
-
-                    <div class="coord-field">
-                        <label>Report Type</label>
-                        <div class="coord-type-grid" id="coordReportTypeGrid">
-                            <label class="coord-type-card is-selected" data-type="alumni_tracer">
-                                <input type="radio" name="coordReportType" value="alumni_tracer" checked>
-                                <span class="coord-type-title"><i class="fas fa-table-list" style="color:#2563eb;"></i> Alumni Tracer Report</span>
-                                <span class="coord-type-desc">College graduate roster across departments with Employed (E), Unemployed (UE), Not Tracked (NT) counts and Grand Total percentage.</span>
-                            </label>
-                            <label class="coord-type-card" data-type="graphs">
-                                <input type="radio" name="coordReportType" value="graphs">
-                                <span class="coord-type-title"><i class="fas fa-chart-pie" style="color:#059669;"></i> Visual Graphs Report</span>
-                                <span class="coord-type-desc">Overall distribution charts and single-column breakdown scoped strictly to your college.</span>
-                            </label>
-                            <label class="coord-type-card" data-type="raw_numbers">
-                                <input type="radio" name="coordReportType" value="raw_numbers">
-                                <span class="coord-type-title"><i class="fas fa-hashtag" style="color:#d97706;"></i> Raw Numbers Report</span>
-                                <span class="coord-type-desc">Question-by-question choice counts, frequencies, and percentages for your college.</span>
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="coord-field">
-                        <label>Export File Format</label>
-                        <div class="coord-format-row" id="coordFormatRow">
-                            <label class="coord-format-pill is-selected" data-format="pdf">
-                                <input type="radio" name="coordReportFormat" value="pdf" checked>
-                                <i class="fas fa-file-pdf"></i> PDF Document
-                            </label>
-                            <label class="coord-format-pill" data-format="docx">
-                                <input type="radio" name="coordReportFormat" value="docx">
-                                <i class="fas fa-file-word"></i> Word (DOCX)
-                            </label>
-                            <label class="coord-format-pill" data-format="xlsx">
-                                <input type="radio" name="coordReportFormat" value="xlsx">
-                                <i class="fas fa-file-excel"></i> Excel (XLSX)
-                            </label>
-                        </div>
-                    </div>
-
-                    <div class="coord-builder-actions">
-                        <span id="coordReportStatus" class="coord-report-status">Ready to generate your college report.</span>
-                        <button type="button" id="coordGenerateReportBtn" class="btn-primary">
-                            <i class="fas fa-download"></i>
-                            <span>Generate &amp; Download Report</span>
-                        </button>
-                    </div>
-                </section>
-
-                <!-- Quick One-Click College Exports -->
-                <section class="coord-quick-grid">
-                    <article class="coord-quick-card">
-                        <div>
-                            <h4><i class="fas fa-user-graduate" style="color:#2563eb; margin-right:6px;"></i>Quick Tracer Sheet (PDF)</h4>
-                            <p>Export your college's full Alumni Tracer table (E / UE / NT &amp; Grand Total) using the selected survey.</p>
-                        </div>
-                        <button type="button" class="coord-quick-btn" data-quick-type="alumni_tracer" data-quick-format="pdf">
-                            <i class="fas fa-file-pdf"></i> Download PDF
-                        </button>
                     </article>
-
-                    <article class="coord-quick-card">
-                        <div>
-                            <h4><i class="fas fa-chart-column" style="color:#059669; margin-right:6px;"></i>College Graphs (PDF)</h4>
-                            <p>Export visual pie charts and breakdown graphs strictly for your assigned college.</p>
+                    <article class="cr-kpi-card">
+                        <span class="cr-kpi-icon is-green"><i class="fas fa-briefcase"></i></span>
+                        <div class="cr-kpi-copy">
+                            <small>Employment Rate</small>
+                            <strong id="rptEmploymentRate">—</strong>
+                            <span class="cr-kpi-sub" id="rptEmployedSub">0 employed</span>
                         </div>
-                        <button type="button" class="coord-quick-btn" data-quick-type="graphs" data-quick-format="pdf">
-                            <i class="fas fa-chart-pie"></i> Download PDF
-                        </button>
                     </article>
-
-                    <article class="coord-quick-card">
-                        <div>
-                            <h4><i class="fas fa-file-spreadsheet" style="color:#d97706; margin-right:6px;"></i>Tracer Spreadsheet (Excel)</h4>
-                            <p>Download your college's Alumni Tracer sheet as an editable Excel (.xlsx) workbook.</p>
+                    <article class="cr-kpi-card">
+                        <span class="cr-kpi-icon is-gold"><i class="fas fa-clipboard-check"></i></span>
+                        <div class="cr-kpi-copy">
+                            <small>Survey Responses</small>
+                            <strong id="rptSurveyResponses">—</strong>
+                            <span class="cr-kpi-sub" id="rptResponseRateSub">0% response rate</span>
                         </div>
-                        <button type="button" class="coord-quick-btn" data-quick-type="alumni_tracer" data-quick-format="xlsx">
-                            <i class="fas fa-file-excel"></i> Download Excel
-                        </button>
+                    </article>
+                    <article class="cr-kpi-card">
+                        <span class="cr-kpi-icon is-rose"><i class="fas fa-user-clock"></i></span>
+                        <div class="cr-kpi-copy">
+                            <small>Not Tracked</small>
+                            <strong id="rptNotTracked">—</strong>
+                            <span class="cr-kpi-sub">No survey response yet</span>
+                        </div>
                     </article>
                 </section>
+
+                <!-- 2-Column Executive Reports Workspace -->
+                <div class="cr-workspace-grid">
+                    <!-- Main Left: Report Builder -->
+                    <section class="cr-builder-card">
+                        <div class="cr-builder-head">
+                            <div class="cr-builder-title-wrap">
+                                <span class="cr-builder-icon"><i class="fas fa-file-export" aria-hidden="true"></i></span>
+                                <div>
+                                    <h3 id="reportScopeHeading">Report Builder</h3>
+                                    <p>Configure survey, filters, report type, and export format.</p>
+                                </div>
+                            </div>
+                            <span class="cr-preview-pill">
+                                <i class="fas fa-users" aria-hidden="true"></i>
+                                <strong id="coordPreviewCount">0</strong> matching alumni
+                            </span>
+                        </div>
+
+                        <div class="cr-section">
+                            <div class="cr-section-label"><span>1</span> Survey &amp; Filters</div>
+                            <div class="cr-form-grid">
+                                <label class="cr-field cr-field--full">
+                                    <span>Select Survey</span>
+                                    <select id="coordReportSurvey">
+                                        <option value="">Loading surveys…</option>
+                                    </select>
+                                </label>
+
+                                <label class="cr-field">
+                                    <span>Department</span>
+                                    <select id="coordFilterDept">
+                                        <option value="">All Departments in College</option>
+                                    </select>
+                                </label>
+
+                                <label class="cr-field">
+                                    <span>Graduation Batch</span>
+                                    <select id="coordFilterYear">
+                                        <option value="">All graduation batches</option>
+                                    </select>
+                                </label>
+
+                                <label class="cr-field">
+                                    <span>Review Status</span>
+                                    <select id="coordFilterReview">
+                                        <option value="all">All review statuses</option>
+                                        <option value="reviewed">Reviewed</option>
+                                        <option value="pending">Pending</option>
+                                        <option value="needs_revision">Needs Revision</option>
+                                    </select>
+                                </label>
+
+                                <div class="cr-field">
+                                    <span>Submitted Date Range (Optional)</span>
+                                    <div class="cr-date-pair">
+                                        <input type="date" id="coordFilterDateFrom" aria-label="Submitted from">
+                                        <span class="cr-date-sep">to</span>
+                                        <input type="date" id="coordFilterDateTo" aria-label="Submitted to">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="cr-section">
+                            <div class="cr-section-label"><span>2</span> Report Type</div>
+                            <div class="cr-type-grid" id="coordReportTypeGrid">
+                                <label class="cr-type-card is-selected" data-type="alumni_tracer">
+                                    <input type="radio" name="coordReportType" value="alumni_tracer" checked>
+                                    <span class="cr-type-icon is-navy"><i class="fas fa-table-list"></i></span>
+                                    <strong>Alumni Tracer</strong>
+                                    <small>Graduate roster with E / UE / NT counts &amp; Grand Total %.</small>
+                                </label>
+                                <label class="cr-type-card" data-type="graphs">
+                                    <input type="radio" name="coordReportType" value="graphs">
+                                    <span class="cr-type-icon is-green"><i class="fas fa-chart-pie"></i></span>
+                                    <strong>Visual Graphs</strong>
+                                    <small>Distribution charts &amp; college-wide visual breakdown.</small>
+                                </label>
+                                <label class="cr-type-card" data-type="raw_numbers">
+                                    <input type="radio" name="coordReportType" value="raw_numbers">
+                                    <span class="cr-type-icon is-gold"><i class="fas fa-hashtag"></i></span>
+                                    <strong>Raw Numbers</strong>
+                                    <small>Question-by-question choice counts &amp; frequencies.</small>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="cr-section">
+                            <div class="cr-section-label"><span>3</span> Export Format</div>
+                            <div class="cr-format-row" id="coordFormatRow">
+                                <label class="cr-format-pill is-selected" data-format="pdf">
+                                    <input type="radio" name="coordReportFormat" value="pdf" checked>
+                                    <i class="fas fa-file-pdf"></i>
+                                    <span>PDF Document</span>
+                                </label>
+                                <label class="cr-format-pill" data-format="docx">
+                                    <input type="radio" name="coordReportFormat" value="docx">
+                                    <i class="fas fa-file-word"></i>
+                                    <span>Word (DOCX)</span>
+                                </label>
+                                <label class="cr-format-pill" data-format="xlsx">
+                                    <input type="radio" name="coordReportFormat" value="xlsx">
+                                    <i class="fas fa-file-excel"></i>
+                                    <span>Excel (XLSX)</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="cr-builder-foot">
+                            <span id="coordReportStatus" class="cr-status-msg">Ready to generate your college report.</span>
+                            <button type="button" id="coordGenerateReportBtn" class="cr-generate-btn">
+                                <i class="fas fa-download" aria-hidden="true"></i>
+                                <span>Generate &amp; Download</span>
+                            </button>
+                        </div>
+                    </section>
+                </div>
             </div>
         </main>
     </div>
 
-    <script src="CoordinatorCommon.js"></script>
+    <script src="CoordinatorCommon.js?v=20261206a"></script>
+    <script src="../JS/EventDateTimePicker.js?v=20261205b"></script>
     <script>
         (function() {
             const state = {
-                department: '',
+                campus: '',
                 college: '',
-                role: 'Program Coordinator',
+                role: 'College Coordinator',
                 surveys: [],
                 isGenerating: false,
             };
 
             const els = {
                 surveySelect: document.getElementById('coordReportSurvey'),
-                lockedCollege: document.getElementById('coordLockedCollege'),
-                lockedDept: document.getElementById('coordLockedDepartment'),
+                deptSelect: document.getElementById('coordFilterDept'),
                 yearSelect: document.getElementById('coordFilterYear'),
                 reviewSelect: document.getElementById('coordFilterReview'),
                 dateFrom: document.getElementById('coordFilterDateFrom'),
@@ -550,14 +247,14 @@
                 generateBtn: document.getElementById('coordGenerateReportBtn'),
                 roleBadge: document.getElementById('reportRoleBadge'),
                 collegeBadge: document.getElementById('reportCollegeBadge'),
+                campusLine: document.getElementById('reportCampusLine'),
                 deptBadge: document.getElementById('reportDeptBadge'),
-                heading: document.getElementById('reportScopeHeading'),
             };
 
             function setStatus(msg, type = '') {
                 if (!els.statusText) return;
                 els.statusText.textContent = msg;
-                els.statusText.className = 'coord-report-status' + (type ? ' is-' + type : '');
+                els.statusText.className = 'cr-status-msg' + (type ? ' is-' + type : '');
             }
 
             function getSelectedReportType() {
@@ -573,6 +270,9 @@
             function buildFiltersPayload() {
                 const filters = {};
                 if (state.college) filters.college = state.college;
+                if (els.deptSelect && els.deptSelect.value) {
+                    filters.department = els.deptSelect.value;
+                }
                 if (els.yearSelect && els.yearSelect.value) {
                     filters.graduation_year = els.yearSelect.value;
                 }
@@ -611,9 +311,7 @@
                             els.previewCount.textContent = Number(data.count || 0).toLocaleString();
                         }
                     }
-                } catch (err) {
-                    // Non-blocking preview update
-                }
+                } catch (_) {}
             }
 
             async function triggerReportDownload(reportType, format) {
@@ -628,9 +326,9 @@
                 state.isGenerating = true;
                 if (els.generateBtn) {
                     els.generateBtn.disabled = true;
-                    els.generateBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Generating...</span>';
+                    els.generateBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Generating…</span>';
                 }
-                setStatus('Generating college-scoped report. Please wait...');
+                setStatus('Generating college-scoped report. Please wait…');
 
                 try {
                     const response = await fetch('../reports/generate', {
@@ -650,7 +348,7 @@
                         try {
                             const errJson = await response.json();
                             if (errJson && errJson.message) errMsg = errJson.message;
-                        } catch (e) {}
+                        } catch (_) {}
                         throw new Error(errMsg);
                     }
 
@@ -677,12 +375,17 @@
                     state.isGenerating = false;
                     if (els.generateBtn) {
                         els.generateBtn.disabled = false;
-                        els.generateBtn.innerHTML = '<i class="fas fa-download"></i><span>Generate &amp; Download Report</span>';
+                        els.generateBtn.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i><span>Generate &amp; Download</span>';
                     }
                 }
             }
 
             async function loadCoordinatorReportContext() {
+                if (window.EventDateTimePicker) {
+                    window.EventDateTimePicker.enhanceDateInput(els.dateFrom, { placeholder: 'Start date' });
+                    window.EventDateTimePicker.enhanceDateInput(els.dateTo, { placeholder: 'End date' });
+                }
+
                 try {
                     const [sessionRes, dashRes, surveysRes] = await Promise.all([
                         fetch('../coordinator/session', { credentials: 'include', cache: 'no-store' }),
@@ -692,17 +395,30 @@
 
                     if (sessionRes.ok) {
                         const sData = await sessionRes.json();
-                        state.department = sData.department || '';
+                        state.campus = sData.campus || '';
                         state.college = sData.college || '';
                         state.role = sData.role === 'head_admin' ? 'Head Admin' : 'College Coordinator';
 
                         if (els.roleBadge) els.roleBadge.textContent = state.role;
                         if (els.collegeBadge) els.collegeBadge.textContent = state.college || 'Assigned College';
-                        if (els.deptBadge) els.deptBadge.textContent = 'All Departments';
-                        if (els.lockedCollege) els.lockedCollege.value = state.college || 'Assigned College';
-                        if (els.lockedDept) els.lockedDept.value = 'All Departments in College';
-                        if (els.heading && state.college) {
-                            els.heading.textContent = `${state.college} — Reports Center`;
+                        if (els.campusLine) els.campusLine.textContent = state.campus ? `${state.campus} Campus` : 'USTP Campus';
+
+                        const depts = Array.isArray(sData.departments) ? sData.departments : [];
+                        if (els.deptBadge) {
+                            els.deptBadge.textContent = depts.length > 0 ? `${depts.length} Department${depts.length === 1 ? '' : 's'}` : 'All Departments';
+                        }
+                        if (els.deptSelect && depts.length > 0) {
+                            els.deptSelect.innerHTML = '<option value="">All Departments in College</option>' +
+                                depts.map(d => {
+                                    const name = String(d.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+                                    return `<option value="${name}">${name}</option>`;
+                                }).join('');
+                        }
+
+                        const batches = Array.isArray(sData.batches) ? sData.batches : [];
+                        if (els.yearSelect && batches.length > 0) {
+                            els.yearSelect.innerHTML = '<option value="">All graduation batches</option>' +
+                                batches.map(y => `<option value="${y}">Batch ${y}</option>`).join('');
                         }
                     }
 
@@ -724,13 +440,14 @@
                         setTxt('rptResponseRateSub', `${respRate} response rate`);
                         setTxt('rptNotTracked', notTracked.toLocaleString());
 
-                        // Populate graduation year dropdown from department's batch breakdown
-                        const years = Array.isArray(dData.yearlyGraduates)
-                            ? dData.yearlyGraduates.map(y => String(y.year || '')).filter(Boolean).sort((a, b) => b.localeCompare(a))
-                            : [];
-                        if (els.yearSelect && years.length > 0) {
-                            els.yearSelect.innerHTML = '<option value="">All graduation years</option>' +
-                                years.map(y => `<option value="${y}">Class of ${y}</option>`).join('');
+                        if (els.yearSelect && els.yearSelect.options.length <= 1) {
+                            const years = Array.isArray(dData.yearlyGraduates)
+                                ? dData.yearlyGraduates.map(y => String(y.year || '')).filter(Boolean).sort((a, b) => b.localeCompare(a))
+                                : [];
+                            if (years.length > 0) {
+                                els.yearSelect.innerHTML = '<option value="">All graduation batches</option>' +
+                                    years.map(y => `<option value="${y}">Batch ${y}</option>`).join('');
+                            }
                         }
                     }
 
@@ -752,31 +469,30 @@
                     }
 
                     await updatePreviewCount();
-                } catch (err) {
-                    setStatus('Unable to load department report data. Please refresh the page.', 'error');
+                } catch (_) {
+                    setStatus('Unable to load college report data. Please refresh the page.', 'error');
                 }
             }
 
-            // Wire UI events
-            document.querySelectorAll('#coordReportTypeGrid .coord-type-card').forEach(card => {
+            document.querySelectorAll('#coordReportTypeGrid .cr-type-card').forEach(card => {
                 card.addEventListener('click', () => {
-                    document.querySelectorAll('#coordReportTypeGrid .coord-type-card').forEach(c => c.classList.remove('is-selected'));
+                    document.querySelectorAll('#coordReportTypeGrid .cr-type-card').forEach(c => c.classList.remove('is-selected'));
                     card.classList.add('is-selected');
                     const radio = card.querySelector('input[type="radio"]');
                     if (radio) radio.checked = true;
                 });
             });
 
-            document.querySelectorAll('#coordFormatRow .coord-format-pill').forEach(pill => {
+            document.querySelectorAll('#coordFormatRow .cr-format-pill').forEach(pill => {
                 pill.addEventListener('click', () => {
-                    document.querySelectorAll('#coordFormatRow .coord-format-pill').forEach(p => p.classList.remove('is-selected'));
+                    document.querySelectorAll('#coordFormatRow .cr-format-pill').forEach(p => p.classList.remove('is-selected'));
                     pill.classList.add('is-selected');
                     const radio = pill.querySelector('input[type="radio"]');
                     if (radio) radio.checked = true;
                 });
             });
 
-            [els.surveySelect, els.yearSelect, els.reviewSelect, els.dateFrom, els.dateTo].forEach(input => {
+            [els.surveySelect, els.deptSelect, els.yearSelect, els.reviewSelect, els.dateFrom, els.dateTo].forEach(input => {
                 if (input) input.addEventListener('change', updatePreviewCount);
             });
 

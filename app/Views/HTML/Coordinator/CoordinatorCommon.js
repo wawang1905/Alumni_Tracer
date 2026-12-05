@@ -1409,19 +1409,112 @@ function setupCoordinatorControls() {
         });
     });
 
+    const dashModal = document.getElementById('dashExportBatchModal');
+    const dashBatchSelect = document.getElementById('dashExportBatchSelect');
+    const dashErrorEl = document.getElementById('dashExportModalError');
+    const dashConfirmBtn = document.getElementById('dashExportConfirmBtn');
+    const dashCancelBtn = document.getElementById('dashExportCancelBtn');
+    const dashCloseBtn = document.getElementById('dashExportModalClose');
+
+    const closeDashExportModal = () => {
+        if (dashModal) dashModal.hidden = true;
+        if (dashErrorEl) {
+            dashErrorEl.hidden = true;
+            dashErrorEl.textContent = '';
+        }
+    };
+
+    const openDashExportModal = () => {
+        if (!dashModal || !dashBatchSelect) return;
+        const batches = Array.isArray(coordDashboardPayload?.batches) ? coordDashboardPayload.batches : [];
+        const options = ['<option value="all">All Graduation Batches</option>'];
+        batches.forEach((b) => {
+            const val = String(b ?? '').trim();
+            if (val !== '') {
+                const safeVal = escapeCoordinatorHtml(val);
+                options.push(`<option value="${safeVal}">Batch ${safeVal}</option>`);
+            }
+        });
+        dashBatchSelect.innerHTML = options.join('');
+
+        // Pre-select current dashboard batch filter if available
+        const activeBatch = String(currentBatchFilter || 'all').trim();
+        const hasMatch = Array.from(dashBatchSelect.options).some((opt) => opt.value === activeBatch);
+        dashBatchSelect.value = hasMatch ? activeBatch : 'all';
+
+        if (dashErrorEl) {
+            dashErrorEl.hidden = true;
+            dashErrorEl.textContent = '';
+        }
+        dashModal.hidden = false;
+        dashBatchSelect.focus();
+    };
+
     document.getElementById('btnExportOverview')?.addEventListener('click', () => {
-        if (!coordDashboardPayload) return;
-        const rows = [
-            ['Department', coordDashboardPayload.department || 'Unassigned'],
-            ['Batch Filter', currentBatchFilter],
-            ['Total Graduates', coordDashboardPayload.totalGraduates || 0],
-            ['Traced Alumni', coordDashboardPayload.tracedCount || 0],
-            ['Employed', coordDashboardPayload.employedCount || 0],
-            ['Unemployed', coordDashboardPayload.unemployedCount || 0],
-            ['Not Tracked', coordDashboardPayload.notTrackedCount || 0],
-            ['Employment Rate (%)', coordDashboardPayload.employmentRate || 0],
-        ];
-        downloadCoordinatorCsv('department-overview-summary.csv', rows);
+        openDashExportModal();
+    });
+
+    dashCancelBtn?.addEventListener('click', closeDashExportModal);
+    dashCloseBtn?.addEventListener('click', closeDashExportModal);
+    dashModal?.addEventListener('click', (e) => {
+        if (e.target === dashModal) closeDashExportModal();
+    });
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && dashModal && !dashModal.hidden) {
+            closeDashExportModal();
+        }
+    });
+
+    dashConfirmBtn?.addEventListener('click', async () => {
+        const selectedBatch = String(dashBatchSelect?.value || 'all').trim() || 'all';
+        const prevHtml = dashConfirmBtn.innerHTML;
+        dashConfirmBtn.disabled = true;
+        dashConfirmBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Generating PDF…';
+        if (dashErrorEl) {
+            dashErrorEl.hidden = true;
+            dashErrorEl.textContent = '';
+        }
+
+        try {
+            const res = await fetch(coordinatorApiUrl('coordinator/dashboard-summary/export'), {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    batch: selectedBatch,
+                }),
+            });
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                throw new Error(err.message || 'Unable to generate executive summary PDF.');
+            }
+
+            const blob = await res.blob();
+            const disposition = res.headers.get('content-disposition') || '';
+            const match = disposition.match(/filename="?([^"]+)"?/i);
+            const filename = match ? match[1] : 'college-executive-summary.pdf';
+
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = filename;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            URL.revokeObjectURL(url);
+            closeDashExportModal();
+        } catch (err) {
+            if (dashErrorEl) {
+                dashErrorEl.textContent = err.message || 'Failed to export executive summary PDF.';
+                dashErrorEl.hidden = false;
+            } else {
+                alert(err.message || 'Failed to export executive summary PDF.');
+            }
+        } finally {
+            dashConfirmBtn.disabled = false;
+            dashConfirmBtn.innerHTML = prevHtml;
+        }
     });
 }
 
