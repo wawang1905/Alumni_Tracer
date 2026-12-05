@@ -13,6 +13,7 @@ class EventModel extends Model
         'Name',
         'Date',
         'time',
+        'time_end',
         'Location',
         'Status',
         'created_at',
@@ -32,6 +33,7 @@ class EventModel extends Model
             'events."Name" AS name',
             'events."Date" AS date',
             'events.time AS time',
+            'events.time_end AS time_end',
             'events."Location" AS location',
             'events."Status" AS status',
             'events.created_at',
@@ -131,7 +133,7 @@ class EventModel extends Model
      * Automatically derive event status from its scheduled Date + time (Asia/Manila),
      * preserving manual 'Cancelled' overrides.
      */
-    public static function computeEventStatus(?string $date, ?string $time, ?string $currentStatus = null): string
+    public static function computeEventStatus(?string $date, ?string $time, ?string $currentStatus = null, ?string $timeEnd = null): string
     {
         if (strtolower(trim((string) $currentStatus)) === 'cancelled') {
             return 'Cancelled';
@@ -153,6 +155,18 @@ class EventModel extends Model
             $tz = new \DateTimeZone('Asia/Manila');
             $start = new \DateTimeImmutable("{$dateOnly} {$timeStr}", $tz);
             $end = $start->modify('+' . self::ONGOING_WINDOW_HOURS . ' hours');
+
+            $endRaw = trim((string) $timeEnd);
+            if ($endRaw !== '') {
+                if (preg_match('/^\d{1,2}:\d{2}$/', $endRaw)) {
+                    $endRaw .= ':00';
+                }
+                $parsedEnd = new \DateTimeImmutable("{$dateOnly} {$endRaw}", $tz);
+                if ($parsedEnd > $start) {
+                    $end = $parsedEnd;
+                }
+            }
+
             $now = new \DateTimeImmutable('now', $tz);
 
             if ($now < $start) {
@@ -182,7 +196,8 @@ class EventModel extends Model
             $computed = self::computeEventStatus(
                 (string) ($row['date'] ?? $row['Date'] ?? ''),
                 (string) ($row['time'] ?? ''),
-                $stored
+                $stored,
+                isset($row['time_end']) ? (string) $row['time_end'] : null
             );
 
             $row['status'] = $computed;

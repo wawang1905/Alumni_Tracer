@@ -168,14 +168,19 @@
                     <input type="text" id="coordEventName" maxlength="200" required placeholder="e.g. College Alumni Career Talk">
                 </div>
 
+                <div class="coord-form-field">
+                    <label for="coordEventDate">Event Date <span class="coord-req">*</span></label>
+                    <input type="date" id="coordEventDate" required>
+                </div>
+
                 <div class="coord-form-grid-2">
                     <div class="coord-form-field">
-                        <label for="coordEventDate">Event Date <span class="coord-req">*</span></label>
-                        <input type="date" id="coordEventDate" required>
+                        <label for="coordEventTime">Start Time <span class="coord-req">*</span></label>
+                        <input type="time" id="coordEventTime">
                     </div>
                     <div class="coord-form-field">
-                        <label for="coordEventTime">Event Time <span class="coord-req">*</span></label>
-                        <input type="time" id="coordEventTime" required>
+                        <label for="coordEventTimeEnd">End Time</label>
+                        <input type="time" id="coordEventTimeEnd">
                     </div>
                 </div>
 
@@ -211,6 +216,7 @@
     </div>
 
     <script src="CoordinatorCommon.js"></script>
+    <script src="../JS/EventDateTimePicker.js?v=20261205"></script>
     <script>
         (function () {
             const state = {
@@ -260,14 +266,21 @@
                 return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
             };
 
-            function computeCoordAutoStatus(dateVal, timeVal, isCancelled = false) {
+            function computeCoordAutoStatus(dateVal, timeVal, isCancelled = false, timeEndVal = '') {
                 if (isCancelled) return 'Cancelled';
                 if (!dateVal) return 'Upcoming';
                 const t = timeVal || '00:00';
                 const start = new Date(`${dateVal}T${t.length === 5 ? t + ':00' : t}`);
                 if (Number.isNaN(start.getTime())) return 'Upcoming';
                 const now = Date.now();
-                const end = start.getTime() + 3 * 60 * 60 * 1000;
+                let end = start.getTime() + 3 * 60 * 60 * 1000;
+                const te = String(timeEndVal || '').trim();
+                if (te) {
+                    const endDt = new Date(`${dateVal}T${te.length === 5 ? te + ':00' : te}`);
+                    if (!Number.isNaN(endDt.getTime()) && endDt.getTime() > start.getTime()) {
+                        end = endDt.getTime();
+                    }
+                }
                 if (now < start.getTime()) return 'Upcoming';
                 if (now >= start.getTime() && now < end) return 'Ongoing';
                 return 'Completed';
@@ -276,7 +289,12 @@
             function getCoordEventStatus(ev) {
                 const raw = String(ev.Status || ev.status || '').trim();
                 if (raw.toLowerCase() === 'cancelled') return 'Cancelled';
-                return computeCoordAutoStatus(toDateKey(ev.Date || ev.date), String(ev.time || ev.Time || '').slice(0, 5), false);
+                return computeCoordAutoStatus(
+                    toDateKey(ev.Date || ev.date),
+                    String(ev.time || ev.Time || '').slice(0, 5),
+                    false,
+                    String(ev.time_end || ev.end_time || '').slice(0, 5)
+                );
             }
 
             function getFilteredEvents() {
@@ -302,7 +320,9 @@
                 const bodyEl = document.getElementById('coordEventModalBody');
 
                 const dk = toDateKey(ev.Date || ev.date);
-                const t = formatTime12(ev.time || ev.Time);
+                const tStart = formatTime12(ev.time || ev.Time);
+                const tEnd = formatTime12(ev.time_end || ev.end_time);
+                const t = tStart && tEnd ? `${tStart} to ${tEnd}` : tStart;
                 const loc = String(ev.Location || ev.location || '').trim();
                 const status = getCoordEventStatus(ev);
                 const posterName = String(ev.posted_by_name || ev.organizer || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
@@ -458,6 +478,7 @@
                     document.getElementById('coordEventName').value = ev.Name || ev.name || '';
                     document.getElementById('coordEventDate').value = toDateKey(ev.Date || ev.date);
                     document.getElementById('coordEventTime').value = String(ev.time || ev.Time || '').slice(0, 5);
+                    document.getElementById('coordEventTimeEnd').value = String(ev.time_end || ev.end_time || '').slice(0, 5);
                     document.getElementById('coordEventLocation').value = ev.Location || ev.location || '';
                     document.getElementById('coordEventDescription').value = ev.short_description || ev.description || '';
                     populateCoordScopeUi(ev.department_id || null);
@@ -507,12 +528,18 @@
                 const name = (document.getElementById('coordEventName')?.value || '').trim();
                 const date = (document.getElementById('coordEventDate')?.value || '').trim();
                 const time = (document.getElementById('coordEventTime')?.value || '').trim();
+                const time_end = (document.getElementById('coordEventTimeEnd')?.value || '').trim();
                 const location = (document.getElementById('coordEventLocation')?.value || '').trim();
                 const short_description = (document.getElementById('coordEventDescription')?.value || '').trim();
                 const deptVal = (document.getElementById('coordEventDepartment')?.value || '').trim();
 
                 if (!name || !date || !time || !location) {
                     showCoordFormError('Please fill in all required fields.');
+                    return;
+                }
+
+                if (time_end && time_end <= time) {
+                    showCoordFormError('End time must be later than start time.');
                     return;
                 }
 
@@ -534,6 +561,7 @@
                                 name,
                                 date,
                                 time,
+                                time_end: time_end || null,
                                 location,
                                 short_description,
                                 department_id: deptVal || null,
@@ -544,6 +572,7 @@
                         fd.append('name', name);
                         fd.append('date', date);
                         fd.append('time', time);
+                        fd.append('time_end', time_end);
                         fd.append('location', location);
                         fd.append('short_description', short_description);
                         if (deptVal) fd.append('department_id', deptVal);
@@ -785,6 +814,21 @@
                 });
 
                 document.getElementById('coordEventDescription')?.addEventListener('input', updateCoordDescCount);
+                if (window.EventDateTimePicker) {
+                    window.EventDateTimePicker.enhanceDateInput(document.getElementById('coordEventDate'));
+                    window.EventDateTimePicker.enhanceTimeInput(document.getElementById('coordEventTime'), {
+                        placeholder: 'Select start time',
+                        allowClear: false,
+                        defaultHour: 8,
+                        defaultAmPm: 'AM',
+                    });
+                    window.EventDateTimePicker.enhanceTimeInput(document.getElementById('coordEventTimeEnd'), {
+                        placeholder: 'Select end time (optional)',
+                        allowClear: true,
+                        defaultHour: 5,
+                        defaultAmPm: 'PM',
+                    });
+                }
                 document.getElementById('coordEventDepartment')?.addEventListener('change', () => {
                     const summaryEl = document.getElementById('coordEventScopeSummary');
                     const deptSelect = document.getElementById('coordEventDepartment');

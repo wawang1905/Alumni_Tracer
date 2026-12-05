@@ -315,6 +315,7 @@ class EventManager {
             formData.append('name', eventData.name);
             formData.append('date', eventData.date);
             formData.append('time', eventData.time);
+            formData.append('time_end', eventData.time_end || '');
             formData.append('location', eventData.location);
             formData.append('status', eventData.status || 'Active');
             formData.append('short_description', eventData.short_description || '');
@@ -458,12 +459,14 @@ class EventManager {
         const nameInput = document.getElementById('eventName');
         const dateInput = document.getElementById('eventDate');
         const timeInput = document.getElementById('eventTime');
+        const timeEndInput = document.getElementById('eventTimeEnd');
         const locationInput = document.getElementById('eventLocation');
         const descriptionInput = document.getElementById('eventDescription');
 
         if (nameInput) nameInput.value = eventData.name || '';
         if (dateInput) dateInput.value = eventData.date || '';
         if (timeInput) timeInput.value = String(eventData.time || '').slice(0, 5);
+        if (timeEndInput) timeEndInput.value = String(eventData.time_end || '').slice(0, 5);
         if (locationInput) locationInput.value = eventData.location || '';
         if (descriptionInput) {
             descriptionInput.value = eventData.short_description || eventData.description || '';
@@ -497,6 +500,7 @@ class EventManager {
             name: '',
             date: '',
             time: '',
+            time_end: '',
             location: '',
             status: 'Active',
             short_description: '',
@@ -588,12 +592,18 @@ window.submitEventForm = function submitEventForm() {
         name: (document.getElementById('eventName')?.value || '').trim(),
         date: (document.getElementById('eventDate')?.value || '').trim(),
         time: (document.getElementById('eventTime')?.value || '').trim(),
+        time_end: (document.getElementById('eventTimeEnd')?.value || '').trim(),
         location: (document.getElementById('eventLocation')?.value || '').trim(),
         short_description: (document.getElementById('eventDescription')?.value || '').trim(),
     };
 
     if (!eventData.name || !eventData.date || !eventData.time || !eventData.location) {
         alert('Please fill in all required fields.');
+        return;
+    }
+
+    if (eventData.time_end && eventData.time_end <= eventData.time) {
+        alert('End time must be later than start time.');
         return;
     }
 
@@ -637,6 +647,22 @@ document.addEventListener('DOMContentLoaded', () => {
     const descInput = document.getElementById('eventDescription');
     if (descInput) {
         descInput.addEventListener('input', () => eventManager.updateDescriptionCharCount());
+    }
+
+    if (window.EventDateTimePicker) {
+        window.EventDateTimePicker.enhanceDateInput(document.getElementById('eventDate'));
+        window.EventDateTimePicker.enhanceTimeInput(document.getElementById('eventTime'), {
+            placeholder: 'Select start time',
+            allowClear: false,
+            defaultHour: 8,
+            defaultAmPm: 'AM',
+        });
+        window.EventDateTimePicker.enhanceTimeInput(document.getElementById('eventTimeEnd'), {
+            placeholder: 'Select end time (optional)',
+            allowClear: true,
+            defaultHour: 5,
+            defaultAmPm: 'PM',
+        });
     }
 
     eventManager.loadEvents();

@@ -208,7 +208,8 @@ class EventController extends BaseController
         $payload = [
             'name' => trim((string) $this->request->getPost('name')),
             'date' => (string) $this->request->getPost('date'),
-            'time' => (string) $this->request->getPost('time'),
+            'time' => trim((string) $this->request->getPost('time')),
+            'time_end' => trim((string) ($this->request->getPost('time_end') ?? '')),
             'location' => trim((string) $this->request->getPost('location')),
             'status' => trim((string) ($this->request->getPost('status') ?: 'Active')),
             'short_description' => trim((string) ($rawDescription ?? '')),
@@ -218,6 +219,7 @@ class EventController extends BaseController
             'name' => 'required|min_length[1]|max_length[200]',
             'date' => 'required',
             'time' => 'required',
+            'time_end' => 'permit_empty',
             'location' => 'required|min_length[1]|max_length[200]',
             'status' => 'permit_empty|max_length[200]',
             'short_description' => 'permit_empty|max_length[2000]',
@@ -228,6 +230,13 @@ class EventController extends BaseController
                 'success' => false,
                 'message' => implode(' ', array_values($this->validator?->getErrors() ?? ['Validation failed.'])),
                 'errors' => $this->validator?->getErrors() ?? [],
+            ]);
+        }
+
+        if ($payload['time_end'] !== '' && strcmp(substr($payload['time_end'], 0, 5), substr($payload['time'], 0, 5)) <= 0) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'End time must be later than start time.',
             ]);
         }
 
@@ -270,13 +279,15 @@ class EventController extends BaseController
         $computedStatus = EventModel::computeEventStatus(
             $payload['date'],
             $payload['time'],
-            $requestedCancel ? 'Cancelled' : null
+            $requestedCancel ? 'Cancelled' : null,
+            $payload['time_end'] !== '' ? $payload['time_end'] : null
         );
 
         $insertData = [
             'Name' => $payload['name'],
             'Date' => $payload['date'],
             'time' => $payload['time'],
+            'time_end' => $payload['time_end'] !== '' ? $payload['time_end'] : null,
             'Location' => $payload['location'],
             'Status' => $computedStatus,
             'created_at' => (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format(\DateTimeInterface::ATOM),
@@ -363,11 +374,14 @@ class EventController extends BaseController
 
         $hasDescKey = array_key_exists('short_description', $raw) || array_key_exists('description', $raw);
         $incomingDesc = $raw['short_description'] ?? $raw['description'] ?? ($existing['short_description'] ?? '');
+        $hasTimeEndKey = array_key_exists('time_end', $raw);
+        $incomingTimeEnd = $hasTimeEndKey ? trim((string) ($raw['time_end'] ?? '')) : trim((string) ($existing['time_end'] ?? ''));
 
         $payload = [
             'name' => trim((string) ($raw['name'] ?? $existing['Name'] ?? '')),
             'date' => (string) ($raw['date'] ?? $existing['Date'] ?? ''),
-            'time' => (string) ($raw['time'] ?? $existing['time'] ?? ''),
+            'time' => trim((string) ($raw['time'] ?? $existing['time'] ?? '')),
+            'time_end' => $incomingTimeEnd,
             'location' => trim((string) ($raw['location'] ?? $existing['Location'] ?? '')),
             'status' => trim((string) ($raw['status'] ?? $existing['Status'] ?? 'Active')),
             'short_description' => trim((string) $incomingDesc),
@@ -377,6 +391,7 @@ class EventController extends BaseController
             'name' => 'required|min_length[1]|max_length[200]',
             'date' => 'required',
             'time' => 'required',
+            'time_end' => 'permit_empty',
             'location' => 'required|min_length[1]|max_length[200]',
             'status' => 'permit_empty|max_length[200]',
             'short_description' => 'permit_empty|max_length[2000]',
@@ -387,6 +402,13 @@ class EventController extends BaseController
                 'success' => false,
                 'message' => implode(' ', array_values($this->validator?->getErrors() ?? ['Validation failed.'])),
                 'errors' => $this->validator?->getErrors() ?? [],
+            ]);
+        }
+
+        if ($payload['time_end'] !== '' && strcmp(substr($payload['time_end'], 0, 5), substr($payload['time'], 0, 5)) <= 0) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'End time must be later than start time.',
             ]);
         }
 
@@ -415,7 +437,8 @@ class EventController extends BaseController
         $computedStatus = EventModel::computeEventStatus(
             $payload['date'],
             $payload['time'],
-            $targetCancelled ? 'Cancelled' : null
+            $targetCancelled ? 'Cancelled' : null,
+            $payload['time_end'] !== '' ? $payload['time_end'] : null
         );
 
         $updateData = [
@@ -425,6 +448,10 @@ class EventController extends BaseController
             'Location' => $payload['location'],
             'Status' => $computedStatus,
         ];
+
+        if ($hasTimeEndKey) {
+            $updateData['time_end'] = $payload['time_end'] !== '' ? $payload['time_end'] : null;
+        }
 
         if ($hasDescKey) {
             $updateData['short_description'] = $payload['short_description'] !== '' ? $payload['short_description'] : null;

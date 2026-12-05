@@ -2813,11 +2813,11 @@ tr:hover td {
 }
 
 #eventsList {
-    min-height: 180px;
-    max-height: 520px;
-    overflow-y: auto;
-    padding-right: 6px;
-    height: 410px;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    padding-right: 0;
 }
 
 #eventsList::-webkit-scrollbar {
@@ -11398,13 +11398,17 @@ table td {
 .staff-cal-agenda-list {
     display: flex;
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 12px;
+    overflow-x: auto;
+    padding: 2px 2px 6px;
+    scrollbar-width: thin;
 }
 
 .staff-agenda-item {
-    flex: 1 1 240px;
-    max-width: 340px;
+    flex: 0 0 260px;
+    min-width: 240px;
+    max-width: 300px;
     display: flex;
     flex-direction: column;
     justify-content: center;

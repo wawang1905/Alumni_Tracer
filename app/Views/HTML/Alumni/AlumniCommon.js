@@ -3317,7 +3317,15 @@ function getAlumniEventStatusMeta(event) {
     }
     if (validDate) {
         const startMs = validDate.getTime();
-        const endMs = startMs + 3 * 60 * 60 * 1000;
+        let endMs = startMs + 3 * 60 * 60 * 1000;
+        const rawEnd = String(event?.time_end || event?.end_time || '').trim();
+        const dateOnly = String(event?.date || event?.Date || '').match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || '';
+        if (rawEnd && dateOnly) {
+            const endDt = new Date(`${dateOnly}T${rawEnd.length === 5 ? rawEnd + ':00' : rawEnd}`);
+            if (!Number.isNaN(endDt.getTime()) && endDt.getTime() > startMs) {
+                endMs = endDt.getTime();
+            }
+        }
         if (now >= startMs && now < endMs) {
             return { label: 'Ongoing', cls: 'is-ongoing', isPast: false };
         }
@@ -3330,7 +3338,7 @@ function getAlumniEventStatusMeta(event) {
 
 function formatAlumniEventTimeRange(event) {
     const startRaw = String(event?.time || event?.start_time || '').trim();
-    const endRaw = String(event?.end_time || event?.endTime || '').trim();
+    const endRaw = String(event?.time_end || event?.end_time || event?.endTime || '').trim();
     const fmtTime = (t) => {
         if (!t) return '';
         const m = t.match(/^(\d{1,2}):(\d{2})/);
@@ -3343,7 +3351,7 @@ function formatAlumniEventTimeRange(event) {
     };
     const startStr = fmtTime(startRaw);
     const endStr = fmtTime(endRaw);
-    if (startStr && endStr) return `${startStr} – ${endStr}`;
+    if (startStr && endStr) return `${startStr} to ${endStr}`;
     return startStr || '';
 }
 

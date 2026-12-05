@@ -10582,7 +10582,15 @@ function getStaffEventStatusMeta(ev) {
     if (d && !Number.isNaN(d.getTime())) {
         const now = Date.now();
         const startMs = d.getTime();
-        const endMs = startMs + 3 * 60 * 60 * 1000;
+        let endMs = startMs + 3 * 60 * 60 * 1000;
+        const rawEnd = String(ev?.time_end || ev?.end_time || '').trim();
+        const dateOnly = String(ev?.date || '').match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || '';
+        if (rawEnd && dateOnly) {
+            const endDt = new Date(`${dateOnly}T${rawEnd.length === 5 ? rawEnd + ':00' : rawEnd}`);
+            if (!Number.isNaN(endDt.getTime()) && endDt.getTime() > startMs) {
+                endMs = endDt.getTime();
+            }
+        }
         if (now >= startMs && now < endMs) return { label: 'Ongoing', cls: 'is-ongoing', isPast: false };
         if (now >= endMs) return { label: 'Completed', cls: 'is-past', isPast: true };
     }
@@ -10611,8 +10619,8 @@ function formatStaffEventTimeRange(ev) {
         return `${h}:${m[2]} ${ampm}`;
     };
     const start = fmt(ev?.time || ev?.start_time);
-    const end = fmt(ev?.end_time || ev?.endTime);
-    return start && end ? `${start} – ${end}` : start;
+    const end = fmt(ev?.time_end || ev?.end_time || ev?.endTime);
+    return start && end ? `${start} to ${end}` : start;
 }
 
 function ensureStaffEventDetailsModal() {
