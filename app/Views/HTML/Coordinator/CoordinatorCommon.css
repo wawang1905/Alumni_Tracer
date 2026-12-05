@@ -5239,3 +5239,54 @@ html.coordinator-sidebar-collapsed .coordinator-sidebar .coordinator-sidebar-tog
     border-radius: 9px;
     white-space: nowrap;
 }
+
+
+/* Survey Responses: Full-viewport table card ending 5px above bottom of screen */
+body.survey-responses-page .coordinator-main.survey-main {
+    height: 100vh;
+    max-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+body.survey-responses-page .coord-slim-topbar {
+    flex: 0 0 auto;
+}
+
+body.survey-responses-page .sr-page-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    padding: 0 28px 5px;
+    gap: 12px;
+    overflow: hidden;
+}
+
+body.survey-responses-page .sr-compact-bar {
+    flex: 0 0 auto;
+}
+
+body.survey-responses-page .sr-table-card--featured {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+body.survey-responses-page .sr-table-head,
+body.survey-responses-page .sr-table-foot {
+    flex: 0 0 auto;
+}
+
+body.survey-responses-page .responses-table-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+}
+
+body.survey-responses-page .sr-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
