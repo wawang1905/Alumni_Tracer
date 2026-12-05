@@ -10658,14 +10658,27 @@ window.openStaffEventDetailsModal = function (eventId) {
 
     const coverUrl = String(ev.image || ev.cover_image || ev.image_url || '').trim();
     const title = String(ev.name || ev.title || 'Untitled Event').trim();
-    const description = String(ev.description || ev.details || '').trim();
+    const description = String(ev.short_description || ev.description || ev.details || '').trim();
     const dateStr = formatStaffEventLongDate(ev);
     const timeStr = formatStaffEventTimeRange(ev);
     const location = String(ev.location || ev.venue || '').trim();
-    const organizer = String(ev.organizer || ev.host || '').trim();
+    const posterName = String(ev.posted_by_name || ev.organizer || ev.host || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
+    const posterRole = String(ev.posted_by_role || '').trim();
+    const organizer = posterRole ? `${posterName} · ${posterRole}` : posterName;
     const registration = String(ev.registration_info || ev.registration || ev.registration_link || '').trim();
     const ts = ev.published_at || ev.created_at || '';
     const postedHtml = ts && window.TimeAgo ? window.TimeAgo.render(ts, { prefix: 'Posted ' }) : '';
+
+    const dkMatch = String(ev.date || ev.Date || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    let monLabel = 'EVT';
+    let dayLabel = '--';
+    if (dkMatch) {
+        const dtObj = new Date(Number(dkMatch[1]), Number(dkMatch[2]) - 1, Number(dkMatch[3]));
+        if (!Number.isNaN(dtObj.getTime())) {
+            monLabel = dtObj.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+            dayLabel = String(Number(dkMatch[3])).padStart(2, '0');
+        }
+    }
 
     if (badgesEl) {
         badgesEl.innerHTML = `
@@ -10675,19 +10688,27 @@ window.openStaffEventDetailsModal = function (eventId) {
     }
 
     const rows = [];
-    if (dateStr) rows.push(`<div class="sem-meta-row"><i class="fas fa-calendar-day"></i><div><span>Date</span><strong>${escapeHtml(dateStr)}</strong></div></div>`);
-    if (timeStr) rows.push(`<div class="sem-meta-row"><i class="fas fa-clock"></i><div><span>Time</span><strong>${escapeHtml(timeStr)}</strong></div></div>`);
-    if (location) rows.push(`<div class="sem-meta-row"><i class="fas fa-location-dot"></i><div><span>Venue / Location</span><strong>${escapeHtml(location)}</strong></div></div>`);
-    if (organizer) rows.push(`<div class="sem-meta-row"><i class="fas fa-user-tie"></i><div><span>Organizer</span><strong>${escapeHtml(organizer)}</strong></div></div>`);
-    if (registration) rows.push(`<div class="sem-meta-row"><i class="fas fa-ticket"></i><div><span>Registration</span><strong>${escapeHtml(registration)}</strong></div></div>`);
+    if (dateStr) rows.push(`<div class="sem-meta-row"><span class="sem-meta-icon"><i class="fas fa-calendar-day"></i></span><div><span class="sem-meta-label">Scheduled Date</span><strong>${escapeHtml(dateStr)}</strong></div></div>`);
+    if (timeStr) rows.push(`<div class="sem-meta-row"><span class="sem-meta-icon"><i class="fas fa-clock"></i></span><div><span class="sem-meta-label">Time</span><strong>${escapeHtml(timeStr)}</strong></div></div>`);
+    if (location) rows.push(`<div class="sem-meta-row"><span class="sem-meta-icon"><i class="fas fa-location-dot"></i></span><div><span class="sem-meta-label">Venue / Location</span><strong>${escapeHtml(location)}</strong></div></div>`);
+    if (organizer) rows.push(`<div class="sem-meta-row"><span class="sem-meta-icon"><i class="fas fa-user-tie"></i></span><div><span class="sem-meta-label">Posted By</span><strong>${escapeHtml(organizer)}</strong></div></div>`);
+    if (registration) rows.push(`<div class="sem-meta-row sem-meta-row--full"><span class="sem-meta-icon"><i class="fas fa-ticket"></i></span><div><span class="sem-meta-label">Registration</span><strong>${escapeHtml(registration)}</strong></div></div>`);
 
     if (bodyEl) {
         bodyEl.innerHTML = `
+            <div class="sem-hero-card">
+                <div class="sem-date-badge">
+                    <span class="sem-date-mon">${escapeHtml(monLabel)}</span>
+                    <strong class="sem-date-day">${escapeHtml(dayLabel)}</strong>
+                </div>
+                <div class="sem-hero-copy">
+                    <h3 class="sem-title">${escapeHtml(title)}</h3>
+                    ${postedHtml ? `<div class="sem-posted"><i class="fas fa-clock"></i> ${postedHtml}</div>` : `<div class="sem-posted"><i class="fas fa-user-tie"></i> Posted by ${escapeHtml(organizer)}</div>`}
+                </div>
+            </div>
             ${coverUrl ? `<div class="sem-cover"><img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(title)}"></div>` : ''}
-            <h3 class="sem-title">${escapeHtml(title)}</h3>
-            ${postedHtml ? `<div class="sem-posted"><i class="fas fa-clock"></i> ${postedHtml}</div>` : ''}
             ${rows.length ? `<div class="sem-meta-grid">${rows.join('')}</div>` : ''}
-            ${description ? `<div class="sem-desc"><h4>Description</h4><p>${escapeHtml(description)}</p></div>` : ''}
+            ${description ? `<div class="sem-desc"><h4>About This Event</h4><p>${escapeHtml(description)}</p></div>` : ''}
         `;
     }
 
@@ -10749,7 +10770,7 @@ async function loadStaffEventAnnouncements() {
             const meta = getStaffEventStatusMeta(ev);
             const coverUrl = String(ev.image || ev.cover_image || ev.image_url || '').trim();
             const title = String(ev.name || 'Untitled Event').trim();
-            const desc = String(ev.description || ev.details || '').trim();
+            const desc = String(ev.short_description || ev.description || ev.details || '').trim();
             const shortDesc = desc.length > 115 ? desc.slice(0, 112) + '...' : desc;
             const dateStr = formatStaffEventLongDate(ev);
             const timeStr = formatStaffEventTimeRange(ev);

@@ -75,7 +75,7 @@ class EventManager {
             }
 
             listEl.innerHTML = `
-                <div class="events-display-grid">
+                <div class="staff-cal-agenda-list">
                     ${events.map((event) => this.createEventCard(event)).join('')}
                 </div>
             `;
@@ -268,7 +268,7 @@ class EventManager {
         }
 
         listEl.innerHTML = `
-            <div class="events-display-grid">
+            <div class="staff-cal-agenda-list">
                 ${items.map((event) => this.createEventCard(event)).join('')}
             </div>
         `;
@@ -278,82 +278,17 @@ class EventManager {
     }
 
     createEventCard(eventData) {
-        const combinedIso = eventData.datetime || (eventData.date && eventData.time ? `${eventData.date}T${eventData.time}` : eventData.date);
-        const eventDate = new Date(combinedIso);
-        const isValidDate = !Number.isNaN(eventDate.getTime());
-        const formattedDate = Number.isNaN(eventDate.getTime())
-            ? this.escapeHtml(combinedIso ?? '')
-            : eventDate.toLocaleString('en-US', {
-                year: 'numeric',
-                month: 'long',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-            });
-
-        const statusText = eventData.status || 'upcoming';
-        const statusClass = this.getStatusClass(statusText);
-        const dateBadge = isValidDate
-            ? eventDate.toLocaleDateString('en-US', {
-                month: 'short',
-                day: '2-digit',
-            }).replace(' ', '\u00A0')
-            : 'TBD';
-        const timeLabel = isValidDate
-            ? eventDate.toLocaleTimeString('en-US', {
-                hour: 'numeric',
-                minute: '2-digit',
-            })
-            : 'Time unavailable';
-        const relativeLabel = isValidDate ? this.getRelativeDateLabel(eventDate) : 'Schedule to be announced';
-        const accentClass = this.getTemporalAccentClass(eventDate, statusText);
+        const posterName = String(eventData.posted_by_name || eventData.organizer || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
+        const posterRole = String(eventData.posted_by_role || '').trim();
+        const posterLabel = posterRole ? `${posterName} · ${posterRole}` : posterName;
+        const safeId = this.escapeHtml(eventData.id);
 
         return `
-            <article class="event-card ${accentClass}" data-event-id="${eventData.id}">
-                <div class="event-card-banner">
-                    <div class="event-date-badge">
-                        <span class="event-date-month">${this.escapeHtml(dateBadge.split('\u00A0')[0] || 'TBD')}</span>
-                        <strong class="event-date-day">${this.escapeHtml(dateBadge.split('\u00A0')[1] || '')}</strong>
-                    </div>
-                    <span class="event-status ${statusClass}">${this.escapeHtml(statusText)}</span>
-                </div>
-                <div class="event-header">
-                    <h4 class="event-title">${this.escapeHtml(eventData.name || '')}</h4>
-                    <p class="event-subtitle">${this.escapeHtml(relativeLabel)}</p>
-                </div>
-                <div class="event-details">
-                    <div class="event-detail">
-                        <i class="fas fa-calendar-day"></i>
-                        <span>${formattedDate}</span>
-                    </div>
-                    <div class="event-detail">
-                        <i class="fas fa-clock"></i>
-                        <span>${this.escapeHtml(timeLabel)}</span>
-                    </div>
-                    <div class="event-detail">
-                        <i class="fas fa-map-marker-alt"></i>
-                        <span>${this.escapeHtml(eventData.location || '')}</span>
-                    </div>
-                    ${eventData.created_at && window.TimeAgo ? `<div class="event-detail"><i class="fas fa-history"></i>${window.TimeAgo.render(eventData.created_at, { prefix: 'Posted ' })}</div>` : ''}
-                </div>
-                <div class="event-meta">
-                    <span class="event-chip">
-                        <i class="fas fa-location-dot"></i>
-                        Venue Ready
-                    </span>
-                    <span class="event-chip">
-                        <i class="fas fa-bell"></i>
-                        ${this.escapeHtml(relativeLabel)}
-                    </span>
-                </div>
-                <div class="event-actions">
-                    <button class="btn-icon edit-btn" onclick="eventManager.openEditEventModal(${eventData.id})" title="Edit Event">
-                        <i class="fas fa-pen"></i>
-                    </button>
-                    <button class="btn-icon delete-btn" onclick="eventManager.deleteEvent(${eventData.id})" title="Delete Event">
-                        <i class="fas fa-trash"></i>
-                    </button>
-                </div>
+            <article class="staff-agenda-item" role="button" tabindex="0" data-event-id="${safeId}"
+                     onclick="openStaffEventDetailsModal('${safeId}')"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStaffEventDetailsModal('${safeId}');}">
+                <strong class="staff-agenda-name">${this.escapeHtml(eventData.name || 'Untitled Event')}</strong>
+                <span class="staff-agenda-poster"><i class="fas fa-user-tie" aria-hidden="true"></i> ${this.escapeHtml(posterLabel)}</span>
             </article>
         `;
     }
@@ -376,7 +311,8 @@ class EventManager {
             formData.append('date', eventData.date);
             formData.append('time', eventData.time);
             formData.append('location', eventData.location);
-            formData.append('status', eventData.status || 'upcoming');
+            formData.append('status', eventData.status || 'Active');
+            formData.append('short_description', eventData.short_description || '');
 
             const response = await fetch(`${this.apiBaseUrl}/create`, {
                 method: 'POST',
@@ -460,11 +396,45 @@ class EventManager {
         const dateInput = document.getElementById('eventDate');
         const timeInput = document.getElementById('eventTime');
         const locationInput = document.getElementById('eventLocation');
+        const statusSelect = document.getElementById('eventStatus');
+        const descriptionInput = document.getElementById('eventDescription');
 
         if (nameInput) nameInput.value = eventData.name || '';
         if (dateInput) dateInput.value = eventData.date || '';
         if (timeInput) timeInput.value = eventData.time || '';
         if (locationInput) locationInput.value = eventData.location || '';
+        if (statusSelect) {
+            const rawStatus = String(eventData.status || 'Active').trim();
+            const matchedOption = Array.from(statusSelect.options).find(
+                (opt) => opt.value.toLowerCase() === rawStatus.toLowerCase()
+            );
+            statusSelect.value = matchedOption ? matchedOption.value : 'Active';
+        }
+        if (descriptionInput) {
+            descriptionInput.value = eventData.short_description || eventData.description || '';
+            this.updateDescriptionCharCount();
+        }
+        this.updatePostingAsHint(eventData);
+    }
+
+    updateDescriptionCharCount() {
+        const descriptionInput = document.getElementById('eventDescription');
+        const counterEl = document.getElementById('eventDescCharCount');
+        if (!descriptionInput || !counterEl) return;
+        const len = descriptionInput.value.length;
+        counterEl.textContent = `${len} / 2000`;
+    }
+
+    updatePostingAsHint(eventData = null) {
+        const hintEl = document.getElementById('eventPostingAsBadge');
+        if (!hintEl) return;
+        const currentAdmin = (document.querySelector('.staff-name')?.textContent || '').trim() || 'Head Admin';
+        if (this.currentEditingId !== null && eventData && eventData.posted_by_name) {
+            const roleSuffix = eventData.posted_by_role ? ` · ${eventData.posted_by_role}` : '';
+            hintEl.innerHTML = `<i class="fas fa-user-tie" aria-hidden="true"></i><span>Originally posted by <strong>${this.escapeHtml(eventData.posted_by_name + roleSuffix)}</strong></span>`;
+        } else {
+            hintEl.innerHTML = `<i class="fas fa-user-tie" aria-hidden="true"></i><span>Posting as <strong>${this.escapeHtml(currentAdmin)} · Head Admin</strong></span>`;
+        }
     }
 
     clearEventForm() {
@@ -473,6 +443,8 @@ class EventManager {
             date: '',
             time: '',
             location: '',
+            status: 'Active',
+            short_description: '',
         });
     }
 
@@ -562,7 +534,8 @@ window.submitEventForm = function submitEventForm() {
         date: (document.getElementById('eventDate')?.value || '').trim(),
         time: (document.getElementById('eventTime')?.value || '').trim(),
         location: (document.getElementById('eventLocation')?.value || '').trim(),
-        status: 'Active',
+        short_description: (document.getElementById('eventDescription')?.value || '').trim(),
+        status: (document.getElementById('eventStatus')?.value || 'Active').trim() || 'Active',
     };
 
     if (!eventData.name || !eventData.date || !eventData.time || !eventData.location) {
@@ -606,6 +579,11 @@ document.addEventListener('DOMContentLoaded', () => {
             closeCreateEventModal();
         }
     });
+
+    const descInput = document.getElementById('eventDescription');
+    if (descInput) {
+        descInput.addEventListener('input', () => eventManager.updateDescriptionCharCount());
+    }
 
     eventManager.loadEvents();
 });

@@ -3411,13 +3411,26 @@ window.openAlumniEventDetailsModal = function (eventId) {
 
     const coverUrl = String(event.image || event.cover_image || event.image_url || '').trim();
     const title = String(event.name || event.title || 'Untitled Event').trim();
-    const description = String(event.description || event.details || '').trim();
+    const description = String(event.short_description || event.description || event.details || '').trim();
     const dateStr = formatAlumniEventLongDate(event);
     const timeStr = formatAlumniEventTimeRange(event);
     const location = String(event.location || event.venue || '').trim();
-    const organizer = String(event.organizer || event.host || '').trim();
+    const posterName = String(event.posted_by_name || event.organizer || event.host || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
+    const posterRole = String(event.posted_by_role || '').trim();
+    const organizer = posterRole ? `${posterName} · ${posterRole}` : posterName;
     const registration = String(event.registration_info || event.registration || event.registration_link || '').trim();
     const postedHtml = formatAlumniEventPostedHtml(event);
+
+    const dkMatch = String(event.date || event.Date || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    let monLabel = 'EVT';
+    let dayLabel = '--';
+    if (dkMatch) {
+        const dtObj = new Date(Number(dkMatch[1]), Number(dkMatch[2]) - 1, Number(dkMatch[3]));
+        if (!Number.isNaN(dtObj.getTime())) {
+            monLabel = dtObj.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+            dayLabel = String(Number(dkMatch[3])).padStart(2, '0');
+        }
+    }
 
     if (badgesEl) {
         badgesEl.innerHTML = `
@@ -3428,28 +3441,36 @@ window.openAlumniEventDetailsModal = function (eventId) {
 
     const metaRows = [];
     if (dateStr) {
-        metaRows.push(`<div class="aem-meta-row"><i class="fas fa-calendar-day"></i><div><span class="aem-meta-label">Date</span><strong>${escapeHtml(dateStr)}</strong></div></div>`);
+        metaRows.push(`<div class="aem-meta-row"><span class="aem-meta-icon"><i class="fas fa-calendar-day"></i></span><div><span class="aem-meta-label">Scheduled Date</span><strong>${escapeHtml(dateStr)}</strong></div></div>`);
     }
     if (timeStr) {
-        metaRows.push(`<div class="aem-meta-row"><i class="fas fa-clock"></i><div><span class="aem-meta-label">Time</span><strong>${escapeHtml(timeStr)}</strong></div></div>`);
+        metaRows.push(`<div class="aem-meta-row"><span class="aem-meta-icon"><i class="fas fa-clock"></i></span><div><span class="aem-meta-label">Time</span><strong>${escapeHtml(timeStr)}</strong></div></div>`);
     }
     if (location) {
-        metaRows.push(`<div class="aem-meta-row"><i class="fas fa-location-dot"></i><div><span class="aem-meta-label">Venue / Location</span><strong>${escapeHtml(location)}</strong></div></div>`);
+        metaRows.push(`<div class="aem-meta-row"><span class="aem-meta-icon"><i class="fas fa-location-dot"></i></span><div><span class="aem-meta-label">Venue / Location</span><strong>${escapeHtml(location)}</strong></div></div>`);
     }
     if (organizer) {
-        metaRows.push(`<div class="aem-meta-row"><i class="fas fa-user-tie"></i><div><span class="aem-meta-label">Organizer</span><strong>${escapeHtml(organizer)}</strong></div></div>`);
+        metaRows.push(`<div class="aem-meta-row"><span class="aem-meta-icon"><i class="fas fa-user-tie"></i></span><div><span class="aem-meta-label">Posted By</span><strong>${escapeHtml(organizer)}</strong></div></div>`);
     }
     if (registration) {
-        metaRows.push(`<div class="aem-meta-row"><i class="fas fa-ticket"></i><div><span class="aem-meta-label">Registration</span><strong>${escapeHtml(registration)}</strong></div></div>`);
+        metaRows.push(`<div class="aem-meta-row aem-meta-row--full"><span class="aem-meta-icon"><i class="fas fa-ticket"></i></span><div><span class="aem-meta-label">Registration</span><strong>${escapeHtml(registration)}</strong></div></div>`);
     }
 
     if (bodyEl) {
         bodyEl.innerHTML = `
+            <div class="aem-hero-card">
+                <div class="aem-date-badge">
+                    <span class="aem-date-mon">${escapeHtml(monLabel)}</span>
+                    <strong class="aem-date-day">${escapeHtml(dayLabel)}</strong>
+                </div>
+                <div class="aem-hero-copy">
+                    <h3 id="alumniEventModalTitle" class="aem-title">${escapeHtml(title)}</h3>
+                    ${postedHtml ? `<div class="aem-posted"><i class="fas fa-clock"></i> ${postedHtml}</div>` : `<div class="aem-posted"><i class="fas fa-user-tie"></i> Posted by ${escapeHtml(organizer)}</div>`}
+                </div>
+            </div>
             ${coverUrl ? `<div class="aem-cover"><img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(title)}"></div>` : ''}
-            <h3 id="alumniEventModalTitle" class="aem-title">${escapeHtml(title)}</h3>
-            ${postedHtml ? `<div class="aem-posted"><i class="fas fa-clock"></i> ${postedHtml}</div>` : ''}
             ${metaRows.length ? `<div class="aem-meta-grid">${metaRows.join('')}</div>` : ''}
-            ${description ? `<div class="aem-desc"><h4>About this Event</h4><p>${escapeHtml(description)}</p></div>` : ''}
+            ${description ? `<div class="aem-desc"><h4>About This Event</h4><p>${escapeHtml(description)}</p></div>` : ''}
         `;
     }
 
@@ -3675,30 +3696,16 @@ function renderAlumniCalendarAgenda(eventsByDate, monthEvents) {
     }
 
     listEl.innerHTML = items.map((ev) => {
-        const meta = getAlumniEventStatusMeta(ev);
-        const dateStr = formatAlumniEventLongDate(ev);
-        const timeStr = formatAlumniEventTimeRange(ev);
-        const location = String(ev.location || ev.venue || '').trim();
-        const postedHtml = formatAlumniEventPostedHtml(ev);
+        const posterName = String(ev.posted_by_name || ev.organizer || ev.host || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
+        const posterRole = String(ev.posted_by_role || '').trim();
+        const posterLabel = posterRole ? `${posterName} · ${posterRole}` : posterName;
 
         return `
-            <article class="alumni-cal-agenda-item" onclick="openAlumniEventDetailsModal('${escapeHtml(ev.id)}')">
-                <div class="alumni-cal-agenda-main">
-                    <div class="alumni-cal-agenda-top">
-                        <span class="alumni-event-type-tag">EVENT</span>
-                        <span class="alumni-event-status-tag ${meta.cls}">${escapeHtml(meta.label)}</span>
-                        ${postedHtml ? `<span class="alumni-cal-agenda-posted">${postedHtml}</span>` : ''}
-                    </div>
-                    <h5 class="alumni-cal-agenda-title">${escapeHtml(ev.name || 'Untitled Event')}</h5>
-                    <div class="alumni-cal-agenda-meta">
-                        ${dateStr ? `<span><i class="fas fa-calendar-day"></i> ${escapeHtml(dateStr)}</span>` : ''}
-                        ${timeStr ? `<span><i class="fas fa-clock"></i> ${escapeHtml(timeStr)}</span>` : ''}
-                        ${location ? `<span><i class="fas fa-location-dot"></i> ${escapeHtml(location)}</span>` : ''}
-                    </div>
-                </div>
-                <button type="button" class="alumni-cal-agenda-btn" onclick="event.stopPropagation(); openAlumniEventDetailsModal('${escapeHtml(ev.id)}')">
-                    View Details <i class="fas fa-arrow-right"></i>
-                </button>
+            <article class="alumni-cal-agenda-item alumni-cal-agenda-item--compact" role="button" tabindex="0"
+                     onclick="openAlumniEventDetailsModal('${escapeHtml(ev.id)}')"
+                     onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAlumniEventDetailsModal('${escapeHtml(ev.id)}');}">
+                <h5 class="alumni-cal-agenda-title">${escapeHtml(ev.name || 'Untitled Event')}</h5>
+                <span class="alumni-cal-agenda-poster"><i class="fas fa-user-tie" aria-hidden="true"></i> ${escapeHtml(posterLabel)}</span>
             </article>
         `;
     }).join('');

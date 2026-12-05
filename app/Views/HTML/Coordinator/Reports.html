@@ -6,7 +6,7 @@
     <title>Reports | Coordinator | GradVision</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="CoordinatorCommon.css">
+    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261205">
     <script>
         (function() {
             document.documentElement.classList.add('coordinator-sidebar-preload');
@@ -306,45 +306,45 @@
     <div class="coordinator-shell">
         <aside class="coordinator-sidebar">
             <div class="brand-block">
-                <div class="brand-mark"><img src="../images/gradvision-logo.ico" alt="GradVision Logo" class="brand-logo"></div>
-                <div>
-                    <h1>GradVision</h1>
-                    <p>College Coordinator</p>
-                </div>
-            </div>
-            <div class="sidebar-user-card">
-                <div class="sidebar-user-avatar"><i class="fas fa-user-tie"></i></div>
-                <div class="sidebar-user-info">
-                    <span class="sidebar-user-name">Loading...</span>
-                    <span class="sidebar-user-role">Loading...</span>
-                </div>
+                <a class="coord-brand-link" href="Dashboard.html">
+                    <div class="brand-mark"><img src="../images/ustp-alumni-logo.jpg" onerror="this.onerror=null;this.src='../images/gradvision-logo.ico';" alt="USTP Alumni Tracer Logo" class="brand-logo"></div>
+                    <div class="coord-brand-text">
+                        <h1>USTP</h1>
+                        <p>ALUMNI TRACER</p>
+                    </div>
+                </a>
             </div>
             <nav class="coordinator-nav" aria-label="Coordinator sections">
-                <span class="nav-section-label">Main</span>
                 <a class="nav-item" href="Dashboard.html" title="Overview"><i class="fas fa-table-columns"></i><span>Overview</span></a>
                 <a class="nav-item" href="Alumni.html" title="Alumni"><i class="fas fa-users"></i><span>Alumni</span></a>
-                <span class="nav-section-label">Data</span>
-                <div class="nav-group">
-                    <a class="nav-item" href="SurveyResponses.html" title="Surveys"><i class="fas fa-clipboard-check"></i><span>Surveys</span><i class="fas fa-chevron-down nav-caret"></i></a>
-                    <a class="nav-subitem" href="SurveyResponses.html">Responses</a>
-                </div>
+                <a class="nav-item" href="SurveyResponses.html" title="Survey Responses"><i class="fas fa-clipboard-check"></i><span>Survey Responses</span></a>
                 <a class="nav-item active" href="Reports.html" title="Reports"><i class="fas fa-chart-line"></i><span>Reports</span></a>
-                <span class="nav-section-label">Manage</span>
                 <a class="nav-item" href="Events.html" title="Events"><i class="fas fa-calendar-days"></i><span>Events</span></a>
             </nav>
             <div class="coordinator-sidebar-footer">
-                <button id="coordinatorLogoutBtn" class="coordinator-logout-btn" type="button" title="Log Out">
+                <button id="coordinatorLogoutBtn" class="coordinator-logout-btn" type="button" title="Logout">
                     <i class="fas fa-right-from-bracket" aria-hidden="true"></i>
-                    <span class="logout-label">Log Out</span>
+                    <span class="logout-label">Logout</span>
                 </button>
             </div>
         </aside>
 
         <main class="coordinator-main">
-            <header class="topbar">
-                <div>
-                    <p class="eyebrow">Assigned College</p>
-                    <h2>College Reports</h2>
+            <header class="topbar coord-slim-topbar">
+                <div class="coord-topbar-left">
+                    <span class="coord-topbar-college-pill" title="Assigned college (locked)">
+                        <i class="fas fa-lock" aria-hidden="true"></i>
+                        <span id="topbarCollegeEyebrow">Assigned College</span>
+                    </span>
+                </div>
+                <div class="coord-topbar-right">
+                    <div class="coord-topbar-user">
+                        <span class="coord-topbar-avatar"><i class="fas fa-user-tie" aria-hidden="true"></i></span>
+                        <div class="coord-topbar-user-copy">
+                            <strong class="sidebar-user-name">Coordinator</strong>
+                            <small class="sidebar-user-role">College Coordinator</small>
+                        </div>
+                    </div>
                 </div>
             </header>
 

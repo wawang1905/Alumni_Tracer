@@ -1,11 +1,15 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Events | Coordinator | GradVision</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Events | Coordinator | USTP Alumni Tracer</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css"><link rel="stylesheet" href="CoordinatorCommon.css">
-    <!-- Coordinator sidebar state pre-applied before paint to prevent transition flash -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261205b">
     <script>
         (function() {
             document.documentElement.classList.add('coordinator-sidebar-preload');
@@ -13,19 +17,385 @@
                 document.documentElement.classList.add('coordinator-sidebar-collapsed');
             }
         })();
-    </script></head>
-<body><div class="coordinator-shell"><aside class="coordinator-sidebar">            <div class="brand-block">
-                <div class="brand-mark"><img src="../images/gradvision-logo.ico" alt="GradVision Logo" class="brand-logo"></div>
-                <div>
-                    <h1>GradVision</h1>
-                    <p>College Coordinator</p>
-                </div>
-            </div><div class="sidebar-user-card"><div class="sidebar-user-avatar"><i class="fas fa-user-tie"></i></div><div class="sidebar-user-info"><span class="sidebar-user-name">Loading...</span><span class="sidebar-user-role">Loading...</span></div></div><nav class="coordinator-nav" aria-label="Coordinator sections"><span class="nav-section-label">Main</span><a class="nav-item" href="Dashboard.html" title="Overview"><i class="fas fa-table-columns"></i><span>Overview</span></a><a class="nav-item" href="Alumni.html" title="Alumni"><i class="fas fa-users"></i><span>Alumni</span></a><span class="nav-section-label">Data</span><div class="nav-group"><a class="nav-item" href="SurveyResponses.html" title="Surveys"><i class="fas fa-clipboard-check"></i><span>Surveys</span><i class="fas fa-chevron-down nav-caret"></i></a><a class="nav-subitem" href="SurveyResponses.html">Responses</a></div><a class="nav-item" href="Reports.html" title="Reports"><i class="fas fa-chart-line"></i><span>Reports</span></a><span class="nav-section-label">Manage</span><a class="nav-item active" href="Events.html" title="Events"><i class="fas fa-calendar-days"></i><span>Events</span></a></nav>
+    </script>
+</head>
+<body>
+    <div class="coordinator-shell">
+        <aside class="coordinator-sidebar">
+            <div class="brand-block">
+                <a class="coord-brand-link" href="Dashboard.html">
+                    <div class="brand-mark"><img src="../images/ustp-alumni-logo.jpg" onerror="this.onerror=null;this.src='../images/gradvision-logo.ico';" alt="USTP Alumni Tracer Logo" class="brand-logo"></div>
+                    <div class="coord-brand-text">
+                        <h1>USTP</h1>
+                        <p>ALUMNI TRACER</p>
+                    </div>
+                </a>
+            </div>
+            <nav class="coordinator-nav" aria-label="Coordinator sections">
+                <a class="nav-item" href="Dashboard.html" title="Overview"><i class="fas fa-table-columns"></i><span>Overview</span></a>
+                <a class="nav-item" href="Alumni.html" title="Alumni"><i class="fas fa-users"></i><span>Alumni</span></a>
+                <a class="nav-item" href="SurveyResponses.html" title="Survey Responses"><i class="fas fa-clipboard-check"></i><span>Survey Responses</span></a>
+                <a class="nav-item" href="Reports.html" title="Reports"><i class="fas fa-chart-line"></i><span>Reports</span></a>
+                <a class="nav-item active" href="Events.html" title="Events"><i class="fas fa-calendar-days"></i><span>Events</span></a>
+            </nav>
             <div class="coordinator-sidebar-footer">
-                <button id="coordinatorLogoutBtn" class="coordinator-logout-btn" type="button" title="Log Out">
+                <button id="coordinatorLogoutBtn" class="coordinator-logout-btn" type="button" title="Logout">
                     <i class="fas fa-right-from-bracket" aria-hidden="true"></i>
-                    <span class="logout-label">Log Out</span>
+                    <span class="logout-label">Logout</span>
                 </button>
             </div>
-        </aside><main class="coordinator-main"><header class="topbar"><div><p class="eyebrow">Assigned College</p><h2>Events</h2></div></header><div class="section-heading"><h3>College Events</h3><button class="btn-primary"><i class="fas fa-plus"></i> Create Event</button></div><div class="action-grid"><article class="action-card"><i class="fas fa-calendar-plus"></i><h4>Create Events</h4><p>Set up optional college events for alumni.</p></article><article class="action-card"><i class="fas fa-people-group"></i><h4>Manage Attendees</h4><p>Monitor registrations and attendance lists.</p></article><article class="action-card"><i class="fas fa-folder-open"></i><h4>Upload Documentation</h4><p>Attach photos, reports, and event proof files.</p></article></div></main></div><script src="CoordinatorCommon.js"></script></body>
+        </aside>
+
+        <main class="coordinator-main">
+            <header class="topbar coord-slim-topbar">
+                <div class="coord-topbar-left">
+                    <span class="coord-topbar-college-pill" title="Assigned college (locked)">
+                        <i class="fas fa-lock" aria-hidden="true"></i>
+                        <span id="topbarCollegeEyebrow">Assigned College</span>
+                    </span>
+                </div>
+                <div class="coord-topbar-right">
+                    <div class="coord-topbar-user">
+                        <span class="coord-topbar-avatar"><i class="fas fa-user-tie" aria-hidden="true"></i></span>
+                        <div class="coord-topbar-user-copy">
+                            <strong class="sidebar-user-name">Coordinator</strong>
+                            <small class="sidebar-user-role">College Coordinator</small>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <div class="coord-events-wrap">
+                <section class="coord-page-banner">
+                    <div>
+                        <span class="coord-hero-badge"><i class="fas fa-calendar-days"></i> Campus &amp; Alumni Schedule</span>
+                        <h2>Events Calendar</h2>
+                    </div>
+                    <div class="coord-cal-filter-group" id="coordCalFilterGroup" role="tablist" aria-label="Filter events">
+                        <button type="button" class="coord-cal-filter-btn active" data-cal-filter="all">All Events</button>
+                        <button type="button" class="coord-cal-filter-btn" data-cal-filter="upcoming">Upcoming</button>
+                        <button type="button" class="coord-cal-filter-btn" data-cal-filter="past">Past</button>
+                    </div>
+                </section>
+
+                <section class="coord-cal-card">
+                    <div class="coord-cal-toolbar">
+                        <div class="coord-cal-nav-group">
+                            <button type="button" class="coord-cal-nav-btn" id="coordCalPrevBtn" aria-label="Previous month"><i class="fas fa-chevron-left"></i></button>
+                            <button type="button" class="coord-cal-today-btn" id="coordCalTodayBtn">Today</button>
+                            <button type="button" class="coord-cal-nav-btn" id="coordCalNextBtn" aria-label="Next month"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                        <h3 class="coord-cal-month-label" id="coordCalMonthLabel">Loading…</h3>
+                        <span class="coord-cal-count-pill" id="coordCalMonthCount">0 events</span>
+                    </div>
+
+                    <div class="coord-cal-weekdays">
+                        <span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span>
+                    </div>
+                    <div class="coord-cal-grid" id="coordCalGrid"></div>
+                </section>
+
+                <section class="coord-cal-card coord-cal-agenda">
+                    <div class="coord-cal-agenda-head">
+                        <h3 id="coordCalAgendaTitle">Events This Month</h3>
+                        <button type="button" class="coord-cal-clear-btn" id="coordCalClearDayBtn" hidden>Show Full Month</button>
+                    </div>
+                    <div id="coordCalAgendaList" class="coord-cal-agenda-list"></div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <!-- Engaging USTP Event Details Modal -->
+    <div id="coordEventDetailModal" class="coord-event-modal-backdrop" role="dialog" aria-modal="true" hidden onclick="if(event.target===this) closeCoordEventModal()">
+        <div class="coord-event-modal-dialog">
+            <div class="coord-event-modal-hero" id="coordEventModalHero">
+                <div class="coord-event-hero-top">
+                    <div class="coord-event-hero-badges" id="coordEventModalBadges"></div>
+                    <button type="button" class="coord-event-modal-close" onclick="closeCoordEventModal()" aria-label="Close"><i class="fas fa-times"></i></button>
+                </div>
+                <div class="coord-event-hero-main">
+                    <div class="coord-event-date-box" id="coordEventDateBox">
+                        <span class="coord-event-date-mon" id="coordEventDateMon">EVT</span>
+                        <strong class="coord-event-date-day" id="coordEventDateDay">--</strong>
+                    </div>
+                    <div class="coord-event-hero-copy">
+                        <h3 id="coordEventModalTitle">Event Details</h3>
+                        <p id="coordEventModalPosted" class="coord-event-hero-posted"></p>
+                    </div>
+                </div>
+            </div>
+            <div class="coord-event-modal-body" id="coordEventModalBody"></div>
+            <div class="coord-event-modal-foot">
+                <button type="button" class="coord-event-close-btn" onclick="closeCoordEventModal()">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="CoordinatorCommon.js"></script>
+    <script>
+        (function () {
+            const state = {
+                events: [],
+                filter: 'all',
+                year: new Date().getFullYear(),
+                month: new Date().getMonth(),
+                selectedDateKey: null,
+            };
+
+            const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+            const pad2 = (n) => String(n).padStart(2, '0');
+            const toDateKey = (raw) => {
+                if (!raw) return '';
+                const m = String(raw).match(/^(\d{4})-(\d{2})-(\d{2})/);
+                return m ? `${m[1]}-${m[2]}-${m[3]}` : '';
+            };
+            const todayKey = () => {
+                const n = new Date();
+                return `${n.getFullYear()}-${pad2(n.getMonth() + 1)}-${pad2(n.getDate())}`;
+            };
+            const formatTime12 = (raw) => {
+                const s = String(raw || '').trim();
+                if (!s) return '';
+                const m = s.match(/^(\d{1,2}):(\d{2})/);
+                if (!m) return s;
+                let h = Number(m[1]);
+                const ap = h >= 12 ? 'PM' : 'AM';
+                h = h % 12 || 12;
+                return `${h}:${m[2]} ${ap}`;
+            };
+            const formatDateLong = (key) => {
+                if (!key) return 'TBA';
+                const [y, m, d] = key.split('-').map(Number);
+                return new Date(y, m - 1, d).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+            };
+
+            function getFilteredEvents() {
+                const tk = todayKey();
+                return state.events.filter((ev) => {
+                    const dk = toDateKey(ev.Date || ev.date);
+                    if (state.filter === 'upcoming') return dk >= tk;
+                    if (state.filter === 'past') return dk !== '' && dk < tk;
+                    return true;
+                });
+            }
+
+            function openCoordEventModal(eventId) {
+                const ev = state.events.find((e) => String(e.id) === String(eventId));
+                if (!ev) return;
+                const modal = document.getElementById('coordEventDetailModal');
+                const badgesEl = document.getElementById('coordEventModalBadges');
+                const titleEl = document.getElementById('coordEventModalTitle');
+                const postedEl = document.getElementById('coordEventModalPosted');
+                const monEl = document.getElementById('coordEventDateMon');
+                const dayEl = document.getElementById('coordEventDateDay');
+                const bodyEl = document.getElementById('coordEventModalBody');
+
+                const dk = toDateKey(ev.Date || ev.date);
+                const t = formatTime12(ev.time || ev.Time);
+                const loc = String(ev.Location || ev.location || '').trim();
+                const status = String(ev.Status || ev.status || 'Active').trim();
+                const posterName = String(ev.posted_by_name || ev.organizer || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
+                const posterRole = String(ev.posted_by_role || '').trim();
+                const poster = posterRole ? `${posterName} · ${posterRole}` : posterName;
+                const desc = String(ev.short_description || ev.description || ev.details || '').trim();
+                const rel = window.TimeAgo ? window.TimeAgo.render(ev.created_at || '', { prefix: 'Posted ' }) : '';
+
+                if (dk) {
+                    const [yy, mm, dd] = dk.split('-').map(Number);
+                    const dtObj = new Date(yy, mm - 1, dd);
+                    if (monEl) monEl.textContent = dtObj.toLocaleDateString('en-US', { month: 'short' }).toUpperCase();
+                    if (dayEl) dayEl.textContent = String(dd).padStart(2, '0');
+                } else {
+                    if (monEl) monEl.textContent = 'TBA';
+                    if (dayEl) dayEl.textContent = '--';
+                }
+
+                if (badgesEl) {
+                    badgesEl.innerHTML = `
+                        <span class="coord-em-type-pill"><i class="fas fa-calendar-alt"></i> EVENT</span>
+                        <span class="coord-em-status-pill">${esc(status)}</span>
+                    `;
+                }
+                if (titleEl) titleEl.textContent = ev.Name || ev.name || 'Alumni Event';
+                if (postedEl) {
+                    postedEl.innerHTML = rel
+                        ? `<i class="fas fa-clock"></i> ${rel}`
+                        : `<i class="fas fa-user-tie"></i> Posted by ${esc(poster)}`;
+                }
+
+                const cards = [
+                    { icon: 'fa-calendar-day', label: 'Scheduled Date', val: formatDateLong(dk) },
+                    t ? { icon: 'fa-clock', label: 'Time', val: t } : null,
+                    loc ? { icon: 'fa-location-dot', label: 'Venue / Location', val: loc } : null,
+                    { icon: 'fa-user-tie', label: 'Posted By', val: poster },
+                ].filter(Boolean);
+
+                if (bodyEl) {
+                    bodyEl.innerHTML = `
+                        <div class="coord-em-grid">
+                            ${cards.map((c) => `
+                                <div class="coord-em-card">
+                                    <span class="coord-em-card-icon"><i class="fas ${c.icon}"></i></span>
+                                    <div>
+                                        <small>${esc(c.label)}</small>
+                                        <strong>${esc(c.val)}</strong>
+                                    </div>
+                                </div>
+                            `).join('')}
+                        </div>
+                        ${desc ? `<div class="coord-em-desc"><h4>About This Event</h4><p>${esc(desc)}</p></div>` : ''}
+                    `;
+                }
+                if (modal) modal.hidden = false;
+            }
+            window.openCoordEventModal = openCoordEventModal;
+
+            function closeCoordEventModal() {
+                const modal = document.getElementById('coordEventDetailModal');
+                if (modal) modal.hidden = true;
+            }
+            window.closeCoordEventModal = closeCoordEventModal;
+
+            function renderCalendar() {
+                const grid = document.getElementById('coordCalGrid');
+                const label = document.getElementById('coordCalMonthLabel');
+                const countEl = document.getElementById('coordCalMonthCount');
+                if (!grid || !label) return;
+
+                const filtered = getFilteredEvents();
+                const byDate = new Map();
+                filtered.forEach((ev) => {
+                    const dk = toDateKey(ev.Date || ev.date);
+                    if (!dk) return;
+                    if (!byDate.has(dk)) byDate.set(dk, []);
+                    byDate.get(dk).push(ev);
+                });
+
+                const first = new Date(state.year, state.month, 1);
+                const startDow = first.getDay();
+                const daysInMonth = new Date(state.year, state.month + 1, 0).getDate();
+                const monthPrefix = `${state.year}-${pad2(state.month + 1)}`;
+                const tk = todayKey();
+
+                label.textContent = first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+                const monthEvents = filtered.filter((ev) => toDateKey(ev.Date || ev.date).startsWith(monthPrefix));
+                if (countEl) countEl.textContent = `${monthEvents.length} ${monthEvents.length === 1 ? 'event' : 'events'}`;
+
+                let html = '';
+                for (let i = 0; i < startDow; i++) {
+                    html += '<div class="coord-cal-cell is-empty"></div>';
+                }
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const dk = `${monthPrefix}-${pad2(day)}`;
+                    const dayEvs = byDate.get(dk) || [];
+                    const isToday = dk === tk;
+                    const isSelected = dk === state.selectedDateKey;
+                    const pills = dayEvs.slice(0, 2).map((ev) =>
+                        `<button type="button" class="coord-cal-pill" onclick="event.stopPropagation(); openCoordEventModal(${ev.id})" title="${esc(ev.Name || ev.name)}">${esc(ev.Name || ev.name)}</button>`
+                    ).join('');
+                    const more = dayEvs.length > 2 ? `<span class="coord-cal-more">+${dayEvs.length - 2} more</span>` : '';
+
+                    html += `
+                        <div class="coord-cal-cell${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}${dayEvs.length ? ' has-events' : ''}" onclick="selectCoordCalDay('${dk}')">
+                            <div class="coord-cal-day-head">
+                                <span class="coord-cal-day-num">${day}</span>
+                                ${dayEvs.length > 1 ? `<span class="coord-cal-multi-badge">${dayEvs.length}</span>` : ''}
+                            </div>
+                            <div class="coord-cal-pills">${pills}${more}</div>
+                        </div>
+                    `;
+                }
+                grid.innerHTML = html;
+                renderAgenda(monthEvents, byDate);
+            }
+
+            function renderAgenda(monthEvents, byDate) {
+                const titleEl = document.getElementById('coordCalAgendaTitle');
+                const clearBtn = document.getElementById('coordCalClearDayBtn');
+                const listEl = document.getElementById('coordCalAgendaList');
+                if (!listEl) return;
+
+                let items = monthEvents;
+                if (state.selectedDateKey) {
+                    items = byDate.get(state.selectedDateKey) || [];
+                    if (titleEl) titleEl.textContent = `Events on ${formatDateLong(state.selectedDateKey)}`;
+                    if (clearBtn) clearBtn.hidden = false;
+                } else {
+                    if (titleEl) titleEl.textContent = 'Events This Month';
+                    if (clearBtn) clearBtn.hidden = true;
+                }
+
+                if (items.length === 0) {
+                    listEl.innerHTML = '<div class="coord-cal-empty">No scheduled events for this selection.</div>';
+                    return;
+                }
+
+                listEl.innerHTML = items.map((ev) => {
+                    const posterName = String(ev.posted_by_name || ev.organizer || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
+                    const posterRole = String(ev.posted_by_role || '').trim();
+                    const posterLabel = posterRole ? `${posterName} · ${posterRole}` : posterName;
+                    return `
+                        <article class="coord-agenda-item" role="button" tabindex="0" onclick="openCoordEventModal(${ev.id})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openCoordEventModal(${ev.id});}">
+                            <strong class="coord-agenda-name">${esc(ev.Name || ev.name || 'Alumni Event')}</strong>
+                            <span class="coord-agenda-poster"><i class="fas fa-user-tie" aria-hidden="true"></i> ${esc(posterLabel)}</span>
+                        </article>
+                    `;
+                }).join('');
+            }
+
+            window.selectCoordCalDay = function (dk) {
+                state.selectedDateKey = state.selectedDateKey === dk ? null : dk;
+                renderCalendar();
+            };
+
+            async function initCoordinatorEvents() {
+                document.getElementById('coordCalPrevBtn')?.addEventListener('click', () => {
+                    state.month -= 1;
+                    if (state.month < 0) { state.month = 11; state.year -= 1; }
+                    state.selectedDateKey = null;
+                    renderCalendar();
+                });
+                document.getElementById('coordCalNextBtn')?.addEventListener('click', () => {
+                    state.month += 1;
+                    if (state.month > 11) { state.month = 0; state.year += 1; }
+                    state.selectedDateKey = null;
+                    renderCalendar();
+                });
+                document.getElementById('coordCalTodayBtn')?.addEventListener('click', () => {
+                    const n = new Date();
+                    state.year = n.getFullYear();
+                    state.month = n.getMonth();
+                    state.selectedDateKey = null;
+                    renderCalendar();
+                });
+                document.getElementById('coordCalClearDayBtn')?.addEventListener('click', () => {
+                    state.selectedDateKey = null;
+                    renderCalendar();
+                });
+                document.querySelectorAll('#coordCalFilterGroup .coord-cal-filter-btn').forEach((btn) => {
+                    btn.addEventListener('click', () => {
+                        document.querySelectorAll('#coordCalFilterGroup .coord-cal-filter-btn').forEach((b) => b.classList.remove('active'));
+                        btn.classList.add('active');
+                        state.filter = btn.dataset.calFilter || 'all';
+                        state.selectedDateKey = null;
+                        renderCalendar();
+                    });
+                });
+
+                try {
+                    const res = await fetch('../events/list', { credentials: 'same-origin', cache: 'no-store' });
+                    const payload = await res.json().catch(() => ({}));
+                    state.events = Array.isArray(payload.data) ? payload.data : [];
+                } catch {
+                    state.events = [];
+                }
+                renderCalendar();
+            }
+
+            document.addEventListener('DOMContentLoaded', initCoordinatorEvents);
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCoordEventModal(); });
+        })();
+    </script>
+</body>
 </html>

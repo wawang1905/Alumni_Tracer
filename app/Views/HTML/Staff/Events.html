@@ -6,7 +6,7 @@
     <title>Events | GradVision</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="StaffCommon.css">
+    <link rel="stylesheet" href="StaffCommon.css?v=20261205b">
     <!-- Sidebar state pre-applied before paint to prevent transition flash -->
     <script>
         (function() {
@@ -159,7 +159,7 @@
             <div class="cm-body">
                 <div class="cm-field">
                     <label class="cm-label" for="eventName">Event Name <span class="cm-required">*</span></label>
-                    <input type="text" id="eventName" placeholder="e.g. Annual Alumni Homecoming">
+                    <input type="text" id="eventName" maxlength="200" placeholder="e.g. Annual Alumni Homecoming">
                 </div>
                 <div class="cm-grid-2">
                     <div class="cm-field">
@@ -167,13 +167,35 @@
                         <input type="date" id="eventDate">
                     </div>
                     <div class="cm-field">
-                        <label class="cm-label" for="eventTime">Event Time</label>
+                        <label class="cm-label" for="eventTime">Event Time <span class="cm-required">*</span></label>
                         <input type="time" id="eventTime">
                     </div>
                 </div>
+                <div class="cm-grid-2">
+                    <div class="cm-field">
+                        <label class="cm-label" for="eventLocation">Venue / Location <span class="cm-required">*</span></label>
+                        <input type="text" id="eventLocation" maxlength="200" placeholder="e.g. University Gymnasium">
+                    </div>
+                    <div class="cm-field">
+                        <label class="cm-label" for="eventStatus">Status</label>
+                        <select id="eventStatus">
+                            <option value="Active">Active</option>
+                            <option value="Upcoming">Upcoming</option>
+                            <option value="Completed">Completed</option>
+                            <option value="Cancelled">Cancelled</option>
+                        </select>
+                    </div>
+                </div>
                 <div class="cm-field">
-                    <label class="cm-label" for="eventLocation">Location <span class="cm-required">*</span></label>
-                    <input type="text" id="eventLocation" placeholder="e.g. University Gymnasium">
+                    <div class="cm-label-row">
+                        <label class="cm-label" for="eventDescription">Short Description</label>
+                        <span class="cm-char-count" id="eventDescCharCount">0 / 2000</span>
+                    </div>
+                    <textarea id="eventDescription" rows="3" maxlength="2000" placeholder="Brief event overview, agenda, dress code, or attendee reminders (optional)"></textarea>
+                </div>
+                <div class="cm-poster-hint" id="eventPostingAsBadge">
+                    <i class="fas fa-user-tie" aria-hidden="true"></i>
+                    <span>Posting as <strong id="eventPostingAsName">Head Admin</strong></span>
                 </div>
             </div>
             <div class="cm-footer modal-buttons">
@@ -186,8 +208,8 @@
     <script>
         window.EVENTS_API_BASE = "<?= site_url('events') ?>";
     </script>
-    <script src="StaffCommon.js"></script>
-    <script src="<?= base_url('JS/Events.js') ?>?v=20261204"></script>
+    <script src="StaffCommon.js?v=20261205b"></script>
+    <script src="<?= base_url('JS/Events.js') ?>?v=20261205b"></script>
 </body>
 </html>
 

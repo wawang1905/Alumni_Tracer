@@ -12,7 +12,52 @@ class EventController extends BaseController
     public function __construct()
     {
         $this->eventModel = new EventModel();
-        try { \Config\Database::connect()->query('ALTER TABLE public.events ADD COLUMN IF NOT EXISTS created_at timestamptz NULL DEFAULT NOW()'); } catch (\Throwable) {}
+    }
+
+    private function resolvePosterFromSession(): array
+    {
+        $user = session('auth_user');
+        $user = is_array($user) ? $user : [];
+
+        $postedById = null;
+        $rawId = isset($user['id']) && is_numeric($user['id']) ? (int) $user['id'] : 0;
+        if ($rawId > 0) {
+            try {
+                $row = \Config\Database::connect()
+                    ->table('user_accounts')
+                    ->select('id')
+                    ->where('id', $rawId)
+                    ->get(1)
+                    ->getRowArray();
+                if (! empty($row['id'])) {
+                    $postedById = (int) $row['id'];
+                }
+            } catch (\Throwable) {
+                $postedById = null;
+            }
+        }
+
+        $fullName = trim((string) (($user['first_name'] ?? '') . ' ' . ($user['last_name'] ?? '')));
+        if ($fullName === '') {
+            $fullName = trim((string) ($user['name'] ?? ''));
+        }
+        if ($fullName === '') {
+            $fullName = 'USTP Alumni Office';
+        }
+
+        $rawRole = trim((string) ($user['role'] ?? ''));
+        $roleLabel = match (strtolower($rawRole)) {
+            'head_admin', 'head admin', 'admin', 'staff' => 'Head Admin',
+            'coordinator', 'college_coordinator' => 'Coordinator',
+            'developer' => 'Developer',
+            default => $rawRole !== '' ? ucwords(str_replace('_', ' ', $rawRole)) : 'Head Admin',
+        };
+
+        return [
+            'posted_by' => $postedById,
+            'posted_by_name' => mb_substr($fullName, 0, 255),
+            'posted_by_role' => mb_substr($roleLabel, 0, 50),
+        ];
     }
 
     public function list(): ResponseInterface
@@ -56,12 +101,18 @@ class EventController extends BaseController
 
     public function create(): ResponseInterface
     {
+        $rawDescription = $this->request->getPost('short_description');
+        if ($rawDescription === null) {
+            $rawDescription = $this->request->getPost('description');
+        }
+
         $payload = [
             'name' => trim((string) $this->request->getPost('name')),
             'date' => (string) $this->request->getPost('date'),
             'time' => (string) $this->request->getPost('time'),
             'location' => trim((string) $this->request->getPost('location')),
             'status' => trim((string) ($this->request->getPost('status') ?: 'Active')),
+            'short_description' => trim((string) ($rawDescription ?? '')),
         ];
 
         $rules = [
@@ -70,6 +121,7 @@ class EventController extends BaseController
             'time' => 'required',
             'location' => 'required|min_length[1]|max_length[200]',
             'status' => 'permit_empty|max_length[200]',
+            'short_description' => 'permit_empty|max_length[2000]',
         ];
 
         if (! $this->validateData($payload, $rules)) {
@@ -80,6 +132,8 @@ class EventController extends BaseController
             ]);
         }
 
+        $poster = $this->resolvePosterFromSession();
+
         $insertData = [
             'Name' => $payload['name'],
             'Date' => $payload['date'],
@@ -87,6 +141,10 @@ class EventController extends BaseController
             'Location' => $payload['location'],
             'Status' => $payload['status'] !== '' ? $payload['status'] : 'Active',
             'created_at' => (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format(\DateTimeInterface::ATOM),
+            'short_description' => $payload['short_description'] !== '' ? $payload['short_description'] : null,
+            'posted_by' => $poster['posted_by'],
+            'posted_by_name' => $poster['posted_by_name'],
+            'posted_by_role' => $poster['posted_by_role'],
         ];
 
         $this->eventModel->insert($insertData);
@@ -102,6 +160,11 @@ class EventController extends BaseController
                 'time' => $insertData['time'],
                 'location' => $insertData['Location'],
                 'status' => $insertData['Status'],
+                'short_description' => $insertData['short_description'],
+                'description' => $insertData['short_description'],
+                'posted_by' => $insertData['posted_by'],
+                'posted_by_name' => $insertData['posted_by_name'],
+                'posted_by_role' => $insertData['posted_by_role'],
                 'datetime' => $insertData['Date'] . 'T' . $insertData['time'],
                 'created_at' => $insertData['created_at'],
             ],
@@ -119,12 +182,16 @@ class EventController extends BaseController
         }
 
         $raw = $this->request->getRawInput();
+        $hasDescKey = array_key_exists('short_description', $raw) || array_key_exists('description', $raw);
+        $incomingDesc = $raw['short_description'] ?? $raw['description'] ?? ($existing['short_description'] ?? '');
+
         $payload = [
             'name' => trim((string) ($raw['name'] ?? $existing['Name'] ?? '')),
             'date' => (string) ($raw['date'] ?? $existing['Date'] ?? ''),
             'time' => (string) ($raw['time'] ?? $existing['time'] ?? ''),
             'location' => trim((string) ($raw['location'] ?? $existing['Location'] ?? '')),
             'status' => trim((string) ($raw['status'] ?? $existing['Status'] ?? 'Active')),
+            'short_description' => trim((string) $incomingDesc),
         ];
 
         $rules = [
@@ -132,7 +199,8 @@ class EventController extends BaseController
             'date' => 'required',
             'time' => 'required',
             'location' => 'required|min_length[1]|max_length[200]',
-            'status' => 'permit_empty|max_length[50]',
+            'status' => 'permit_empty|max_length[200]',
+            'short_description' => 'permit_empty|max_length[2000]',
         ];
 
         if (! $this->validateData($payload, $rules)) {
@@ -149,8 +217,18 @@ class EventController extends BaseController
             'time' => $payload['time'],
             'Location' => $payload['location'],
             'Status' => $payload['status'] !== '' ? $payload['status'] : 'Active',
-            'created_at' => (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format(\DateTimeInterface::ATOM),
         ];
+
+        if ($hasDescKey) {
+            $updateData['short_description'] = $payload['short_description'] !== '' ? $payload['short_description'] : null;
+        }
+
+        if (empty($existing['posted_by_name'])) {
+            $poster = $this->resolvePosterFromSession();
+            $updateData['posted_by'] = $existing['posted_by'] ?? $poster['posted_by'];
+            $updateData['posted_by_name'] = $poster['posted_by_name'];
+            $updateData['posted_by_role'] = $existing['posted_by_role'] ?? $poster['posted_by_role'];
+        }
 
         $this->eventModel->update($id, $updateData);
 
@@ -164,6 +242,11 @@ class EventController extends BaseController
                 'time' => $updateData['time'],
                 'location' => $updateData['Location'],
                 'status' => $updateData['Status'],
+                'short_description' => $updateData['short_description'] ?? ($existing['short_description'] ?? null),
+                'description' => $updateData['short_description'] ?? ($existing['short_description'] ?? null),
+                'posted_by' => $updateData['posted_by'] ?? ($existing['posted_by'] ?? null),
+                'posted_by_name' => $updateData['posted_by_name'] ?? ($existing['posted_by_name'] ?? null),
+                'posted_by_role' => $updateData['posted_by_role'] ?? ($existing['posted_by_role'] ?? null),
                 'datetime' => $updateData['Date'] . 'T' . $updateData['time'],
             ],
         ]);
