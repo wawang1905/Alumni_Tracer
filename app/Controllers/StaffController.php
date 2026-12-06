@@ -5769,7 +5769,14 @@ class StaffController extends BaseController
         }
 
         // Build filtered query (server-side filtering, sorting, and pagination)
+        $nameExtCols = $this->getUserAccountNameExtColumns();
         $listCols = ['id', 'First_Name', 'Last_Name', 'Email', 'College', 'Department', 'Campus'];
+        if ($nameExtCols['middle']) {
+            $listCols[] = 'Middle_Name';
+        }
+        if ($nameExtCols['suffix']) {
+            $listCols[] = 'Suffix';
+        }
         if ($hasStatusCol) {
             $listCols[] = 'status';
         }
@@ -5946,7 +5953,14 @@ class StaffController extends BaseController
             return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Invalid campus assignment.']);
         }
 
+        $nameExtCols = $this->getUserAccountNameExtColumns();
         $profileCols = ['id', 'First_Name', 'Last_Name', 'Email', 'College', 'Campus'];
+        if ($nameExtCols['middle']) {
+            $profileCols[] = 'Middle_Name';
+        }
+        if ($nameExtCols['suffix']) {
+            $profileCols[] = 'Suffix';
+        }
         if ($hasStatusCol) {
             $profileCols[] = 'status';
         }
@@ -5975,13 +5989,41 @@ class StaffController extends BaseController
         }
 
         $profile = $this->formatCoordinatorForResponse($coordinator, $campusMap);
+
+        // Enrich with personal info from public.staffs if a matching email record exists
+        try {
+            $db = \Config\Database::connect();
+            $staffRow = $db->table('staffs')
+                ->where('LOWER("Email")', $email)
+                ->get(1)
+                ->getRowArray();
+            if (is_array($staffRow)) {
+                if ($profile['middleName'] === '' && ! empty($staffRow['Middle_Name'])) {
+                    $profile['middleName'] = trim((string) $staffRow['Middle_Name']);
+                }
+                if ($profile['suffix'] === '' && ! empty($staffRow['Suffix'])) {
+                    $profile['suffix'] = trim((string) $staffRow['Suffix']);
+                }
+                $profile['contactNumber'] = trim((string) ($staffRow['Contact_Number'] ?? ''));
+                $profile['position'] = trim((string) ($staffRow['Position'] ?? ''));
+                $profile['fullName'] = trim(implode(' ', array_filter([
+                    $profile['firstName'],
+                    $profile['middleName'],
+                    $profile['lastName'],
+                    $profile['suffix'],
+                ], static fn ($v) => $v !== '')));
+            }
+        } catch (\Throwable) {
+            // Non-blocking enrichment
+        }
+
         $fullNameLower = strtolower($profile['fullName']);
         $recentActivities = [];
         $lastLogin = '';
 
         try {
             $db = \Config\Database::connect();
-            $rows = $db->table('activity_logs')
+            $rows = $db->table('activities')
                 ->select('action, category, details, created_at, user_name')
                 ->where('LOWER(user_type)', 'coordinator')
                 ->orderBy('created_at', 'DESC')

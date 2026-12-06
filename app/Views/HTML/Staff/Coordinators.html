@@ -2143,6 +2143,44 @@
                 </div>
 
                 <div>
+                    <div class="coord-drawer-section-lbl">Personal Details</div>
+                    <div class="coord-detail-list">
+                        <div class="coord-detail-row">
+                            <span class="coord-detail-label">First Name</span>
+                            <span class="coord-detail-value">${escapeHtml(profile.firstName || '—')}</span>
+                        </div>
+                        <div class="coord-detail-row">
+                            <span class="coord-detail-label">Middle Name</span>
+                            <span class="coord-detail-value">${escapeHtml(profile.middleName || '—')}</span>
+                        </div>
+                        <div class="coord-detail-row">
+                            <span class="coord-detail-label">Last Name</span>
+                            <span class="coord-detail-value">${escapeHtml(profile.lastName || '—')}</span>
+                        </div>
+                        <div class="coord-detail-row">
+                            <span class="coord-detail-label">Suffix</span>
+                            <span class="coord-detail-value">${escapeHtml(profile.suffix || '—')}</span>
+                        </div>
+                        <div class="coord-detail-row">
+                            <span class="coord-detail-label">Email Address</span>
+                            <span class="coord-detail-value" style="word-break: break-all;">${escapeHtml(profile.email || '—')}</span>
+                        </div>
+                        ${profile.contactNumber ? `
+                            <div class="coord-detail-row">
+                                <span class="coord-detail-label">Contact Number</span>
+                                <span class="coord-detail-value">${escapeHtml(profile.contactNumber)}</span>
+                            </div>
+                        ` : ''}
+                        ${profile.position ? `
+                            <div class="coord-detail-row">
+                                <span class="coord-detail-label">Position</span>
+                                <span class="coord-detail-value">${escapeHtml(profile.position)}</span>
+                            </div>
+                        ` : ''}
+                    </div>
+                </div>
+
+                <div>
                     <div class="coord-drawer-section-lbl">Account Details</div>
                     <div class="coord-detail-list">
                         <div class="coord-detail-row">
