@@ -42,44 +42,87 @@
             flex-wrap: wrap;
         }
         .coord-compact-stats {
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+        }
+        .coord-compact-stat {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px 16px;
+            box-shadow: 0 2px 6px rgba(12, 31, 61, 0.04);
+            transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+        }
+        .coord-compact-stat:hover {
+            transform: translateY(-1px);
+            border-color: #cbd5e1;
+            box-shadow: 0 6px 14px rgba(12, 31, 61, 0.07);
+        }
+        .coord-compact-stat .coord-stat-icon {
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            font-size: 15px;
+            flex-shrink: 0;
+        }
+        .coord-compact-stat-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+        .coord-compact-stat-copy .coord-stat-label {
+            font-size: 10.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #64748b;
+        }
+        .coord-compact-stat-copy .coord-stat-value {
+            font-size: 20px;
+            font-weight: 800;
+            color: #0c1f3d;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+        }
+        .coord-panel-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .coord-panel-title-wrap h3 {
+            margin: 0;
+            font-size: 14.5px;
+            font-weight: 800;
+            color: #0c1f3d;
+            letter-spacing: -0.01em;
+        }
+        .coord-count-pill {
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1b365d;
+            font-size: 11px;
+            font-weight: 800;
+        }
+        .coord-panel-actions {
             display: flex;
             align-items: center;
             gap: 10px;
             flex-wrap: wrap;
         }
-        .coord-compact-stat {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 10px;
-            padding: 8px 14px 8px 10px;
-            box-shadow: 0 1px 3px rgba(12, 31, 61, 0.04);
-        }
-        .coord-compact-stat .coord-stat-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            font-size: 13px;
-        }
-        .coord-compact-stat-copy {
-            display: flex;
-            align-items: baseline;
-            gap: 8px;
-        }
-        .coord-compact-stat-copy .coord-stat-label {
-            font-size: 11px;
+        .coord-panel-actions .coord-add-btn {
+            height: 35px;
+            padding: 0 13px;
+            font-size: 12.5px;
             font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-            color: #64748b;
-        }
-        .coord-compact-stat-copy .coord-stat-value {
-            font-size: 18px;
-            font-weight: 800;
-            color: #0c1f3d;
-            line-height: 1;
+            border-radius: 9px;
+            white-space: nowrap;
         }
         .coord-card {
             flex: 1 1 auto;
@@ -1140,7 +1183,7 @@
             </div>
 
             <div id="coordinatorsPage" class="coord-page">
-                <!-- Compact Stats + Add Coordinator Strip -->
+                <!-- Full-Width KPI Strip -->
                 <div class="coord-compact-top">
                     <div class="coord-compact-stats">
                         <div class="coord-compact-stat">
@@ -1158,39 +1201,28 @@
                             </div>
                         </div>
                     </div>
-                    <button type="button" class="coord-add-btn" onclick="openAddCoordinatorModal()">
-                        <i class="fas fa-plus"></i>
-                        <span>Add Coordinator</span>
-                    </button>
                 </div>
 
                 <!-- C & D. Toolbar + Table + Pagination Card -->
                 <div class="coord-card">
                     <div class="coord-toolbar">
-                        <div class="coord-toolbar-left">
-                            <div class="coord-search-box">
+                        <div class="coord-panel-title-wrap">
+                            <h3>Coordinators Directory</h3>
+                            <span id="coordinatorsCountBadge" class="coord-count-pill">0 Coordinators</span>
+                        </div>
+                        <div class="coord-panel-actions">
+                            <div class="coord-search-box" style="width: 260px; flex: 0 1 260px;">
                                 <i class="fas fa-search"></i>
                                 <input type="search" id="coordSearchInput" placeholder="Search by name or email..." autocomplete="off">
                             </div>
                             <select id="coordCollegeFilter" class="coord-filter-select" aria-label="Filter by assigned college">
                                 <option value="">All Colleges</option>
                             </select>
-                            <select id="coordStatusFilter" class="coord-filter-select" aria-label="Filter by account status">
-                                <option value="">All Statuses</option>
-                                <option value="active">Active</option>
-                                <option value="inactive">Inactive</option>
-                            </select>
-                            <select id="coordSortSelect" class="coord-filter-select" aria-label="Sort coordinators">
-                                <option value="name_asc">Name (A–Z)</option>
-                                <option value="name_desc">Name (Z–A)</option>
-                                <option value="created_desc">Date Created (Newest)</option>
-                                <option value="created_asc">Date Created (Oldest)</option>
-                            </select>
+                            <button type="button" class="coord-add-btn" onclick="openAddCoordinatorModal()">
+                                <i class="fas fa-plus"></i>
+                                <span>Add Coordinator</span>
+                            </button>
                         </div>
-                        <button type="button" class="coord-clear-btn" id="coordClearFiltersBtn" onclick="clearCoordinatorFilters()">
-                            <i class="fas fa-rotate-left"></i>
-                            <span>Clear Filters</span>
-                        </button>
                     </div>
 
                     <div class="coord-table-wrap">
@@ -1503,6 +1535,11 @@
             setVal('statActiveCoordinators', s.active);
             setVal('statInactiveCoordinators', s.inactive);
             setVal('statRecentCoordinators', s.recently_added);
+            const badge = document.getElementById('coordinatorsCountBadge');
+            if (badge) {
+                const t = Number(s.total || 0);
+                badge.textContent = `${t} Coordinator${t === 1 ? '' : 's'}`;
+            }
         }
 
         function updatePaginationUi(pagination) {

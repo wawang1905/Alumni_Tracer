@@ -43,21 +43,26 @@
             flex-wrap: wrap;
         }
         .dept-kpi-strip {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px;
         }
         .dept-kpi-pill {
-            display: inline-flex;
+            display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 12px;
             background: #ffffff;
             border: 1px solid #e2e8f0;
-            border-radius: 11px;
-            padding: 8px 14px 8px 10px;
-            box-shadow: 0 1px 3px rgba(12, 31, 61, 0.04);
+            border-radius: 12px;
+            padding: 12px 16px;
+            box-shadow: 0 2px 6px rgba(12, 31, 61, 0.04);
             transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+        }
+        @media (max-width: 960px) {
+            .dept-kpi-strip {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
         }
         .dept-kpi-pill:hover {
             transform: translateY(-1px);
@@ -134,25 +139,52 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 10px;
-            padding: 12px 16px;
+            gap: 12px;
+            padding: 13px 18px;
             border-bottom: 1px solid #e2e8f0;
             background: #fafcff;
             flex-wrap: wrap;
         }
-        .dept-toolbar-left {
+        .dept-panel-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .dept-panel-title-wrap h3 {
+            margin: 0;
+            font-size: 14.5px;
+            font-weight: 800;
+            color: #0c1f3d;
+            letter-spacing: -0.01em;
+        }
+        .dept-count-pill {
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1b365d;
+            font-size: 11px;
+            font-weight: 800;
+        }
+        .dept-panel-actions {
             display: flex;
             align-items: center;
             gap: 10px;
             flex-wrap: wrap;
-            flex: 1;
-            min-width: 240px;
+        }
+        .dept-panel-actions .alumni-btn {
+            height: 35px;
+            padding: 0 13px;
+            font-size: 12.5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            white-space: nowrap;
         }
         .dept-search-box {
             position: relative;
-            flex: 1 1 240px;
-            max-width: 320px;
-            min-width: 200px;
+            width: 260px;
+            max-width: 100%;
         }
         .dept-search-box i {
             position: absolute;
@@ -165,18 +197,19 @@
         }
         .dept-search-box input {
             width: 100%;
-            height: 36px;
+            height: 35px;
             padding: 0 12px 0 33px;
             border: 1px solid #cbd5e1;
             border-radius: 9px;
-            font-size: 13px;
+            font-size: 12.5px;
+            font-weight: 500;
             font-family: inherit;
             color: #0f172a;
             background: #ffffff;
             outline: none;
         }
         .dept-filter-select {
-            height: 36px;
+            height: 35px;
             padding: 0 28px 0 10px;
             border: 1px solid #cbd5e1;
             border-radius: 9px;
@@ -187,7 +220,7 @@
             background: #ffffff;
             outline: none;
             cursor: pointer;
-            max-width: 230px;
+            max-width: 210px;
         }
         .dept-clear-btn {
             height: 36px;
@@ -1057,45 +1090,28 @@
                             </div>
                         </div>
                     </div>
-
-                    <div class="dept-header-actions">
-                        <button type="button" class="alumni-btn alumni-btn-secondary" onclick="location.href='Colleges.html'">
-                            <i class="fas fa-building-columns"></i>
-                            <span>Colleges</span>
-                        </button>
-                        <button type="button" class="alumni-btn alumni-btn-secondary" onclick="location.href='Coordinators.html'">
-                            <i class="fas fa-user-tie"></i>
-                            <span>Coordinators</span>
-                        </button>
-                        <button type="button" class="alumni-btn alumni-btn-primary" onclick="openRemodeledDeptModal()">
-                            <i class="fas fa-plus"></i>
-                            <span>Add Department</span>
-                        </button>
-                    </div>
                 </div>
 
                 <!-- Full-Viewport Directory Card -->
                 <div class="dept-card">
                     <div class="dept-toolbar">
-                        <div class="dept-toolbar-left">
+                        <div class="dept-panel-title-wrap">
+                            <h3>Departments Directory</h3>
+                            <span id="departmentsCountBadge" class="dept-count-pill">0 Departments</span>
+                        </div>
+                        <div class="dept-panel-actions">
                             <div class="dept-search-box">
                                 <i class="fas fa-search"></i>
-                                <input type="search" id="deptSearch" placeholder="Search department, code, college, or coordinator..." autocomplete="off">
+                                <input type="search" id="deptSearch" placeholder="Search department, code, or college..." autocomplete="off">
                             </div>
                             <select id="deptCollegeFilter" class="dept-filter-select" aria-label="Filter by Parent College">
                                 <option value="all">All Colleges</option>
                             </select>
-                            <select id="deptSortSelect" class="dept-filter-select" aria-label="Sort departments">
-                                <option value="name_asc">Department (A–Z)</option>
-                                <option value="name_desc">Department (Z–A)</option>
-                                <option value="college_asc">Parent College (A–Z)</option>
-                                <option value="alumni_desc">Most Alumni</option>
-                            </select>
+                            <button type="button" class="alumni-btn alumni-btn-primary" onclick="openRemodeledDeptModal()">
+                                <i class="fas fa-plus"></i>
+                                <span>Add Department</span>
+                            </button>
                         </div>
-                        <button type="button" class="dept-clear-btn" onclick="clearDeptFilters()">
-                            <i class="fas fa-rotate-left"></i>
-                            <span>Clear Filters</span>
-                        </button>
                     </div>
 
                     <div class="dept-table-wrap">
@@ -1328,6 +1344,10 @@
             const footer = document.getElementById('deptFooterSummary');
             if (footer) {
                 footer.textContent = `Showing ${list.length} of ${deptDirectoryAll.length} department${deptDirectoryAll.length === 1 ? '' : 's'}`;
+            }
+            const countBadge = document.getElementById('departmentsCountBadge');
+            if (countBadge) {
+                countBadge.textContent = `${list.length} Department${list.length === 1 ? '' : 's'}`;
             }
             if (!tbody) return;
 
