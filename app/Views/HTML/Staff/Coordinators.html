@@ -1708,7 +1708,14 @@
             }
 
             tbody.innerHTML = coordinators.map((coord, idx) => {
-                const fullName = coord.fullName || `${coord.firstName || ''} ${coord.lastName || ''}`.trim() || coord.email;
+                const first = String(coord.firstName || '').trim();
+                const middleRaw = String(coord.middleName || '').trim();
+                const middleInitial = middleRaw ? `${middleRaw.charAt(0).toUpperCase()}.` : '';
+                const last = String(coord.lastName || '').trim();
+                const suffix = String(coord.suffix || '').trim();
+                const displayName = [first, middleInitial, last, suffix].filter(Boolean).join(' ').trim()
+                    || coord.fullName
+                    || coord.email;
                 const initials = getInitials(coord.firstName, coord.lastName, coord.email);
                 const isActive = String(coord.status || 'Active').toLowerCase() !== 'inactive';
                 const collegeText = coord.college || 'Unassigned';
@@ -1724,7 +1731,7 @@
                             <div class="coord-identity">
                                 <span class="coord-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
                                 <button type="button" class="coord-name-btn" onclick="event.stopPropagation(); openCoordinatorProfile(${idx})" title="View profile details">
-                                    ${escapeHtml(fullName)}
+                                    ${escapeHtml(displayName)}
                                 </button>
                             </div>
                         </td>
