@@ -2592,11 +2592,13 @@
                         alert(`Payment recorded successfully!\n\nAlumni ID Card fee verified.\nOfficial Alumni ID automatically generated: ${res.generated_alumni_id}`);
                     }
                 } else {
+                    const errDetail = res.message || res.error || (res.messages && (res.messages.error || Object.values(res.messages).join(', '))) || res.title || `HTTP ${response.status}`;
                     if (res.already_paid_alumni_id) {
-                        showAlumniIdAlreadyPaidWarning(res.message || 'This alumnus has already paid for their Alumni ID.');
-                        alert(res.message || 'This alumnus has already paid for their Alumni ID.');
+                        showAlumniIdAlreadyPaidWarning(errDetail);
+                        alert(errDetail);
                     } else {
-                        alert('Failed to record payment: ' + (res.message || 'Unknown error'));
+                        reportPaymentClientError('create_payment', 'Failed to record payment: ' + errDetail, response.status >= 500 ? 'high' : 'medium', response.status >= 500 ? 'api_error' : 'application_error', { http_status: response.status, payer_name: payload.payer_name, amount: payload.amount });
+                        alert('Failed to record payment: ' + errDetail);
                     }
                 }
             } catch (err) {

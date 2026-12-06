@@ -7460,154 +7460,154 @@ class StaffController extends BaseController
         $paymentMethod = strtolower(trim((string) ($input['payment_method'] ?? 'cash')));
         $channelRef = trim((string) ($input['channel_reference'] ?? $input['reference_number'] ?? ''));
 
-        if ($payerName === '' || $amount <= 0) {
-            $msg = 'Payer name and a valid amount greater than 0 are required.';
-            $this->logPaymentMonitoringActivity('create_payment', [
-                'payer_name' => $payerName,
-                'amount'     => $amount,
-                'reason'     => $msg,
-            ], 'failed');
-            $this->logPaymentMonitoringError('application_error', 'low', $msg, 'staff/createPayment', 400, null, [
-                'payer_name' => $payerName,
-                'amount'     => $amount,
-            ]);
-            return $this->response->setStatusCode(400)->setJSON([
-                'success' => false,
-                'message' => $msg,
-            ]);
-        }
-
-        $refError = $this->validatePaymentChannelReference($paymentMethod, $channelRef);
-        if ($refError !== null) {
-            $statusCode = str_contains($refError, 'already been used') ? 409 : 422;
-            $this->logPaymentMonitoringActivity('create_payment', [
-                'payer_name'        => $payerName,
-                'amount'            => $amount,
-                'payment_method'    => $paymentMethod,
-                'channel_reference' => $channelRef,
-                'reason'            => $refError,
-            ], 'failed');
-            $this->logPaymentMonitoringError('application_error', $statusCode === 409 ? 'medium' : 'low', $refError, 'staff/createPayment', $statusCode, null, [
-                'payer_name'        => $payerName,
-                'payment_method'    => $paymentMethod,
-                'channel_reference' => $channelRef,
-            ]);
-            return $this->response->setStatusCode($statusCode)->setJSON([
-                'success' => false,
-                'message' => $refError,
-            ]);
-        }
-
-        // Validate payment purpose on the server: reject an ID that does not exist or is inactive
-        $purposeModel = new \App\Models\PaymentPurposeModel();
-        $purposeId = (int) ($input['payment_purpose_id'] ?? 0);
-        $purpose = null;
-
-        if ($purposeId > 0) {
-            $purpose = $purposeModel->findActiveById($purposeId);
-            if (! $purpose) {
+        try {
+            if ($payerName === '' || $amount <= 0) {
+                $msg = 'Payer name and a valid amount greater than 0 are required.';
+                $this->logPaymentMonitoringActivity('create_payment', [
+                    'payer_name' => $payerName,
+                    'amount'     => $amount,
+                    'reason'     => $msg,
+                ], 'failed');
+                $this->logPaymentMonitoringError('application_error', 'low', $msg, 'staff/createPayment', 400, null, [
+                    'payer_name' => $payerName,
+                    'amount'     => $amount,
+                ]);
                 return $this->response->setStatusCode(400)->setJSON([
                     'success' => false,
-                    'message' => 'The selected payment purpose does not exist or is inactive.',
+                    'message' => $msg,
                 ]);
             }
-        } elseif (!empty($input['payment_type'])) {
-            // Fallback for requests supplying type/code
-            $code = trim((string) $input['payment_type']);
-            if (is_numeric($code)) {
-                $purpose = $purposeModel->findActiveById((int) $code);
-            } else {
-                $purpose = $purposeModel->findActiveByCode($code);
-            }
 
-            if (! $purpose) {
-                return $this->response->setStatusCode(400)->setJSON([
+            $refError = $this->validatePaymentChannelReference($paymentMethod, $channelRef);
+            if ($refError !== null) {
+                $statusCode = str_contains($refError, 'already been used') ? 409 : 422;
+                $this->logPaymentMonitoringActivity('create_payment', [
+                    'payer_name'        => $payerName,
+                    'amount'            => $amount,
+                    'payment_method'    => $paymentMethod,
+                    'channel_reference' => $channelRef,
+                    'reason'            => $refError,
+                ], 'failed');
+                $this->logPaymentMonitoringError('application_error', $statusCode === 409 ? 'medium' : 'low', $refError, 'staff/createPayment', $statusCode, null, [
+                    'payer_name'        => $payerName,
+                    'payment_method'    => $paymentMethod,
+                    'channel_reference' => $channelRef,
+                ]);
+                return $this->response->setStatusCode($statusCode)->setJSON([
                     'success' => false,
-                    'message' => 'The selected payment purpose does not exist or is inactive.',
+                    'message' => $refError,
                 ]);
             }
-        } else {
-            return $this->response->setStatusCode(400)->setJSON([
-                'success' => false,
-                'message' => 'A valid payment purpose is required.',
-            ]);
-        }
 
-        // Dual-column saving: save both payment_purpose_id and its matching code in payment_type
-        $paymentPurposeId = (int) $purpose['id'];
-        $paymentType = (string) $purpose['code'];
+            // Validate payment purpose on the server: reject an ID that does not exist or is inactive
+            $purposeModel = new \App\Models\PaymentPurposeModel();
+            $purposeId = (int) ($input['payment_purpose_id'] ?? 0);
+            $purpose = null;
 
-        // Prevent duplicate Alumni ID payment for an alumnus who has already paid
-        $purposeNameLower = strtolower(trim((string) ($purpose['name'] ?? '')));
-        $isAlumniIdPurpose = strtolower(trim($paymentType)) === 'alumni_id'
-            || str_contains($purposeNameLower, 'alumni id');
-
-        if ($isAlumniIdPurpose) {
-            $dbCheck = \Config\Database::connect();
-            $alumniFkCheck = ! empty($input['alumni_id']) ? (int) $input['alumni_id'] : 0;
-            $payerEmailCheck = strtolower(trim((string) ($input['payer_email'] ?? '')));
-            $studentNumCheck = strtolower(trim((string) ($input['student_number'] ?? '')));
-            $payerNameLower = strtolower(trim($payerName));
-
-            $dupBuilder = $dbCheck->table('payments')
-                ->select('id, transaction_ref, payer_name, status')
-                ->where("LOWER(COALESCE(status, '')) !=", 'rejected')
-                ->groupStart()
-                    ->where('payment_purpose_id', $paymentPurposeId)
-                    ->orWhere("LOWER(COALESCE(payment_type, ''))", 'alumni_id')
-                ->groupEnd();
-
-            $hasIdentityFilter = false;
-            $dupBuilder->groupStart();
-            if ($alumniFkCheck > 0) {
-                $dupBuilder->where('alumni_id', $alumniFkCheck);
-                $hasIdentityFilter = true;
-            }
-            if ($payerEmailCheck !== '') {
-                $hasIdentityFilter
-                    ? $dupBuilder->orWhere("LOWER(TRIM(COALESCE(payer_email, '')))", $payerEmailCheck)
-                    : $dupBuilder->where("LOWER(TRIM(COALESCE(payer_email, '')))", $payerEmailCheck);
-                $hasIdentityFilter = true;
-            }
-            if ($studentNumCheck !== '') {
-                $hasIdentityFilter
-                    ? $dupBuilder->orWhere("LOWER(TRIM(COALESCE(student_number, '')))", $studentNumCheck)
-                    : $dupBuilder->where("LOWER(TRIM(COALESCE(student_number, '')))", $studentNumCheck);
-                $hasIdentityFilter = true;
-            }
-            if (! $hasIdentityFilter && $payerNameLower !== '') {
-                $dupBuilder->where("LOWER(TRIM(COALESCE(payer_name, '')))", $payerNameLower);
-                $hasIdentityFilter = true;
-            }
-            $dupBuilder->groupEnd();
-
-            if ($hasIdentityFilter) {
-                $existingIdPay = $dupBuilder->get(1)->getRowArray();
-                if (is_array($existingIdPay)) {
-                    $refNote = trim((string) ($existingIdPay['transaction_ref'] ?? ''));
-                    $dupMsg = $payerName . ' has already paid for their Alumni ID' . ($refNote !== '' ? " (Ref: {$refNote})." : '.');
-                    $this->logPaymentMonitoringActivity('create_payment', [
-                        'payer_name'   => $payerName,
-                        'amount'       => $amount,
-                        'payment_type' => $paymentType,
-                        'existing_ref' => $refNote,
-                        'reason'       => $dupMsg,
-                    ], 'failed');
-                    $this->logPaymentMonitoringError('application_error', 'low', $dupMsg, 'staff/createPayment', 409, null, [
-                        'payer_name'   => $payerName,
-                        'existing_ref' => $refNote,
-                    ]);
-                    return $this->response->setStatusCode(409)->setJSON([
-                        'success'                => false,
-                        'already_paid_alumni_id' => true,
-                        'existing_ref'           => $refNote,
-                        'message'                => $dupMsg,
+            if ($purposeId > 0) {
+                $purpose = $purposeModel->findActiveById($purposeId);
+                if (! $purpose) {
+                    return $this->response->setStatusCode(400)->setJSON([
+                        'success' => false,
+                        'message' => 'The selected payment purpose does not exist or is inactive.',
                     ]);
                 }
-            }
-        }
+            } elseif (!empty($input['payment_type'])) {
+                // Fallback for requests supplying type/code
+                $code = trim((string) $input['payment_type']);
+                if (is_numeric($code)) {
+                    $purpose = $purposeModel->findActiveById((int) $code);
+                } else {
+                    $purpose = $purposeModel->findActiveByCode($code);
+                }
 
-        try {
+                if (! $purpose) {
+                    return $this->response->setStatusCode(400)->setJSON([
+                        'success' => false,
+                        'message' => 'The selected payment purpose does not exist or is inactive.',
+                    ]);
+                }
+            } else {
+                return $this->response->setStatusCode(400)->setJSON([
+                    'success' => false,
+                    'message' => 'A valid payment purpose is required.',
+                ]);
+            }
+
+            // Dual-column saving: save both payment_purpose_id and its matching code in payment_type
+            $paymentPurposeId = (int) $purpose['id'];
+            $paymentType = (string) $purpose['code'];
+
+            // Prevent duplicate Alumni ID payment for an alumnus who has already paid
+            $purposeNameLower = strtolower(trim((string) ($purpose['name'] ?? '')));
+            $isAlumniIdPurpose = strtolower(trim($paymentType)) === 'alumni_id'
+                || str_contains($purposeNameLower, 'alumni id');
+
+            if ($isAlumniIdPurpose) {
+                $dbCheck = \Config\Database::connect();
+                $alumniFkCheck = ! empty($input['alumni_id']) ? (int) $input['alumni_id'] : 0;
+                $payerEmailCheck = strtolower(trim((string) ($input['payer_email'] ?? '')));
+                $studentNumCheck = strtolower(trim((string) ($input['student_number'] ?? '')));
+                $payerNameLower = strtolower(trim($payerName));
+
+                $dupBuilder = $dbCheck->table('payments')
+                    ->select('id, transaction_ref, payer_name, status')
+                    ->where("LOWER(COALESCE(status::text, '')) !=", 'rejected')
+                    ->groupStart()
+                        ->where('payment_purpose_id', $paymentPurposeId)
+                        ->orWhere("LOWER(COALESCE(payment_type::text, ''))", 'alumni_id')
+                    ->groupEnd();
+
+                $hasIdentityFilter = false;
+                $dupBuilder->groupStart();
+                if ($alumniFkCheck > 0) {
+                    $dupBuilder->where('alumni_id', $alumniFkCheck);
+                    $hasIdentityFilter = true;
+                }
+                if ($payerEmailCheck !== '') {
+                    $hasIdentityFilter
+                        ? $dupBuilder->orWhere("LOWER(TRIM(COALESCE(payer_email::text, '')))", $payerEmailCheck)
+                        : $dupBuilder->where("LOWER(TRIM(COALESCE(payer_email::text, '')))", $payerEmailCheck);
+                    $hasIdentityFilter = true;
+                }
+                if ($studentNumCheck !== '') {
+                    $hasIdentityFilter
+                        ? $dupBuilder->orWhere("LOWER(TRIM(COALESCE(student_number::text, '')))", $studentNumCheck)
+                        : $dupBuilder->where("LOWER(TRIM(COALESCE(student_number::text, '')))", $studentNumCheck);
+                    $hasIdentityFilter = true;
+                }
+                if (! $hasIdentityFilter && $payerNameLower !== '') {
+                    $dupBuilder->where("LOWER(TRIM(COALESCE(payer_name::text, '')))", $payerNameLower);
+                    $hasIdentityFilter = true;
+                }
+                $dupBuilder->groupEnd();
+
+                if ($hasIdentityFilter) {
+                    $existingIdPay = $dupBuilder->get(1)->getRowArray();
+                    if (is_array($existingIdPay)) {
+                        $refNote = trim((string) ($existingIdPay['transaction_ref'] ?? ''));
+                        $dupMsg = $payerName . ' has already paid for their Alumni ID' . ($refNote !== '' ? " (Ref: {$refNote})." : '.');
+                        $this->logPaymentMonitoringActivity('create_payment', [
+                            'payer_name'   => $payerName,
+                            'amount'       => $amount,
+                            'payment_type' => $paymentType,
+                            'existing_ref' => $refNote,
+                            'reason'       => $dupMsg,
+                        ], 'failed');
+                        $this->logPaymentMonitoringError('application_error', 'low', $dupMsg, 'staff/createPayment', 409, null, [
+                            'payer_name'   => $payerName,
+                            'existing_ref' => $refNote,
+                        ]);
+                        return $this->response->setStatusCode(409)->setJSON([
+                            'success'                => false,
+                            'already_paid_alumni_id' => true,
+                            'existing_ref'           => $refNote,
+                            'message'                => $dupMsg,
+                        ]);
+                    }
+                }
+            }
+
             $paymentModel = new \App\Models\PaymentModel();
             $campusId = $this->getHeadAdminCampusId();
 
@@ -7721,8 +7721,8 @@ class StaffController extends BaseController
                 'payment_purpose_id' => $paymentPurposeId,
                 'payment_type'       => $paymentType,
                 'payment_status'     => $status,
-                'campus_id'          => $insertData['campus_id'] ?? null,
-                'college_id'         => $insertData['college_id'] ?? null,
+                'campus_id'          => $data['campus_id'] ?? null,
+                'college_id'         => $data['college_id'] ?? null,
             ], 'success');
 
             $createdPayment = $paymentModel->find($insertId);
