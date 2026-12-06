@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -90,24 +90,72 @@
             </header>
 
             <section class="developer-panel active" id="usersPanel" data-panel="users">
-                <div class="section-card">
-                    <div class="section-heading">
-                        <div>
-                            <p class="eyebrow">User Management</p>
+                <!-- Hero Banner -->
+                <div class="dev-ops-banner dev-um-hero">
+                    <div class="dev-ops-status-group">
+                        <div class="dev-ops-meta">
+                            <span class="dev-hero-eyebrow"><i class="fas fa-user-shield"></i> Access &amp; Governance</span>
                             <h3>Head Admin Accounts</h3>
+                            <p>Manage Head Admin accounts, campus assignments, and access credentials.</p>
                         </div>
-                        <button class="btn-primary" type="button" id="openAdminModal">
+                    </div>
+                    <div class="dev-ops-actions">
+                        <a href="SchoolInfo.html" class="dev-ops-btn">
+                            <i class="fas fa-school"></i>
+                            <span>Campuses</span>
+                        </a>
+                        <button class="dev-ops-btn is-gold" type="button" id="openAdminModal">
                             <i class="fas fa-plus"></i>
-                            Add Account
+                            <span>Add Account</span>
                         </button>
                     </div>
-                    <div class="toolbar-row">
+                </div>
+
+                <!-- 3-Card Live Summary KPIs -->
+                <div class="metric-grid dev-kpi-trio">
+                    <article class="metric-card">
+                        <div>
+                            <p>Total Head Admins</p>
+                            <strong id="umTotalAdmins">0</strong>
+                            <small class="metric-sub">Registered admin accounts</small>
+                        </div>
+                        <i class="fas fa-user-tie"></i>
+                    </article>
+                    <article class="metric-card">
+                        <div>
+                            <p>Assigned to Campus</p>
+                            <strong id="umAssignedAdmins">0</strong>
+                            <small class="metric-sub">Active campus coverage</small>
+                        </div>
+                        <i class="fas fa-building-columns"></i>
+                    </article>
+                    <article class="metric-card">
+                        <div>
+                            <p>Unassigned</p>
+                            <strong id="umUnassignedAdmins">0</strong>
+                            <small class="metric-sub">Pending campus assignment</small>
+                        </div>
+                        <i class="fas fa-user-clock"></i>
+                    </article>
+                </div>
+
+                <!-- Elevated Directory Card -->
+                <div class="section-card dev-um-card">
+                    <div class="dev-um-toolbar">
                         <label class="search-field">
                             <i class="fas fa-search"></i>
-                            <input type="search" id="adminSearch" placeholder="Search name, email, campus">
+                            <input type="search" id="adminSearch" placeholder="Search by name, email, or campus...">
                         </label>
+                        <div class="dev-um-toolbar-right">
+                            <div class="dev-filter-pills" role="tablist" aria-label="Filter by campus assignment">
+                                <button type="button" class="dev-filter-pill active" data-um-filter="all" onclick="setAdminAssignmentFilter('all')">All</button>
+                                <button type="button" class="dev-filter-pill" data-um-filter="assigned" onclick="setAdminAssignmentFilter('assigned')">Assigned</button>
+                                <button type="button" class="dev-filter-pill" data-um-filter="unassigned" onclick="setAdminAssignmentFilter('unassigned')">Unassigned</button>
+                            </div>
+                            <span id="umShowingCount" class="dev-count-badge">0 accounts</span>
+                        </div>
                     </div>
-                    <div class="table-wrap">
+                    <div class="table-wrap dev-um-table-wrap">
                         <table class="developer-table">
                             <thead>
                                 <tr>
@@ -115,7 +163,7 @@
                                     <th>Email</th>
                                     <th>Role</th>
                                     <th>Campus</th>
-                                    <th>Actions</th>
+                                    <th style="text-align: right;">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="adminTableBody"></tbody>
@@ -164,7 +212,7 @@
                                 </button>
                             </div>
                             <div class="password-meta-row">
-                                <small class="form-field-hint" id="adminPasswordHint">Required for new account (6â€“12 characters).</small>
+                                <small class="form-field-hint" id="adminPasswordHint">Required for new account (6&ndash;12 characters).</small>
                                 <small class="password-char-count" id="adminPasswordCount">0/12</small>
                             </div>
                         </div>
@@ -242,6 +290,34 @@
                 <button class="btn-primary" type="button" id="doneCreatedCredentialsModal">Done</button>
             </div>
         </div>
+    </div>
+
+    <!-- Head Admin Detail Side Drawer -->
+    <div class="dev-drawer-backdrop" id="adminDetailDrawer" aria-hidden="true" onclick="if (event.target === this) closeAdminDetailDrawer();">
+        <aside class="dev-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="adminDrawerName">
+            <div class="dev-drawer-header">
+                <div class="dev-drawer-header-main">
+                    <div id="adminDrawerAvatar" class="dev-drawer-avatar">HA</div>
+                    <div class="dev-drawer-header-copy">
+                        <div class="dev-drawer-eyebrow-row">
+                            <span id="adminDrawerRoleBadge" class="dev-drawer-role-badge">Head Admin</span>
+                            <span id="adminDrawerStatusBadge" class="dev-drawer-status-badge">Active</span>
+                        </div>
+                        <h3 id="adminDrawerName">—</h3>
+                        <p id="adminDrawerEmail">—</p>
+                    </div>
+                </div>
+                <button type="button" class="dev-drawer-close" onclick="closeAdminDetailDrawer()" aria-label="Close details">&times;</button>
+            </div>
+            <div id="adminDrawerBody" class="dev-drawer-body"></div>
+            <div class="dev-drawer-footer">
+                <button type="button" class="btn-secondary" onclick="closeAdminDetailDrawer()">Close</button>
+                <button type="button" id="adminDrawerEditBtn" class="btn-primary">
+                    <i class="fas fa-pen"></i>
+                    <span>Edit Account</span>
+                </button>
+            </div>
+        </aside>
     </div>
 
     <div class="toast" id="developerToast" role="status" aria-live="polite"></div>

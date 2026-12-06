@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -7,6 +7,8 @@
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="DeveloperCommon.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="../JS/LineChartTheme.js"></script>
 </head>
 <body>
     <div class="developer-shell">
@@ -90,91 +92,165 @@
             </header>
 
             <section class="developer-panel active" id="overviewPanel" data-panel="overview">
-                <div class="metric-grid">
-                    <article class="metric-card">
+                <!-- Tier 1: System Operations Hero Strip -->
+                <div class="dev-ops-banner">
+                    <div class="dev-ops-status-group">
+                        <div class="dev-ops-pill">
+                            <span class="dev-ops-pulse" aria-hidden="true"></span>
+                            <span id="dbHealthSub">Database online</span>
+                        </div>
+                        <div class="dev-ops-meta">
+                            <h3>Platform Operations Cockpit</h3>
+                            <p>
+                                <i class="fas fa-database" aria-hidden="true"></i>
+                                Last backup: <strong id="lastBackupDate">None</strong>
+                            </p>
+                        </div>
+                    </div>
+                    <div class="dev-ops-actions">
+                        <a href="UserManagement.html" class="dev-ops-btn">
+                            <i class="fas fa-user-shield"></i>
+                            <span>Head Admins</span>
+                        </a>
+                        <a href="SchoolInfo.html" class="dev-ops-btn">
+                            <i class="fas fa-school"></i>
+                            <span>Campuses</span>
+                        </a>
+                        <a href="BackupRestore.html" class="dev-ops-btn is-gold">
+                            <i class="fas fa-database"></i>
+                            <span>Backup &amp; Restore</span>
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Tier 2: Focused 3-Card Numeric KPI Row -->
+                <div class="metric-grid dev-kpi-trio">
+                    <a href="UserManagement.html" class="metric-card dev-kpi-link">
                         <div>
                             <p>Head Admin Accounts</p>
                             <strong id="headAdminCount">0</strong>
-                            <small class="metric-sub" id="headAdminSub">0 assigned Â· 0 unassigned</small>
+                            <small class="metric-sub" id="headAdminSub">0 assigned &middot; 0 unassigned</small>
                         </div>
                         <i class="fas fa-user-tie"></i>
-                    </article>
-                    <article class="metric-card">
+                    </a>
+                    <a href="SchoolInfo.html" class="metric-card dev-kpi-link">
                         <div>
                             <p>Registered Campuses</p>
                             <strong id="campusUnitCount">0</strong>
-                            <small class="metric-sub" id="campusUnitSub">0 colleges Â· 0 departments</small>
+                            <small class="metric-sub" id="campusUnitSub">0 colleges &middot; 0 departments</small>
                         </div>
                         <i class="fas fa-school"></i>
-                    </article>
-                    <article class="metric-card">
+                    </a>
+                    <a href="SystemMonitoring.html" class="metric-card dev-kpi-link">
                         <div>
                             <p>Total Alumni</p>
                             <strong id="totalPlatformUsers">0</strong>
-                            <small class="metric-sub" id="totalPlatformUsersSub">0 active Â· 0 pending</small>
+                            <small class="metric-sub" id="totalPlatformUsersSub">0 active &middot; 0 pending</small>
                         </div>
                         <i class="fas fa-user-graduate"></i>
-                    </article>
-                    <article class="metric-card">
-                        <div>
-                            <p>Last Database Backup</p>
-                            <strong id="lastBackupDate">None</strong>
-                            <small class="metric-sub" id="dbHealthSub">Database online</small>
-                        </div>
-                        <i class="fas fa-database"></i>
-                    </article>
+                    </a>
                 </div>
 
-                <div class="dashboard-grid">
-                    <article class="section-card wide">
-                        <div class="section-heading">
-                            <div>
-                                <p class="eyebrow">Core Management</p>
-                                <h3>Campus &amp; Head Admin Assignment</h3>
-                            </div>
-                            <div class="command-bar-actions">
-                                <a href="UserManagement.html" class="btn-secondary">
-                                    <i class="fas fa-user-shield"></i>
-                                    <span>Manage Head Admins</span>
-                                </a>
-                                <a href="SchoolInfo.html" class="btn-primary">
-                                    <i class="fas fa-school"></i>
-                                    <span>Manage Campuses</span>
+                <!-- Tier 3: Asymmetric 2-Column Bento Workspace -->
+                <div class="dev-bento-workspace">
+                    <!-- Left Primary Column: Analytics + Campus Governance -->
+                    <div class="dev-bento-primary">
+                        <article class="section-card dev-chart-card">
+                            <div class="section-heading">
+                                <div>
+                                    <p class="eyebrow">Platform Analytics</p>
+                                    <h3>Alumni &amp; Active Account Trends by Batch</h3>
+                                </div>
+                                <a href="SystemMonitoring.html" class="btn-secondary dev-compact-btn">
+                                    <i class="fas fa-chart-line"></i>
+                                    <span>Monitoring</span>
                                 </a>
                             </div>
-                        </div>
-                        <div class="table-wrap">
-                            <table class="developer-table compact-table">
-                                <thead>
-                                    <tr>
-                                        <th>Campus</th>
-                                        <th>Abbr</th>
-                                        <th>Assigned Head Admin</th>
-                                        <th>Status</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="overviewCampusMatrixBody">
-                                    <tr>
-                                        <td colspan="4" style="text-align: center; color: var(--muted);">Loading campuses...</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </article>
+                            <div class="dev-chart-canvas-wrap">
+                                <canvas id="developerAlumniTrendChart"></canvas>
+                            </div>
+                        </article>
 
-                    <article class="section-card">
-                        <div class="section-heading">
-                            <div>
-                                <p class="eyebrow">System Activity</p>
-                                <h3>Recent Logs</h3>
+                        <article class="section-card dev-matrix-card">
+                            <div class="section-heading">
+                                <div>
+                                    <p class="eyebrow">Campus Governance</p>
+                                    <h3>Campus &amp; Head Admin Coverage</h3>
+                                </div>
+                                <div class="command-bar-actions">
+                                    <a href="UserManagement.html" class="btn-secondary dev-compact-btn">
+                                        <i class="fas fa-user-shield"></i>
+                                        <span>Assign</span>
+                                    </a>
+                                    <a href="SchoolInfo.html" class="btn-primary dev-compact-btn">
+                                        <i class="fas fa-plus"></i>
+                                        <span>Manage Campuses</span>
+                                    </a>
+                                </div>
                             </div>
-                            <a href="SystemLogs.html" class="btn-secondary">
-                                <i class="fas fa-clipboard-list"></i>
-                                <span>View All</span>
-                            </a>
-                        </div>
-                        <div class="log-feed compact" id="overviewLogs"></div>
-                    </article>
+                            <div class="table-wrap">
+                                <table class="developer-table compact-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Campus</th>
+                                            <th>Abbr</th>
+                                            <th>Assigned Head Admin</th>
+                                            <th>Status</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="overviewCampusMatrixBody">
+                                        <tr>
+                                            <td colspan="4" style="text-align: center; color: var(--muted);">Loading campuses...</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </article>
+                    </div>
+
+                    <!-- Right Rail: Live Activity Stream + Quick Shortcuts -->
+                    <aside class="dev-bento-rail">
+                        <article class="section-card dev-logs-card">
+                            <div class="section-heading">
+                                <div>
+                                    <p class="eyebrow">Live Audit Stream</p>
+                                    <h3>Recent System Logs</h3>
+                                </div>
+                                <a href="SystemMonitoring.html" class="btn-secondary dev-compact-btn">
+                                    <span>View All</span>
+                                    <i class="fas fa-arrow-right"></i>
+                                </a>
+                            </div>
+                            <div class="log-feed dev-logs-tall" id="overviewLogs"></div>
+                        </article>
+
+                        <article class="section-card dev-shortcuts-card">
+                            <div class="section-heading">
+                                <div>
+                                    <p class="eyebrow">Quick Access</p>
+                                    <h3>Console Modules</h3>
+                                </div>
+                            </div>
+                            <div class="dev-quick-tiles">
+                                <a href="SystemMonitoring.html" class="dev-quick-tile">
+                                    <i class="fas fa-chart-line"></i>
+                                    <span>Monitoring</span>
+                                </a>
+                                <a href="UserManagement.html" class="dev-quick-tile">
+                                    <i class="fas fa-user-shield"></i>
+                                    <span>Accounts</span>
+                                </a>
+                                <a href="BackupRestore.html" class="dev-quick-tile">
+                                    <i class="fas fa-database"></i>
+                                    <span>Backups</span>
+                                </a>
+                                <a href="SchoolInfo.html" class="dev-quick-tile">
+                                    <i class="fas fa-school"></i>
+                                    <span>Campuses</span>
+                                </a>
+                            </div>
+                        </article>
+                    </aside>
                 </div>
             </section>
         </main>

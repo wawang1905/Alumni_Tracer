@@ -9,94 +9,303 @@
     <link rel="stylesheet" href="DeveloperCommon.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <style>
+        /* ── Observability Hero & Segmented Tabs ── */
+        .mon-hero {
+            position: relative;
+            overflow: hidden;
+            border-radius: 16px;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 68%, #214578 100%);
+            border-bottom: 3px solid #f4b41a;
+            box-shadow: 0 12px 30px rgba(12, 31, 61, 0.16);
+            padding: 18px 22px 16px;
+            margin-bottom: 18px;
+            color: #ffffff;
+        }
+        .mon-hero::after {
+            content: "";
+            position: absolute;
+            right: -30px;
+            top: -30px;
+            width: 220px;
+            height: 220px;
+            border-radius: 999px;
+            background: radial-gradient(circle, rgba(244, 180, 26, 0.18) 0%, rgba(244, 180, 26, 0) 70%);
+            pointer-events: none;
+        }
+        .mon-hero-top {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 14px;
+            margin-bottom: 14px;
+        }
+        .mon-hero-copy {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        .mon-live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 11px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(52, 211, 153, 0.42);
+            color: #a7f3d0;
+            font-size: 11.5px;
+            font-weight: 700;
+        }
+        .mon-live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 999px;
+            background: #34d399;
+            box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.25);
+        }
+        .mon-hero-copy h3 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.01em;
+        }
+        .mon-hero-copy p {
+            margin: 2px 0 0;
+            font-size: 12px;
+            color: rgba(226, 232, 240, 0.85);
+        }
         .mon-tabs {
+            position: relative;
+            z-index: 1;
             display: flex;
             flex-wrap: wrap;
-            gap: 8px;
-            margin-bottom: 18px;
-            border-bottom: 1px solid var(--line);
-            padding-bottom: 12px;
+            gap: 6px;
+            padding: 5px;
+            background: rgba(7, 21, 43, 0.45);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 12px;
         }
         .mon-tab {
-            padding: 8px 14px;
-            border-radius: 8px;
-            border: 1px solid var(--line);
-            background: var(--panel);
-            color: var(--muted);
-            font-size: 0.85rem;
-            font-weight: 600;
+            padding: 8px 13px;
+            border-radius: 9px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: rgba(226, 232, 240, 0.82);
+            font-size: 12.5px;
+            font-weight: 700;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             gap: 7px;
-            transition: all 0.15s ease;
+            transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
         }
-        .mon-tab:hover { border-color: var(--brand); color: var(--brand); }
-        .mon-tab.active {
-            background: var(--brand);
-            border-color: var(--brand);
+        .mon-tab:hover {
+            background: rgba(255, 255, 255, 0.1);
             color: #ffffff;
         }
+        .mon-tab.active {
+            background: #f4b41a;
+            color: #0c1f3d;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        /* ── Overview Controls & KPI Groups ── */
+        .mon-overview-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding: 12px 16px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 4px 14px rgba(12, 31, 61, 0.04);
+        }
+        .mon-overview-bar-title {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 13.5px;
+            font-weight: 800;
+            color: #0c1f3d;
+        }
+        .mon-overview-bar-title i { color: #f4b41a; }
+        .mon-section-label {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #64748b;
+            margin: 0 0 10px 2px;
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .mon-section-label i { color: #1b365d; }
         .mon-kpi-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+            grid-template-columns: repeat(4, minmax(0, 1fr));
             gap: 14px;
-            margin-bottom: 20px;
+            margin-bottom: 18px;
         }
         .mon-kpi-card {
-            background: var(--panel);
-            border: 1px solid var(--line);
-            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
             padding: 16px 18px;
             display: flex;
-            flex-direction: column;
-            gap: 6px;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            box-shadow: 0 6px 18px rgba(12, 31, 61, 0.04);
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
         }
-        .mon-kpi-label { font-size: 0.78rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-        .mon-kpi-val { font-size: 1.65rem; font-weight: 800; color: var(--text); line-height: 1.1; }
-        .mon-kpi-val.is-danger { color: var(--danger); }
-        .mon-kpi-val.is-success { color: var(--success); }
-        .mon-kpi-val.is-warning { color: var(--warning); }
-        .mon-charts-grid {
+        .mon-kpi-card::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 0;
+            bottom: 0;
+            width: 4px;
+            background: #1b365d;
+        }
+        .mon-kpi-card.is-success::before { background: #10b981; }
+        .mon-kpi-card.is-danger::before { background: #ef4444; }
+        .mon-kpi-card.is-warning::before { background: #f59e0b; }
+        .mon-kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 24px rgba(12, 31, 61, 0.08);
+            border-color: #cbd5e1;
+        }
+        .mon-kpi-copy { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+        .mon-kpi-label {
+            font-size: 11px;
+            font-weight: 800;
+            color: #64748b;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+        .mon-kpi-val {
+            font-size: 26px;
+            font-weight: 800;
+            color: #0c1f3d;
+            line-height: 1.1;
+            font-variant-numeric: tabular-nums;
+        }
+        .mon-kpi-val.is-danger { color: #dc2626; }
+        .mon-kpi-val.is-success { color: #059669; }
+        .mon-kpi-val.is-warning { color: #d97706; }
+        .mon-kpi-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            display: grid;
+            place-items: center;
+            font-size: 17px;
+            flex-shrink: 0;
+            background: #eff6ff;
+            color: #1b365d;
+        }
+        .mon-kpi-card.is-success .mon-kpi-icon { background: #ecfdf5; color: #059669; }
+        .mon-kpi-card.is-danger .mon-kpi-icon { background: #fef2f2; color: #dc2626; }
+        .mon-kpi-card.is-warning .mon-kpi-icon { background: #fffbeb; color: #d97706; }
+
+        /* ── Charts Bento Grid ── */
+        .mon-charts-row-2 {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+        .mon-charts-row-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             gap: 16px;
             margin-bottom: 20px;
         }
         .mon-chart-card {
-            background: var(--panel);
-            border: 1px solid var(--line);
-            border-radius: 12px;
-            padding: 16px 18px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 18px 20px;
+            box-shadow: 0 6px 18px rgba(12, 31, 61, 0.04);
         }
-        .mon-chart-card h4 { margin: 0 0 12px; font-size: 0.92rem; color: var(--text); }
-        .mon-chart-box { position: relative; height: 240px; width: 100%; }
+        .mon-chart-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+        .mon-chart-card h4 {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 800;
+            color: #0c1f3d;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .mon-chart-card h4 i { color: #f4b41a; font-size: 13px; }
+        .mon-chart-box { position: relative; height: 235px; width: 100%; }
+
+        /* ── Filter & Table Cards (Activities + Errors) ── */
+        .mon-workspace-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            padding: 18px 20px;
+            box-shadow: 0 6px 20px rgba(12, 31, 61, 0.045);
+        }
         .mon-filter-bar {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(165px, 1fr));
-            gap: 10px;
+            grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+            gap: 10px 12px;
             margin-bottom: 14px;
-            padding: 14px;
+            padding: 14px 16px;
             background: #f8fafc;
-            border: 1px solid var(--line);
-            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
         }
         .mon-filter-bar label {
             display: flex;
             flex-direction: column;
-            gap: 4px;
-            font-size: 0.74rem;
-            font-weight: 600;
-            color: var(--muted);
+            gap: 5px;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: #475569;
         }
         .mon-filter-bar input,
-        .mon-filter-bar select {
-            padding: 7px 10px;
-            border: 1px solid var(--line);
-            border-radius: 7px;
-            font-size: 0.83rem;
+        .mon-filter-bar select,
+        .mon-select-inline {
+            height: 36px;
+            padding: 0 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            font-size: 12.5px;
             background: #ffffff;
-            color: var(--text);
+            color: #0f172a;
+            outline: none;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .mon-filter-bar input:focus,
+        .mon-filter-bar select:focus,
+        .mon-select-inline:focus {
+            border-color: #1b365d;
+            box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.12);
         }
         .mon-filter-actions {
             display: flex;
@@ -107,78 +316,234 @@
             margin-bottom: 14px;
         }
         .mon-btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .primary-button {
+            min-height: 36px;
+            padding: 0 14px;
+            border-radius: 9px;
+            border: 0;
+            background: linear-gradient(135deg, #1b365d 0%, #0c1f3d 100%);
+            color: #ffffff;
+            font-size: 12.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+            box-shadow: 0 3px 10px rgba(12, 31, 61, 0.18);
+            transition: transform 0.14s ease, box-shadow 0.14s ease;
+        }
+        .primary-button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(12, 31, 61, 0.24);
+        }
+        .secondary-button {
+            min-height: 36px;
+            padding: 0 13px;
+            border-radius: 9px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1b365d;
+            font-size: 12.5px;
+            font-weight: 700;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            cursor: pointer;
+            transition: background 0.14s ease, border-color 0.14s ease;
+        }
+        .secondary-button:hover {
+            background: #f5f9ff;
+            border-color: #1b365d;
+        }
+        .mon-toggle-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            height: 36px;
+            padding: 0 12px;
+            border-radius: 9px;
+            background: #f8fafc;
+            border: 1px solid #cbd5e1;
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #334155;
+            cursor: pointer;
+        }
+        .mon-toggle-pill input { accent-color: #1b365d; width: 15px; height: 15px; }
+
+        /* ── Badges & Tables ── */
         .mon-badge {
             display: inline-flex;
             align-items: center;
-            padding: 3px 9px;
+            padding: 3px 10px;
             border-radius: 999px;
-            font-size: 0.73rem;
-            font-weight: 700;
+            font-size: 11px;
+            font-weight: 800;
             text-transform: capitalize;
             white-space: nowrap;
         }
-        .mon-badge.success, .mon-badge.resolved { background: #dcfce7; color: #166534; }
-        .mon-badge.failed, .mon-badge.critical, .mon-badge.unresolved { background: #fee2e2; color: #991b1b; }
-        .mon-badge.high, .mon-badge.blocked { background: #ffedd5; color: #9a3412; }
-        .mon-badge.medium, .mon-badge.warning, .mon-badge.investigating { background: #fef9c3; color: #854d0e; }
-        .mon-badge.low, .mon-badge.role { background: #e0f2fe; color: #075985; }
-        .mon-table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
-        .mon-table { width: 100%; border-collapse: collapse; font-size: 0.83rem; }
-        .mon-table th { text-align: left; padding: 11px 12px; background: #f8fafc; border-bottom: 1px solid var(--line); font-weight: 700; color: var(--muted); font-size: 0.76rem; text-transform: uppercase; white-space: nowrap; }
-        .mon-table td { padding: 10px 12px; border-bottom: 1px solid #eef2f6; vertical-align: middle; }
-        .mon-table tbody tr { cursor: pointer; transition: background 0.12s; }
-        .mon-table tbody tr:hover { background: #f1f5f9; }
+        .mon-badge.success, .mon-badge.resolved { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .mon-badge.failed, .mon-badge.critical, .mon-badge.unresolved { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+        .mon-badge.high, .mon-badge.blocked { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
+        .mon-badge.medium, .mon-badge.warning, .mon-badge.investigating { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+        .mon-badge.low, .mon-badge.role { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+        .mon-table-wrap {
+            max-height: clamp(320px, 46vh, 480px);
+            overflow-y: auto;
+            overflow-x: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            background: #ffffff;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+        .mon-table-wrap::-webkit-scrollbar { width: 7px; height: 7px; }
+        .mon-table-wrap::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+        .mon-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+        .mon-table th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            text-align: left;
+            padding: 11px 13px;
+            background: #f8fafc;
+            border-bottom: 1.5px solid #e2e8f0;
+            font-weight: 800;
+            color: #475569;
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            white-space: nowrap;
+        }
+        .mon-table td {
+            padding: 11px 13px;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: middle;
+            font-variant-numeric: tabular-nums;
+        }
+        .mon-table tbody tr { cursor: pointer; transition: background 0.12s ease; }
+        .mon-table tbody tr:hover { background: #f5f9ff; }
         .mon-pagination {
             display: flex;
             align-items: center;
             justify-content: space-between;
             flex-wrap: wrap;
             gap: 10px;
-            margin-top: 12px;
-            font-size: 0.83rem;
-            color: var(--muted);
+            margin-top: 14px;
+            padding-top: 12px;
+            border-top: 1px solid #f1f5f9;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #64748b;
         }
+
+        /* ── Right-Side Sliding Log Inspector Drawer ── */
         .mon-modal-backdrop {
             position: fixed;
             inset: 0;
             z-index: 9990;
-            background: rgba(15, 23, 42, 0.58);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 16px;
+            background: rgba(12, 31, 61, 0.52);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: stretch;
+            justify-content: flex-end;
+            padding: 0;
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease, visibility 0.22s ease;
         }
-        .mon-modal-backdrop.open { display: flex; }
+        .mon-modal-backdrop.open {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+        }
         .mon-modal {
-            width: min(760px, 100%);
-            max-height: 88vh;
-            overflow-y: auto;
+            width: min(560px, 100%);
+            height: 100%;
+            max-height: 100vh;
             background: #ffffff;
-            border-radius: 14px;
-            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
-            padding: 22px;
+            border-left: 1px solid #e2e8f0;
+            box-shadow: -14px 0 42px rgba(12, 31, 61, 0.28);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            transform: translateX(100%);
+            transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .mon-modal-backdrop.open .mon-modal {
+            transform: translateX(0);
+        }
+        .mon-modal-head {
+            flex: 0 0 auto;
+            padding: 18px 22px;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%);
+            border-bottom: 3px solid #f4b41a;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .mon-modal-head h3 {
+            margin: 0;
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: 800;
+        }
+        .mon-modal-head .icon-button {
+            background: rgba(255, 255, 255, 0.14);
+            border-color: rgba(255, 255, 255, 0.22);
+            color: #ffffff;
+        }
+        .mon-modal-head .icon-button:hover {
+            background: rgba(255, 255, 255, 0.26);
+            color: #ffffff;
+        }
+        .mon-modal-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 20px 22px;
         }
         .mon-detail-grid {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 10px 16px;
-            margin: 14px 0;
+            gap: 12px 16px;
+            margin: 0 0 16px;
+            padding: 14px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
         }
-        .mon-detail-item { font-size: 0.84rem; }
-        .mon-detail-item strong { display: block; font-size: 0.72rem; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+        .mon-detail-item { font-size: 13px; color: #0f172a; }
+        .mon-detail-item strong {
+            display: block;
+            font-size: 10.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            margin-bottom: 3px;
+        }
         .mon-pre {
-            background: #0f172a;
+            background: #0c1f3d;
             color: #e2e8f0;
-            padding: 12px;
-            border-radius: 8px;
-            font-size: 0.76rem;
+            padding: 14px;
+            border-radius: 10px;
+            font-size: 12px;
+            line-height: 1.5;
             overflow-x: auto;
-            max-height: 220px;
+            max-height: 260px;
             white-space: pre-wrap;
             word-break: break-word;
+            border: 1px solid #1e3a5f;
         }
-        @media (max-width: 900px) {
-            .mon-charts-grid, .mon-detail-grid { grid-template-columns: 1fr; }
+        @media (max-width: 1180px) {
+            .mon-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .mon-charts-row-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 820px) {
+            .mon-kpi-grid, .mon-charts-row-2, .mon-charts-row-3, .mon-detail-grid { grid-template-columns: 1fr; }
         }
     </style>
 </head>
@@ -262,54 +627,120 @@
             </header>
 
             <section class="developer-panel active">
-                <div class="mon-tabs" role="tablist">
-                    <button class="mon-tab active" data-mon-tab="overview" type="button"><i class="fas fa-chart-pie"></i> Overview</button>
-                    <button class="mon-tab" data-mon-tab="activities" type="button"><i class="fas fa-list-check"></i> Account Activities</button>
-                    <button class="mon-tab" data-mon-tab="login" type="button"><i class="fas fa-right-to-bracket"></i> Login History</button>
-                    <button class="mon-tab" data-mon-tab="errors" type="button"><i class="fas fa-bug"></i> Application Errors</button>
-                    <button class="mon-tab" data-mon-tab="api_db" type="button"><i class="fas fa-server"></i> API &amp; Database Errors</button>
-                    <button class="mon-tab" data-mon-tab="python" type="button"><i class="fab fa-python"></i> Python Integration Logs</button>
+                <!-- Observability Hero + Integrated Segmented Tab Bar -->
+                <div class="mon-hero">
+                    <div class="mon-hero-top">
+                        <div class="mon-hero-copy">
+                            <span class="mon-live-badge">
+                                <span class="mon-live-dot" aria-hidden="true"></span>
+                                <span>Live Telemetry</span>
+                            </span>
+                            <div>
+                                <h3>Observability &amp; Audit Command Center</h3>
+                                <p>Track account activity, login security, application errors, API/database health, and Python worker logs.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mon-tabs" role="tablist">
+                        <button class="mon-tab active" data-mon-tab="overview" type="button"><i class="fas fa-chart-pie"></i> Overview</button>
+                        <button class="mon-tab" data-mon-tab="activities" type="button"><i class="fas fa-list-check"></i> Activities</button>
+                        <button class="mon-tab" data-mon-tab="login" type="button"><i class="fas fa-right-to-bracket"></i> Logins</button>
+                        <button class="mon-tab" data-mon-tab="errors" type="button"><i class="fas fa-bug"></i> App Errors</button>
+                        <button class="mon-tab" data-mon-tab="api_db" type="button"><i class="fas fa-server"></i> API &amp; DB</button>
+                        <button class="mon-tab" data-mon-tab="python" type="button"><i class="fab fa-python"></i> Python Logs</button>
+                    </div>
                 </div>
 
                 <!-- 1. Overview Section -->
                 <div id="monPaneOverview">
-                    <div class="mon-filter-actions">
+                    <div class="mon-overview-bar">
+                        <div class="mon-overview-bar-title">
+                            <i class="fas fa-sliders" aria-hidden="true"></i>
+                            <span>Telemetry Window</span>
+                        </div>
                         <div class="mon-btn-group">
-                            <select id="ovDatePreset" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                            <select id="ovDatePreset" class="mon-select-inline">
                                 <option value="today">Today</option>
                                 <option value="yesterday">Yesterday</option>
                                 <option value="7d">Last 7 Days</option>
                                 <option value="30d" selected>Last 30 Days</option>
                                 <option value="custom">Custom Range</option>
                             </select>
-                            <input type="date" id="ovDateFrom" style="display:none;padding:6px 10px;border:1px solid var(--line);border-radius:7px;">
-                            <input type="date" id="ovDateTo" style="display:none;padding:6px 10px;border:1px solid var(--line);border-radius:7px;">
+                            <input type="date" id="ovDateFrom" class="mon-select-inline" style="display:none;">
+                            <input type="date" id="ovDateTo" class="mon-select-inline" style="display:none;">
                             <button type="button" class="primary-button" id="ovRefreshBtn"><i class="fas fa-rotate"></i> Refresh</button>
                         </div>
                     </div>
 
+                    <div class="mon-section-label"><i class="fas fa-bolt"></i> Activity &amp; Authentication</div>
                     <div class="mon-kpi-grid">
-                        <div class="mon-kpi-card"><span class="mon-kpi-label">Total Activities</span><span class="mon-kpi-val" id="kpiTotalAct">--</span></div>
-                        <div class="mon-kpi-card"><span class="mon-kpi-label">Successful Activities</span><span class="mon-kpi-val is-success" id="kpiSuccessAct">--</span></div>
-                        <div class="mon-kpi-card"><span class="mon-kpi-label">Failed Activities</span><span class="mon-kpi-val is-danger" id="kpiFailedAct">--</span></div>
-                        <div class="mon-kpi-card"><span class="mon-kpi-label">Total System Errors</span><span class="mon-kpi-val is-danger" id="kpiTotalErr">--</span></div>
-                        <div class="mon-kpi-card"><span class="mon-kpi-label">Successful Logins</span><span class="mon-kpi-val is-success" id="kpiSuccessLogins">--</span></div>
-                        <div class="mon-kpi-card"><span class="mon-kpi-label">Failed Login Attempts</span><span class="mon-kpi-val is-warning" id="kpiFailedLogins">--</span></div>
-                        <div class="mon-kpi-card"><span class="mon-kpi-label">API Errors</span><span class="mon-kpi-val is-warning" id="kpiApiErr">--</span></div>
-                        <div class="mon-kpi-card"><span class="mon-kpi-label">Database Errors</span><span class="mon-kpi-val is-danger" id="kpiDbErr">--</span></div>
+                        <div class="mon-kpi-card">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Total Activities</span><span class="mon-kpi-val" id="kpiTotalAct">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-wave-square"></i></span>
+                        </div>
+                        <div class="mon-kpi-card is-success">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Successful</span><span class="mon-kpi-val is-success" id="kpiSuccessAct">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-circle-check"></i></span>
+                        </div>
+                        <div class="mon-kpi-card is-danger">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Failed</span><span class="mon-kpi-val is-danger" id="kpiFailedAct">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-circle-xmark"></i></span>
+                        </div>
+                        <div class="mon-kpi-card is-success">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Successful Logins</span><span class="mon-kpi-val is-success" id="kpiSuccessLogins">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-right-to-bracket"></i></span>
+                        </div>
                     </div>
 
-                    <div class="mon-charts-grid">
-                        <div class="mon-chart-card"><h4>Activities Over Time</h4><div class="mon-chart-box"><canvas id="chartActTime"></canvas></div></div>
-                        <div class="mon-chart-card"><h4>Errors Over Time</h4><div class="mon-chart-box"><canvas id="chartErrTime"></canvas></div></div>
-                        <div class="mon-chart-card"><h4>Activities by User Role</h4><div class="mon-chart-box"><canvas id="chartActRole"></canvas></div></div>
-                        <div class="mon-chart-card"><h4>Errors by Module</h4><div class="mon-chart-box"><canvas id="chartErrMod"></canvas></div></div>
-                        <div class="mon-chart-card" style="grid-column: 1 / -1;"><h4>Successful vs Failed Operations</h4><div class="mon-chart-box" style="height:210px;"><canvas id="chartStatusSplit"></canvas></div></div>
+                    <div class="mon-section-label"><i class="fas fa-shield-halved"></i> Errors &amp; Risk Signals</div>
+                    <div class="mon-kpi-grid">
+                        <div class="mon-kpi-card is-danger">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">System Errors</span><span class="mon-kpi-val is-danger" id="kpiTotalErr">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-bug"></i></span>
+                        </div>
+                        <div class="mon-kpi-card is-warning">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Failed Logins</span><span class="mon-kpi-val is-warning" id="kpiFailedLogins">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-user-lock"></i></span>
+                        </div>
+                        <div class="mon-kpi-card is-warning">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">API Errors</span><span class="mon-kpi-val is-warning" id="kpiApiErr">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-plug-circle-exclamation"></i></span>
+                        </div>
+                        <div class="mon-kpi-card is-danger">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Database Errors</span><span class="mon-kpi-val is-danger" id="kpiDbErr">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-database"></i></span>
+                        </div>
+                    </div>
+
+                    <!-- Balanced 2-Over-3 Charts Bento -->
+                    <div class="mon-charts-row-2">
+                        <div class="mon-chart-card">
+                            <div class="mon-chart-head"><h4><i class="fas fa-chart-line"></i> Activities Over Time</h4></div>
+                            <div class="mon-chart-box"><canvas id="chartActTime"></canvas></div>
+                        </div>
+                        <div class="mon-chart-card">
+                            <div class="mon-chart-head"><h4><i class="fas fa-triangle-exclamation"></i> Errors Over Time</h4></div>
+                            <div class="mon-chart-box"><canvas id="chartErrTime"></canvas></div>
+                        </div>
+                    </div>
+                    <div class="mon-charts-row-3">
+                        <div class="mon-chart-card">
+                            <div class="mon-chart-head"><h4><i class="fas fa-users"></i> Activities by Role</h4></div>
+                            <div class="mon-chart-box"><canvas id="chartActRole"></canvas></div>
+                        </div>
+                        <div class="mon-chart-card">
+                            <div class="mon-chart-head"><h4><i class="fas fa-cubes"></i> Errors by Module</h4></div>
+                            <div class="mon-chart-box"><canvas id="chartErrMod"></canvas></div>
+                        </div>
+                        <div class="mon-chart-card">
+                            <div class="mon-chart-head"><h4><i class="fas fa-circle-half-stroke"></i> Success vs Failed</h4></div>
+                            <div class="mon-chart-box"><canvas id="chartStatusSplit"></canvas></div>
+                        </div>
                     </div>
                 </div>
 
                 <!-- 2 & 3. Activities / Login History Section -->
-                <div id="monPaneActivities" style="display:none;">
+                <div id="monPaneActivities" class="mon-workspace-card" style="display:none;">
                     <div class="mon-filter-bar">
                         <label>Search<input type="text" id="actSearch" placeholder="Name, action, correlation ID..."></label>
                         <label>User ID<input type="number" id="actUserId" placeholder="Any ID"></label>
@@ -374,15 +805,13 @@
                             <button type="button" class="secondary-button" id="actExportBtn"><i class="fas fa-file-csv"></i> Export CSV</button>
                         </div>
                         <div class="mon-btn-group">
-                            <select id="actSort" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                            <select id="actSort" class="mon-select-inline">
                                 <option value="newest">Newest First</option>
                                 <option value="oldest">Oldest First</option>
                             </select>
-                            <select id="actPerPage" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                            <select id="actPerPage" class="mon-select-inline">
                                 <option value="10">10 / page</option>
                                 <option value="20" selected>20 / page</option>
-                                <option value="50">50 / page</option>
-                                <option value="100">100 / page</option>
                             </select>
                         </div>
                     </div>
@@ -406,7 +835,7 @@
                 </div>
 
                 <!-- 4, 5, 6. System Errors / API & DB / Python Section -->
-                <div id="monPaneErrors" style="display:none;">
+                <div id="monPaneErrors" class="mon-workspace-card" style="display:none;">
                     <div class="mon-filter-bar">
                         <label>Search<input type="text" id="errSearch" placeholder="Message, endpoint, correlation ID..."></label>
                         <label>Severity<select id="errSeverity">
@@ -449,19 +878,18 @@
                             <button type="button" class="primary-button" id="errApplyBtn"><i class="fas fa-filter"></i> Apply Filters</button>
                             <button type="button" class="secondary-button" id="errResetBtn"><i class="fas fa-rotate-left"></i> Reset</button>
                             <button type="button" class="secondary-button" id="errExportBtn"><i class="fas fa-file-csv"></i> Export CSV</button>
-                            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.83rem;font-weight:600;margin-left:8px;cursor:pointer;">
+                            <label class="mon-toggle-pill">
                                 <input type="checkbox" id="errGroupedToggle" checked> Group by Fingerprint
                             </label>
                         </div>
                         <div class="mon-btn-group">
-                            <select id="errSort" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                            <select id="errSort" class="mon-select-inline">
                                 <option value="newest">Newest First</option>
                                 <option value="oldest">Oldest First</option>
                             </select>
-                            <select id="errPerPage" style="padding:7px 10px;border:1px solid var(--line);border-radius:7px;">
+                            <select id="errPerPage" class="mon-select-inline">
                                 <option value="10">10 / page</option>
                                 <option value="20" selected>20 / page</option>
-                                <option value="50">50 / page</option>
                             </select>
                         </div>
                     </div>
@@ -477,14 +905,14 @@
         </main>
     </div>
 
-    <!-- Detail & Error Resolution Modal -->
+    <!-- Detail & Error Resolution Side Drawer -->
     <div class="mon-modal-backdrop" id="monDetailModal" role="dialog" aria-modal="true">
         <div class="mon-modal">
-            <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px;">
-                <h3 id="monModalTitle" style="margin:0;">Log Details</h3>
+            <div class="mon-modal-head">
+                <h3 id="monModalTitle">Log Details</h3>
                 <button type="button" class="icon-button" id="monModalClose" aria-label="Close"><i class="fas fa-times"></i></button>
             </div>
-            <div id="monModalBody" style="margin-top:14px;"></div>
+            <div id="monModalBody" class="mon-modal-body"></div>
         </div>
     </div>
 
@@ -628,7 +1056,7 @@
                 dateTo: document.getElementById('actDateTo').value,
                 sort: document.getElementById('actSort').value,
                 page: state.actPage,
-                perPage: document.getElementById('actPerPage').value,
+                perPage: Math.min(20, Number(document.getElementById('actPerPage').value) || 20),
             });
         }
 
@@ -683,7 +1111,7 @@
                 dateTo: document.getElementById('errDateTo').value,
                 sort: document.getElementById('errSort').value,
                 page: state.errPage,
-                perPage: document.getElementById('errPerPage').value,
+                perPage: Math.min(20, Number(document.getElementById('errPerPage').value) || 20),
             });
         }
 

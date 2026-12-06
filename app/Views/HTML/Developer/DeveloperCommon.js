@@ -886,47 +886,234 @@ async function loadOverviewTelemetry(showFeedback = false) {
     }
 }
 
+let adminAssignmentFilter = 'all';
+
+function setAdminAssignmentFilter(nextFilter) {
+    adminAssignmentFilter = nextFilter || 'all';
+    document.querySelectorAll('[data-um-filter]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-um-filter') === adminAssignmentFilter);
+    });
+    renderAdminTable();
+}
+
 function renderAdminTable() {
     const tbody = document.getElementById('adminTableBody');
     if (!tbody) return;
 
+    const allHeadAdmins = developerUsers.filter(isHeadAdminUser);
+    const assignedCount = allHeadAdmins.filter((a) => String(a.campus || '').trim() !== '').length;
+    const unassignedCount = Math.max(0, allHeadAdmins.length - assignedCount);
+
+    const totalEl = document.getElementById('umTotalAdmins');
+    const assignedEl = document.getElementById('umAssignedAdmins');
+    const unassignedEl = document.getElementById('umUnassignedAdmins');
+    if (totalEl) totalEl.textContent = String(allHeadAdmins.length);
+    if (assignedEl) assignedEl.textContent = String(assignedCount);
+    if (unassignedEl) unassignedEl.textContent = String(unassignedCount);
+
     const searchInput = document.getElementById('adminSearch');
     const search = searchInput ? searchInput.value.trim().toLowerCase() : '';
 
-    const visibleUsers = developerUsers.filter((admin) => {
-        if (!isHeadAdminUser(admin)) {
-            return false;
-        }
+    const visibleUsers = allHeadAdmins.filter((admin) => {
+        const hasCampus = String(admin.campus || '').trim() !== '';
+        if (adminAssignmentFilter === 'assigned' && !hasCampus) return false;
+        if (adminAssignmentFilter === 'unassigned' && hasCampus) return false;
 
         const haystack = `${admin.firstName} ${admin.lastName} ${admin.email} ${admin.campus || ''}`.toLowerCase();
         return haystack.includes(search);
     });
 
+    const showingEl = document.getElementById('umShowingCount');
+    if (showingEl) {
+        showingEl.textContent = `${visibleUsers.length} account${visibleUsers.length === 1 ? '' : 's'}`;
+    }
+
     if (visibleUsers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--muted);">No Head Admin accounts found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--muted); padding: 28px;">No Head Admin accounts found.</td></tr>';
         return;
     }
 
     tbody.innerHTML = visibleUsers.map((admin) => {
-        const campusValue = (admin.campus && String(admin.campus).trim() !== '') ? String(admin.campus) : 'Not Assigned';
+        const campusTrim = String(admin.campus || '').trim();
+        const isAssigned = campusTrim !== '';
+        const initials = `${(admin.firstName || '')[0] || ''}${(admin.lastName || '')[0] || ''}`.toUpperCase() || 'HA';
+        const safeEmailJs = escapeHtml(admin.email).replace(/'/g, "\\'");
         return `
-            <tr>
-                <td><strong>${escapeHtml(admin.firstName)} ${escapeHtml(admin.lastName)}</strong></td>
-                <td>${escapeHtml(admin.email)}</td>
-                <td>${escapeHtml(admin.role)}</td>
-                <td>${escapeHtml(campusValue)}</td>
+            <tr class="dev-um-row" onclick="openAdminDetailDrawer('${safeEmailJs}')">
                 <td>
+                    <div class="dev-um-name-cell">
+                        <span class="dev-um-avatar">${escapeHtml(initials)}</span>
+                        <strong>${escapeHtml(admin.firstName)} ${escapeHtml(admin.lastName)}</strong>
+                    </div>
+                </td>
+                <td style="color: #475569;">${escapeHtml(admin.email)}</td>
+                <td><span class="status-pill level-info">${escapeHtml(admin.role)}</span></td>
+                <td>
+                    <span class="status-pill ${isAssigned ? 'status-active' : 'status-queued'}">
+                        ${escapeHtml(isAssigned ? campusTrim : 'Not Assigned')}
+                    </span>
+                </td>
+                <td style="text-align: right;">
                     <div class="action-set">
-                        <button class="icon-button" type="button" title="Edit account" aria-label="Edit account" onclick="editAdmin('${escapeHtml(admin.email)}')"><i class="fas fa-pen"></i></button>
-                        <button class="icon-button" type="button" title="Reset password" aria-label="Reset password" onclick="resetAdminPassword('${escapeHtml(admin.email)}')"><i class="fas fa-key"></i></button>
-                        <button class="icon-button" type="button" title="Lock or unlock" aria-label="Lock or unlock" onclick="toggleAdminLock('${escapeHtml(admin.email)}')"><i class="fas fa-lock"></i></button>
-                        <button class="icon-button danger" type="button" title="Delete account" aria-label="Delete account" onclick="deleteAdmin('${escapeHtml(admin.email)}')"><i class="fas fa-trash"></i></button>
+                        <button class="icon-button" type="button" title="Edit account" aria-label="Edit account" onclick="event.stopPropagation(); editAdmin('${safeEmailJs}')"><i class="fas fa-pen"></i></button>
+                        <button class="icon-button" type="button" title="Reset password" aria-label="Reset password" onclick="event.stopPropagation(); resetAdminPassword('${safeEmailJs}')"><i class="fas fa-key"></i></button>
+                        <button class="icon-button" type="button" title="Lock or unlock" aria-label="Lock or unlock" onclick="event.stopPropagation(); toggleAdminLock('${safeEmailJs}')"><i class="fas fa-lock"></i></button>
+                        <button class="icon-button danger" type="button" title="Delete account" aria-label="Delete account" onclick="event.stopPropagation(); deleteAdmin('${safeEmailJs}')"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             </tr>
         `;
     }).join('');
 }
+
+function openAdminDetailDrawer(email) {
+    const drawer = document.getElementById('adminDetailDrawer');
+    if (!drawer) return;
+
+    const admin = developerUsers.find((u) => String(u.email || '').toLowerCase() === String(email || '').toLowerCase());
+    if (!admin) return;
+
+    const fullName = `${admin.firstName || ''} ${admin.lastName || ''}`.trim() || 'Head Admin';
+    const initials = `${(admin.firstName || '')[0] || ''}${(admin.lastName || '')[0] || ''}`.toUpperCase() || 'HA';
+    const statusText = String(admin.status || 'Active');
+    const isLocked = statusText.toLowerCase() === 'locked';
+    const campusName = String(admin.campus || '').trim();
+    const isAssigned = campusName !== '';
+    const matchedCampus = (Array.isArray(developerCampuses) ? developerCampuses : []).find((c) => {
+        const cEmail = String(c.alumniHeadEmail || '').trim().toLowerCase();
+        const cName = String(c.name || c.campusName || '').trim().toLowerCase();
+        return (cEmail && cEmail === String(admin.email || '').toLowerCase())
+            || (campusName && cName === campusName.toLowerCase());
+    });
+
+    const avatarEl = document.getElementById('adminDrawerAvatar');
+    const nameEl = document.getElementById('adminDrawerName');
+    const emailEl = document.getElementById('adminDrawerEmail');
+    const roleBadgeEl = document.getElementById('adminDrawerRoleBadge');
+    const statusBadgeEl = document.getElementById('adminDrawerStatusBadge');
+    const editBtn = document.getElementById('adminDrawerEditBtn');
+    const bodyEl = document.getElementById('adminDrawerBody');
+
+    if (avatarEl) avatarEl.textContent = initials;
+    if (nameEl) nameEl.textContent = fullName;
+    if (emailEl) emailEl.textContent = admin.email || '—';
+    if (roleBadgeEl) roleBadgeEl.textContent = admin.role || 'Head Admin';
+    if (statusBadgeEl) {
+        statusBadgeEl.textContent = statusText;
+        statusBadgeEl.className = `dev-drawer-status-badge ${isLocked ? 'is-locked' : 'is-active'}`;
+    }
+
+    const safeEmail = String(admin.email || '');
+    if (editBtn) {
+        editBtn.onclick = () => {
+            closeAdminDetailDrawer();
+            editAdmin(safeEmail);
+        };
+    }
+
+    const campusDisplay = isAssigned ? campusName : 'Not Assigned';
+    const campusAbbr = matchedCampus?.abbreviation || matchedCampus?.abbr || '';
+    const campusLocation = matchedCampus?.address || matchedCampus?.location || '';
+    const createdDisplay = admin.createdAt || admin.created_at || '—';
+    const lastLoginDisplay = admin.lastLogin || admin.last_login || 'Not recorded';
+
+    if (bodyEl) {
+        bodyEl.innerHTML = `
+            <div class="dev-drawer-section">
+                <h4 class="dev-drawer-section-title"><i class="fas fa-id-card"></i> Account Details</h4>
+                <div class="dev-drawer-kv-grid">
+                    <div class="dev-drawer-kv">
+                        <span>Full Name</span>
+                        <strong>${escapeHtml(fullName)}</strong>
+                    </div>
+                    <div class="dev-drawer-kv">
+                        <span>Account Status</span>
+                        <strong><span class="status-pill ${isLocked ? 'status-locked' : 'status-active'}">${escapeHtml(statusText)}</span></strong>
+                    </div>
+                    <div class="dev-drawer-kv is-full">
+                        <span>Email Address</span>
+                        <strong>${escapeHtml(admin.email || '—')}</strong>
+                    </div>
+                    <div class="dev-drawer-kv">
+                        <span>Role</span>
+                        <strong>${escapeHtml(admin.role || 'Head Admin')}</strong>
+                    </div>
+                    <div class="dev-drawer-kv">
+                        <span>User ID</span>
+                        <strong>${escapeHtml(admin.id ? `#${admin.id}` : '—')}</strong>
+                    </div>
+                    <div class="dev-drawer-kv">
+                        <span>Created</span>
+                        <strong>${escapeHtml(String(createdDisplay))}</strong>
+                    </div>
+                    <div class="dev-drawer-kv">
+                        <span>Last Login</span>
+                        <strong>${escapeHtml(String(lastLoginDisplay))}</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dev-drawer-section">
+                <h4 class="dev-drawer-section-title"><i class="fas fa-school"></i> Campus Assignment</h4>
+                <div class="dev-drawer-campus-box ${isAssigned ? 'is-assigned' : 'is-unassigned'}">
+                    <div class="dev-drawer-campus-icon">
+                        <i class="fas ${isAssigned ? 'fa-building-columns' : 'fa-circle-exclamation'}"></i>
+                    </div>
+                    <div class="dev-drawer-campus-copy">
+                        <strong>${escapeHtml(campusDisplay)}${campusAbbr ? ` (${escapeHtml(campusAbbr)})` : ''}</strong>
+                        <span>${isAssigned
+                            ? escapeHtml(campusLocation || 'Assigned as Campus Head Admin')
+                            : 'No campus assigned yet. Click Edit Account to assign a campus.'}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dev-drawer-section">
+                <h4 class="dev-drawer-section-title"><i class="fas fa-bolt"></i> Account Actions</h4>
+                <div class="dev-drawer-action-grid">
+                    <button type="button" class="dev-drawer-action-btn" id="drawerResetPwdBtn">
+                        <i class="fas fa-key"></i>
+                        <span>Reset Password</span>
+                    </button>
+                    <button type="button" class="dev-drawer-action-btn" id="drawerToggleLockBtn">
+                        <i class="fas ${isLocked ? 'fa-unlock' : 'fa-lock'}"></i>
+                        <span>${isLocked ? 'Unlock Account' : 'Lock Account'}</span>
+                    </button>
+                    <button type="button" class="dev-drawer-action-btn is-danger" id="drawerDeleteAdminBtn">
+                        <i class="fas fa-trash"></i>
+                        <span>Delete Account</span>
+                    </button>
+                </div>
+            </div>
+        `;
+
+        const resetBtn = document.getElementById('drawerResetPwdBtn');
+        const lockBtn = document.getElementById('drawerToggleLockBtn');
+        const delBtn = document.getElementById('drawerDeleteAdminBtn');
+        if (resetBtn) resetBtn.onclick = () => { closeAdminDetailDrawer(); resetAdminPassword(safeEmail); };
+        if (lockBtn) lockBtn.onclick = () => { closeAdminDetailDrawer(); toggleAdminLock(safeEmail); };
+        if (delBtn) delBtn.onclick = () => { closeAdminDetailDrawer(); deleteAdmin(safeEmail); };
+    }
+
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+}
+
+function closeAdminDetailDrawer() {
+    const drawer = document.getElementById('adminDetailDrawer');
+    if (!drawer) return;
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        const drawer = document.getElementById('adminDetailDrawer');
+        if (drawer && drawer.classList.contains('open')) {
+            closeAdminDetailDrawer();
+        }
+    }
+});
 
 function generateRandomPassword(length = 12) {
     const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -1519,20 +1706,40 @@ async function saveMessagingSettings() {
 }
 
 function renderBackups() {
+    const allBackups = Array.isArray(developerState.backups) ? developerState.backups : [];
+
+    const totalEl = document.getElementById('brTotalSnapshots');
+    const latestDateEl = document.getElementById('brLatestBackup');
+    const latestSizeEl = document.getElementById('brLatestSize');
+    if (totalEl) totalEl.textContent = String(allBackups.length);
+    if (latestDateEl) latestDateEl.textContent = allBackups[0]?.date || 'None';
+    if (latestSizeEl) latestSizeEl.textContent = allBackups[0]?.size || '—';
+
+    const searchInput = document.getElementById('backupSearch');
+    const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+    const visibleBackups = query
+        ? allBackups.filter((b) => `${b.name || ''} ${b.date || ''} ${b.createdBy || ''}`.toLowerCase().includes(query))
+        : allBackups;
+
+    const showingEl = document.getElementById('brShowingCount');
+    if (showingEl) {
+        showingEl.textContent = `${visibleBackups.length} snapshot${visibleBackups.length === 1 ? '' : 's'}`;
+    }
+
     const tbody = document.getElementById('backupTableBody');
     if (tbody) {
-        if (!Array.isArray(developerState.backups) || developerState.backups.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--muted);">No Supabase SQL backups found yet. Click "Create Supabase Backup (.sql)" to generate one.</td></tr>';
+        if (visibleBackups.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--muted); padding: 28px;">No Supabase SQL backups found.</td></tr>';
         } else {
-            tbody.innerHTML = developerState.backups.map((backup) => `
+            tbody.innerHTML = visibleBackups.map((backup) => `
                 <tr>
-                    <td><strong>${escapeHtml(backup.name)}</strong></td>
+                    <td><code class="dev-br-filename">${escapeHtml(backup.name)}</code></td>
                     <td>${escapeHtml(backup.format || 'Supabase PostgreSQL (.sql)')}</td>
-                    <td>${escapeHtml(backup.date)}</td>
-                    <td>${escapeHtml(backup.size)}</td>
+                    <td style="white-space: nowrap;">${escapeHtml(backup.date)}</td>
+                    <td style="white-space: nowrap; font-weight: 700;">${escapeHtml(backup.size)}</td>
                     <td><span class="status-pill status-active">${escapeHtml(backup.status)}</span></td>
                     <td>${escapeHtml(backup.createdBy)}</td>
-                    <td>
+                    <td style="text-align: right;">
                         <div class="action-set">
                             <button class="icon-button" type="button" title="Download Supabase .sql file" aria-label="Download Supabase .sql file" onclick="downloadBackupFile('${escapeHtml(backup.name)}')"><i class="fas fa-download"></i></button>
                             <button class="icon-button" type="button" title="Restore snapshot to Supabase" aria-label="Restore snapshot to Supabase" onclick="restoreBackupFile('${escapeHtml(backup.name)}')"><i class="fas fa-rotate-left"></i></button>
@@ -1546,10 +1753,10 @@ function renderBackups() {
 
     const select = document.getElementById('restorePointSelect');
     if (select) {
-        if (!Array.isArray(developerState.backups) || developerState.backups.length === 0) {
+        if (allBackups.length === 0) {
             select.innerHTML = '<option value="">No backups available</option>';
         } else {
-            select.innerHTML = developerState.backups.map((backup) => (
+            select.innerHTML = allBackups.map((backup) => (
                 `<option value="${escapeHtml(backup.name)}">${escapeHtml(backup.name)} (${escapeHtml(backup.date)})</option>`
             )).join('');
         }
@@ -1980,31 +2187,192 @@ function populateCampusAlumniHeadOptions() {
     select.innerHTML = ['<option value="">Select alumni head</option>', ...options].join('');
 }
 
+let campusAssignmentFilter = 'all';
+
+function setCampusAssignmentFilter(nextFilter) {
+    campusAssignmentFilter = nextFilter || 'all';
+    document.querySelectorAll('[data-si-filter]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-si-filter') === campusAssignmentFilter);
+    });
+    renderCampusTable();
+}
+
 function renderCampusTable() {
     const tbody = document.getElementById('campusTableBody');
     if (!tbody) return;
 
-    if (developerCampuses.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--muted);">No campuses found. Click "Add Campus" to create one.</td></tr>';
+    const totalCount = developerCampuses.length;
+    const assignedCount = developerCampuses.filter((c) => String(c.alumniHeadEmail || '').trim() !== '').length;
+    const unassignedCount = Math.max(0, totalCount - assignedCount);
+
+    const totalEl = document.getElementById('siTotalCampuses');
+    const assignedEl = document.getElementById('siAssignedCampuses');
+    const unassignedEl = document.getElementById('siUnassignedCampuses');
+    if (totalEl) totalEl.textContent = String(totalCount);
+    if (assignedEl) assignedEl.textContent = String(assignedCount);
+    if (unassignedEl) unassignedEl.textContent = String(unassignedCount);
+
+    const searchInput = document.getElementById('campusSearch');
+    const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+
+    const filtered = developerCampuses.filter((campus) => {
+        const hasHead = String(campus.alumniHeadEmail || '').trim() !== '';
+        if (campusAssignmentFilter === 'assigned' && !hasHead) return false;
+        if (campusAssignmentFilter === 'unassigned' && hasHead) return false;
+
+        if (!query) return true;
+        const hay = `${campus.schoolName || ''} ${campus.abbreviation || ''} ${campus.campus || ''} ${campus.address || ''} ${campus.alumniHeadEmail || ''}`.toLowerCase();
+        return hay.includes(query);
+    });
+
+    const showingEl = document.getElementById('siShowingCount');
+    if (showingEl) {
+        showingEl.textContent = `${filtered.length} campus${filtered.length === 1 ? '' : 'es'}`;
+    }
+
+    if (filtered.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--muted); padding: 28px;">No campuses found.</td></tr>';
         return;
     }
 
-    tbody.innerHTML = developerCampuses.map((campus) => `
-        <tr>
+    tbody.innerHTML = filtered.map((campus) => {
+        const headEmail = String(campus.alumniHeadEmail || '').trim();
+        const isAssigned = headEmail !== '';
+        return `
+        <tr class="dev-um-row" onclick="openCampusDetailDrawer(${Number(campus.id)})">
             <td><strong>${escapeHtml(campus.schoolName)}</strong></td>
-            <td>${escapeHtml(campus.abbreviation)}</td>
-            <td>${escapeHtml(campus.campus)}</td>
-            <td>${escapeHtml(campus.address)}</td>
-            <td>${escapeHtml(campus.alumniHeadEmail) || '-'}</td>
+            <td><span class="status-pill level-info">${escapeHtml(campus.abbreviation)}</span></td>
+            <td><strong>${escapeHtml(campus.campus)}</strong></td>
+            <td style="color: #475569;">${escapeHtml(campus.address)}</td>
             <td>
+                <span class="status-pill ${isAssigned ? 'status-active' : 'status-queued'}">
+                    ${escapeHtml(isAssigned ? headEmail : 'Unassigned')}
+                </span>
+            </td>
+            <td style="text-align: right;">
                 <div class="action-set">
-                    <button class="icon-button" type="button" title="Edit campus" aria-label="Edit campus" onclick="editCampus(${campus.id})"><i class="fas fa-pen"></i></button>
-                    <button class="icon-button danger" type="button" title="Delete campus" aria-label="Delete campus" onclick="deleteCampus(${campus.id})"><i class="fas fa-trash"></i></button>
+                    <button class="icon-button" type="button" title="Edit campus" aria-label="Edit campus" onclick="event.stopPropagation(); editCampus(${Number(campus.id)})"><i class="fas fa-pen"></i></button>
+                    <button class="icon-button danger" type="button" title="Delete campus" aria-label="Delete campus" onclick="event.stopPropagation(); deleteCampus(${Number(campus.id)})"><i class="fas fa-trash"></i></button>
                 </div>
             </td>
         </tr>
-    `).join('');
+    `;
+    }).join('');
 }
+
+function openCampusDetailDrawer(campusId) {
+    const drawer = document.getElementById('campusDetailDrawer');
+    if (!drawer) return;
+
+    const campus = developerCampuses.find((c) => Number(c.id) === Number(campusId));
+    if (!campus) return;
+
+    const headEmail = String(campus.alumniHeadEmail || '').trim();
+    const isAssigned = headEmail !== '';
+    const matchedAdmin = developerUsers.find((u) => String(u.email || '').toLowerCase() === headEmail.toLowerCase());
+    const adminName = matchedAdmin
+        ? `${matchedAdmin.firstName || ''} ${matchedAdmin.lastName || ''}`.trim()
+        : (isAssigned ? headEmail : 'Unassigned');
+
+    const abbrEl = document.getElementById('campusDrawerAbbr');
+    const titleEl = document.getElementById('campusDrawerTitle');
+    const schoolEl = document.getElementById('campusDrawerSchool');
+    const statusEl = document.getElementById('campusDrawerStatusBadge');
+    const editBtn = document.getElementById('campusDrawerEditBtn');
+    const bodyEl = document.getElementById('campusDrawerBody');
+
+    if (abbrEl) abbrEl.textContent = String(campus.abbreviation || 'CP').slice(0, 4).toUpperCase();
+    if (titleEl) titleEl.textContent = campus.campus || 'Campus';
+    if (schoolEl) schoolEl.textContent = campus.schoolName || '—';
+    if (statusEl) {
+        statusEl.textContent = isAssigned ? 'Assigned' : 'Unassigned';
+        statusEl.className = `dev-drawer-status-badge ${isAssigned ? 'is-active' : 'is-locked'}`;
+    }
+    if (editBtn) {
+        editBtn.onclick = () => {
+            closeCampusDetailDrawer();
+            editCampus(Number(campus.id));
+        };
+    }
+
+    if (bodyEl) {
+        bodyEl.innerHTML = `
+            <div class="dev-drawer-section">
+                <h4 class="dev-drawer-section-title"><i class="fas fa-school"></i> Campus Information</h4>
+                <div class="dev-drawer-kv-grid">
+                    <div class="dev-drawer-kv is-full">
+                        <span>School Name</span>
+                        <strong>${escapeHtml(campus.schoolName || '—')}</strong>
+                    </div>
+                    <div class="dev-drawer-kv">
+                        <span>Campus</span>
+                        <strong>${escapeHtml(campus.campus || '—')}</strong>
+                    </div>
+                    <div class="dev-drawer-kv">
+                        <span>Abbreviation</span>
+                        <strong>${escapeHtml(campus.abbreviation || '—')}</strong>
+                    </div>
+                    <div class="dev-drawer-kv is-full">
+                        <span>Address</span>
+                        <strong>${escapeHtml(campus.address || '—')}</strong>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dev-drawer-section">
+                <h4 class="dev-drawer-section-title"><i class="fas fa-user-shield"></i> Assigned Head Admin</h4>
+                <div class="dev-drawer-campus-box ${isAssigned ? 'is-assigned' : 'is-unassigned'}">
+                    <div class="dev-drawer-campus-icon">
+                        <i class="fas ${isAssigned ? 'fa-user-check' : 'fa-user-clock'}"></i>
+                    </div>
+                    <div class="dev-drawer-campus-copy">
+                        <strong>${escapeHtml(adminName)}</strong>
+                        <span>${isAssigned
+                            ? escapeHtml(headEmail)
+                            : 'No Head Admin assigned yet. Click Edit Campus to assign one.'}</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="dev-drawer-section">
+                <h4 class="dev-drawer-section-title"><i class="fas fa-bolt"></i> Actions</h4>
+                <div class="dev-drawer-action-grid">
+                    <button type="button" class="dev-drawer-action-btn is-danger" id="drawerDeleteCampusBtn">
+                        <i class="fas fa-trash"></i>
+                        <span>Delete Campus</span>
+                    </button>
+                </div>
+            </div>
+        `;
+
+        const delBtn = document.getElementById('drawerDeleteCampusBtn');
+        if (delBtn) {
+            delBtn.onclick = () => {
+                closeCampusDetailDrawer();
+                deleteCampus(Number(campus.id));
+            };
+        }
+    }
+
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+}
+
+function closeCampusDetailDrawer() {
+    const drawer = document.getElementById('campusDetailDrawer');
+    if (!drawer) return;
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        const drawer = document.getElementById('campusDetailDrawer');
+        if (drawer && drawer.classList.contains('open')) {
+            closeCampusDetailDrawer();
+        }
+    }
+});
 
 async function loadCampuses(forceRefresh = false) {
     const tbody = document.getElementById('campusTableBody');

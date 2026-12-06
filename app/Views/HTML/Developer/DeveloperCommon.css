@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import url('../CSS/Typography.css');
 @import url('../CSS/SkeletonLoader.css');
 
@@ -240,6 +241,7 @@ textarea {
 
 /* Hide non-essential settings tabs from sidebar to keep navigation simple */
 .developer-nav-item[href="SystemSettings.html"],
+.developer-nav-item[href="SystemLogs.html"],
 .developer-nav-item[href="Announcements.html"],
 .developer-nav-item[href="EmailSMS.html"],
 .developer-nav-item[href="SurveyTemplates.html"],

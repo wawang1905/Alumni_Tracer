@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -90,27 +90,81 @@
             </header>
 
             <section class="developer-panel active" id="schoolPanel" data-panel="school">
-                <article class="section-card">
-                    <div class="section-heading">
-                        <div>
-                            <p class="eyebrow">Campus Management</p>
-                            <h3>Campus Records</h3>
+                <!-- Hero Banner -->
+                <div class="dev-ops-banner">
+                    <div class="dev-ops-status-group">
+                        <div class="dev-ops-meta">
+                            <span class="dev-hero-eyebrow"><i class="fas fa-school"></i> Campus Registry</span>
+                            <h3>School &amp; Campus Information</h3>
+                            <p>Register university campuses, maintain addresses, and assign Campus Head Admins.</p>
                         </div>
-                        <button class="btn-primary" type="button" id="openCampusModal">
+                    </div>
+                    <div class="dev-ops-actions">
+                        <a href="UserManagement.html" class="dev-ops-btn">
+                            <i class="fas fa-user-shield"></i>
+                            <span>Head Admins</span>
+                        </a>
+                        <button class="dev-ops-btn is-gold" type="button" id="openCampusModal">
                             <i class="fas fa-plus"></i>
-                            Add Campus
+                            <span>Add Campus</span>
                         </button>
                     </div>
-                    <div class="table-wrap">
+                </div>
+
+                <!-- 3-Card Live Summary KPIs -->
+                <div class="metric-grid dev-kpi-trio">
+                    <article class="metric-card">
+                        <div>
+                            <p>Total Campuses</p>
+                            <strong id="siTotalCampuses">0</strong>
+                            <small class="metric-sub">Registered campus records</small>
+                        </div>
+                        <i class="fas fa-school"></i>
+                    </article>
+                    <article class="metric-card">
+                        <div>
+                            <p>With Head Admin</p>
+                            <strong id="siAssignedCampuses">0</strong>
+                            <small class="metric-sub">Active campus leadership</small>
+                        </div>
+                        <i class="fas fa-user-check"></i>
+                    </article>
+                    <article class="metric-card">
+                        <div>
+                            <p>Unassigned</p>
+                            <strong id="siUnassignedCampuses">0</strong>
+                            <small class="metric-sub">Needs Head Admin</small>
+                        </div>
+                        <i class="fas fa-user-clock"></i>
+                    </article>
+                </div>
+
+                <!-- Elevated Campus Directory Card -->
+                <article class="section-card">
+                    <div class="dev-um-toolbar">
+                        <label class="search-field">
+                            <i class="fas fa-search"></i>
+                            <input type="search" id="campusSearch" placeholder="Search school, abbreviation, campus, address, or head admin..." oninput="renderCampusTable()">
+                        </label>
+                        <div class="dev-um-toolbar-right">
+                            <div class="dev-filter-pills" role="tablist" aria-label="Filter by Head Admin assignment">
+                                <button type="button" class="dev-filter-pill active" data-si-filter="all" onclick="setCampusAssignmentFilter('all')">All</button>
+                                <button type="button" class="dev-filter-pill" data-si-filter="assigned" onclick="setCampusAssignmentFilter('assigned')">Assigned</button>
+                                <button type="button" class="dev-filter-pill" data-si-filter="unassigned" onclick="setCampusAssignmentFilter('unassigned')">Unassigned</button>
+                            </div>
+                            <span id="siShowingCount" class="dev-count-badge">0 campuses</span>
+                        </div>
+                    </div>
+                    <div class="table-wrap dev-um-table-wrap">
                         <table class="developer-table">
                             <thead>
                                 <tr>
                                     <th>School Name</th>
-                                    <th>Abbreviation</th>
+                                    <th>Abbr</th>
                                     <th>Campus</th>
                                     <th>Address</th>
-                                    <th>Alumni Head Email</th>
-                                    <th>Actions</th>
+                                    <th>Head Admin</th>
+                                    <th style="text-align: right;">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="campusTableBody">
@@ -186,6 +240,34 @@
                 </div>
             </div>
         </main>
+    </div>
+
+    <!-- Campus Detail Side Drawer -->
+    <div class="dev-drawer-backdrop" id="campusDetailDrawer" aria-hidden="true" onclick="if (event.target === this) closeCampusDetailDrawer();">
+        <aside class="dev-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="campusDrawerTitle">
+            <div class="dev-drawer-header">
+                <div class="dev-drawer-header-main">
+                    <div id="campusDrawerAbbr" class="dev-drawer-avatar">CP</div>
+                    <div class="dev-drawer-header-copy">
+                        <div class="dev-drawer-eyebrow-row">
+                            <span class="dev-drawer-role-badge">Campus Record</span>
+                            <span id="campusDrawerStatusBadge" class="dev-drawer-status-badge is-active">Assigned</span>
+                        </div>
+                        <h3 id="campusDrawerTitle">—</h3>
+                        <p id="campusDrawerSchool">—</p>
+                    </div>
+                </div>
+                <button type="button" class="dev-drawer-close" onclick="closeCampusDetailDrawer()" aria-label="Close details">&times;</button>
+            </div>
+            <div id="campusDrawerBody" class="dev-drawer-body"></div>
+            <div class="dev-drawer-footer">
+                <button type="button" class="btn-secondary" onclick="closeCampusDetailDrawer()">Close</button>
+                <button type="button" id="campusDrawerEditBtn" class="btn-primary">
+                    <i class="fas fa-pen"></i>
+                    <span>Edit Campus</span>
+                </button>
+            </div>
+        </aside>
     </div>
 
     <div class="toast" id="developerToast" role="status" aria-live="polite"></div>

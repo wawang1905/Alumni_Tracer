@@ -53,11 +53,6 @@ class DeveloperController extends BaseController
         return $this->renderProtectedView('HTML/Developer/BackupRestore.html');
     }
 
-    public function systemLogs(): ResponseInterface
-    {
-        return $this->renderProtectedView('HTML/Developer/SystemLogs.html');
-    }
-
     public function announcements(): ResponseInterface
     {
         return $this->renderProtectedView('HTML/Developer/Announcements.html');
@@ -81,10 +76,13 @@ class DeveloperController extends BaseController
     public function commonCss(): ResponseInterface
     {
         $css = file_get_contents(APPPATH . 'Views/HTML/Developer/DeveloperCommon.css');
+        $themePath = APPPATH . 'Views/HTML/Developer/DeveloperTheme.css';
+        $theme = is_file($themePath) ? (string) file_get_contents($themePath) : '';
 
         return $this->response
+            ->setHeader('Cache-Control', 'no-cache, must-revalidate')
             ->setContentType('text/css')
-            ->setBody($css === false ? '' : $css);
+            ->setBody(($css === false ? '' : $css) . "\n" . $theme);
     }
 
     public function commonJs(): ResponseInterface
@@ -92,13 +90,16 @@ class DeveloperController extends BaseController
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Developer/DeveloperCommon.js');
+        $uxPath = APPPATH . 'Views/HTML/Developer/DeveloperUX.js';
+        $ux = is_file($uxPath) ? (string) file_get_contents($uxPath) : '';
         $rolesJson = json_encode(developer_roles(), JSON_UNESCAPED_SLASHES);
         $roleOptionsJson = json_encode(developer_user_role_options(), JSON_UNESCAPED_SLASHES);
         $prefix = $cache . "\n" . $skeleton . "\nconst DEVELOPER_ROLES = {$rolesJson};\nconst DEVELOPER_ROLE_OPTIONS = {$roleOptionsJson};\n";
 
         return $this->response
+            ->setHeader('Cache-Control', 'no-cache, must-revalidate')
             ->setContentType('application/javascript')
-            ->setBody(($js === false ? '' : $prefix . $js));
+            ->setBody(($js === false ? '' : $prefix . $js) . "\n" . $ux);
     }
 
     public function overviewData(): ResponseInterface
@@ -1591,7 +1592,7 @@ class DeveloperController extends BaseController
             'dateTo'       => $this->request->getGet('dateTo') ?? '',
             'sort'         => $this->request->getGet('sort') ?? 'newest',
             'page'         => $this->request->getGet('page') ?? 1,
-            'perPage'      => $this->request->getGet('perPage') ?? 20,
+            'perPage'      => min(20, max(1, (int) ($this->request->getGet('perPage') ?? 20))),
         ];
 
         return $this->response->setJSON([
@@ -1621,7 +1622,7 @@ class DeveloperController extends BaseController
             'dateTo'           => $this->request->getGet('dateTo') ?? '',
             'sort'             => $this->request->getGet('sort') ?? 'newest',
             'page'             => $this->request->getGet('page') ?? 1,
-            'perPage'          => $this->request->getGet('perPage') ?? 20,
+            'perPage'          => min(20, max(1, (int) ($this->request->getGet('perPage') ?? 20))),
         ];
 
         return $this->response->setJSON([

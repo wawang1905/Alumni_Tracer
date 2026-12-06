@@ -194,7 +194,6 @@ $routes->group('', ['filter' => 'role:developer'], static function (RouteCollect
     $routes->get('developer/SystemSettings.html', 'DeveloperController::systemSettings');
     $routes->get('developer/SchoolInfo.html', 'DeveloperController::schoolInfo');
     $routes->get('developer/BackupRestore.html', 'DeveloperController::backupRestore');
-    $routes->get('developer/SystemLogs.html', 'DeveloperController::systemLogs');
     $routes->get('developer/SystemMonitoring.html', 'DeveloperController::systemMonitoring');
     $routes->get('developer/monitoring/overview', 'DeveloperController::monitoringOverview');
     $routes->get('developer/monitoring/activities', 'DeveloperController::monitoringActivities');
