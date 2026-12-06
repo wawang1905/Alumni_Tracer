@@ -9844,9 +9844,17 @@ function closeAddDepartmentModal() {
     if (form) form.reset();
 }
 
-async function loadCollegesForDepartmentModal() {
+async function loadCollegesForDepartmentModal(preferredCollege = null) {
     const select = document.getElementById('departmentCollege');
     if (!select) return;
+
+    let targetCollege = preferredCollege;
+    if (!targetCollege) {
+        const filterEl = document.getElementById('deptCollegeFilter');
+        if (filterEl && filterEl.value && filterEl.value !== 'all') {
+            targetCollege = filterEl.value;
+        }
+    }
 
     try {
         const response = await fetch(resolveStaffAppUrl('staff/colleges-data'));
@@ -9854,12 +9862,31 @@ async function loadCollegesForDepartmentModal() {
 
         if (result.success && result.colleges) {
             select.innerHTML = '<option value="">Select a college...</option>';
+            let matchedValue = '';
+            const targetNorm = String(targetCollege || '').trim().toLowerCase();
+
             result.colleges.forEach(college => {
                 const option = document.createElement('option');
                 option.value = college.college_id;
                 option.textContent = college.college;
                 select.appendChild(option);
+
+                if (targetNorm) {
+                    const idStr = String(college.college_id || '').trim().toLowerCase();
+                    const nameStr = String(college.college || '').trim().toLowerCase();
+                    const abbrStr = String(college.abbreviation || '').trim().toLowerCase();
+                    if (targetNorm === idStr || targetNorm === nameStr || (abbrStr && targetNorm === abbrStr)) {
+                        matchedValue = String(college.college_id);
+                    }
+                }
             });
+
+            if (matchedValue) {
+                select.value = matchedValue;
+            }
+            if (typeof updateDeptModalPreview === 'function') {
+                updateDeptModalPreview();
+            }
         }
     } catch (error) {
         console.error('Error loading colleges:', error);
@@ -10779,7 +10806,8 @@ async function openAddBatchDepartmentModal() {
     const abbrEl = document.getElementById('batchManualDeptAbbr');
     const listEl = document.getElementById('batchCatalogSingleCollegeDeptsList');
     selectedBatchCatalogSingleDeptId = null;
-    if (colInput) colInput.value = selectedAlumniCollege || '';
+    const resolvedCollegeName = selectedAlumniCollege || (typeof getSelectedCollegeFromUrl === 'function' ? getSelectedCollegeFromUrl() : '') || '';
+    if (colInput) colInput.value = resolvedCollegeName;
     if (nameEl) nameEl.value = '';
     if (abbrEl) abbrEl.value = '';
     if (listEl) listEl.innerHTML = '<div class="batch-catalog-empty">Loading available departments...</div>';

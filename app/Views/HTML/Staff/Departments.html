@@ -1553,11 +1553,13 @@
         function openRemodeledDeptModal() {
             showDeptModalError('');
             document.getElementById('addDepartmentForm')?.reset();
+            const activeCollegeFilter = document.getElementById('deptCollegeFilter')?.value || '';
+            const preferredCollege = (activeCollegeFilter && activeCollegeFilter !== 'all') ? activeCollegeFilter : null;
             updateDeptModalPreview();
             const modal = document.getElementById('addDepartmentModal');
             if (modal) modal.style.display = 'flex';
             if (typeof loadCollegesForDepartmentModal === 'function') {
-                loadCollegesForDepartmentModal();
+                loadCollegesForDepartmentModal(preferredCollege);
             }
             setTimeout(() => document.getElementById('departmentName')?.focus(), 40);
         }
