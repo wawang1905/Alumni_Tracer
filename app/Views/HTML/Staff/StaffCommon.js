@@ -1482,6 +1482,9 @@ function clearSelectedBatch() {
     selectedAlumniCourse = null;
     renderAlumniBatchCards();
     renderSelectedBatchDetails();
+    if ((document.getElementById('alumniCollegeGrid') || document.getElementById('alumniCourseGrid')) && typeof refreshBatchDetailsWithStructure === 'function') {
+        void refreshBatchDetailsWithStructure();
+    }
 }
 
 async function deleteBatch(year) {
@@ -1585,6 +1588,9 @@ async function loadAlumni(sort = alumniSort) {
 
     renderAlumniBatchCards();
     renderSelectedBatchDetails();
+    if ((document.getElementById('alumniCollegeGrid') || document.getElementById('alumniCourseGrid')) && typeof refreshBatchDetailsWithStructure === 'function') {
+        void refreshBatchDetailsWithStructure();
+    }
     updateStats();
     updateAlumniManagementStats();
     populateDashboardBatchFilters();
@@ -3129,6 +3135,9 @@ async function addAlumni() {
     }
     renderAlumniBatchCards();
     renderSelectedBatchDetails();
+    if ((document.getElementById('alumniCollegeGrid') || document.getElementById('alumniCourseGrid')) && typeof refreshBatchDetailsWithStructure === 'function') {
+        void refreshBatchDetailsWithStructure();
+    }
     const resolvedSuffix = suffix === 'Other' ? customSuffix : suffix;
     const displayFullName = [firstName, lastName, resolvedSuffix].filter(Boolean).join(' ');
     void logRecentActivity(`${displayFullName} was added to alumni records`, 'alumni', { name: displayFullName, status, college, course });
@@ -3332,6 +3341,9 @@ async function importAlumniExcel() {
     await loadAlumniBatches(true);
     renderAlumniBatchCards();
     renderSelectedBatchDetails();
+    if ((document.getElementById('alumniCollegeGrid') || document.getElementById('alumniCourseGrid')) && typeof refreshBatchDetailsWithStructure === 'function') {
+        void refreshBatchDetailsWithStructure();
+    }
 }
 
 function createEvent() {
@@ -9941,7 +9953,7 @@ async function submitDepartmentForm() {
             closeAddDepartmentModal();
             // Reload the departments data
             if (typeof loadDepartmentsPage === 'function') {
-                if (window.AppCache) window.AppCache.invalidate(['departments', 'colleges', 'batches']);
+                if (window.AppCache) window.AppCache.invalidate(['departments', 'departments_v2', 'colleges', 'colleges_v2', 'batches']);
                 loadDepartmentsPage(true);
             }
         } else {
@@ -10286,9 +10298,13 @@ function getSelectedCollegeStructureObj() {
 async function refreshBatchDetailsWithStructure() {
     const collegeGrid = document.getElementById('alumniCollegeGrid');
     const courseGrid = document.getElementById('alumniCourseGrid');
-    if ((!collegeGrid && !courseGrid) || !selectedAlumniBatchYear) return;
+    const activeBatchYear = selectedAlumniBatchYear || (typeof getSelectedBatchYearFromUrl === 'function' ? getSelectedBatchYearFromUrl() : '');
+    const activeCollege = selectedAlumniCollege || (typeof getSelectedCollegeFromUrl === 'function' ? getSelectedCollegeFromUrl() : '');
+    if ((!collegeGrid && !courseGrid) || !activeBatchYear) return;
+    if (!selectedAlumniBatchYear) selectedAlumniBatchYear = activeBatchYear;
+    if (!selectedAlumniCollege && activeCollege) selectedAlumniCollege = activeCollege;
 
-    const structure = await loadCurrentBatchStructure(selectedAlumniBatchYear);
+    const structure = await loadCurrentBatchStructure(activeBatchYear);
     if (!structure) return;
 
     if (collegeGrid) {
@@ -10897,7 +10913,7 @@ async function submitAddBatchDepartment() {
 
     if (btn) btn.disabled = true;
     try {
-        const res = await fetch(resolveStaffAppUrl(`alumni/batches/${encodeURIComponent(selectedAlumniBatchYear)}/colleges/${colObj.college_id}/departments`), {
+        const res = await fetch(resolveStaffAppUrl(`alumni/batches/${encodeURIComponent(activeBatchYear)}/colleges/${colObj.college_id}/departments`), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             credentials: 'same-origin',
@@ -10907,6 +10923,10 @@ async function submitAddBatchDepartment() {
         if (!res.ok || !data.success) {
             alert(data.message || 'Unable to add department.');
             return;
+        }
+        batchCatalogCache = [];
+        if (window.AppCache) {
+            window.AppCache.invalidate(['batches', 'departments', 'departments_v2', 'colleges', 'colleges_v2']);
         }
         closeAddBatchDepartmentModal();
         await refreshBatchDetailsWithStructure();
