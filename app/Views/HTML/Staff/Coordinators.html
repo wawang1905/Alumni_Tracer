@@ -888,15 +888,19 @@
             gap: 6px;
         }
 
-        /* Remodeled Add / Edit Coordinator Modal (matches Add Alumni Modal) */
+        /* Add / Edit Coordinator Modal — USTP Navy & Gold Redesign */
+        #coordinatorFormModal {
+            background: rgba(12, 31, 61, 0.54) !important;
+            backdrop-filter: blur(4px);
+        }
         #coordinatorFormModal .cfm-dialog {
-            max-width: 600px;
+            max-width: 560px;
             width: 94%;
-            border-radius: 14px;
+            border-radius: 16px;
             overflow: hidden;
             padding: 0;
             border: 1px solid #e2e8f0;
-            box-shadow: 0 22px 50px rgba(15, 23, 42, 0.18);
+            box-shadow: 0 28px 64px rgba(12, 31, 61, 0.32);
             background: #ffffff;
         }
         #coordinatorFormModal .cfm-header {
@@ -905,21 +909,22 @@
             justify-content: space-between;
             gap: 14px;
             padding: 18px 22px;
-            background: #f8fafc;
-            border-bottom: 1px solid #e2e8f0;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%);
+            border-bottom: 3px solid #f4b41a;
         }
         #coordinatorFormModal .cfm-header-left {
             display: flex;
             align-items: center;
-            gap: 12px;
+            gap: 13px;
             min-width: 0;
         }
         #coordinatorFormModal .cfm-header-icon {
-            width: 40px;
-            height: 40px;
-            border-radius: 10px;
-            background: #e8eff7;
-            color: #173d73;
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            background: rgba(244, 180, 26, 0.18);
+            border: 1px solid rgba(244, 180, 26, 0.45);
+            color: #f4b41a;
             display: inline-flex;
             align-items: center;
             justify-content: center;
@@ -929,20 +934,40 @@
         #coordinatorFormModal .cfm-header h3 {
             margin: 0;
             font-size: 16.5px;
-            font-weight: 700;
-            color: #0f172a;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.01em;
         }
         #coordinatorFormModal .cfm-header p {
-            margin: 2px 0 0;
-            font-size: 12.5px;
-            color: #64748b;
+            margin: 3px 0 0;
+            font-size: 12px;
+            color: rgba(226, 232, 240, 0.86);
+        }
+        #coordinatorFormModal .cm-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.14s ease;
+        }
+        #coordinatorFormModal .cm-close:hover {
+            background: rgba(255, 255, 255, 0.26);
         }
         #coordinatorFormModal .cfm-body {
-            padding: 20px 22px;
+            padding: 18px 22px;
+            background: #f8fafc;
             display: flex;
             flex-direction: column;
-            gap: 16px;
-            max-height: 72vh;
+            gap: 14px;
+            max-height: 74vh;
             overflow-y: auto;
         }
         #coordinatorFormModal .cfm-preview-bar {
@@ -950,56 +975,69 @@
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            padding: 11px 14px;
-            border-radius: 10px;
-            background: #f8fafc;
+            padding: 12px 15px;
+            border-radius: 12px;
+            background: #ffffff;
             border: 1px solid #e2e8f0;
+            border-left: 4px solid #1b365d;
+            box-shadow: 0 2px 8px rgba(12, 31, 61, 0.04);
             flex-wrap: wrap;
         }
         #coordinatorFormModal .cfm-preview-identity {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 11px;
             min-width: 0;
         }
         #coordinatorFormModal .cfm-preview-avatar {
-            width: 34px;
-            height: 34px;
-            border-radius: 50%;
-            background: #173d73;
-            color: #ffffff;
-            font-size: 12px;
-            font-weight: 700;
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%);
+            color: #f4b41a;
+            font-size: 13px;
+            font-weight: 800;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
+            box-shadow: 0 3px 8px rgba(12, 31, 61, 0.16);
         }
         #coordinatorFormModal .cfm-preview-name {
             font-size: 14px;
-            font-weight: 700;
-            color: #0f172a;
+            font-weight: 800;
+            color: #0c1f3d;
         }
         #coordinatorFormModal .cfm-preview-meta {
             font-size: 12px;
             color: #64748b;
             word-break: break-word;
+            margin-top: 1px;
         }
         #coordinatorFormModal .cfm-section {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 13px;
+            padding: 15px 16px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 12px;
         }
         #coordinatorFormModal .cfm-section-title {
             margin: 0;
+            padding-bottom: 9px;
+            border-bottom: 1px solid #f1f5f9;
             font-size: 11.5px;
-            font-weight: 700;
+            font-weight: 800;
             text-transform: uppercase;
             letter-spacing: 0.05em;
-            color: #64748b;
+            color: #1b365d;
             display: flex;
             align-items: center;
             gap: 7px;
+        }
+        #coordinatorFormModal .cfm-section-title i {
+            color: #f4b41a;
         }
         #coordinatorFormModal .cfm-grid-2 {
             display: grid;
@@ -1013,17 +1051,17 @@
             margin: 0;
         }
         #coordinatorFormModal .cfm-field label {
-            font-size: 12.5px;
-            font-weight: 600;
+            font-size: 11.5px;
+            font-weight: 700;
             color: #334155;
         }
         #coordinatorFormModal .cfm-field input,
         #coordinatorFormModal .cfm-field select {
             height: 38px;
-            padding: 0 11px;
+            padding: 0 12px;
             border: 1px solid #cbd5e1;
-            border-radius: 8px;
-            font-size: 13.5px;
+            border-radius: 9px;
+            font-size: 13px;
             font-family: inherit;
             color: #0f172a;
             background: #ffffff;
@@ -1035,13 +1073,27 @@
         }
         #coordinatorFormModal .cfm-field input:focus,
         #coordinatorFormModal .cfm-field select:focus {
-            border-color: #173d73;
-            box-shadow: 0 0 0 3px rgba(23, 61, 115, 0.1);
+            border-color: #1b365d;
+            box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.12);
         }
         #coordinatorFormModal .cfm-field input[readonly] {
             background: #f1f5f9;
             color: #475569;
             cursor: not-allowed;
+        }
+        #coordinatorFormModal .coord-pwd-btn {
+            height: 38px;
+            padding: 0 12px;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            background: #f8fafc;
+            color: #1b365d;
+            font-size: 12.5px;
+            font-weight: 700;
+        }
+        #coordinatorFormModal .coord-pwd-btn:hover {
+            background: #eff6ff;
+            border-color: #1b365d;
         }
         #coordinatorFormModal .cfm-footer {
             display: flex;
@@ -1049,9 +1101,21 @@
             justify-content: flex-end;
             gap: 10px;
             padding: 14px 22px;
-            background: #f8fafc;
+            background: #ffffff;
             border-top: 1px solid #e2e8f0;
             margin: 0;
+        }
+        #coordinatorFormModal .cfm-footer .alumni-btn {
+            height: 38px;
+            padding: 0 16px;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        #coordinatorFormModal .cfm-footer .alumni-btn-primary {
+            background: linear-gradient(135deg, #1b365d 0%, #0c1f3d 100%);
+            border-color: #0c1f3d;
+            box-shadow: 0 4px 12px rgba(12, 31, 61, 0.2);
         }
         @media (max-width: 600px) {
             #coordinatorFormModal .cfm-grid-2 {
