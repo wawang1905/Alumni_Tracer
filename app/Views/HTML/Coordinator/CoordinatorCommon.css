@@ -5242,10 +5242,20 @@ html.coordinator-sidebar-collapsed .coordinator-sidebar .coordinator-sidebar-tog
 
 
 /* Survey Responses: Full-viewport table card ending 5px above bottom of screen */
+body.survey-responses-page {
+    overflow: hidden;
+}
+
+body.survey-responses-page .coordinator-shell {
+    height: 100vh;
+    overflow: hidden;
+}
+
 body.survey-responses-page .coordinator-main.survey-main {
     height: 100vh;
     max-height: 100vh;
-    padding-bottom: 0;
+    padding: 0 28px 5px !important;
+    box-sizing: border-box;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -5253,12 +5263,16 @@ body.survey-responses-page .coordinator-main.survey-main {
 
 body.survey-responses-page .coord-slim-topbar {
     flex: 0 0 auto;
+    margin-bottom: 12px !important;
 }
 
 body.survey-responses-page .sr-page-wrap {
     flex: 1 1 auto;
     min-height: 0;
-    padding: 0 28px 5px;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: flex;
+    flex-direction: column;
     gap: 12px;
     overflow: hidden;
 }
@@ -5270,6 +5284,7 @@ body.survey-responses-page .sr-compact-bar {
 body.survey-responses-page .sr-table-card--featured {
     flex: 1 1 auto;
     min-height: 0;
+    margin-bottom: 0 !important;
     display: flex;
     flex-direction: column;
 }
