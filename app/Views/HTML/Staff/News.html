@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>News | GradVision</title>
+    <title>News Management | USTP Head Admin</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="StaffCommon.css">
@@ -15,7 +15,394 @@
                 document.documentElement.classList.add('staff-sidebar-collapsed');
             }
         })();
-    </script></head>
+    </script>
+    <style>
+        /* ==================================================================
+           Head Admin News Page — Executive Full-Viewport Editorial Layout
+           ================================================================== */
+        .main-content {
+            height: 100vh !important;
+            max-height: 100vh !important;
+            padding: 0 28px 9px !important;
+            box-sizing: border-box !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+        }
+        .top-bar {
+            flex: 0 0 auto;
+            margin-bottom: 12px !important;
+        }
+
+        /* 2-Column Split: Published Feed (Left, 1fr) + Composer (Right, 390px) */
+        .news-admin-layout {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: grid !important;
+            grid-template-columns: minmax(0, 1fr) 390px !important;
+            gap: 16px !important;
+            overflow: hidden !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        .news-updates-panel,
+        .news-composer-card {
+            min-height: 0;
+            height: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px !important;
+            box-shadow: 0 4px 14px rgba(12, 31, 61, 0.05);
+        }
+        .news-updates-panel {
+            border-top: 3px solid #1b365d !important;
+        }
+        .news-composer-card {
+            border-top: 3px solid #f4b41a !important;
+            transition: border-color 0.22s ease, box-shadow 0.22s ease !important;
+        }
+        .news-composer-card.is-edit-pulse {
+            animation: newsEditGlowPulse 1.1s ease-out forwards;
+        }
+        .news-composer-card.is-edit-pulse .news-form input[type="text"],
+        .news-composer-card.is-edit-pulse .news-form input[type="url"],
+        .news-composer-card.is-edit-pulse .news-form textarea {
+            animation: newsFieldGlowPulse 1.1s ease-out forwards;
+        }
+        @keyframes newsEditGlowPulse {
+            0% {
+                border-color: #2563eb;
+                box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.7), 0 10px 28px rgba(37, 99, 235, 0.25);
+            }
+            35% {
+                border-color: #2563eb;
+                box-shadow: 0 0 0 8px rgba(37, 99, 235, 0.32), 0 12px 32px rgba(37, 99, 235, 0.22);
+            }
+            100% {
+                border-color: #e2e8f0;
+                box-shadow: 0 4px 14px rgba(12, 31, 61, 0.05);
+            }
+        }
+        @keyframes newsFieldGlowPulse {
+            0% {
+                border-color: #2563eb;
+                background-color: #dbeafe;
+                box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.38);
+            }
+            50% {
+                border-color: #2563eb;
+                background-color: #eff6ff;
+                box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
+            }
+            100% {
+                border-color: #cbd5e1;
+                background-color: #ffffff;
+                box-shadow: none;
+            }
+        }
+
+        /* Panel Headers */
+        .news-panel-head {
+            flex: 0 0 auto;
+            padding: 13px 18px;
+            background: #fafcff;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .news-panel-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .news-panel-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: #eff6ff;
+            color: #1b365d;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13.5px;
+            flex-shrink: 0;
+        }
+        .news-panel-icon.is-gold {
+            background: #fef3c7;
+            color: #b45309;
+        }
+        .news-panel-head h3 {
+            margin: 0;
+            font-size: 14.5px;
+            font-weight: 800;
+            color: #0c1f3d;
+            letter-spacing: -0.01em;
+        }
+        .news-panel-sub {
+            margin: 2px 0 0;
+            font-size: 11.5px;
+            color: #64748b;
+        }
+
+        /* Feed Header Search Box */
+        .news-search-box {
+            position: relative;
+            width: 240px;
+            max-width: 100%;
+        }
+        .news-search-box i {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: 12px;
+            pointer-events: none;
+        }
+        .news-search-box input {
+            width: 100%;
+            height: 34px;
+            padding: 0 11px 0 31px;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 12.5px;
+            outline: none;
+        }
+
+        /* Scrollable News Feed */
+        .news-feed-scroll-wrapper {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto !important;
+            padding: 16px 18px !important;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+        .news-admin-feed {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        /* Refined News Post Cards */
+        .staff-news-card {
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            border-left: 3px solid #1b365d !important;
+            border-radius: 12px !important;
+            padding: 14px 16px !important;
+            box-shadow: 0 1px 3px rgba(12, 31, 61, 0.04) !important;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+        }
+        .staff-news-card:hover {
+            border-color: #cbd5e1 !important;
+            border-left-color: #f4b41a !important;
+            box-shadow: 0 6px 16px rgba(12, 31, 61, 0.07) !important;
+        }
+        .staff-news-card-title {
+            font-size: 15px !important;
+            font-weight: 800 !important;
+            color: #0c1f3d !important;
+            line-height: 1.3 !important;
+        }
+        .staff-news-card-meta {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-top: 4px;
+            font-size: 11.5px !important;
+            color: #64748b !important;
+        }
+        .staff-news-toolbar {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .staff-news-toolbar button {
+            width: 30px !important;
+            height: 30px !important;
+            border-radius: 8px !important;
+            border: 1px solid #e2e8f0 !important;
+            background: #f8fafc !important;
+            color: #334155 !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            font-size: 12px !important;
+            cursor: pointer;
+            transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease !important;
+        }
+        .staff-news-toolbar .staff-news-edit:hover {
+            background: #eff6ff !important;
+            border-color: #1b365d !important;
+            color: #1b365d !important;
+        }
+        .staff-news-toolbar .staff-news-delete:hover {
+            background: #fef2f2 !important;
+            border-color: #ef4444 !important;
+            color: #dc2626 !important;
+        }
+        .staff-news-card-copy {
+            font-size: 13px !important;
+            line-height: 1.55 !important;
+            color: #334155 !important;
+            margin-top: 10px !important;
+            white-space: pre-wrap;
+        }
+        .staff-news-card-link {
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            margin-top: 10px !important;
+            padding: 5px 11px !important;
+            border-radius: 8px !important;
+            background: #eff6ff !important;
+            border: 1px solid #bfdbfe !important;
+            color: #1b365d !important;
+            font-size: 12px !important;
+            font-weight: 700 !important;
+            text-decoration: none !important;
+        }
+        .staff-news-card-link:hover {
+            background: #dbeafe !important;
+        }
+        .staff-news-card-image {
+            margin-top: 12px !important;
+            border-radius: 10px !important;
+            max-height: 280px !important;
+            width: 100%;
+            object-fit: cover;
+            border: 1px solid #e2e8f0;
+        }
+
+        /* Right Panel: News Composer Form (Fields scroll, Footer Actions always pinned) */
+        .news-form {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow: hidden !important;
+            padding: 0 !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 0 !important;
+        }
+        .news-form-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+        .news-field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .news-field-group.is-grow {
+            flex: 1 1 auto;
+            min-height: 120px;
+        }
+        .news-field-label {
+            margin: 0 !important;
+            font-size: 11.5px !important;
+            font-weight: 800 !important;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #475569 !important;
+        }
+        .news-form input[type="text"],
+        .news-form input[type="url"] {
+            height: 38px !important;
+            padding: 0 12px !important;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px !important;
+            font-size: 13px !important;
+            background: #ffffff;
+            color: #0f172a !important;
+        }
+        .news-form input[type="file"] {
+            padding: 8px 10px !important;
+            border: 1.5px dashed #cbd5e1 !important;
+            border-radius: 9px !important;
+            background: #f8fafc !important;
+            font-size: 12px !important;
+            color: #475569 !important;
+            cursor: pointer;
+        }
+        .news-form textarea {
+            flex: 1 1 auto;
+            min-height: 110px !important;
+            padding: 10px 12px !important;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px !important;
+            font-size: 13px !important;
+            line-height: 1.5 !important;
+            resize: vertical;
+        }
+        .news-checkbox-row {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 12px !important;
+            font-weight: 600;
+            color: #64748b;
+            cursor: pointer;
+        }
+        .news-form-actions {
+            flex: 0 0 auto;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: flex-end !important;
+            gap: 8px !important;
+            padding: 12px 18px !important;
+            background: #fafcff;
+            border-top: 1px solid #e2e8f0;
+        }
+        .news-form-actions .btn-secondary {
+            height: 38px !important;
+            padding: 0 14px !important;
+            font-size: 13px !important;
+        }
+        .news-submit-btn {
+            height: 38px !important;
+            padding: 0 16px !important;
+            font-size: 13px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 7px !important;
+        }
+
+        @media (max-width: 1080px) {
+            .main-content {
+                height: auto !important;
+                max-height: none !important;
+                overflow-y: auto !important;
+            }
+            .news-admin-layout {
+                grid-template-columns: 1fr !important;
+                overflow: visible !important;
+            }
+            .news-updates-panel,
+            .news-composer-card {
+                height: auto !important;
+            }
+        }
+    </style>
+</head>
 <body class="staff-news-page">
     <div class="dashboard-container">
         <div class="sidebar">
@@ -29,35 +416,35 @@
                 <p>Head Admin</p>
             </div>
             <div class="sidebar-menu">
-                <div class="menu-item" onclick="location.href='Dashboard.html'">
+                <div class="menu-item" data-page="dashboard" onclick="location.href='Dashboard.html'">
                     <i class="fas fa-tachometer-alt"></i>
                     <span>Dashboard</span>
                 </div>
-                <div class="menu-item" onclick="location.href='AlumniManagement.html'">
+                <div class="menu-item" data-page="alumni" onclick="location.href='AlumniManagement.html'">
                     <i class="fas fa-users"></i>
                     <span>Alumni Management</span>
                 </div>
-                <div class="menu-item" onclick="location.href='Coordinators.html'">
+                <div class="menu-item" data-page="coordinators" onclick="location.href='Coordinators.html'">
                     <i class="fas fa-user-tie"></i>
                     <span>Coordinators</span>
                 </div>
-                <div class="menu-item" onclick="location.href='Events.html'">
+                <div class="menu-item" data-page="events" onclick="location.href='Events.html'">
                     <i class="fas fa-calendar-alt"></i>
                     <span>Events</span>
                 </div>
-                <div class="menu-item active" onclick="location.href='News.html'">
+                <div class="menu-item active" data-page="news" onclick="location.href='News.html'">
                     <i class="fas fa-newspaper"></i>
                     <span>News</span>
                 </div>
-                <div class="menu-item" onclick="location.href='Surveys.html'">
+                <div class="menu-item" data-page="surveys" onclick="location.href='Surveys.html'">
                     <i class="fas fa-file-alt"></i>
                     <span>Surveys</span>
                 </div>
-                <div class="menu-item" onclick="location.href='Reports.html'">
-                    <i class="fas fa-chart-line"></i>
-                    <span>Reports</span>
+                <div class="menu-item" data-page="payments" onclick="location.href='Payments.html'">
+                    <i class="fas fa-receipt"></i>
+                    <span>Payments</span>
                 </div>
-                <div class="menu-item" onclick="location.href='Settings.html'">
+                <div class="menu-item" data-page="settings" onclick="location.href='Settings.html'">
                     <i class="fas fa-cog"></i>
                     <span>Settings</span>
                 </div>
@@ -74,7 +461,7 @@
             <div class="top-bar">
                 <div class="page-title">News Management</div>
                 <div class="staff-info">
-                    <span class="staff-name">Staff User</span>
+                    <span class="staff-name">Head Admin</span>
                     <div class="staff-avatar">
                         <i class="fas fa-user"></i>
                     </div>
@@ -82,77 +469,72 @@
             </div>
 
             <div class="news-admin-layout">
+                <!-- Left: Published News Feed -->
                 <section class="section-card news-updates-panel">
-                    <div class="section-header">
-                        <div>
-                            <h3><i class="fas fa-list"></i> Published Updates</h3>
-                            <p class="news-admin-subtitle">This is the same feed alumni will see on their news page.</p>
+                    <div class="news-panel-head">
+                        <div class="news-panel-title-wrap">
+                            <span class="news-panel-icon"><i class="fas fa-newspaper" aria-hidden="true"></i></span>
+                            <div>
+                                <h3>Published News</h3>
+                                <p class="news-panel-sub">Campus updates visible on the Alumni News feed</p>
+                            </div>
+                        </div>
+                        <div class="news-search-box">
+                            <i class="fas fa-search" aria-hidden="true"></i>
+                            <input type="search" id="staffNewsSearchInput" placeholder="Search news posts..." autocomplete="off">
                         </div>
                     </div>
                     <div class="news-feed-scroll-wrapper">
-                        <!-- Section 1: Event Announcements (from live Events table) -->
-                        <div class="staff-news-events-section" id="staffEventAnnouncementsSection" hidden>
-                            <div class="staff-news-subhead">
-                                <div class="staff-news-subhead-left">
-                                    <span class="staff-news-subicon is-event"><i class="fas fa-calendar-check"></i></span>
-                                    <div>
-                                        <h4>Event Announcements</h4>
-                                        <p>Published events promoted automatically on the Alumni News page</p>
-                                    </div>
-                                </div>
-                                <a href="Events.html" class="staff-news-sublink">Open Calendar <i class="fas fa-arrow-right"></i></a>
-                            </div>
-                            <div id="staffEventAnnouncementsGrid" class="staff-event-announcements-grid"></div>
-                        </div>
-
-                        <!-- Section 2: Latest News -->
-                        <div class="staff-news-latest-section">
-                            <div class="staff-news-subhead">
-                                <div class="staff-news-subhead-left">
-                                    <span class="staff-news-subicon is-news"><i class="fas fa-newspaper"></i></span>
-                                    <div>
-                                        <h4>Latest News</h4>
-                                        <p>Regular news posts and campus announcements</p>
-                                    </div>
-                                </div>
-                            </div>
-                            <div id="staffNewsList" class="news-admin-feed"></div>
-                        </div>
+                        <div id="staffNewsList" class="news-admin-feed"></div>
                     </div>
                 </section>
 
+                <!-- Right: News Composer -->
                 <section class="section-card news-composer-card">
-                    <div class="section-header">
-                        <div>
-                            <h3><i class="fas fa-pen"></i> Add News Post</h3>
-                            <p class="news-admin-subtitle">Create a Facebook-style update with an optional photo.</p>
+                    <div class="news-panel-head">
+                        <div class="news-panel-title-wrap">
+                            <span class="news-panel-icon is-gold"><i class="fas fa-pen-to-square" aria-hidden="true"></i></span>
+                            <div>
+                                <h3 id="newsComposerHeading">Add News Post</h3>
+                                <p class="news-panel-sub" id="newsComposerSub">Publish an update with an optional link or photo</p>
+                            </div>
                         </div>
                     </div>
 
                     <form id="staffNewsForm" class="news-form">
-                        <input id="staffNewsId" name="news_id" type="hidden">
+                        <div class="news-form-body">
+                            <input id="staffNewsId" name="news_id" type="hidden">
 
-                        <label class="news-field-label" for="staffNewsTitle">News Title</label>
-                        <input id="staffNewsTitle" name="title" type="text" placeholder="Example: Alumni Reunion 2026" maxlength="255" required>
+                            <div class="news-field-group">
+                                <label class="news-field-label" for="staffNewsTitle">News Title</label>
+                                <input id="staffNewsTitle" name="title" type="text" placeholder="Example: Alumni Reunion 2026" maxlength="255" required>
+                            </div>
 
-                        <label class="news-field-label" for="staffNewsLink">Optional Link</label>
-                        <input id="staffNewsLink" name="link_url" type="url" placeholder="https://example.com/article-or-form">
+                            <div class="news-field-group">
+                                <label class="news-field-label" for="staffNewsLink">Optional Link</label>
+                                <input id="staffNewsLink" name="link_url" type="url" placeholder="https://example.com/article-or-form">
+                            </div>
 
-                        <label class="news-field-label" for="staffNewsImage">Attach Image</label>
-                        <input id="staffNewsImage" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
-                        <div id="staffNewsImagePreview" class="news-upload-preview" hidden></div>
-                        <label class="news-checkbox-row" for="staffNewsRemoveImage">
-                            <input id="staffNewsRemoveImage" name="remove_image" type="checkbox">
-                            <span>Remove current image</span>
-                        </label>
+                            <div class="news-field-group">
+                                <label class="news-field-label" for="staffNewsImage">Attach Image</label>
+                                <input id="staffNewsImage" name="image" type="file" accept="image/png,image/jpeg,image/webp,image/gif">
+                                <div id="staffNewsImagePreview" class="news-upload-preview" hidden></div>
+                                <label class="news-checkbox-row" for="staffNewsRemoveImage">
+                                    <input id="staffNewsRemoveImage" name="remove_image" type="checkbox">
+                                    <span>Remove current image</span>
+                                </label>
+                            </div>
 
-                        <label class="news-field-label" for="staffNewsContent">News Description</label>
-                        <textarea id="staffNewsContent" name="content" placeholder="Write the full update for alumni here..." required></textarea>
+                            <div class="news-field-group is-grow">
+                                <label class="news-field-label" for="staffNewsContent">News Description</label>
+                                <textarea id="staffNewsContent" name="content" placeholder="Write the full update for alumni here..." required></textarea>
+                            </div>
+                        </div>
 
                         <div class="news-form-actions">
                             <button class="btn-secondary" id="staffNewsCancelEdit" type="button" hidden>Cancel Edit</button>
                             <button class="btn-primary news-submit-btn" type="submit">
-                                <i class="fas fa-paper-plane"></i>
+                                <i class="fas fa-paper-plane" aria-hidden="true"></i>
                                 <span id="staffNewsSubmitLabel">Post News</span>
                             </button>
                         </div>
@@ -163,10 +545,60 @@
     </div>
 
     <script src="StaffCommon.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const searchInput = document.getElementById('staffNewsSearchInput');
+            if (searchInput) {
+                searchInput.addEventListener('input', () => {
+                    const q = searchInput.value.trim().toLowerCase();
+                    document.querySelectorAll('#staffNewsList .staff-news-card').forEach((card) => {
+                        const text = card.textContent.toLowerCase();
+                        card.style.display = (!q || text.includes(q)) ? '' : 'none';
+                    });
+                });
+            }
+
+            const composerCard = document.querySelector('.news-composer-card');
+            const headingEl = document.getElementById('newsComposerHeading');
+            const subEl = document.getElementById('newsComposerSub');
+            let pulseTimer = null;
+            const setComposerEditingState = (isEditing) => {
+                if (!composerCard) return;
+                if (headingEl) headingEl.textContent = isEditing ? 'Editing News Post' : 'Add News Post';
+                if (subEl) subEl.textContent = isEditing ? 'Update the fields below and click Save Changes' : 'Publish an update with an optional link or photo';
+                if (pulseTimer) {
+                    clearTimeout(pulseTimer);
+                    pulseTimer = null;
+                }
+                composerCard.classList.remove('is-edit-pulse');
+                if (isEditing) {
+                    void composerCard.offsetWidth;
+                    composerCard.classList.add('is-edit-pulse');
+                    composerCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                    pulseTimer = setTimeout(() => {
+                        composerCard.classList.remove('is-edit-pulse');
+                        pulseTimer = null;
+                    }, 1150);
+                }
+            };
+
+            if (typeof window.startEditNewsPost === 'function') {
+                const origStartEdit = window.startEditNewsPost;
+                window.startEditNewsPost = function (newsId) {
+                    const res = origStartEdit.apply(this, arguments);
+                    setComposerEditingState(true);
+                    return res;
+                };
+            }
+            if (typeof window.resetNewsForm === 'function') {
+                const origReset = window.resetNewsForm;
+                window.resetNewsForm = function () {
+                    const res = origReset.apply(this, arguments);
+                    setComposerEditingState(false);
+                    return res;
+                };
+            }
+        });
+    </script>
 </body>
 </html>
-
-
-
-
-

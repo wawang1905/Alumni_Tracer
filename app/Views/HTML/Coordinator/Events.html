@@ -383,21 +383,28 @@
                 const footEl = document.getElementById('coordEventModalFoot');
                 if (footEl) {
                     const isOwner = state.session.user_id > 0 && Number(ev.posted_by || 0) === Number(state.session.user_id);
-                    const isCancelled = status.toLowerCase() === 'cancelled';
-                    const cancelBtn = isCancelled
-                        ? `<button type="button" class="coord-event-icon-btn is-restore" title="Restore Event" aria-label="Restore Event" onclick="toggleCancelCoordEvent(${Number(ev.id)}, false)">
-                                <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                    const statusLower = status.toLowerCase();
+                    const isCancelled = statusLower === 'cancelled';
+                    const isCompleted = statusLower === 'completed';
+                    const cancelBtn = !isCompleted
+                        ? (isCancelled
+                            ? `<button type="button" class="coord-event-icon-btn is-restore" title="Restore Event" aria-label="Restore Event" onclick="toggleCancelCoordEvent(${Number(ev.id)}, false)">
+                                    <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                               </button>`
+                            : `<button type="button" class="coord-event-icon-btn is-cancel" title="Cancel Event" aria-label="Cancel Event" onclick="toggleCancelCoordEvent(${Number(ev.id)}, true)">
+                                    <i class="fas fa-ban" aria-hidden="true"></i>
+                               </button>`)
+                        : '';
+                    const editBtn = !isCompleted
+                        ? `<button type="button" class="coord-event-icon-btn" title="Edit Event" aria-label="Edit Event" onclick="openCoordEventEditModal(${Number(ev.id)})">
+                                <i class="fas fa-pen" aria-hidden="true"></i>
                            </button>`
-                        : `<button type="button" class="coord-event-icon-btn is-cancel" title="Cancel Event" aria-label="Cancel Event" onclick="toggleCancelCoordEvent(${Number(ev.id)}, true)">
-                                <i class="fas fa-ban" aria-hidden="true"></i>
-                           </button>`;
+                        : '';
                     footEl.innerHTML = isOwner
                         ? `
                             <div class="coord-event-foot-actions">
                                 ${cancelBtn}
-                                <button type="button" class="coord-event-icon-btn" title="Edit Event" aria-label="Edit Event" onclick="openCoordEventEditModal(${Number(ev.id)})">
-                                    <i class="fas fa-pen" aria-hidden="true"></i>
-                                </button>
+                                ${editBtn}
                                 <button type="button" class="coord-event-icon-btn is-danger" title="Delete Event" aria-label="Delete Event" onclick="deleteCoordEvent(${Number(ev.id)})">
                                     <i class="fas fa-trash-alt" aria-hidden="true"></i>
                                 </button>

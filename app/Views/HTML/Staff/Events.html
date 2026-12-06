@@ -15,7 +15,198 @@
                 document.documentElement.classList.add('staff-sidebar-collapsed');
             }
         })();
-    </script></head>
+    </script>
+    <style>
+        /* Head Admin Events — Left Calendar + Right Vertical Events List Split Layout */
+        .main-content {
+            height: 100vh !important;
+            max-height: 100vh !important;
+            padding: 0 28px 9px !important;
+            box-sizing: border-box !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+        }
+        .top-bar {
+            flex: 0 0 auto;
+            margin-bottom: 12px !important;
+        }
+        #eventsPage {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        #eventsPage > .section-card {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            margin-bottom: 0 !important;
+            padding: 16px 18px !important;
+        }
+        #eventsPage .section-header,
+        #eventsPage .filter-bar {
+            flex: 0 0 auto;
+        }
+        #eventsPage .section-header {
+            padding-bottom: 12px !important;
+            margin-bottom: 12px !important;
+        }
+        #eventsPage .filter-bar {
+            margin-bottom: 12px !important;
+        }
+
+        /* 2-Column Split: Calendar (Left, Zero Scroll) + Compact Vertical Event Cards (Right) */
+        .staff-events-split {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) 300px;
+            gap: 14px;
+            overflow: hidden;
+        }
+        .staff-events-cal-col {
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .staff-events-cal-col .staff-cal-toolbar {
+            flex: 0 0 auto;
+            margin-bottom: 8px !important;
+            padding: 6px 10px !important;
+        }
+        .staff-events-cal-col .staff-cal-month-label {
+            font-size: 14.5px !important;
+        }
+        .staff-events-cal-col .staff-cal-grid-wrap {
+            flex: 1 1 auto;
+            min-height: 0;
+            margin-bottom: 0 !important;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden !important;
+        }
+        .staff-events-cal-col .staff-cal-weekdays {
+            flex: 0 0 auto;
+        }
+        .staff-events-cal-col .staff-cal-weekdays span {
+            padding: 5px 4px !important;
+            font-size: 10.5px !important;
+        }
+        .staff-events-cal-col .staff-cal-grid {
+            flex: 1 1 auto;
+            min-height: 0;
+            grid-auto-rows: 1fr !important;
+        }
+        .staff-events-cal-col .staff-cal-cell {
+            min-height: 0 !important;
+            height: auto !important;
+            padding: 4px 5px !important;
+            gap: 2px !important;
+            overflow: hidden !important;
+        }
+        .staff-events-cal-col .staff-cal-day-num {
+            font-size: 11px !important;
+            width: 22px !important;
+            height: 22px !important;
+        }
+        .staff-events-cal-col .staff-cal-event-pill {
+            font-size: 10px !important;
+            padding: 1px 5px !important;
+            line-height: 1.25 !important;
+        }
+        .staff-events-cal-col .staff-cal-more {
+            font-size: 9.5px !important;
+            padding: 0 4px !important;
+        }
+
+        /* Right Side: Compact Vertical Top-to-Bottom Events List */
+        .staff-events-list-col {
+            min-width: 0;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-top: 3px solid #1b365d;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+        .staff-events-list-col .staff-cal-agenda-head {
+            flex: 0 0 auto;
+            padding: 10px 12px;
+            margin-bottom: 0 !important;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .staff-events-list-col .staff-cal-agenda-head h4 {
+            font-size: 13.5px !important;
+        }
+        .staff-events-list-col #eventsList {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto !important;
+            overflow-x: hidden !important;
+            padding: 9px !important;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+        .staff-events-list-col .staff-cal-agenda-list {
+            display: flex !important;
+            flex-direction: column !important;
+            flex-wrap: nowrap !important;
+            gap: 7px !important;
+            overflow: visible !important;
+            padding-bottom: 2px !important;
+        }
+        .staff-events-list-col .staff-agenda-item {
+            flex: 0 0 auto !important;
+            width: 100% !important;
+            min-width: 0 !important;
+            max-width: none !important;
+            padding: 8px 10px !important;
+            gap: 3px !important;
+            border-radius: 9px !important;
+            box-sizing: border-box !important;
+        }
+        .staff-events-list-col .staff-agenda-name {
+            font-size: 12.5px !important;
+            line-height: 1.25 !important;
+        }
+        .staff-events-list-col .staff-agenda-poster {
+            font-size: 11px !important;
+            line-height: 1.2 !important;
+            gap: 5px !important;
+        }
+        .staff-events-list-col .staff-agenda-poster i {
+            font-size: 10px !important;
+        }
+
+        @media (max-width: 1100px) {
+            .main-content {
+                height: auto !important;
+                max-height: none !important;
+                overflow-y: auto !important;
+            }
+            #eventsPage,
+            #eventsPage > .section-card,
+            .staff-events-split {
+                overflow: visible !important;
+            }
+            .staff-events-split {
+                grid-template-columns: 1fr;
+            }
+            .staff-events-list-col {
+                max-height: 460px;
+            }
+        }
+    </style>
+</head>
 <body>
     <div class="dashboard-container">
         <!-- Sidebar -->
@@ -89,7 +280,13 @@
         <div class="section-card">
             <div class="section-header">
                 <div><h3><i class="fas fa-calendar-alt"></i> Events Calendar &amp; Management</h3><p class="staff-cal-sub">Schedule, view, edit, and manage campus events directly from the monthly calendar.</p></div>
-                <button class="btn-primary" onclick="openCreateEventModal()">+ Create Event</button>
+                <div class="events-header-actions">
+                    <button type="button" id="btnMyEventsToggle" class="btn-secondary my-events-toggle" aria-pressed="false" title="Show only events created by your account">
+                        <i class="fas fa-user-check" aria-hidden="true"></i>
+                        <span>My Events</span>
+                    </button>
+                    <button class="btn-primary" onclick="openCreateEventModal()">+ Create Event</button>
+                </div>
             </div>
             
             <!-- Search and Filter Bar -->
@@ -107,25 +304,29 @@
                 </div>
             </div>
             
-            <div class="staff-cal-toolbar">
-                <div class="staff-cal-nav-group">
-                    <button type="button" class="staff-cal-nav-btn" id="staffCalPrevBtn" aria-label="Previous month" title="Previous month"><i class="fas fa-chevron-left"></i></button>
-                    <button type="button" class="staff-cal-today-btn" id="staffCalTodayBtn">Today</button>
-                    <button type="button" class="staff-cal-nav-btn" id="staffCalNextBtn" aria-label="Next month" title="Next month"><i class="fas fa-chevron-right"></i></button>
+            <div class="staff-events-split">
+                <div class="staff-events-cal-col">
+                    <div class="staff-cal-toolbar">
+                        <div class="staff-cal-nav-group">
+                            <button type="button" class="staff-cal-nav-btn" id="staffCalPrevBtn" aria-label="Previous month" title="Previous month"><i class="fas fa-chevron-left"></i></button>
+                            <button type="button" class="staff-cal-today-btn" id="staffCalTodayBtn">Today</button>
+                            <button type="button" class="staff-cal-nav-btn" id="staffCalNextBtn" aria-label="Next month" title="Next month"><i class="fas fa-chevron-right"></i></button>
+                        </div>
+                        <h4 class="staff-cal-month-label" id="staffCalMonthLabel">Loading...</h4>
+                        <div class="staff-cal-count-pill" id="staffCalMonthCount">0 events</div>
+                    </div>
+                    <div class="staff-cal-grid-wrap" id="staffCalendarWrap">
+                        <div class="staff-cal-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
+                        <div class="staff-cal-grid" id="staffCalendarGrid"></div>
+                    </div>
                 </div>
-                <h4 class="staff-cal-month-label" id="staffCalMonthLabel">Loading...</h4>
-                <div class="staff-cal-count-pill" id="staffCalMonthCount">0 events</div>
-            </div>
-            <div class="staff-cal-grid-wrap" id="staffCalendarWrap">
-                <div class="staff-cal-weekdays" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div>
-                <div class="staff-cal-grid" id="staffCalendarGrid"></div>
-            </div>
-            <div class="staff-cal-agenda" id="staffCalAgenda">
-                <div class="staff-cal-agenda-head">
-                    <h4 id="staffCalAgendaTitle">Events This Month</h4>
-                    <button type="button" class="staff-cal-agenda-reset" id="staffCalAgendaResetBtn" hidden>Show Entire Month</button>
-                </div>
-                <div id="eventsList"></div>
+                <aside class="staff-cal-agenda staff-events-list-col" id="staffCalAgenda">
+                    <div class="staff-cal-agenda-head">
+                        <h4 id="staffCalAgendaTitle">Events This Month</h4>
+                        <button type="button" class="staff-cal-agenda-reset" id="staffCalAgendaResetBtn" hidden>Show Entire Month</button>
+                    </div>
+                    <div id="eventsList"></div>
+                </aside>
             </div>
         </div>
     </div>
@@ -204,7 +405,7 @@
     </script>
     <script src="StaffCommon.js?v=20261205g"></script>
     <script src="<?= base_url('JS/EventDateTimePicker.js') ?>?v=20261205b"></script>
-    <script src="<?= base_url('JS/Events.js') ?>?v=20261205h"></script>
+    <script src="<?= base_url('JS/Events.js') ?>?v=20261206a"></script>
 </body>
 </html>
 

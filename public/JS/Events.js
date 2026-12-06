@@ -2,6 +2,7 @@ class EventManager {
     constructor() {
         this.apiBaseUrl = window.EVENTS_API_BASE || '/events';
         this.currentFilter = 'all';
+        this.onlyMyEvents = false;
         this.searchKeyword = '';
         this.eventsById = new Map();
         this.currentEditingId = null;
@@ -41,6 +42,9 @@ class EventManager {
             const params = new URLSearchParams();
             if (this.currentFilter && this.currentFilter !== 'all') {
                 params.append('filter', this.currentFilter);
+            }
+            if (this.onlyMyEvents) {
+                params.append('mine', '1');
             }
             if (this.searchKeyword) {
                 params.append('search', this.searchKeyword);
@@ -623,6 +627,17 @@ document.addEventListener('DOMContentLoaded', () => {
     if (searchInput) {
         searchInput.addEventListener('input', () => {
             eventManager.searchKeyword = searchInput.value.trim();
+            eventManager.loadEvents();
+        });
+    }
+
+    const myEventsBtn = document.getElementById('btnMyEventsToggle');
+    if (myEventsBtn) {
+        myEventsBtn.addEventListener('click', () => {
+            eventManager.onlyMyEvents = !eventManager.onlyMyEvents;
+            myEventsBtn.classList.toggle('is-active', eventManager.onlyMyEvents);
+            myEventsBtn.setAttribute('aria-pressed', String(eventManager.onlyMyEvents));
+            eventManager.selectedDateKey = null;
             eventManager.loadEvents();
         });
     }

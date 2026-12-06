@@ -1,0 +1,989 @@
+/* ==========================================================================
+   USTP Alumni Tracer — Head Admin Executive UI & UX Design System
+   Cohesive institutional design layer (USTP Navy & Gold) applied across all
+   Head Admin (Staff) portal pages while preserving all existing DOM IDs,
+   components, and operational workflows.
+   ========================================================================== */
+
+:root {
+    --ha-navy-950: #08152b;
+    --ha-navy-900: #0c1f3d;
+    --ha-navy-800: #152e54;
+    --ha-navy-700: #1b365d;
+    --ha-navy-600: #244778;
+    --ha-gold-500: #f4b41a;
+    --ha-gold-600: #d99b0e;
+    --ha-gold-soft: rgba(244, 180, 26, 0.14);
+
+    --ha-canvas: #f4f7fb;
+    --ha-surface: #ffffff;
+    --ha-surface-muted: #f8fafc;
+    --ha-border: #e2e8f0;
+    --ha-border-strong: #cbd5e1;
+
+    --ha-text-primary: #0f172a;
+    --ha-text-secondary: #334155;
+    --ha-text-muted: #64748b;
+
+    --ha-radius-sm: 8px;
+    --ha-radius-md: 12px;
+    --ha-radius-lg: 16px;
+
+    --ha-shadow-xs: 0 1px 2px rgba(12, 31, 61, 0.04);
+    --ha-shadow-sm: 0 4px 12px rgba(12, 31, 61, 0.05);
+    --ha-shadow-md: 0 10px 26px rgba(12, 31, 61, 0.08);
+    --ha-shadow-lg: 0 22px 48px rgba(12, 31, 61, 0.22);
+
+    /* Override base tokens seamlessly */
+    --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --bg-app: var(--ha-canvas);
+    --bg-surface: var(--ha-surface);
+    --text-primary: var(--ha-text-primary);
+    --text-secondary: var(--ha-text-secondary);
+    --text-muted: var(--ha-text-muted);
+    --accent-blue: var(--ha-navy-700);
+    --accent-blue-hover: var(--ha-navy-900);
+    --accent-blue-light: #eff6ff;
+    --accent-blue-border: #bfdbfe;
+    --accent-navy: var(--ha-navy-700);
+}
+
+body {
+    font-family: var(--font-sans) !important;
+    background: var(--ha-canvas) !important;
+    color: var(--ha-text-secondary);
+}
+
+.dashboard-container {
+    background: var(--ha-canvas) !important;
+}
+
+/* Global Keyboard Focus Ring */
+:focus-visible {
+    outline: 2px solid var(--ha-navy-700);
+    outline-offset: 2px;
+}
+
+/* ==========================================================================
+   1. SIDEBAR — USTP Executive Navy Shell with Grouped Navigation
+   ========================================================================== */
+.sidebar {
+    background: linear-gradient(180deg, var(--ha-navy-950) 0%, var(--ha-navy-900) 58%, #10264a 100%) !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.08) !important;
+    box-shadow: 4px 0 24px rgba(8, 21, 43, 0.16) !important;
+}
+
+.sidebar-header {
+    padding: 18px 16px 16px !important;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
+    background: rgba(255, 255, 255, 0.02) !important;
+}
+
+.sidebar-logo-icon {
+    width: 36px !important;
+    height: 36px !important;
+    border-radius: 10px !important;
+    background: #ffffff !important;
+    border: 2px solid var(--ha-gold-500) !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+}
+
+.sidebar-header h2 {
+    font-size: 15.5px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.01em !important;
+    color: #ffffff !important;
+}
+
+.sidebar-header p {
+    margin-top: 6px !important;
+    padding: 2px 9px !important;
+    border-radius: 999px !important;
+    background: var(--ha-gold-soft) !important;
+    border: 1px solid rgba(244, 180, 26, 0.34) !important;
+    color: var(--ha-gold-500) !important;
+    font-size: 10px !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.08em !important;
+    text-transform: uppercase !important;
+}
+
+.sidebar-menu {
+    padding: 10px 10px 16px !important;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+/* Section Group Headings (injected by HeadAdminUX.js) */
+.ha-nav-section-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: rgba(203, 213, 225, 0.52);
+    padding: 12px 12px 5px;
+    user-select: none;
+    white-space: nowrap;
+    overflow: hidden;
+    transition: opacity 0.18s ease, height 0.18s ease, padding 0.18s ease;
+}
+
+.ha-nav-section-label:first-child {
+    padding-top: 4px;
+}
+
+html.staff-sidebar-collapsed .ha-nav-section-label {
+    opacity: 0;
+    height: 8px;
+    padding: 4px 0;
+    margin: 2px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.sidebar-menu .menu-item {
+    position: relative;
+    border-radius: 10px !important;
+    padding: 10px 12px !important;
+    margin: 1px 0 !important;
+    color: rgba(226, 232, 240, 0.78) !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    gap: 11px !important;
+    border: 1px solid transparent !important;
+    transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.12s ease !important;
+}
+
+.sidebar-menu .menu-item i {
+    width: 18px;
+    text-align: center;
+    font-size: 14px !important;
+    color: rgba(148, 163, 184, 0.85) !important;
+    transition: color 0.15s ease !important;
+}
+
+.sidebar-menu .menu-item:hover {
+    background: rgba(255, 255, 255, 0.08) !important;
+    color: #ffffff !important;
+}
+
+.sidebar-menu .menu-item:hover i {
+    color: #f8fafc !important;
+}
+
+.sidebar-menu .menu-item.active {
+    background: linear-gradient(90deg, rgba(244, 180, 26, 0.18) 0%, rgba(255, 255, 255, 0.08) 100%) !important;
+    border-color: rgba(244, 180, 26, 0.28) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    box-shadow: inset 3px 0 0 var(--ha-gold-500) !important;
+}
+
+.sidebar-menu .menu-item.active i {
+    color: var(--ha-gold-500) !important;
+}
+
+.sidebar-footer {
+    padding: 12px 10px 14px !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+    background: rgba(0, 0, 0, 0.14) !important;
+}
+
+.sidebar-logout-btn {
+    border-radius: 10px !important;
+    background: rgba(239, 68, 68, 0.12) !important;
+    border: 1px solid rgba(248, 113, 113, 0.25) !important;
+    color: #fecaca !important;
+    font-weight: 700 !important;
+    font-size: 13px !important;
+    padding: 10px 12px !important;
+    transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease !important;
+}
+
+.sidebar-logout-btn:hover {
+    background: rgba(220, 38, 38, 0.26) !important;
+    border-color: rgba(248, 113, 113, 0.5) !important;
+    color: #ffffff !important;
+}
+
+/* ==========================================================================
+   2. MAIN CONTENT & GLASSMORPHIC COMMAND TOPBAR
+   ========================================================================== */
+.main-content {
+    background: var(--ha-canvas) !important;
+    padding: 0 28px 28px !important;
+}
+
+.top-bar {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 60 !important;
+    margin: 0 -28px 20px !important;
+    padding: 12px 28px !important;
+    min-height: 62px !important;
+    background: rgba(255, 255, 255, 0.92) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border: none !important;
+    border-bottom: 1px solid var(--ha-border) !important;
+    border-radius: 0 !important;
+    box-shadow: 0 2px 10px rgba(12, 31, 61, 0.04) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 16px !important;
+}
+
+.top-bar .page-title {
+    font-size: 18px !important;
+    font-weight: 800 !important;
+    color: var(--ha-navy-900) !important;
+    letter-spacing: -0.02em !important;
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+}
+
+.ha-topbar-breadcrumb {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--ha-navy-700);
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.ha-topbar-breadcrumb i {
+    color: var(--ha-gold-600);
+    font-size: 10.5px;
+}
+
+.ha-topbar-right-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+}
+
+/* Quick Jump Command Palette Trigger */
+.ha-cmd-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--ha-border-strong);
+    background: var(--ha-surface-muted);
+    color: var(--ha-text-muted);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ha-cmd-trigger:hover {
+    border-color: var(--ha-navy-700);
+    background: #ffffff;
+    color: var(--ha-navy-900);
+    box-shadow: 0 2px 8px rgba(12, 31, 61, 0.07);
+}
+
+.ha-cmd-trigger kbd {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--ha-navy-700);
+    background: #ffffff;
+    border: 1px solid var(--ha-border-strong);
+    border-radius: 5px;
+    padding: 1px 6px;
+    box-shadow: 0 1px 0 var(--ha-border);
+}
+
+.top-bar .staff-info {
+    display: flex !important;
+    align-items: center !important;
+    gap: 10px !important;
+    padding: 4px 6px 4px 12px !important;
+    border-radius: 999px !important;
+    background: var(--ha-surface-muted) !important;
+    border: 1px solid var(--ha-border) !important;
+}
+
+.top-bar .staff-name {
+    font-size: 13px !important;
+    font-weight: 700 !important;
+    color: var(--ha-navy-900) !important;
+}
+
+.top-bar .staff-avatar {
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 50% !important;
+    background: linear-gradient(135deg, var(--ha-navy-900) 0%, var(--ha-navy-600) 100%) !important;
+    color: var(--ha-gold-500) !important;
+    border: 2px solid rgba(244, 180, 26, 0.45) !important;
+    font-size: 12.5px !important;
+}
+
+/* ==========================================================================
+   3. EXECUTIVE CARDS, KPI STRIPS & DASHBOARD POLISH
+   ========================================================================== */
+.section-card {
+    background: var(--ha-surface) !important;
+    border: 1px solid var(--ha-border) !important;
+    border-radius: var(--ha-radius-lg) !important;
+    box-shadow: var(--ha-shadow-sm) !important;
+    transition: box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.section-header {
+    border-bottom: 1px solid #eef2f6;
+}
+
+.section-header h3 {
+    color: var(--ha-navy-900) !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.015em !important;
+}
+
+.section-header h3 i {
+    color: var(--ha-navy-700);
+}
+
+/* Dashboard Executive Toolbar */
+.dashboard-exec-bar {
+    background: var(--ha-surface) !important;
+    border: 1px solid var(--ha-border) !important;
+    border-left: 4px solid var(--ha-navy-700) !important;
+    border-radius: var(--ha-radius-lg) !important;
+    padding: 18px 22px !important;
+    box-shadow: var(--ha-shadow-sm) !important;
+}
+
+.dashboard-exec-copy h2 {
+    font-size: 20px !important;
+    font-weight: 800 !important;
+    color: var(--ha-navy-900) !important;
+    letter-spacing: -0.02em !important;
+}
+
+.dashboard-exec-copy p {
+    color: var(--ha-text-muted) !important;
+    font-size: 13px !important;
+}
+
+.dashboard-batch-filter-bar {
+    background: var(--ha-surface-muted) !important;
+    border: 1px solid var(--ha-border-strong) !important;
+    border-radius: 10px !important;
+    padding: 5px 10px !important;
+}
+
+.dashboard-batch-filter-label {
+    color: var(--ha-navy-700) !important;
+    font-weight: 700 !important;
+}
+
+/* KPI Cards (Dashboard & Alumni Management & Coordinators) */
+.dashboard-kpi-strip .kpi-stat-card,
+.alumni-kpi-card,
+.coord-stat-card {
+    position: relative;
+    background: var(--ha-surface) !important;
+    border: 1px solid var(--ha-border) !important;
+    border-radius: 14px !important;
+    box-shadow: var(--ha-shadow-xs) !important;
+    overflow: hidden;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease !important;
+}
+
+.dashboard-kpi-strip .kpi-stat-card::before,
+.alumni-kpi-card::before,
+.coord-stat-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--ha-navy-700);
+}
+
+.dashboard-kpi-strip .kpi-stat-card:nth-child(2)::before,
+.alumni-kpi-card:nth-child(2)::before,
+.coord-stat-card:nth-child(2)::before {
+    background: #10b981;
+}
+
+.dashboard-kpi-strip .kpi-stat-card:nth-child(3)::before,
+.alumni-kpi-card:nth-child(3)::before,
+.coord-stat-card:nth-child(3)::before {
+    background: var(--ha-gold-500);
+}
+
+.dashboard-kpi-strip .kpi-stat-card:nth-child(4)::before,
+.alumni-kpi-card:nth-child(4)::before,
+.coord-stat-card:nth-child(4)::before {
+    background: #0284c7;
+}
+
+.dashboard-kpi-strip .kpi-stat-card:hover,
+.alumni-kpi-card:hover,
+.coord-stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--ha-shadow-md) !important;
+    border-color: #cbd5e1 !important;
+}
+
+.kpi-stat-value,
+.alumni-kpi-value,
+.coord-stat-value {
+    font-variant-numeric: tabular-nums;
+    color: var(--ha-navy-900) !important;
+    font-weight: 800 !important;
+}
+
+.kpi-stat-icon,
+.alumni-kpi-icon {
+    background: #eff6ff !important;
+    color: var(--ha-navy-700) !important;
+    border-radius: 10px !important;
+}
+
+.hero-chart-pill {
+    background: #eff6ff !important;
+    color: var(--ha-navy-700) !important;
+    border: 1px solid #bfdbfe !important;
+    font-weight: 700 !important;
+}
+
+/* ==========================================================================
+   4. UNIFIED BUTTONS, INPUTS, SELECTS & FILTER TABS
+   ========================================================================== */
+.btn-primary,
+.alumni-btn-primary,
+.coord-add-btn {
+    background: linear-gradient(135deg, var(--ha-navy-700) 0%, var(--ha-navy-900) 100%) !important;
+    color: #ffffff !important;
+    border: 1px solid var(--ha-navy-900) !important;
+    border-radius: 10px !important;
+    font-family: inherit !important;
+    font-weight: 700 !important;
+    box-shadow: 0 3px 10px rgba(12, 31, 61, 0.16) !important;
+    transition: transform 0.14s ease, box-shadow 0.14s ease, filter 0.14s ease !important;
+}
+
+.btn-primary:hover,
+.alumni-btn-primary:hover,
+.coord-add-btn:hover {
+    filter: brightness(1.08);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(12, 31, 61, 0.22) !important;
+}
+
+.btn-secondary,
+.alumni-btn-secondary {
+    background: #ffffff !important;
+    color: var(--ha-navy-900) !important;
+    border: 1px solid var(--ha-border-strong) !important;
+    border-radius: 10px !important;
+    font-family: inherit !important;
+    font-weight: 700 !important;
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.14s ease !important;
+}
+
+.btn-secondary:hover,
+.alumni-btn-secondary:hover {
+    background: #f8fafc !important;
+    border-color: var(--ha-navy-700) !important;
+    transform: translateY(-1px);
+}
+
+/* Events Header Actions & My Events Toggle */
+.events-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+.my-events-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+.my-events-toggle.is-active {
+    background: var(--ha-navy-900) !important;
+    border-color: var(--ha-gold-500) !important;
+    color: #ffffff !important;
+    box-shadow: 0 3px 10px rgba(12, 31, 61, 0.22) !important;
+}
+.my-events-toggle.is-active i {
+    color: var(--ha-gold-500) !important;
+}
+
+/* Filter Tabs / Pills */
+.filter-btn {
+    border-radius: 9px !important;
+    font-family: inherit !important;
+    font-weight: 700 !important;
+    border: 1px solid var(--ha-border) !important;
+    background: #ffffff !important;
+    color: var(--ha-text-secondary) !important;
+    transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease !important;
+}
+
+.filter-btn:hover {
+    background: #f1f5f9 !important;
+    color: var(--ha-navy-900) !important;
+}
+
+.filter-btn.active {
+    background: var(--ha-navy-700) !important;
+    border-color: var(--ha-navy-700) !important;
+    color: #ffffff !important;
+    box-shadow: 0 2px 8px rgba(27, 54, 93, 0.22) !important;
+}
+
+/* Unified Form Controls */
+.main-content input[type="text"],
+.main-content input[type="email"],
+.main-content input[type="search"],
+.main-content input[type="number"],
+.main-content input[type="password"],
+.main-content select,
+.main-content textarea {
+    font-family: inherit;
+    border-radius: 9px;
+    border-color: var(--ha-border-strong);
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.main-content input:focus,
+.main-content select:focus,
+.main-content textarea:focus {
+    border-color: var(--ha-navy-700) !important;
+    box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.13) !important;
+    outline: none;
+}
+
+/* ==========================================================================
+   5. DATA TABLES — Crisp Headers, Tabular Numbers & Hover Clarity
+   ========================================================================== */
+.main-content table {
+    border-collapse: collapse;
+}
+
+.main-content table thead th {
+    background: #f8fafc !important;
+    color: #475569 !important;
+    font-size: 11px !important;
+    font-weight: 800 !important;
+    text-transform: uppercase !important;
+    letter-spacing: 0.05em !important;
+    border-bottom: 1.5px solid var(--ha-border) !important;
+}
+
+.main-content table tbody td {
+    font-variant-numeric: tabular-nums;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.main-content table tbody tr {
+    transition: background 0.12s ease;
+}
+
+.main-content table tbody tr:hover {
+    background: #f5f9ff !important;
+}
+
+/* ==========================================================================
+   6. MODALS — Consistent USTP Executive Styling
+   ========================================================================== */
+.modal {
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+
+.modal .modal-content {
+    border-radius: 16px !important;
+    border: 1px solid rgba(255, 255, 255, 0.2) !important;
+    box-shadow: var(--ha-shadow-lg) !important;
+}
+
+/* New Category Prompt Modal (SurveyCreate.html) */
+#wizardCategoryNamePromptModal .wcp-dialog {
+    max-width: 440px !important;
+    width: 94% !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+    border-radius: 16px !important;
+}
+#wizardCategoryNamePromptModal .wcp-header {
+    padding: 16px 20px;
+    background: linear-gradient(135deg, var(--ha-navy-900) 0%, var(--ha-navy-700) 100%);
+    border-bottom: 3px solid var(--ha-gold-500);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+#wizardCategoryNamePromptModal .wcp-header-left {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+}
+#wizardCategoryNamePromptModal .wcp-header-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: rgba(244, 180, 26, 0.18);
+    color: var(--ha-gold-500);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+    flex-shrink: 0;
+}
+#wizardCategoryNamePromptModal .wcp-header h3 {
+    margin: 0;
+    font-size: 15.5px;
+    font-weight: 800;
+    color: #ffffff;
+}
+#wizardCategoryNamePromptModal .wcp-header p {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: rgba(226, 232, 240, 0.84);
+}
+#wizardCategoryNamePromptModal .wcp-close {
+    width: 30px;
+    height: 30px;
+    border: none;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+}
+#wizardCategoryNamePromptModal .wcp-close:hover {
+    background: rgba(255, 255, 255, 0.24);
+}
+#wizardCategoryNamePromptModal .wcp-body {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+#wizardCategoryNamePromptModal .wcp-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+#wizardCategoryNamePromptModal .wcp-field label {
+    font-size: 11.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #334155;
+}
+#wizardCategoryNamePromptModal .wcp-req {
+    color: #dc2626;
+}
+#wizardCategoryNamePromptModal .wcp-field input {
+    width: 100%;
+    height: 40px;
+    padding: 0 12px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 13.5px;
+    color: #0f172a;
+    background: #ffffff;
+    outline: none;
+    box-sizing: border-box;
+}
+#wizardCategoryNamePromptModal .wcp-field input:focus {
+    border-color: var(--ha-navy-700);
+    box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.13);
+}
+#wizardCategoryNamePromptModal .wcp-field input.error {
+    border-color: #dc2626;
+    background: #fef2f2;
+}
+#wizardCategoryNamePromptModal .wcp-suggestions {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+#wizardCategoryNamePromptModal .wcp-suggestions-lbl {
+    font-size: 10.5px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #94a3b8;
+}
+#wizardCategoryNamePromptModal .wcp-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+#wizardCategoryNamePromptModal .wcp-chip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+#wizardCategoryNamePromptModal .wcp-chip:hover {
+    background: #eff6ff;
+    border-color: var(--ha-navy-700);
+    color: var(--ha-navy-900);
+}
+#wizardCategoryNamePromptModal .wcp-footer {
+    padding: 12px 20px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+#wizardCategoryNamePromptModal .wcp-footer button {
+    height: 36px;
+    padding: 0 14px;
+    font-size: 12.5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* ==========================================================================
+   7. COMMAND PALETTE (Ctrl + K Quick Navigation)
+   ========================================================================== */
+.ha-cmd-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 10050;
+    background: rgba(8, 21, 43, 0.56);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 10vh 16px 24px;
+    animation: haCmdFadeIn 0.14s ease-out;
+}
+
+.ha-cmd-overlay[hidden] {
+    display: none !important;
+}
+
+@keyframes haCmdFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.ha-cmd-dialog {
+    width: 100%;
+    max-width: 540px;
+    background: #ffffff;
+    border-radius: 16px;
+    border: 1px solid rgba(203, 213, 225, 0.85);
+    box-shadow: 0 24px 60px rgba(8, 21, 43, 0.34);
+    overflow: hidden;
+    animation: haCmdSlideIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes haCmdSlideIn {
+    from { opacity: 0; transform: translateY(-8px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.ha-cmd-input-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    background: linear-gradient(135deg, var(--ha-navy-900) 0%, var(--ha-navy-700) 100%);
+    border-bottom: 2px solid var(--ha-gold-500);
+}
+
+.ha-cmd-input-row i {
+    color: var(--ha-gold-500);
+    font-size: 15px;
+}
+
+.ha-cmd-input {
+    flex: 1;
+    border: none !important;
+    background: transparent !important;
+    color: #ffffff !important;
+    font-family: inherit;
+    font-size: 14.5px;
+    font-weight: 600;
+    outline: none !important;
+    box-shadow: none !important;
+}
+
+.ha-cmd-input::placeholder {
+    color: rgba(226, 232, 240, 0.65);
+}
+
+.ha-cmd-esc {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.8);
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 6px;
+    padding: 2px 7px;
+    cursor: pointer;
+}
+
+.ha-cmd-list {
+    max-height: 340px;
+    overflow-y: auto;
+    padding: 8px;
+}
+
+.ha-cmd-group-title {
+    font-size: 10px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #94a3b8;
+    padding: 8px 10px 4px;
+}
+
+.ha-cmd-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--ha-text-primary);
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.1s ease, color 0.1s ease;
+}
+
+.ha-cmd-item:hover,
+.ha-cmd-item.is-active {
+    background: #eff6ff;
+    color: var(--ha-navy-900);
+}
+
+.ha-cmd-item-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: var(--ha-navy-700);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    flex-shrink: 0;
+}
+
+.ha-cmd-item.is-active .ha-cmd-item-icon,
+.ha-cmd-item:hover .ha-cmd-item-icon {
+    background: var(--ha-navy-700);
+    color: var(--ha-gold-500);
+}
+
+.ha-cmd-item-copy {
+    flex: 1;
+    min-width: 0;
+}
+
+.ha-cmd-item-copy strong {
+    display: block;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+
+.ha-cmd-item-copy small {
+    display: block;
+    font-size: 11.5px;
+    color: #64748b;
+}
+
+.ha-cmd-item-arrow {
+    color: #94a3b8;
+    font-size: 11px;
+}
+
+.ha-cmd-empty {
+    padding: 28px 16px;
+    text-align: center;
+    font-size: 13px;
+    color: #64748b;
+}
+
+.ha-cmd-foot {
+    padding: 8px 14px;
+    background: #f8fafc;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: #64748b;
+}
+
+.ha-cmd-foot kbd {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    padding: 1px 5px;
+    color: #334155;
+}
+
+@media (max-width: 768px) {
+    .ha-topbar-breadcrumb,
+    .ha-cmd-trigger span,
+    .ha-cmd-trigger kbd {
+        display: none;
+    }
+    .main-content {
+        padding: 0 14px 20px !important;
+    }
+    .top-bar {
+        margin: 0 -14px 14px !important;
+        padding: 10px 14px !important;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}

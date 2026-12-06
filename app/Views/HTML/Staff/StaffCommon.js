@@ -3204,7 +3204,10 @@ function renderStaffSurveyFeed() {
         const cardClass = isSelected ? 'is-selected' : '';
         const statusClass = badge.className;
         const isPosted = survey.surveyState === 'posted';
-        const stateLabel = isPosted ? 'Posted' : 'Not Posted';
+        const isScheduled = !isPosted && Boolean(survey.scheduledFor);
+        const stateLabel = isPosted
+            ? 'Posted'
+            : (isScheduled ? `Scheduled (${formatReadableDateTime(survey.scheduledFor)})` : 'Not Posted');
         const canPost = isSurveyReadyToPost(survey);
         return `
             <article class="staff-survey-card ${cardClass}" onclick="selectSurveyFromFeed(${Number(survey.id)})">
@@ -3591,7 +3594,8 @@ function wizardCloneFromExistingSurvey(survey) {
 
     return {
         surveyId: null, // Critical: this is a NEW survey, not editing the old one!
-        formName: survey.title ? `${survey.title} (New Form)` : '',
+        clonedFromTitle: survey.title || '',
+        formName: '',
         formDetails: survey.description || '',
         dateOpen: '',
         dateClose: '',
@@ -4555,13 +4559,15 @@ async function onSurveySelectionChange() {
 
 const WIZARD_TYPE_LABELS = {
     multiple_choice: 'Multiple choice',
+    checkbox: 'Checkboxes',
     rating: 'Rating scale',
     text: 'Short text answer',
     image: 'Image upload',
 };
 
 const WIZARD_TYPE_DESCRIPTIONS = {
-    multiple_choice: 'Respondents select from predefined options',
+    multiple_choice: 'Respondents select one predefined option',
+    checkbox: 'Respondents can select multiple options',
     rating: 'Respondents rate on a numeric scale',
     text: 'Respondents provide a short written response',
     image: 'Respondents upload an image file (JPG, PNG, WEBP, GIF)',
@@ -4893,13 +4899,23 @@ function wizardValidateDetails(data) {
     }
 
     if (!formName) {
-        const msg = 'Survey name is required';
+        const msg = 'Please enter a new survey name';
         errors.push(msg);
         fieldErrors.wizardFormName = msg;
     } else if (formName.length > 200) {
         const msg = 'Survey name must be under 200 characters';
         errors.push(msg);
         fieldErrors.wizardFormName = msg;
+    } else if (!isEditingExisting) {
+        const normName = formName.toLowerCase();
+        const clonedOrig = String(data?.clonedFromTitle || '').trim().toLowerCase();
+        const duplicateExisting = Array.isArray(surveysData)
+            && surveysData.some((s) => String(s.title || '').trim().toLowerCase() === normName);
+        if ((clonedOrig && normName === clonedOrig) || duplicateExisting) {
+            const msg = 'Please enter a new, unique survey name (different from existing surveys)';
+            errors.push(msg);
+            fieldErrors.wizardFormName = msg;
+        }
     }
 
     if (formDetails.length > 2000) {
@@ -4965,10 +4981,10 @@ function wizardValidateQuestions(categories) {
             if (!question.type) {
                 errors.push(`${label}: question type is required`);
             }
-            if (question.type === 'multiple_choice') {
+            if (question.type === 'multiple_choice' || question.type === 'checkbox') {
                 const options = Array.isArray(question.options) ? question.options : [];
                 if (options.length < 2) {
-                    errors.push(`${label}: multiple choice needs at least 2 options`);
+                    errors.push(`${label}: ${question.type === 'checkbox' ? 'checkboxes' : 'multiple choice'} needs at least 2 options`);
                 }
                 options.forEach((option, oIndex) => {
                     if (!String(option || '').trim()) {
@@ -5290,7 +5306,7 @@ function wizardUpdateProgress(step) {
 }
 
 function wizardGetPillClass(type) {
-    if (type === 'multiple_choice') return 'mc';
+    if (type === 'multiple_choice' || type === 'checkbox') return 'mc';
     if (type === 'rating') return 'rt';
     if (type === 'image') return 'img';
     return 'tx';
@@ -5360,7 +5376,7 @@ function wizardRenderCategories() {
             questionsHtml = (category.questions || []).map((question) => {
                 counter += 1;
                 const isLockedQuestion = wizardIsPreMadeQuestion(question);
-                const optionsNote = question.type === 'multiple_choice' && question.options?.length
+                const optionsNote = (question.type === 'multiple_choice' || question.type === 'checkbox') && question.options?.length
                     ? `<div style="margin-top:6px;font-size:12px;color:#64748b;">Options: ${question.options.map((o) => escapeHtml(o)).join(' • ')}</div>`
                     : '';
                 const ratingNote = question.type === 'rating'
@@ -5431,6 +5447,7 @@ function wizardRenderCategories() {
                             <select class="wizard-type-select" data-cat-id="${category.id}" onchange="wizardToggleAnswerOptions(this, '${category.id}')">
                                 <option value="">Select…</option>
                                 <option value="multiple_choice">Multiple choice</option>
+                                <option value="checkbox">Checkboxes</option>
                                 <option value="rating">Rating scale</option>
                                 <option value="text">Short text</option>
                                 <option value="image">Image upload</option>
@@ -5539,27 +5556,60 @@ function wizardPromptCategoryName() {
         modal.setAttribute('aria-modal', 'true');
         modal.style.display = 'flex';
         modal.innerHTML = `
-            <div class="modal-content" style="max-width: 440px;">
-                <div class="modal-header">
-                    <div class="cm-header-text">
-                        <h3 style="margin:0; font-size:16px;"><i class="fas fa-folder-plus"></i> New Category</h3>
-                        <p class="cm-subtitle" style="margin:4px 0 0;">Enter a name for this survey category.</p>
+            <div class="modal-content wcp-dialog">
+                <div class="wcp-header">
+                    <div class="wcp-header-left">
+                        <span class="wcp-header-icon"><i class="fas fa-folder-plus" aria-hidden="true"></i></span>
+                        <div>
+                            <h3>New Category</h3>
+                            <p>Group related survey questions into a clear section.</p>
+                        </div>
                     </div>
-                    <button type="button" class="modal-close" data-wcp-cancel aria-label="Close">&times;</button>
+                    <button type="button" class="wcp-close" data-wcp-cancel aria-label="Close">
+                        <i class="fas fa-times" aria-hidden="true"></i>
+                    </button>
                 </div>
-                <div class="modal-body cm-body">
-                    <div class="form-group cm-field" style="margin-bottom:0;">
-                        <label class="cm-label" for="wizardPromptCategoryNameInput">Category Name <span class="cm-required">*</span></label>
-                        <input type="text" id="wizardPromptCategoryNameInput" maxlength="100" placeholder="e.g. Educational Background, Employment History">
-                        <div class="survey-wizard-field-error" id="wizardPromptCategoryNameError" style="margin-top:6px;"></div>
+                <div class="wcp-body">
+                    <div class="wcp-field">
+                        <label for="wizardPromptCategoryNameInput">Category Name <span class="wcp-req">*</span></label>
+                        <input type="text" id="wizardPromptCategoryNameInput" maxlength="100" placeholder="e.g. Educational Background, Employment History" autocomplete="off">
+                        <div class="survey-wizard-field-error" id="wizardPromptCategoryNameError"></div>
+                    </div>
+                    <div class="wcp-suggestions">
+                        <span class="wcp-suggestions-lbl">Quick Suggestions</span>
+                        <div class="wcp-chip-row">
+                            <button type="button" class="wcp-chip" data-wcp-preset="Personal Information">Personal Info</button>
+                            <button type="button" class="wcp-chip" data-wcp-preset="Educational Background">Education</button>
+                            <button type="button" class="wcp-chip" data-wcp-preset="Employment History">Employment</button>
+                            <button type="button" class="wcp-chip" data-wcp-preset="Career &amp; Skills">Career &amp; Skills</button>
+                            <button type="button" class="wcp-chip" data-wcp-preset="Curriculum Feedback">Curriculum</button>
+                        </div>
                     </div>
                 </div>
-                <div class="modal-footer">
+                <div class="wcp-footer">
                     <button type="button" class="btn-secondary" data-wcp-cancel>Cancel</button>
-                    <button type="button" class="btn-primary" id="wizardPromptCategoryConfirmBtn"><i class="fas fa-plus"></i> Add Category</button>
+                    <button type="button" class="btn-primary" id="wizardPromptCategoryConfirmBtn">
+                        <i class="fas fa-plus" aria-hidden="true"></i> Add Category
+                    </button>
                 </div>
             </div>
         `;
+
+        modal.querySelectorAll('[data-wcp-preset]').forEach((chip) => {
+            chip.addEventListener('click', () => {
+                const inp = modal.querySelector('#wizardPromptCategoryNameInput');
+                const err = modal.querySelector('#wizardPromptCategoryNameError');
+                if (inp) {
+                    inp.value = chip.getAttribute('data-wcp-preset') || '';
+                    inp.classList.remove('error');
+                    inp.focus();
+                }
+                if (err) {
+                    err.textContent = '';
+                    err.classList.remove('show');
+                }
+            });
+        });
 
         const cleanup = (value) => {
             document.removeEventListener('keydown', onKeyDown);
@@ -5681,9 +5731,13 @@ function wizardToggleAnswerOptions(selectElement, catId) {
     if (mcSection) mcSection.style.display = 'none';
     if (ratingSection) ratingSection.style.display = 'none';
 
-    if (selectElement.value === 'multiple_choice') {
+    if (selectElement.value === 'multiple_choice' || selectElement.value === 'checkbox') {
         if (mcSection) {
             mcSection.style.display = 'block';
+            const logicBtn = mcSection.querySelector('.wizard-logic-toggle-btn');
+            if (logicBtn) {
+                logicBtn.style.display = selectElement.value === 'multiple_choice' ? '' : 'none';
+            }
             const list = mcSection.querySelector('.survey-wizard-options-list');
             if (list && list.innerHTML === '') {
                 wizardAddAnswerOption(catId);
@@ -5841,9 +5895,9 @@ function wizardBuildNewQuestion(catId, questionInput, typeSelect) {
         type: typeSelect.value,
         required: isRequired,
     };
-    if (typeSelect.value === 'multiple_choice') {
+    if (typeSelect.value === 'multiple_choice' || typeSelect.value === 'checkbox') {
         question.options = wizardCollectAnswerOptions(catId);
-        question.logic = wizardCollectLogicData(catId);
+        question.logic = typeSelect.value === 'multiple_choice' ? wizardCollectLogicData(catId) : { enabled: false, rules: [] };
     }
     if (typeSelect.value === 'rating') {
         const minSel = document.querySelector(`.wizard-rating-min-select[data-cat-id="${catId}"]`);
@@ -5894,10 +5948,10 @@ function wizardAddQuestion(catId) {
         return;
     }
 
-    if (typeSelect.value === 'multiple_choice') {
+    if (typeSelect.value === 'multiple_choice' || typeSelect.value === 'checkbox') {
         const optionInputs = Array.from(document.querySelectorAll(`.wizard-option-input[data-cat-id="${catId}"]`));
         if (optionInputs.length < 2) {
-            wizardShowToast('Multiple choice questions need at least 2 options', 'error');
+            wizardShowToast(`${typeSelect.value === 'checkbox' ? 'Checkbox' : 'Multiple choice'} questions need at least 2 options`, 'error');
             return;
         }
         let firstEmpty = null;
@@ -5945,10 +5999,10 @@ function wizardAddQuestion(catId) {
                 existing.text = questionInput.value.trim();
                 existing.type = typeSelect.value;
                 existing.required = isRequired;
-                if (typeSelect.value === 'multiple_choice') {
+                if (typeSelect.value === 'multiple_choice' || typeSelect.value === 'checkbox') {
                     existing.options = wizardCollectAnswerOptions(catId);
                     const mcSec = document.querySelector(`.wizard-answer-options-section[data-cat-id="${catId}"]`);
-                    if (mcSec?.dataset.logicEnabled === 'true') {
+                    if (typeSelect.value === 'multiple_choice' && mcSec?.dataset.logicEnabled === 'true') {
                         existing.logic = { enabled: true, rules: wizardCollectLogicRules(catId) };
                     } else {
                         existing.logic = { enabled: false, rules: [] };
@@ -6048,11 +6102,11 @@ function wizardEditQuestion(catId, qId) {
     typeSelect.disabled = isPreMadeQ;
     surveyWizardEditingQuestion = { catId: targetCatId, qId: targetQId };
 
-    if (question.type === 'multiple_choice') {
+    if (question.type === 'multiple_choice' || question.type === 'checkbox') {
         wizardToggleAnswerOptions(typeSelect, catId);
         const list = document.querySelector(`.survey-wizard-options-list[data-cat-id="${catId}"]`);
         const mcSec = document.querySelector(`.wizard-answer-options-section[data-cat-id="${catId}"]`);
-        const logicEnabled = question.logic?.enabled === true;
+        const logicEnabled = question.type === 'multiple_choice' && question.logic?.enabled === true;
         if (mcSec) {
             mcSec.dataset.logicEnabled = String(logicEnabled);
             const logicBtn = mcSec.querySelector('.wizard-logic-toggle-btn');
@@ -6139,48 +6193,80 @@ function wizardRenderPreview() {
     container.innerHTML = '';
     let questionCounter = 0;
 
+    let sectionIdx = 0;
     surveyWizardData.categories.forEach((category) => {
         if (!category.questions?.length) return;
-        container.innerHTML += `<div class="survey-wizard-preview-category"><i class="fas fa-folder"></i> ${escapeHtml(category.name)}</div>`;
+        sectionIdx += 1;
+        const secCount = category.questions.length;
+        container.innerHTML += `
+            <div class="s3-cat-banner">
+                <div class="s3-cat-title">
+                    <span class="s3-cat-num">Section ${sectionIdx}</span>
+                    <span>${escapeHtml(category.name)}</span>
+                </div>
+                <span class="s3-cat-count">${secCount} question${secCount === 1 ? '' : 's'}</span>
+            </div>
+        `;
         category.questions.forEach((question) => {
             questionCounter += 1;
-            let optionsHtml = '';
-            if (question.type === 'multiple_choice' && question.options?.length) {
-                optionsHtml = `
-                    <div style="margin-top:8px;padding:10px;background:#f8fafc;border-radius:8px;">
-                        <div style="font-size:12px;font-weight:600;color:#64748b;margin-bottom:6px;">Answer options:</div>
-                        ${question.options.map((option) => `<div style="font-size:13px;padding:4px 0 4px 16px;">○ ${escapeHtml(option)}</div>`).join('')}
+            let controlHtml = '';
+            let typeLabel = WIZARD_TYPE_LABELS[question.type] || question.type;
+
+            if ((question.type === 'multiple_choice' || question.type === 'checkbox') && question.options?.length) {
+                const isCheck = question.type === 'checkbox';
+                const indClass = isCheck ? 'is-check' : 'is-radio';
+                controlHtml = `
+                    ${isCheck ? '<div style="font-size:11.5px;color:#64748b;font-weight:600;">Select all that apply</div>' : ''}
+                    <div class="s3-opt-list">
+                        ${question.options.map((option) => `
+                            <div class="s3-opt-item">
+                                <span class="s3-opt-indicator ${indClass}" aria-hidden="true"></span>
+                                <span>${escapeHtml(option)}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                `;
+            } else if (question.type === 'rating') {
+                const mn = Number(question.ratingMin ?? 1);
+                const mx = Number(question.ratingMax ?? 5);
+                typeLabel = `Rating (${mn}–${mx})`;
+                const btns = [];
+                for (let r = mn; r <= mx; r++) {
+                    btns.push(`<span class="s3-rating-btn">${r}</span>`);
+                }
+                controlHtml = `
+                    <div class="s3-rating-row">
+                        ${question.ratingMinLabel ? `<span class="s3-rating-lbl">${escapeHtml(question.ratingMinLabel)}</span>` : ''}
+                        ${btns.join('')}
+                        ${question.ratingMaxLabel ? `<span class="s3-rating-lbl">${escapeHtml(question.ratingMaxLabel)}</span>` : ''}
                     </div>
                 `;
             } else if (question.type === 'image') {
-                optionsHtml = `
-                    <div class="wizard-preview-image-box">
-                        <i class="fas fa-cloud-upload-alt"></i>
-                        <div>
-                            <strong style="display:block;color:#334155;margin-bottom:2px;font-size:13px;">Image Attachment / Upload</strong>
-                            <span style="font-size:12px;color:#64748b;">Respondents will be asked to upload an image file (JPG, PNG, WEBP, GIF).</span>
-                        </div>
+                controlHtml = `
+                    <div class="s3-upload-mock">
+                        <i class="fas fa-cloud-upload-alt" aria-hidden="true"></i>
+                        <span>Alumni will upload an image attachment (JPG, PNG, WEBP, GIF)</span>
                     </div>
                 `;
+            } else {
+                controlHtml = `<div class="s3-text-mock">Alumni will type their answer here…</div>`;
             }
-            let typeLabel = WIZARD_TYPE_LABELS[question.type] || question.type;
-            let typeDesc = WIZARD_TYPE_DESCRIPTIONS[question.type] || '';
-            if (question.type === 'rating') {
-                const mn = question.ratingMin ?? 1;
-                const mx = question.ratingMax ?? 5;
-                typeLabel = `Rating scale (${mn}–${mx})`;
-                typeDesc = `Respondents rate on a scale of ${mn} to ${mx}`;
-            }
+
             const isReq = question.required !== false && question.required !== 0 && question.required !== '0';
             const reqMarker = isReq
-                ? ' <span style="color:#e11d48;font-weight:700;" title="Required">*</span>'
-                : ' <span style="font-size:12px;color:#94a3b8;font-weight:normal;">(Optional)</span>';
+                ? ' <span style="color:#dc2626;font-weight:800;" title="Required">*</span>'
+                : ' <span style="font-size:11.5px;color:#94a3b8;font-weight:600;">(Optional)</span>';
+
             container.innerHTML += `
-                <div class="survey-wizard-preview-question">
-                    <div class="survey-wizard-preview-question-text">${questionCounter}. ${escapeHtml(question.text)}${reqMarker}</div>
-                    <span class="survey-wizard-preview-question-type">${typeLabel}</span>
-                    <div style="margin-top:8px;font-size:13px;color:#94a3b8;"><i class="fas fa-info-circle"></i> ${typeDesc}</div>
-                    ${optionsHtml}
+                <div class="s3-q-card">
+                    <div class="s3-q-head">
+                        <div class="s3-q-title-wrap">
+                            <span class="s3-q-num">Q${questionCounter}</span>
+                            <div class="s3-q-text">${escapeHtml(question.text)}${reqMarker}</div>
+                        </div>
+                        <span class="s3-q-type-pill">${escapeHtml(typeLabel)}</span>
+                    </div>
+                    ${controlHtml}
                 </div>
             `;
         });
@@ -6249,7 +6335,7 @@ function buildSurveyCategoriesPayload() {
                     ratingMax: question.type === 'rating' ? (question.ratingMax ?? 5) : null,
                     ratingMinLabel: question.type === 'rating' ? (question.ratingMinLabel || null) : null,
                     ratingMaxLabel: question.type === 'rating' ? (question.ratingMaxLabel || null) : null,
-                    options: question.type === 'multiple_choice' ? (question.options || []) : [],
+                    options: (question.type === 'multiple_choice' || question.type === 'checkbox') ? (question.options || []) : [],
                     logic: question.type === 'multiple_choice' && question.logic?.enabled ? question.logic : null,
                 };
             }),
@@ -6418,13 +6504,13 @@ function wizardStep2Next() {
                 existing.text = questionInput.value.trim();
                 existing.type = typeSelect.value;
                 existing.required = reqCheckbox ? reqCheckbox.checked : true;
-                if (typeSelect.value === 'multiple_choice') {
+                if (typeSelect.value === 'multiple_choice' || typeSelect.value === 'checkbox') {
                     const opts = wizardCollectAnswerOptions(catId);
                     if (opts.length >= 2) {
                         existing.options = opts;
                     }
                     const mcSec = document.querySelector(`.wizard-answer-options-section[data-cat-id="${catId}"]`);
-                    if (mcSec?.dataset.logicEnabled === 'true') {
+                    if (typeSelect.value === 'multiple_choice' && mcSec?.dataset.logicEnabled === 'true') {
                         existing.logic = { enabled: true, rules: wizardCollectLogicRules(catId) };
                     } else {
                         existing.logic = { enabled: false, rules: [] };
@@ -9107,7 +9193,7 @@ async function loadCollegesPage(forceRefresh = false) {
         };
 
         const data = cache
-            ? await cache.getOrFetch('colleges', fetcher, { ttlMs: 5 * 60 * 1000, forceRefresh })
+            ? await cache.getOrFetch('colleges_v2', fetcher, { ttlMs: 5 * 60 * 1000, forceRefresh })
             : await fetcher();
 
         localCollegesData = data.colleges;
@@ -9215,7 +9301,7 @@ function renderCollegesData(colleges) {
             : `<span class="coord-unassigned-pill" title="No coordinators assigned"><i class="fas fa-user-xmark" aria-hidden="true"></i> <span>0 Coordinators</span></span>`;
 
         return `
-            <tr class="college-row-item">
+            <tr class="college-row-item" onclick="if (typeof openCollegeDetailsDrawer === 'function') openCollegeDetailsDrawer(${Number(col.college_id)});">
                 <td>
                     <div class="college-cell-title">
                         <span class="college-avatar-badge">${escapeHtml(abbr.slice(0, 4))}</span>
@@ -9244,9 +9330,14 @@ function renderCollegesData(colleges) {
                 </td>
                 <td>${coordinatorsHtml}</td>
                 <td style="text-align: right;">
-                    <button type="button" class="btn-icon-delete" onclick='deleteCollegeRecord(${Number(col.college_id)}, ${JSON.stringify(String(col.college || ''))})' title="Delete College" aria-label="Delete ${escapeHtml(col.college || 'College')}">
-                        <i class="fas fa-trash" aria-hidden="true"></i>
-                    </button>
+                    <div class="col-row-actions">
+                        <button type="button" class="btn-icon-view" onclick="event.stopPropagation(); if (typeof openCollegeDetailsDrawer === 'function') openCollegeDetailsDrawer(${Number(col.college_id)});" title="View College Engagement & Details" aria-label="View ${escapeHtml(col.college || 'College')}">
+                            <i class="fas fa-eye" aria-hidden="true"></i>
+                        </button>
+                        <button type="button" class="btn-icon-delete" onclick='event.stopPropagation(); deleteCollegeRecord(${Number(col.college_id)}, ${JSON.stringify(String(col.college || ''))})' title="Delete College" aria-label="Delete ${escapeHtml(col.college || 'College')}">
+                            <i class="fas fa-trash" aria-hidden="true"></i>
+                        </button>
+                    </div>
                 </td>
             </tr>
         `;
@@ -10734,9 +10825,11 @@ window.openStaffEventDetailsModal = function (eventId) {
         const hasEventMgr = typeof window.eventManager !== 'undefined' && window.eventManager;
         const currentUid = Number(window.__staffCurrentUserId || 0);
         const isCreator = currentUid > 0 && Number(ev.posted_by || 0) === currentUid;
-        const isCancelled = String(ev.status || '').toLowerCase() === 'cancelled';
+        const statusLower = String(ev.status || '').toLowerCase();
+        const isCancelled = statusLower === 'cancelled';
+        const isCompleted = statusLower === 'completed' || String(meta?.label || '').toLowerCase() === 'completed';
 
-        const cancelBtnHtml = (hasEventMgr && isCreator)
+        const cancelBtnHtml = (hasEventMgr && isCreator && !isCompleted)
             ? (isCancelled
                 ? `<button type="button" class="sem-icon-btn is-restore" title="Restore Event" aria-label="Restore Event" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.toggleCancelEvent(${Number(ev.id)}, false)">
                         <i class="fas fa-rotate-left" aria-hidden="true"></i>
@@ -10746,13 +10839,17 @@ window.openStaffEventDetailsModal = function (eventId) {
                    </button>`)
             : '';
 
+        const editBtnHtml = !isCompleted
+            ? `<button type="button" class="sem-icon-btn" title="Edit Event" aria-label="Edit Event" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.openEditEventModal(${Number(ev.id)})">
+                    <i class="fas fa-pen" aria-hidden="true"></i>
+               </button>`
+            : '';
+
         footEl.innerHTML = `
             ${hasEventMgr ? `
                 <div class="sem-foot-actions">
                     ${cancelBtnHtml}
-                    <button type="button" class="sem-icon-btn" title="Edit Event" aria-label="Edit Event" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.openEditEventModal(${Number(ev.id)})">
-                        <i class="fas fa-pen" aria-hidden="true"></i>
-                    </button>
+                    ${editBtnHtml}
                     <button type="button" class="sem-icon-btn is-danger" title="Delete Event" aria-label="Delete Event" onclick="document.getElementById('staffEventDetailsBackdrop')?.classList.remove('open'); document.body.style.overflow=''; eventManager.deleteEvent(${Number(ev.id)})">
                         <i class="fas fa-trash-alt" aria-hidden="true"></i>
                     </button>

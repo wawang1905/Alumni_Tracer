@@ -530,7 +530,27 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $this->surveyModel->update($surveyId, ['survey_state' => $state]);
+        if ($publishMethod === 'scheduled' && $scheduledFor !== null) {
+            $this->surveyModel->update($surveyId, [
+                'survey_state' => 'not posted',
+                'scheduled_for' => $scheduledFor,
+            ]);
+            $updated = $this->surveyModel->find($surveyId);
+
+            return $this->response->setJSON([
+                'success' => true,
+                'message' => 'Survey scheduled for publication.',
+                'data' => $this->formatSurvey(
+                    is_array($updated) ? $updated : $survey,
+                    $this->getCategoriesForSurvey($surveyId)
+                ),
+            ]);
+        }
+
+        $this->surveyModel->update($surveyId, [
+            'survey_state' => $state,
+            'scheduled_for' => null,
+        ]);
         $updated = $this->surveyModel->find($surveyId);
 
         return $this->response->setJSON([
@@ -579,17 +599,17 @@ class SurveyController extends BaseController
             ]);
         }
 
-        if (! in_array($type, ['text', 'multiple_choice', 'rating', 'image'], true)) {
+        if (! in_array($type, ['text', 'multiple_choice', 'checkbox', 'rating', 'image'], true)) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Invalid question type.',
             ]);
         }
 
-        if ($type === 'multiple_choice' && count($options) < 2) {
+        if (in_array($type, ['multiple_choice', 'checkbox'], true) && count($options) < 2) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Multiple choice questions need at least 2 options.',
+                'message' => 'Choice-based questions need at least 2 options.',
             ]);
         }
 
@@ -603,7 +623,7 @@ class SurveyController extends BaseController
         ]);
         $questionId = (int) $this->questionModel->getInsertID();
 
-        foreach ($type === 'multiple_choice' ? $options : [] as $option) {
+        foreach (in_array($type, ['multiple_choice', 'checkbox'], true) ? $options : [] as $option) {
             $this->choiceModel->insert([
                 'question_id' => $questionId,
                 'choice_text' => $option,
@@ -683,17 +703,17 @@ class SurveyController extends BaseController
             ]);
         }
 
-        if (! in_array($type, ['text', 'multiple_choice', 'rating', 'image'], true)) {
+        if (! in_array($type, ['text', 'multiple_choice', 'checkbox', 'rating', 'image'], true)) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Invalid question type.',
             ]);
         }
 
-        if ($type === 'multiple_choice' && count($options) < 2) {
+        if (in_array($type, ['multiple_choice', 'checkbox'], true) && count($options) < 2) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Multiple choice questions need at least 2 options.',
+                'message' => 'Choice-based questions need at least 2 options.',
             ]);
         }
 
@@ -707,7 +727,7 @@ class SurveyController extends BaseController
         ]);
 
         $this->choiceModel->where('question_id', $questionId)->delete();
-        foreach ($type === 'multiple_choice' ? $options : [] as $option) {
+        foreach (in_array($type, ['multiple_choice', 'checkbox'], true) ? $options : [] as $option) {
             $this->choiceModel->insert([
                 'question_id' => $questionId,
                 'choice_text' => $option,
@@ -867,6 +887,58 @@ class SurveyController extends BaseController
                     'answer_text' => null,
                     'answer_image' => null,
                 ];
+                continue;
+            }
+
+            if ($questionType === 'checkbox') {
+                $rawIds = [];
+                if (isset($answer['choice_ids']) && is_array($answer['choice_ids'])) {
+                    $rawIds = $answer['choice_ids'];
+                } elseif (isset($answer['choice_id']) && is_numeric($answer['choice_id'])) {
+                    $rawIds = [$answer['choice_id']];
+                }
+                $selectedIds = array_values(array_unique(array_filter(
+                    array_map(static fn ($v): int => (int) $v, $rawIds),
+                    static fn (int $v): bool => $v > 0
+                )));
+
+                if ($selectedIds === []) {
+                    $normalizedAnswers[] = [
+                        'question_id' => $questionId,
+                        'question_type' => $questionType,
+                        'choice_id' => null,
+                        'answer_text' => null,
+                        'answer_image' => null,
+                    ];
+                    continue;
+                }
+
+                $validChoices = $this->choiceModel
+                    ->where('question_id', $questionId)
+                    ->whereIn('id', $selectedIds)
+                    ->findAll();
+
+                if ($validChoices === []) {
+                    $normalizedAnswers[] = [
+                        'question_id' => $questionId,
+                        'question_type' => $questionType,
+                        'choice_id' => null,
+                        'answer_text' => null,
+                        'answer_image' => null,
+                    ];
+                    continue;
+                }
+
+                $hasAnyAnswered = true;
+                foreach ($validChoices as $vc) {
+                    $normalizedAnswers[] = [
+                        'question_id' => $questionId,
+                        'question_type' => $questionType,
+                        'choice_id' => (int) $vc['id'],
+                        'answer_text' => null,
+                        'answer_image' => null,
+                    ];
+                }
                 continue;
             }
 
@@ -1891,9 +1963,27 @@ class SurveyController extends BaseController
     /**
      * @return array<int, array<string, mixed>>
      */
+    private function promoteDueScheduledSurveys(): void
+    {
+        try {
+            $nowManila = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format('Y-m-d H:i:sP');
+            $this->db->table('surveys')
+                ->where('survey_state', 'not posted')
+                ->where('scheduled_for IS NOT NULL', null, false)
+                ->where('scheduled_for <=', $nowManila)
+                ->update([
+                    'survey_state' => 'posted',
+                    'scheduled_for' => null,
+                ]);
+        } catch (\Throwable $e) {
+            log_message('warning', 'promoteDueScheduledSurveys skipped: ' . $e->getMessage());
+        }
+    }
+
     private function getStructuredSurveys(): array
     {
         $this->ensureSurveyCampusColumn();
+        $this->promoteDueScheduledSurveys();
         $ctx = $this->resolveAuthenticatedCampusContext();
 
         if ($ctx['scoped']) {
@@ -2489,6 +2579,7 @@ class SurveyController extends BaseController
             'currentBatch' => $this->getSurveyCurrentBatch($survey),
             'openDateTime' => $this->normalizeSurveyDatetime($survey['open_datetime'] ?? null),
             'closeDateTime' => $this->normalizeSurveyDatetime($survey['close_datetime'] ?? null),
+            'scheduledFor' => $this->normalizeSurveyDatetime($survey['scheduled_for'] ?? null),
             'isAcceptingResponses' => $this->isSurveyOpenForResponses($survey),
             'categories' => $categories,
             'questions' => $questions,
@@ -2823,13 +2914,13 @@ class SurveyController extends BaseController
 
                 if ($questionType === '') {
                     $errors[] = sprintf('%s: question type is required', $label);
-                } elseif (! in_array($questionType, ['text', 'multiple_choice', 'rating', 'image'], true)) {
+                } elseif (! in_array($questionType, ['text', 'multiple_choice', 'checkbox', 'rating', 'image'], true)) {
                     $errors[] = sprintf('%s: question type is invalid', $label);
                 }
 
-                if ($questionType === 'multiple_choice') {
+                if (in_array($questionType, ['multiple_choice', 'checkbox'], true)) {
                     if (count($options) < 2) {
-                        $errors[] = sprintf('%s: multiple choice needs at least 2 options', $label);
+                        $errors[] = sprintf('%s: %s needs at least 2 options', $label, $questionType === 'checkbox' ? 'checkboxes' : 'multiple choice');
                     }
                     foreach ($options as $optionIndex => $option) {
                         $optionText = trim((string) $option);
@@ -2950,7 +3041,7 @@ class SurveyController extends BaseController
 
                 // Sync Choices (preserve existing choice IDs where possible so existing answers are not orphaned)
                 $existingChoices = $this->choiceModel->where('question_id', $questionId)->orderBy('id', 'ASC')->findAll();
-                $normalizedOptions = $questionPayload['question_type'] === 'multiple_choice'
+                $normalizedOptions = in_array($questionPayload['question_type'], ['multiple_choice', 'checkbox'], true)
                     ? $this->normalizeQuestionOptions($question['options'] ?? [])
                     : [];
                 $insertedChoiceIds = [];

@@ -880,6 +880,364 @@
             font-weight: 500;
             color: #0f172a;
         }
+
+        /* ==================================================================
+           USTP Executive Navy & Gold Redesign Layer — Payments Console
+           ================================================================== */
+        .payments-management-page .main-content {
+            height: 100vh !important;
+            max-height: 100vh !important;
+            padding: 0 28px 9px !important;
+            box-sizing: border-box !important;
+        }
+        .payments-management-page .top-bar {
+            margin-bottom: 12px !important;
+        }
+        .payments-page-content {
+            gap: 12px !important;
+        }
+
+        /* Executive KPI Cards */
+        .kpi-grid {
+            gap: 12px !important;
+        }
+        .kpi-card {
+            position: relative;
+            border-radius: 13px !important;
+            padding: 13px 16px !important;
+            border: 1px solid #e2e8f0 !important;
+            box-shadow: 0 2px 6px rgba(12, 31, 61, 0.04) !important;
+            overflow: hidden;
+            transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease !important;
+        }
+        .kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: #1b365d;
+        }
+        .kpi-card.kpi-revenue::before { background: #10b981; }
+        .kpi-card.kpi-pending::before { background: #f4b41a; }
+        .kpi-card.kpi-verified::before { background: #1b365d; }
+        .kpi-card.kpi-services::before { background: #0284c7; }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            border-color: #cbd5e1 !important;
+            box-shadow: 0 8px 18px rgba(12, 31, 61, 0.08) !important;
+        }
+        .kpi-info h4 {
+            font-size: 10.5px !important;
+            font-weight: 800 !important;
+            letter-spacing: 0.06em !important;
+            color: #64748b !important;
+        }
+        .kpi-info .kpi-value {
+            font-size: 21px !important;
+            font-weight: 800 !important;
+            color: #0c1f3d !important;
+            font-variant-numeric: tabular-nums;
+        }
+        .kpi-info .kpi-sub {
+            font-size: 11.5px !important;
+            color: #64748b !important;
+            font-weight: 600;
+        }
+        .kpi-icon {
+            width: 38px !important;
+            height: 38px !important;
+            border-radius: 10px !important;
+            font-size: 15px !important;
+        }
+        .kpi-card.kpi-verified .kpi-icon {
+            color: #1b365d !important;
+            background: #eff6ff !important;
+            border-color: #bfdbfe !important;
+        }
+        .kpi-card.kpi-services .kpi-icon {
+            color: #0369a1 !important;
+            background: #e0f2fe !important;
+            border-color: #bae6fd !important;
+        }
+
+        /* Main Payments Table Card */
+        .payments-table-card {
+            border-radius: 14px !important;
+            border: 1px solid #e2e8f0 !important;
+            border-top: 3px solid #1b365d !important;
+            box-shadow: 0 4px 14px rgba(12, 31, 61, 0.05) !important;
+        }
+        .payments-table-header {
+            padding: 13px 18px !important;
+            background: #fafcff !important;
+            border-bottom: 1px solid #e2e8f0 !important;
+        }
+        .payments-title-group h3 {
+            font-size: 15px !important;
+            font-weight: 800 !important;
+            color: #0c1f3d !important;
+        }
+        .payments-title-group p {
+            font-size: 12px !important;
+            color: #64748b !important;
+        }
+        .payments-actions-group .icon-btn {
+            height: 36px !important;
+            min-width: 36px !important;
+            border-radius: 9px !important;
+            border: 1px solid #cbd5e1 !important;
+            background: #ffffff !important;
+            color: #334155 !important;
+            transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease, transform 0.12s ease !important;
+        }
+        .payments-actions-group .icon-btn:hover {
+            background: #f1f5f9 !important;
+            border-color: #1b365d !important;
+            color: #0c1f3d !important;
+            transform: translateY(-1px);
+        }
+        .payments-actions-group .icon-btn-excel {
+            color: #15803d !important;
+            border-color: #bbf7d0 !important;
+            background: #f0fdf4 !important;
+        }
+        .payments-actions-group .icon-btn-excel:hover {
+            background: #dcfce7 !important;
+            border-color: #16a34a !important;
+            color: #166534 !important;
+        }
+        .payments-actions-group .icon-btn-primary {
+            padding: 0 14px !important;
+            width: auto !important;
+            gap: 7px;
+            background: linear-gradient(135deg, #1b365d 0%, #0c1f3d 100%) !important;
+            border-color: #0c1f3d !important;
+            color: #ffffff !important;
+            font-size: 12.5px !important;
+            font-weight: 700 !important;
+            font-family: inherit;
+            box-shadow: 0 3px 10px rgba(12, 31, 61, 0.18);
+        }
+        .payments-actions-group .icon-btn-primary:hover {
+            background: linear-gradient(135deg, #244778 0%, #1b365d 100%) !important;
+            border-color: #0c1f3d !important;
+            color: #ffffff !important;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(12, 31, 61, 0.24) !important;
+        }
+
+        /* Filter Toolbar & Status Pills — Single Row Fit */
+        .filter-toolbar {
+            padding: 10px 18px !important;
+            background: #ffffff !important;
+            border-bottom: 1px solid #e2e8f0 !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: space-between !important;
+            flex-wrap: nowrap !important;
+            gap: 10px !important;
+            overflow-x: auto;
+        }
+        .filter-left-group {
+            display: flex !important;
+            align-items: center !important;
+            flex-wrap: nowrap !important;
+            gap: 8px !important;
+            flex: 1 1 auto !important;
+            min-width: 0 !important;
+        }
+        .filter-left-group .search-box-wrap {
+            flex: 1 1 180px !important;
+            min-width: 150px !important;
+            max-width: 250px !important;
+        }
+        .filter-left-group .search-input {
+            height: 34px !important;
+            font-size: 12.5px !important;
+        }
+        .filter-left-group .select-filter {
+            flex: 0 1 150px !important;
+            min-width: 112px !important;
+            max-width: 165px !important;
+            height: 34px !important;
+            font-size: 12px !important;
+            padding: 0 24px 0 9px !important;
+        }
+        .status-pills {
+            flex: 0 0 auto !important;
+            display: inline-flex !important;
+            flex-wrap: nowrap !important;
+            background: #f1f5f9 !important;
+            border: 1px solid #e2e8f0 !important;
+            border-radius: 9px !important;
+            padding: 3px !important;
+        }
+        .status-pill {
+            border-radius: 7px !important;
+            font-weight: 700 !important;
+            font-size: 11.5px !important;
+            padding: 5px 10px !important;
+            white-space: nowrap !important;
+        }
+        .status-pill.active {
+            background: #1b365d !important;
+            color: #ffffff !important;
+            box-shadow: 0 2px 6px rgba(12, 31, 61, 0.2) !important;
+        }
+
+        /* Sticky Table Headers & Crisp Rows */
+        .payments-table thead th {
+            position: sticky !important;
+            top: 0 !important;
+            z-index: 2 !important;
+            background: #f8fafc !important;
+            color: #475569 !important;
+            font-size: 11px !important;
+            font-weight: 800 !important;
+            letter-spacing: 0.05em !important;
+            border-bottom: 1.5px solid #e2e8f0 !important;
+        }
+        .payments-table tbody td {
+            font-variant-numeric: tabular-nums;
+        }
+        .payments-table tbody tr {
+            cursor: pointer;
+            transition: background 0.14s ease;
+        }
+        .payments-table tbody tr:hover {
+            background: #f5f9ff !important;
+        }
+        .payments-pagination-footer {
+            background: #fafcff !important;
+            border-top: 1px solid #e2e8f0 !important;
+            padding: 10px 18px !important;
+        }
+
+        /* USTP Navy & Gold Modals (Record Payment, Export Excel, Payment Details) */
+        .modal-backdrop {
+            background: rgba(12, 31, 61, 0.5) !important;
+            backdrop-filter: blur(4px) !important;
+        }
+        .modal-box {
+            border-radius: 16px !important;
+            border: 1px solid #e2e8f0 !important;
+            box-shadow: 0 24px 54px rgba(12, 31, 61, 0.28) !important;
+            overflow: hidden !important;
+        }
+        .modal-header-custom {
+            padding: 16px 20px !important;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%) !important;
+            border-bottom: 3px solid #f4b41a !important;
+        }
+        .modal-header-custom h3 {
+            color: #ffffff !important;
+            font-weight: 800 !important;
+            font-size: 15.5px !important;
+        }
+        .modal-header-custom h3 i {
+            color: #f4b41a !important;
+        }
+        .modal-close-btn {
+            width: 30px !important;
+            height: 30px !important;
+            border-radius: 8px !important;
+            background: rgba(255, 255, 255, 0.14) !important;
+            color: #ffffff !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+        }
+        .modal-close-btn:hover {
+            background: rgba(255, 255, 255, 0.25) !important;
+            color: #ffffff !important;
+        }
+        .modal-footer-custom {
+            background: #f8fafc !important;
+            border-top: 1px solid #e2e8f0 !important;
+        }
+
+        /* Side Drawer Variant for Payment Verification Review */
+        #reviewPaymentModal.modal-backdrop {
+            display: flex !important;
+            justify-content: flex-end !important;
+            align-items: stretch !important;
+            padding: 0 !important;
+            visibility: hidden;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease, visibility 0.22s ease;
+        }
+        #reviewPaymentModal.modal-backdrop.active {
+            visibility: visible;
+            opacity: 1;
+            pointer-events: auto;
+        }
+        #reviewPaymentModal .modal-box {
+            width: 100% !important;
+            max-width: 460px !important;
+            height: 100% !important;
+            max-height: 100vh !important;
+            margin: 0 !important;
+            border-radius: 0 !important;
+            border: none !important;
+            border-left: 1px solid #e2e8f0 !important;
+            box-shadow: -12px 0 38px rgba(12, 31, 61, 0.26) !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+            animation: none !important;
+            transform: translateX(100%);
+            transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        #reviewPaymentModal.modal-backdrop.active .modal-box {
+            transform: translateX(0);
+        }
+        #reviewPaymentModal .modal-header-custom,
+        #reviewPaymentModal .modal-footer-custom {
+            flex: 0 0 auto;
+        }
+        #reviewPaymentModal .modal-body-custom {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            max-height: none !important;
+            padding: 20px !important;
+            gap: 16px !important;
+        }
+        #reviewPaymentModal .form-group label {
+            font-size: 11px;
+            font-weight: 700;
+            color: #475569;
+            letter-spacing: 0.04em;
+        }
+        #reviewPaymentModal .rev-notes-group {
+            flex: 1 1 auto;
+            display: flex;
+            flex-direction: column;
+            min-height: 160px;
+        }
+        #reviewPaymentModal #revNotes {
+            width: 100%;
+            box-sizing: border-box;
+            flex: 1 1 auto;
+            min-height: 130px;
+            padding: 11px 13px;
+            border: 1px solid #cbd5e1;
+            border-radius: 10px;
+            font-family: inherit;
+            font-size: 13px;
+            line-height: 1.55;
+            color: #0f172a;
+            background: #ffffff;
+            resize: vertical;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+        #reviewPaymentModal #revNotes:focus {
+            border-color: #1b365d;
+            box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.12);
+        }
     </style>
 </head>
 <body class="payments-management-page">
@@ -976,28 +1334,6 @@
                         </div>
                     </div>
 
-                    <div class="kpi-card kpi-pending">
-                        <div class="kpi-info">
-                            <h4>Pending Verification</h4>
-                            <div class="kpi-value" id="kpiPendingRevenue">₱0.00</div>
-                            <div class="kpi-sub" id="kpiPendingCount">0 payments for review</div>
-                        </div>
-                        <div class="kpi-icon">
-                            <i class="fas fa-hourglass-half"></i>
-                        </div>
-                    </div>
-
-                    <div class="kpi-card kpi-verified">
-                        <div class="kpi-info">
-                            <h4>Verification Rate</h4>
-                            <div class="kpi-value" id="kpiVerificationRate">0%</div>
-                            <div class="kpi-sub" id="kpiTotalTransactions">0 total submitted</div>
-                        </div>
-                        <div class="kpi-icon">
-                            <i class="fas fa-circle-check"></i>
-                        </div>
-                    </div>
-
                     <div class="kpi-card kpi-services">
                         <div class="kpi-info">
                             <h4>Alumni ID & Cards</h4>
@@ -1015,21 +1351,18 @@
                     <!-- Table Header -->
                     <div class="payments-table-header">
                         <div class="payments-title-group">
-                            <h3>Payment Transactions</h3>
-                            <p>Verify endorsements and record alumni fees</p>
+                            <h3>Transactions</h3>
                         </div>
                         <div class="payments-actions-group">
                             <button class="icon-btn" onclick="fetchPaymentsData()" title="Refresh records" aria-label="Refresh records">
                                 <i class="fas fa-rotate"></i>
-                            </button>
-                            <button class="icon-btn" onclick="exportPaymentsCsv()" title="Export CSV" aria-label="Export CSV">
-                                <i class="fas fa-file-csv"></i>
                             </button>
                             <button class="icon-btn icon-btn-excel" onclick="openExportExcelModal()" title="Export to Excel (.xlsx)" aria-label="Export to Excel">
                                 <i class="fas fa-file-excel"></i>
                             </button>
                             <button class="icon-btn icon-btn-primary" onclick="openRecordPaymentModal()" title="Record Payment" aria-label="Record Payment">
                                 <i class="fas fa-plus"></i>
+                                <span>Record Payment</span>
                             </button>
                         </div>
                     </div>
@@ -1052,8 +1385,6 @@
                                 <option value="gcash">GCash</option>
                                 <option value="maya">Maya</option>
                                 <option value="bank_transfer">Bank Transfer</option>
-                                <option value="online_portal">Online Portal</option>
-                                <option value="over_the_counter">Over-the-Counter</option>
                             </select>
 
                             <select id="paymentCollegeFilter" class="select-filter" onchange="applyFilters()">
@@ -1080,14 +1411,13 @@
                                     <th>Purpose / College</th>
                                     <th>Method & Channel</th>
                                     <th>Amount</th>
-                                    <th>Status</th>
                                     <th>Date</th>
                                     <th style="text-align: right;">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="paymentsTableBody">
                                 <tr>
-                                    <td colspan="8" style="text-align: center; padding: 36px; color: #64748b;">
+                                    <td colspan="7" style="text-align: center; padding: 36px; color: #64748b;">
                                         <i class="fas fa-spinner fa-spin" style="font-size: 20px; margin-bottom: 8px;"></i>
                                         <p>Loading payments data...</p>
                                     </td>
@@ -1116,6 +1446,10 @@
             <form id="recordPaymentForm" onsubmit="handleRecordPaymentSubmit(event)">
                 <input type="hidden" id="modalAlumniId" name="alumni_id" value="">
                 <div class="modal-body-custom">
+                    <div id="modalAlumniIdPaidWarning" style="display:none; padding:10px 12px; margin-bottom:12px; border-radius:9px; background:#fef2f2; border:1px solid #fecaca; border-left:3.5px solid #dc2626; color:#991b1b; font-size:12.5px; font-weight:600; align-items:flex-start; gap:9px;">
+                        <i class="fas fa-circle-exclamation" style="margin-top:2px; color:#dc2626; flex-shrink:0;"></i>
+                        <span id="modalAlumniIdPaidWarningText">This alumnus has already paid for their Alumni ID.</span>
+                    </div>
                     <div class="form-group">
                         <label for="modalPayerName">Payer / Alumni Name *</label>
                         <div class="alumni-combobox-wrap" id="alumniComboboxWrap">
@@ -1163,7 +1497,6 @@
                                 <option value="gcash">GCash</option>
                                 <option value="maya">Maya</option>
                                 <option value="bank_transfer">Bank Transfer</option>
-                                <option value="over_the_counter">Over the Counter</option>
                             </select>
                         </div>
                     </div>
@@ -1198,9 +1531,9 @@
         </div>
     </div>
 
-    <!-- Modal 2: Payment Details & Review Modal -->
-    <div id="reviewPaymentModal" class="modal-backdrop">
-        <div class="modal-box" style="max-width: 560px;">
+    <!-- Modal 2: Payment Details & Review Side Drawer -->
+    <div id="reviewPaymentModal" class="modal-backdrop" onclick="if (event.target === this) closeReviewPaymentModal();">
+        <div class="modal-box">
             <div class="modal-header-custom">
                 <h3>Payment Verification Review</h3>
                 <button type="button" class="modal-close-btn" onclick="closeReviewPaymentModal()">&times;</button>
@@ -1237,9 +1570,9 @@
                     </div>
                 </div>
 
-                <div class="form-group">
+                <div class="form-group rev-notes-group">
                     <label for="revNotes">Head Admin Verification Notes</label>
-                    <textarea id="revNotes" class="form-control-custom" rows="2" placeholder="e.g. Bank credit validated, OR issued..."></textarea>
+                    <textarea id="revNotes" class="form-control-custom" rows="5" placeholder="e.g. Bank credit validated, OR issued..."></textarea>
                 </div>
             </div>
             <div class="modal-footer-custom">
@@ -1381,8 +1714,6 @@
                                 <option value="gcash">GCash</option>
                                 <option value="maya">Maya</option>
                                 <option value="bank_transfer">Bank Transfer</option>
-                                <option value="online_portal">Online Portal</option>
-                                <option value="over_the_counter">Over-the-Counter</option>
                             </select>
                         </div>
                         <div class="form-group">
@@ -1444,6 +1775,17 @@
 
     <!-- Scripts -->
     <script src="StaffCommon.js"></script>
+    <script src="../JS/EventDateTimePicker.js?v=20261205b"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            if (window.EventDateTimePicker) {
+                const fromEl = document.getElementById('exportDateFrom');
+                const toEl = document.getElementById('exportDateTo');
+                if (fromEl) window.EventDateTimePicker.enhanceDateInput(fromEl, { placeholder: 'Select start date' });
+                if (toEl) window.EventDateTimePicker.enhanceDateInput(toEl, { placeholder: 'Select end date' });
+            }
+        });
+    </script>
     <script>
         // State variables
         let rawPaymentsList = [];
@@ -1547,11 +1889,11 @@
             const tableBody = document.getElementById('paymentsTableBody');
             if (tableBody) {
                 if (window.SkeletonLoader) {
-                    window.SkeletonLoader.mount(tableBody, window.SkeletonLoader.tableRows(8, 6, { doubleLineCols: [1], badgeCols: [5], actionCol: true }));
+                    window.SkeletonLoader.mount(tableBody, window.SkeletonLoader.tableRows(7, 6, { doubleLineCols: [1], actionCol: true }));
                 } else {
                     tableBody.innerHTML = `
                         <tr>
-                            <td colspan="8" style="text-align: center; padding: 36px; color: #64748b;">
+                            <td colspan="7" style="text-align: center; padding: 36px; color: #64748b;">
                                 <i class="fas fa-spinner fa-spin" style="font-size: 20px; margin-bottom: 8px;"></i>
                                 <p>Loading payments data...</p>
                             </td>
@@ -1596,25 +1938,25 @@
                     }
                 } else if (tableBody && window.SkeletonLoader) {
                     window.SkeletonLoader.showError(tableBody, {
-                        colspan: 8,
+                        colspan: 7,
                         title: 'Unable to load payments',
                         message: data.message || 'Unknown error while fetching payments.',
                         onRetry: fetchPaymentsData
                     });
                 } else if (tableBody) {
-                    tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;">Error: ${escapeHtml(data.message || 'Unknown error')}</td></tr>`;
+                    tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#dc2626;">Error: ${escapeHtml(data.message || 'Unknown error')}</td></tr>`;
                 }
             } catch (err) {
                 console.error(err);
                 if (tableBody && window.SkeletonLoader) {
                     window.SkeletonLoader.showError(tableBody, {
-                        colspan: 8,
+                        colspan: 7,
                         title: 'Unable to load payments',
                         message: 'Failed to communicate with server.',
                         onRetry: fetchPaymentsData
                     });
                 } else if (tableBody) {
-                    tableBody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding:24px; color:#dc2626;">Failed to communicate with server.</td></tr>`;
+                    tableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; padding:24px; color:#dc2626;">Failed to communicate with server.</td></tr>`;
                 }
             }
         }
@@ -1633,11 +1975,15 @@
             document.getElementById('kpiTotalRevenue').textContent = formatPhp(totalRev);
             document.getElementById('kpiVerifiedCount').textContent = `${verified} verified transactions`;
 
-            document.getElementById('kpiPendingRevenue').textContent = formatPhp(pendingRev);
-            document.getElementById('kpiPendingCount').textContent = `${pending} pending verifications`;
+            const setKpi = (id, text) => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = text;
+            };
+            setKpi('kpiPendingRevenue', formatPhp(pendingRev));
+            setKpi('kpiPendingCount', `${pending} pending verifications`);
 
-            document.getElementById('kpiVerificationRate').textContent = `${rate}%`;
-            document.getElementById('kpiTotalTransactions').textContent = `${totalTrans} total recorded`;
+            setKpi('kpiVerificationRate', `${rate}%`);
+            setKpi('kpiTotalTransactions', `${totalTrans} total recorded`);
 
             document.getElementById('kpiAlumniIdCount').textContent = idCount;
         }
@@ -1660,7 +2006,7 @@
             if (totalRecords === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="8" style="text-align:center; padding: 48px; color: #94a3b8;">
+                        <td colspan="7" style="text-align:center; padding: 48px; color: #94a3b8;">
                             <i class="fas fa-receipt" style="font-size: 32px; margin-bottom: 12px; color: #cbd5e1; display: block;"></i>
                             <p style="font-weight: 500; font-size: 14px; color: #64748b;">No payment records found.</p>
                             <span style="font-size: 12px;">Try adjusting filters or record a new transaction.</span>
@@ -1682,9 +2028,9 @@
                 const dateFormatted = formatDate(p.created_at);
 
                 return `
-                    <tr>
+                    <tr onclick="openReviewModalById(${p.id})">
                         <td>
-                            <span class="ref-code" onclick="openReviewModalById(${p.id})" title="Click to view details">${escapeHtml(p.transaction_ref)}</span>
+                            <span class="ref-code" onclick="event.stopPropagation(); openReviewModalById(${p.id})" title="Click to view details">${escapeHtml(p.transaction_ref)}</span>
                         </td>
                         <td>
                             <div class="payer-meta">
@@ -1706,23 +2052,20 @@
                         <td>
                             <span class="amount-display">${formatPhp(p.amount)}</span>
                         </td>
-                        <td>
-                            <span class="badge-status status-${status}">${status}</span>
-                        </td>
                         <td style="font-size: 12px; color: #64748b; white-space: nowrap;">
                             ${dateFormatted}
                         </td>
                         <td style="text-align: right;">
                             <div class="table-actions" style="justify-content: flex-end;">
                                 ${status === 'pending' ? `
-                                    <button class="icon-btn icon-btn-sm icon-btn-verify" onclick="quickVerifyPayment(${p.id})" title="Verify Payment" aria-label="Verify Payment">
+                                    <button class="icon-btn icon-btn-sm icon-btn-verify" onclick="event.stopPropagation(); quickVerifyPayment(${p.id})" title="Verify Payment" aria-label="Verify Payment">
                                         <i class="fas fa-check"></i>
                                     </button>
                                 ` : ''}
-                                <button class="icon-btn icon-btn-sm" onclick="openReviewModalById(${p.id})" title="Review Details" aria-label="Review Details">
+                                <button class="icon-btn icon-btn-sm" onclick="event.stopPropagation(); openReviewModalById(${p.id})" title="Review Details" aria-label="Review Details">
                                     <i class="fas fa-eye"></i>
                                 </button>
-                                <button class="icon-btn icon-btn-sm" onclick="openOfficialReceiptModalById(${p.id})" title="View Receipt" aria-label="View Receipt">
+                                <button class="icon-btn icon-btn-sm" onclick="event.stopPropagation(); openOfficialReceiptModalById(${p.id})" title="View Receipt" aria-label="View Receipt">
                                     <i class="fas fa-print"></i>
                                 </button>
                             </div>
@@ -1992,6 +2335,7 @@
             } else {
                 if (hiddenAlumniId) hiddenAlumniId.value = '';
             }
+            refreshAlumniIdDuplicateBanner();
         }
 
         document.addEventListener('click', (e) => {
@@ -2010,6 +2354,7 @@
             if (code === 'alumni_id') amtInput.value = '250.00';
             else if (code === 'membership') amtInput.value = '1500.00';
             else if (code === 'document_cert') amtInput.value = '350.00';
+            refreshAlumniIdDuplicateBanner();
         }
 
         // ── Modal 1: Record Payment ──
@@ -2066,7 +2411,67 @@
             document.getElementById('recordPaymentModal').classList.add('active');
         }
 
+        function findExistingAlumniIdPayment(alumniId, email, studentNumber, payerName) {
+            if (!Array.isArray(rawPaymentsList) || rawPaymentsList.length === 0) return null;
+            const normEmail = String(email || '').trim().toLowerCase();
+            const normStud = String(studentNumber || '').trim().toLowerCase();
+            const normName = String(payerName || '').trim().toLowerCase();
+            const numId = Number(alumniId || 0);
+
+            return rawPaymentsList.find((p) => {
+                if (String(p.status || '').toLowerCase() === 'rejected') return false;
+                const pType = String(p.payment_type || '').toLowerCase();
+                const pPurposeName = String(p.purpose_name || p.payment_purpose_name || '').toLowerCase();
+                const isIdFee = pType === 'alumni_id' || pPurposeName.includes('alumni id');
+                if (!isIdFee) return false;
+
+                if (numId > 0 && Number(p.alumni_id || 0) === numId) return true;
+                if (normEmail && String(p.payer_email || '').trim().toLowerCase() === normEmail) return true;
+                if (normStud && String(p.student_number || '').trim().toLowerCase() === normStud) return true;
+                if (!numId && !normEmail && !normStud && normName && String(p.payer_name || '').trim().toLowerCase() === normName) return true;
+                return false;
+            }) || null;
+        }
+
+        function showAlumniIdAlreadyPaidWarning(msg) {
+            const box = document.getElementById('modalAlumniIdPaidWarning');
+            const txt = document.getElementById('modalAlumniIdPaidWarningText');
+            if (!box || !txt) return;
+            if (msg) {
+                txt.textContent = msg;
+                box.style.display = 'flex';
+            } else {
+                box.style.display = 'none';
+            }
+        }
+
+        function refreshAlumniIdDuplicateBanner() {
+            const sel = document.getElementById('modalPaymentType');
+            const selectedId = sel ? parseInt(sel.value, 10) : 0;
+            const matchedPurpose = purposesList.find(p => Number(p.id) === selectedId);
+            const isIdFee = matchedPurpose && (
+                String(matchedPurpose.code || '').toLowerCase() === 'alumni_id'
+                || String(matchedPurpose.name || '').toLowerCase().includes('alumni id')
+            );
+            if (!isIdFee) {
+                showAlumniIdAlreadyPaidWarning('');
+                return;
+            }
+            const alumniFk = parseInt(document.getElementById('modalAlumniId')?.value || '0', 10) || 0;
+            const email = document.getElementById('modalPayerEmail')?.value || '';
+            const stud = document.getElementById('modalStudentNumber')?.value || '';
+            const name = document.getElementById('modalPayerName')?.value || '';
+            const existing = findExistingAlumniIdPayment(alumniFk, email, stud, name);
+            if (existing) {
+                const refText = existing.transaction_ref ? ` (Ref: ${existing.transaction_ref})` : '';
+                showAlumniIdAlreadyPaidWarning(`${name.trim() || 'This alumnus'} has already paid for their Alumni ID${refText}.`);
+            } else {
+                showAlumniIdAlreadyPaidWarning('');
+            }
+        }
+
         function closeRecordPaymentModal() {
+            showAlumniIdAlreadyPaidWarning('');
             document.getElementById('recordPaymentModal').classList.remove('active');
         }
 
@@ -2101,6 +2506,24 @@
 
             const matchedPurpose = purposesList.find(p => Number(p.id) === selectedPurposeId);
             const purposeCode = matchedPurpose ? matchedPurpose.code : 'alumni_id';
+            const isAlumniIdSelected = String(purposeCode || '').toLowerCase() === 'alumni_id'
+                || String(matchedPurpose?.name || '').toLowerCase().includes('alumni id');
+
+            const payerNameVal = document.getElementById('modalPayerName').value.trim();
+            const studentNumVal = document.getElementById('modalStudentNumber').value.trim();
+            const payerEmailVal = document.getElementById('modalPayerEmail').value.trim();
+
+            if (isAlumniIdSelected) {
+                const existingPaid = findExistingAlumniIdPayment(alumniFk, payerEmailVal, studentNumVal, payerNameVal);
+                if (existingPaid) {
+                    const refText = existingPaid.transaction_ref ? ` (Ref: ${existingPaid.transaction_ref})` : '';
+                    showAlumniIdAlreadyPaidWarning(`${payerNameVal || 'This alumnus'} has already paid for their Alumni ID${refText}.`);
+                    alert(`${payerNameVal || 'This alumnus'} has already paid for their Alumni ID${refText}.`);
+                    btn.disabled = false;
+                    btn.innerHTML = originalText;
+                    return;
+                }
+            }
 
             const selectedMethod = (document.getElementById('modalPaymentMethod').value || '').toLowerCase();
             const channelRefVal = (document.getElementById('modalChannelRef').value || '').trim();
@@ -2164,7 +2587,12 @@
                         alert(`Payment recorded successfully!\n\nAlumni ID Card fee verified.\nOfficial Alumni ID automatically generated: ${res.generated_alumni_id}`);
                     }
                 } else {
-                    alert('Failed to record payment: ' + (res.message || 'Unknown error'));
+                    if (res.already_paid_alumni_id) {
+                        showAlumniIdAlreadyPaidWarning(res.message || 'This alumnus has already paid for their Alumni ID.');
+                        alert(res.message || 'This alumnus has already paid for their Alumni ID.');
+                    } else {
+                        alert('Failed to record payment: ' + (res.message || 'Unknown error'));
+                    }
                 }
             } catch (err) {
                 console.error(err);
@@ -2227,6 +2655,15 @@
         function closeReviewPaymentModal() {
             document.getElementById('reviewPaymentModal').classList.remove('active');
         }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                const drawer = document.getElementById('reviewPaymentModal');
+                if (drawer && drawer.classList.contains('active')) {
+                    closeReviewPaymentModal();
+                }
+            }
+        });
 
         async function triggerPaymentStatusUpdate(newStatus) {
             if (!currentSelectedPayment) return;
@@ -2405,6 +2842,10 @@
 
         function resetExportExcelFilters() {
             document.getElementById('exportExcelForm')?.reset();
+            ['exportDateFrom', 'exportDateTo'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.dispatchEvent(new Event('change', { bubbles: false }));
+            });
             const alertEl = document.getElementById('exportExcelAlert');
             if (alertEl) {
                 alertEl.style.display = 'none';

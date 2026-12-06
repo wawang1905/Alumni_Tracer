@@ -2348,7 +2348,12 @@ function restoreCategoryAnswers(surveyId, category) {
         const input = document.querySelector(`[data-survey-id="${surveyId}"][data-question-id="${qId}"]`);
         if (!input) return;
 
-        if (question.type === 'multiple_choice') {
+        if (question.type === 'checkbox') {
+            const selectedSet = new Set((Array.isArray(saved.choice_ids) ? saved.choice_ids : []).map((v) => String(v)));
+            input.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+                cb.checked = selectedSet.has(String(cb.value));
+            });
+        } else if (question.type === 'multiple_choice') {
             if (saved.choice_id !== undefined && saved.choice_id !== null) {
                 input.value = String(saved.choice_id);
             }
@@ -2378,6 +2383,21 @@ function saveCurrentCategoryAnswers(surveyId, category) {
                     file: file,
                     answer_text: '',
                 };
+            }
+            return;
+        }
+
+        if (question.type === 'checkbox') {
+            const checkedIds = Array.from(input.querySelectorAll('input[type="checkbox"]:checked'))
+                .map((cb) => Number(cb.value))
+                .filter((n) => Number.isFinite(n) && n > 0);
+            if (checkedIds.length > 0) {
+                surveyRespondSession.answers[qId] = {
+                    question_id: qId,
+                    choice_ids: checkedIds,
+                };
+            } else {
+                delete surveyRespondSession.answers[qId];
             }
             return;
         }
@@ -2502,6 +2522,8 @@ function validateCategoryAnswers(surveyId, category) {
         if (question.type === 'image') {
             const hasFile = (input.files && input.files.length > 0) || Boolean(surveyRespondSession.answers[qId]?.file);
             hasAnswer = Boolean(hasFile);
+        } else if (question.type === 'checkbox') {
+            hasAnswer = input.querySelectorAll('input[type="checkbox"]:checked').length > 0;
         } else if (question.type === 'multiple_choice' || question.type === 'rating') {
             const val = String(input.value || '').trim();
             hasAnswer = val !== '';
@@ -2578,6 +2600,8 @@ function validateAllVisitedRequiredAnswers(categories) {
             let hasAnswer = false;
             if (question.type === 'image') {
                 hasAnswer = Boolean(ans?.file);
+            } else if (question.type === 'checkbox') {
+                hasAnswer = Array.isArray(ans?.choice_ids) && ans.choice_ids.length > 0;
             } else if (question.type === 'multiple_choice') {
                 hasAnswer = Boolean(ans?.choice_id && String(ans.choice_id).trim() !== '');
             } else {
@@ -2721,6 +2745,22 @@ function renderSurveyAnswerInput(surveyId, question, disabled = false) {
     const type = String(question.type || 'text');
     const inputName = `survey_${surveyId}_question_${questionId}`;
     const disabledAttr = disabled ? ' disabled' : '';
+
+    if (type === 'checkbox') {
+        const choices = Array.isArray(question.choices) && question.choices.length > 0
+            ? question.choices
+            : (Array.isArray(question.options) ? question.options.map((opt, idx) => ({ id: idx + 1, text: opt })) : []);
+        return `
+            <div data-survey-id="${surveyId}" data-question-id="${questionId}" data-question-type="checkbox" class="survey-answer-input survey-checkbox-group" style="display:flex;flex-direction:column;gap:8px;padding:4px 0;">
+                ${choices.map((choice) => `
+                    <label style="display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid #cbd5e1;border-radius:9px;background:#ffffff;cursor:pointer;font-size:13.5px;color:#0f172a;">
+                        <input type="checkbox" name="${inputName}[]" value="${choice.id}" style="width:17px;height:17px;accent-color:#1b365d;cursor:pointer;flex-shrink:0;"${disabledAttr}>
+                        <span>${escapeHtml(choice.text || '')}</span>
+                    </label>
+                `).join('')}
+            </div>
+        `;
+    }
 
     if (type === 'multiple_choice') {
         const choices = Array.isArray(question.choices) && question.choices.length > 0
@@ -2932,6 +2972,13 @@ async function submitAlumniSurvey(surveyId) {
                     choice_id: null,
                     answer_text: '',
                 });
+            } else if (ans && Array.isArray(ans.choice_ids) && ans.choice_ids.length > 0) {
+                answers.push({
+                    question_id: qId,
+                    choice_ids: ans.choice_ids,
+                    choice_id: null,
+                    answer_text: null,
+                });
             } else if (ans && ans.choice_id !== undefined && ans.choice_id !== null) {
                 answers.push({
                     question_id: qId,
@@ -2955,7 +3002,7 @@ async function submitAlumniSurvey(surveyId) {
         });
     });
 
-    const hasAnyValidAnswer = answers.some(a => a.choice_id !== null || (a.answer_text !== null && a.answer_text !== '') || formData.has(`answer_image_${a.question_id}`));
+    const hasAnyValidAnswer = answers.some(a => a.choice_id !== null || (Array.isArray(a.choice_ids) && a.choice_ids.length > 0) || (a.answer_text !== null && a.answer_text !== '') || formData.has(`answer_image_${a.question_id}`));
     if (!hasAnyValidAnswer) {
         alert('Please answer at least one question before submitting.');
         return;

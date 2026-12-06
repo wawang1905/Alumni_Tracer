@@ -19,6 +19,7 @@ class SurveyModel extends Model
         'open_datetime',
         'close_datetime',
         'survey_state',
+        'scheduled_for',
     ];
 
     protected $beforeInsert = ['castBooleans'];

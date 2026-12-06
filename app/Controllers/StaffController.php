@@ -5688,7 +5688,7 @@ class StaffController extends BaseController
                 'coordinators' => [],
                 'summary'      => ['total' => 0, 'active' => 0, 'inactive' => 0, 'recently_added' => 0],
                 'colleges'     => [],
-                'pagination'   => ['page' => 1, 'per_page' => 10, 'total' => 0, 'total_pages' => 1, 'from' => 0, 'to' => 0],
+                'pagination'   => ['page' => 1, 'per_page' => 15, 'total' => 0, 'total_pages' => 1, 'from' => 0, 'to' => 0],
             ]);
         }
 
@@ -5726,9 +5726,9 @@ class StaffController extends BaseController
         $statusFilter = strtolower(trim((string) ($this->request->getGet('status') ?? '')));
         $sort = strtolower(trim((string) ($this->request->getGet('sort') ?? 'name_asc')));
         $page = max(1, (int) ($this->request->getGet('page') ?? 1));
-        $perPage = (int) ($this->request->getGet('per_page') ?? 10);
-        if (! in_array($perPage, [10, 25, 50, 100], true)) {
-            $perPage = 10;
+        $perPage = (int) ($this->request->getGet('per_page') ?? 15);
+        if ($perPage < 1 || $perPage > 15) {
+            $perPage = 15;
         }
 
         $summaryCols = ['id', 'First_Name', 'Last_Name', 'Email', 'College', 'Campus'];
@@ -6627,19 +6627,25 @@ class StaffController extends BaseController
             }
         }
 
-        // 3. Batch-load department counts per college
+        // 3. Batch-load departments per college (list + counts)
         $deptCountsByCollegeId = [];
+        $departmentsByCollegeId = [];
         if ($collegeIds !== []) {
-            $deptCountRows = $db->table('departments')
-                ->select('College_ID, COUNT(*) AS dept_count')
+            $deptRows = $db->table('departments')
+                ->select('"Department_ID", "College_ID", "Department_Name"')
                 ->where('Campus_ID', (int) $campusId)
                 ->whereIn('College_ID', $collegeIds)
-                ->groupBy('College_ID')
+                ->orderBy('"Department_Name"', 'ASC')
                 ->get()
                 ->getResultArray();
 
-            foreach ($deptCountRows as $countRow) {
-                $deptCountsByCollegeId[(int) ($countRow['College_ID'] ?? 0)] = (int) ($countRow['dept_count'] ?? 0);
+            foreach ($deptRows as $dRow) {
+                $cid = (int) ($dRow['College_ID'] ?? 0);
+                $deptCountsByCollegeId[$cid] = ($deptCountsByCollegeId[$cid] ?? 0) + 1;
+                $departmentsByCollegeId[$cid][] = [
+                    'id'   => (int) ($dRow['Department_ID'] ?? 0),
+                    'name' => trim((string) ($dRow['Department_Name'] ?? '')),
+                ];
             }
         }
 
@@ -6688,6 +6694,7 @@ class StaffController extends BaseController
                 'totalDepartments' => $totalDepartments,
                 'totalAlumni' => $totalAlumni,
                 'activeAlumni' => $activeAlumni,
+                'departments' => $departmentsByCollegeId[$collegeId] ?? [],
                 'coordinators' => $collegeCoordinators,
             ];
         }
@@ -6886,6 +6893,26 @@ class StaffController extends BaseController
             }
         }
 
+        // 4. Batch-count all alumni per department (no batch restriction)
+        $alumniCountsByDeptId = [];
+        if ($departmentIds !== []) {
+            try {
+                $alumniCountRows = $db->table('alumni')
+                    ->select('"Department_ID", COUNT(*) AS alumni_count')
+                    ->whereIn('"Department_ID"', $departmentIds)
+                    ->groupBy('"Department_ID"')
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($alumniCountRows as $acRow) {
+                    $did = (int) ($acRow['Department_ID'] ?? 0);
+                    $alumniCountsByDeptId[$did] = (int) ($acRow['alumni_count'] ?? 0);
+                }
+            } catch (\Throwable $e) {
+                log_message('error', 'Error batch-counting alumni per department: ' . $e->getMessage());
+            }
+        }
+
         $departmentData = [];
         foreach ($departments as $deptRow) {
             $departmentName = (string) $deptRow['Department_Name'];
@@ -6902,14 +6929,16 @@ class StaffController extends BaseController
             );
             $deptCoordinators = $this->mergeCoordinatorRows($staffCoordinators, $accountCoordinators);
 
-            $totalUsers = 0;
+            $totalUsers = $alumniCountsByDeptId[$departmentId] ?? 0;
 
             $departmentData[] = [
                 'department_id' => $deptRow['Department_ID'],
                 'department' => $departmentName,
+                'abbreviation' => (string) ($deptRow['Abbreviation'] ?? $deptRow['abbreviation'] ?? ''),
                 'college' => $collegeName,
                 'totalCoordinators' => count($deptCoordinators),
                 'totalUsers' => $totalUsers,
+                'totalAlumni' => $totalUsers,
                 'coordinators' => $deptCoordinators,
                 'members' => array_map(fn (array $coordinator): array => [
                     'name' => $coordinator['name'],
@@ -7380,6 +7409,64 @@ class StaffController extends BaseController
         // Dual-column saving: save both payment_purpose_id and its matching code in payment_type
         $paymentPurposeId = (int) $purpose['id'];
         $paymentType = (string) $purpose['code'];
+
+        // Prevent duplicate Alumni ID payment for an alumnus who has already paid
+        $purposeNameLower = strtolower(trim((string) ($purpose['name'] ?? '')));
+        $isAlumniIdPurpose = strtolower(trim($paymentType)) === 'alumni_id'
+            || str_contains($purposeNameLower, 'alumni id');
+
+        if ($isAlumniIdPurpose) {
+            $dbCheck = \Config\Database::connect();
+            $alumniFkCheck = ! empty($input['alumni_id']) ? (int) $input['alumni_id'] : 0;
+            $payerEmailCheck = strtolower(trim((string) ($input['payer_email'] ?? '')));
+            $studentNumCheck = strtolower(trim((string) ($input['student_number'] ?? '')));
+            $payerNameLower = strtolower(trim($payerName));
+
+            $dupBuilder = $dbCheck->table('payments')
+                ->select('id, transaction_ref, payer_name, status')
+                ->where("LOWER(COALESCE(status, '')) !=", 'rejected')
+                ->groupStart()
+                    ->where('payment_purpose_id', $paymentPurposeId)
+                    ->orWhere("LOWER(COALESCE(payment_type, ''))", 'alumni_id')
+                ->groupEnd();
+
+            $hasIdentityFilter = false;
+            $dupBuilder->groupStart();
+            if ($alumniFkCheck > 0) {
+                $dupBuilder->where('alumni_id', $alumniFkCheck);
+                $hasIdentityFilter = true;
+            }
+            if ($payerEmailCheck !== '') {
+                $hasIdentityFilter
+                    ? $dupBuilder->orWhere("LOWER(TRIM(COALESCE(payer_email, '')))", $payerEmailCheck)
+                    : $dupBuilder->where("LOWER(TRIM(COALESCE(payer_email, '')))", $payerEmailCheck);
+                $hasIdentityFilter = true;
+            }
+            if ($studentNumCheck !== '') {
+                $hasIdentityFilter
+                    ? $dupBuilder->orWhere("LOWER(TRIM(COALESCE(student_number, '')))", $studentNumCheck)
+                    : $dupBuilder->where("LOWER(TRIM(COALESCE(student_number, '')))", $studentNumCheck);
+                $hasIdentityFilter = true;
+            }
+            if (! $hasIdentityFilter && $payerNameLower !== '') {
+                $dupBuilder->where("LOWER(TRIM(COALESCE(payer_name, '')))", $payerNameLower);
+                $hasIdentityFilter = true;
+            }
+            $dupBuilder->groupEnd();
+
+            if ($hasIdentityFilter) {
+                $existingIdPay = $dupBuilder->get(1)->getRowArray();
+                if (is_array($existingIdPay)) {
+                    $refNote = trim((string) ($existingIdPay['transaction_ref'] ?? ''));
+                    return $this->response->setStatusCode(409)->setJSON([
+                        'success'                => false,
+                        'already_paid_alumni_id' => true,
+                        'existing_ref'           => $refNote,
+                        'message'                => $payerName . ' has already paid for their Alumni ID' . ($refNote !== '' ? " (Ref: {$refNote})." : '.'),
+                    ]);
+                }
+            }
+        }
 
         try {
             $paymentModel = new \App\Models\PaymentModel();
@@ -8556,10 +8643,13 @@ class StaffController extends BaseController
     public function commonCss(): ResponseInterface
     {
         $css = file_get_contents(APPPATH . 'Views/HTML/Staff/StaffCommon.css');
+        $themePath = APPPATH . 'Views/HTML/Staff/HeadAdminTheme.css';
+        $theme = is_file($themePath) ? (string) file_get_contents($themePath) : '';
 
         return $this->response
             ->setContentType('text/css')
-            ->setBody($css === false ? '' : $css);
+            ->setHeader('Cache-Control', 'no-cache, must-revalidate')
+            ->setBody(($css === false ? '' : $css) . "\n" . $theme);
     }
 
     public function commonJs(): ResponseInterface
@@ -8569,10 +8659,13 @@ class StaffController extends BaseController
         $timeAgo = is_file(FCPATH . 'JS/TimeAgo.js') ? (string) file_get_contents(FCPATH . 'JS/TimeAgo.js') : '';
         $highRiskModal = is_file(FCPATH . 'JS/HighRiskDeleteModal.js') ? (string) file_get_contents(FCPATH . 'JS/HighRiskDeleteModal.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Staff/StaffCommon.js');
+        $uxPath = APPPATH . 'Views/HTML/Staff/HeadAdminUX.js';
+        $ux = is_file($uxPath) ? (string) file_get_contents($uxPath) : '';
 
         return $this->response
             ->setContentType('application/javascript')
-            ->setBody($cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . $highRiskModal . "\n" . ($js === false ? '' : $js));
+            ->setHeader('Cache-Control', 'no-cache, must-revalidate')
+            ->setBody($cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . $highRiskModal . "\n" . ($js === false ? '' : $js) . "\n" . $ux);
     }
 
     private function renderProtectedView(string $view): ResponseInterface

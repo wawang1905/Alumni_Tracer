@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Academic Colleges | GradVision</title>
+    <title>Academic Colleges | USTP Head Admin</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="StaffCommon.css">
@@ -16,6 +16,754 @@
             }
         })();
     </script>
+    <style>
+        /* ==================================================================
+           Colleges Page — Executive Full-Viewport Layout (9px Bottom Gap)
+           ================================================================== */
+        .main-content {
+            height: 100vh !important;
+            max-height: 100vh !important;
+            padding: 0 28px 9px !important;
+            box-sizing: border-box !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+        }
+        .top-bar {
+            flex: 0 0 auto;
+            margin-bottom: 12px !important;
+        }
+        .colleges-page {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow: hidden;
+        }
+
+        /* Compact Top Strip: KPI Pills (Left) + Actions (Right) */
+        .col-compact-top {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .col-kpi-strip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .col-kpi-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 11px;
+            padding: 8px 14px 8px 10px;
+            box-shadow: 0 1px 3px rgba(12, 31, 61, 0.04);
+            transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+        }
+        .col-kpi-pill:hover {
+            transform: translateY(-1px);
+            border-color: #cbd5e1;
+            box-shadow: 0 4px 12px rgba(12, 31, 61, 0.07);
+        }
+        .col-kpi-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13.5px;
+            flex-shrink: 0;
+        }
+        .col-kpi-icon.is-navy { background: #eff6ff; color: #1b365d; }
+        .col-kpi-icon.is-sky { background: #e0f2fe; color: #0369a1; }
+        .col-kpi-icon.is-gold { background: #fef3c7; color: #b45309; }
+        .col-kpi-icon.is-green { background: #dcfce7; color: #15803d; }
+
+        .col-kpi-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+        .col-kpi-label {
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #64748b;
+            line-height: 1.1;
+        }
+        .col-kpi-val-row {
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+        }
+        .col-kpi-val {
+            font-size: 17px;
+            font-weight: 800;
+            color: #0c1f3d;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.15;
+        }
+        .col-kpi-sub {
+            font-size: 11px;
+            font-weight: 700;
+            color: #15803d;
+            background: #ecfdf5;
+            padding: 1px 6px;
+            border-radius: 999px;
+        }
+
+        .col-top-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .col-top-actions .alumni-btn {
+            height: 38px;
+            padding: 0 14px;
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        /* Full-Width Table Container (Full remaining height, 9px bottom gap) */
+        .col-main-grid {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .col-panel-card {
+            flex: 1 1 auto;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 4px 14px rgba(12, 31, 61, 0.05);
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            overflow: hidden;
+            margin: 0 !important;
+        }
+        .col-panel-card.is-primary {
+            border-top: 3px solid #1b365d;
+        }
+
+        .col-panel-head {
+            flex: 0 0 auto;
+            padding: 13px 18px;
+            border-bottom: 1px solid #e2e8f0;
+            background: #fafcff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .col-panel-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .col-panel-title-wrap h3 {
+            margin: 0;
+            font-size: 14.5px;
+            font-weight: 800;
+            color: #0c1f3d;
+            letter-spacing: -0.01em;
+        }
+        .col-count-pill {
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1b365d;
+            font-size: 11px;
+            font-weight: 800;
+        }
+        .col-panel-sub {
+            display: block;
+            margin-top: 2px;
+            font-size: 11.5px;
+            color: #64748b;
+        }
+
+        /* Search Box inside Table Header */
+        .col-search-box {
+            position: relative;
+            width: 260px;
+            max-width: 100%;
+        }
+        .col-search-box i {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: 12.5px;
+            pointer-events: none;
+        }
+        .col-search-box input {
+            width: 100%;
+            height: 35px;
+            padding: 0 12px 0 33px;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 12.5px;
+            font-weight: 500;
+            outline: none;
+        }
+
+        /* Scrollable Table Container */
+        .col-table-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+        .col-table-scroll .colleges-table {
+            width: 100%;
+            table-layout: fixed;
+            border-collapse: collapse;
+        }
+        .col-table-scroll .colleges-table th.c-college { width: 34%; }
+        .col-table-scroll .colleges-table th.c-depts { width: 14%; }
+        .col-table-scroll .colleges-table th.c-alumni { width: 11%; }
+        .col-table-scroll .colleges-table th.c-rate { width: 16%; }
+        .col-table-scroll .colleges-table th.c-coord { width: 15%; }
+        .col-table-scroll .colleges-table th.c-actions { width: 10%; text-align: right; }
+
+        .col-table-scroll .colleges-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            padding: 11px 14px;
+            background: #f8fafc !important;
+            color: #475569 !important;
+            font-size: 11px !important;
+            font-weight: 800 !important;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 1.5px solid #e2e8f0 !important;
+            text-align: left;
+            white-space: nowrap;
+        }
+        .col-table-scroll .colleges-table tbody td {
+            padding: 12px 14px;
+            vertical-align: middle;
+            border-bottom: 1px solid #f1f5f9;
+            font-size: 13px;
+            color: #334155;
+        }
+        .col-table-scroll .colleges-table tbody tr {
+            cursor: pointer;
+            transition: background 0.14s ease;
+        }
+        .col-table-scroll .colleges-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+        .col-table-scroll .colleges-table tbody tr:hover {
+            background: #f5f9ff !important;
+        }
+        .col-table-scroll .colleges-table tbody tr:hover .college-name {
+            color: #1b365d;
+        }
+        .col-row-actions {
+            display: inline-flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 6px;
+        }
+        .btn-icon-view {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1b365d;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 13px;
+            transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+        }
+        .btn-icon-view:hover {
+            background: #eff6ff;
+            border-color: #1b365d;
+        }
+
+        /* Refined College Identity Cell */
+        .college-cell-title {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+        }
+        .college-avatar-badge {
+            width: 36px;
+            height: 36px;
+            border-radius: 9px;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%) !important;
+            color: #f4b41a !important;
+            font-size: 11px !important;
+            font-weight: 800 !important;
+            letter-spacing: 0.03em;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 2px 6px rgba(12, 31, 61, 0.16);
+        }
+        .college-name {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.3;
+            word-break: break-word;
+        }
+        .college-sub-code {
+            display: inline-block;
+            margin-top: 2px;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #64748b;
+            letter-spacing: 0.04em;
+        }
+
+        /* Right-Side Sliding College Details & Engagement Drawer */
+        .col-drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 1200;
+            background: rgba(12, 31, 61, 0.45);
+            backdrop-filter: blur(3px);
+            display: flex;
+            justify-content: flex-end;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
+        }
+        .col-drawer-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+        .col-drawer {
+            width: 100%;
+            max-width: 440px;
+            height: 100%;
+            background: #ffffff;
+            box-shadow: -10px 0 36px rgba(12, 31, 61, 0.22);
+            display: flex;
+            flex-direction: column;
+            transform: translateX(100%);
+            transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
+            overflow: hidden;
+        }
+        .col-drawer-backdrop.open .col-drawer {
+            transform: translateX(0);
+        }
+        .col-drawer-header {
+            padding: 16px 20px;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%);
+            border-bottom: 3px solid #f4b41a;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-shrink: 0;
+        }
+        .col-drawer-header h3 {
+            margin: 0;
+            font-size: 15.5px;
+            font-weight: 800;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .col-drawer-header h3 i {
+            color: #f4b41a;
+        }
+        .col-drawer-close {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+        .col-drawer-close:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+        .col-drawer-body {
+            flex: 1 1 auto;
+            overflow-y: auto;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            scrollbar-width: thin;
+        }
+        .col-drawer-hero {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            padding-bottom: 16px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .col-drawer-badge {
+            width: 52px;
+            height: 52px;
+            border-radius: 13px;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%);
+            color: #f4b41a;
+            font-size: 14px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(12, 31, 61, 0.18);
+        }
+        .col-drawer-title {
+            margin: 0 0 4px;
+            font-size: 16px;
+            font-weight: 800;
+            color: #0c1f3d;
+            line-height: 1.3;
+        }
+        .col-drawer-code {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 11.5px;
+            font-weight: 700;
+            color: #475569;
+            background: #f1f5f9;
+            padding: 2px 9px;
+            border-radius: 999px;
+        }
+        .col-drawer-section-lbl {
+            font-size: 10.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #64748b;
+            margin: 0 0 8px;
+        }
+        .col-engagement-card {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .col-engagement-top {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        .col-engagement-pct {
+            font-size: 26px;
+            font-weight: 800;
+            color: #0c1f3d;
+            font-variant-numeric: tabular-nums;
+            line-height: 1;
+        }
+        .col-engagement-track {
+            width: 100%;
+            height: 9px;
+            border-radius: 999px;
+            background: #e2e8f0;
+            overflow: hidden;
+        }
+        .col-engagement-fill {
+            height: 100%;
+            border-radius: 999px;
+            transition: width 0.35s ease;
+        }
+        .col-engagement-fill.ratio-high { background: #10b981; }
+        .col-engagement-fill.ratio-medium { background: #f59e0b; }
+        .col-engagement-fill.ratio-low { background: #ef4444; }
+        .col-engagement-fill.ratio-neutral { background: #94a3b8; }
+
+        .col-drawer-metrics {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 8px;
+        }
+        .col-drawer-metric {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 9px;
+            padding: 9px 10px;
+            text-align: center;
+        }
+        .col-drawer-metric strong {
+            display: block;
+            font-size: 16px;
+            font-weight: 800;
+            color: #0c1f3d;
+            font-variant-numeric: tabular-nums;
+        }
+        .col-drawer-metric span {
+            display: block;
+            margin-top: 2px;
+            font-size: 10.5px;
+            font-weight: 700;
+            color: #64748b;
+            text-transform: uppercase;
+        }
+        /* Horizontal Tab Choices inside Drawer (Departments | Coordinators) */
+        .col-drawer-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            padding: 4px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 11px;
+        }
+        .col-drawer-tab {
+            height: 36px;
+            border: none;
+            border-radius: 8px;
+            background: transparent;
+            color: #475569;
+            font-family: inherit;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 7px;
+            transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+        }
+        .col-drawer-tab:hover {
+            color: #0c1f3d;
+        }
+        .col-drawer-tab.is-active {
+            background: #1b365d;
+            color: #ffffff;
+            box-shadow: 0 2px 8px rgba(12, 31, 61, 0.2);
+        }
+        .col-drawer-tab .col-tab-badge {
+            font-size: 10.5px;
+            font-weight: 800;
+            padding: 1px 6px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.08);
+            color: inherit;
+        }
+        .col-drawer-tab.is-active .col-tab-badge {
+            background: rgba(244, 180, 26, 0.24);
+            color: #f4b41a;
+        }
+        .col-drawer-tabpanel {
+            display: none;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .col-drawer-tabpanel.is-active {
+            display: flex;
+        }
+        .col-drawer-dept-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+        }
+        .col-drawer-dept-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            background: #e0f2fe;
+            color: #0369a1;
+            font-size: 13px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .col-drawer-dept-name {
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.3;
+        }
+        .col-drawer-coord-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .col-drawer-coord-item {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            background: #ffffff;
+        }
+        .col-drawer-coord-avatar {
+            width: 34px;
+            height: 34px;
+            border-radius: 50%;
+            background: #eff6ff;
+            color: #1b365d;
+            font-size: 12px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .col-drawer-coord-info {
+            min-width: 0;
+        }
+        .col-drawer-coord-info strong {
+            display: block;
+            font-size: 13px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+        .col-drawer-coord-info small {
+            display: block;
+            font-size: 11.5px;
+            color: #64748b;
+            word-break: break-all;
+        }
+        .col-drawer-empty-note {
+            padding: 12px;
+            border-radius: 10px;
+            background: #fefce8;
+            border: 1px solid #fde68a;
+            color: #854d0e;
+            font-size: 12.5px;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .col-drawer-footer {
+            padding: 14px 20px;
+            background: #f8fafc;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-shrink: 0;
+        }
+        .col-drawer-delete-btn {
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 9px;
+            border: 1px solid #fecaca;
+            background: #fef2f2;
+            color: #b91c1c;
+            font-family: inherit;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+        .col-drawer-delete-btn:hover {
+            background: #fee2e2;
+            border-color: #ef4444;
+        }
+
+        /* Add College Modal — USTP Navy & Gold Polish */
+        .college-modal-content {
+            max-width: 460px !important;
+            padding: 0 !important;
+            overflow: hidden !important;
+        }
+        .college-modal-header {
+            padding: 16px 20px !important;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%) !important;
+            border-bottom: 3px solid #f4b41a !important;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+        .college-modal-header h3 {
+            margin: 0;
+            font-size: 16px !important;
+            font-weight: 800 !important;
+            color: #ffffff !important;
+        }
+        .college-modal-subtitle {
+            margin: 3px 0 0 !important;
+            font-size: 12px !important;
+            color: rgba(226, 232, 240, 0.82) !important;
+        }
+        .college-modal-close {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.14) !important;
+            color: #ffffff !important;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .college-modal-close:hover {
+            background: rgba(255, 255, 255, 0.24) !important;
+        }
+        .college-modal-body {
+            padding: 18px 20px !important;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .college-modal-footer {
+            padding: 12px 20px !important;
+            background: #f8fafc !important;
+            border-top: 1px solid #e2e8f0 !important;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        /* Clean responsive fallback */
+    </style>
 </head>
 <body class="alumni-management-page">
     <div class="dashboard-container">
@@ -85,7 +833,7 @@
             <div class="top-bar">
                 <div class="page-title" id="pageTitle">Colleges Management</div>
                 <div class="staff-info">
-                    <span class="staff-name">Staff Office</span>
+                    <span class="staff-name">Head Admin</span>
                     <div class="staff-avatar">
                         <i class="fas fa-user"></i>
                     </div>
@@ -93,17 +841,47 @@
             </div>
 
             <!-- Colleges Workspace -->
-            <div class="dashboard-workspace colleges-workspace">
-                <!-- Minimalist Executive Toolbar -->
-                <div class="dashboard-exec-bar">
-                    <div class="dashboard-exec-copy">
-                        <h2>Academic Colleges Directory</h2>
-                        <p>Institutional oversight of campus colleges, associated academic departments, coordinator leadership, and graduate tracer engagement.</p>
+            <div class="colleges-page">
+                <!-- Compact KPI Pills + Actions Strip -->
+                <div class="col-compact-top">
+                    <div class="col-kpi-strip">
+                        <div class="col-kpi-pill">
+                            <span class="col-kpi-icon is-navy"><i class="fas fa-building-columns"></i></span>
+                            <div class="col-kpi-copy">
+                                <span class="col-kpi-label">Colleges</span>
+                                <span class="col-kpi-val" id="totalCollegesCountStat">—</span>
+                            </div>
+                        </div>
+                        <div class="col-kpi-pill">
+                            <span class="col-kpi-icon is-sky"><i class="fas fa-network-wired"></i></span>
+                            <div class="col-kpi-copy">
+                                <span class="col-kpi-label">Departments</span>
+                                <span class="col-kpi-val" id="totalCollegesCoursesStat">—</span>
+                            </div>
+                        </div>
+                        <div class="col-kpi-pill">
+                            <span class="col-kpi-icon is-gold"><i class="fas fa-user-graduate"></i></span>
+                            <div class="col-kpi-copy">
+                                <span class="col-kpi-label">Alumni</span>
+                                <span class="col-kpi-val" id="totalCollegesAlumniStat">—</span>
+                            </div>
+                        </div>
+                        <div class="col-kpi-pill">
+                            <span class="col-kpi-icon is-green"><i class="fas fa-user-check"></i></span>
+                            <div class="col-kpi-copy">
+                                <span class="col-kpi-label">Active Members</span>
+                                <div class="col-kpi-val-row">
+                                    <span class="col-kpi-val" id="totalCollegesActiveStat">—</span>
+                                    <span class="col-kpi-sub" id="totalCollegesActivePercentBadge">0%</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="dashboard-exec-actions">
+
+                    <div class="col-top-actions">
                         <button type="button" class="alumni-btn alumni-btn-secondary" onclick="location.href='Departments.html'">
                             <i class="fas fa-network-wired"></i>
-                            <span>View Departments</span>
+                            <span>Departments</span>
                         </button>
                         <button type="button" class="alumni-btn alumni-btn-secondary" onclick="location.href='Coordinators.html'">
                             <i class="fas fa-user-tie"></i>
@@ -116,96 +894,35 @@
                     </div>
                 </div>
 
-                <!-- Minimalist KPI Strip -->
-                <div class="stats-grid dashboard-kpi-strip">
-                    <div class="stat-card kpi-stat-card">
-                        <div class="kpi-stat-header">
-                            <span class="kpi-stat-title">Colleges</span>
-                            <div class="kpi-stat-icon">
-                                <i class="fas fa-building-columns"></i>
+                <!-- Full-Width Colleges Directory Table -->
+                <div class="col-main-grid">
+                    <section class="col-panel-card is-primary">
+                        <div class="col-panel-head">
+                            <div class="col-panel-title-wrap">
+                                <h3>Colleges Directory</h3>
+                                <span id="collegesCountBadge" class="col-count-pill">0 Colleges</span>
                             </div>
-                        </div>
-                        <div class="kpi-stat-value" id="totalCollegesCountStat">—</div>
-                        <div class="kpi-stat-subtext">
-                            <span class="kpi-badge-neutral">Academic units</span>
-                        </div>
-                    </div>
-
-                    <div class="stat-card kpi-stat-card">
-                        <div class="kpi-stat-header">
-                            <span class="kpi-stat-title">Departments</span>
-                            <div class="kpi-stat-icon">
-                                <i class="fas fa-network-wired"></i>
-                            </div>
-                        </div>
-                        <div class="kpi-stat-value" id="totalCollegesCoursesStat">—</div>
-                        <div class="kpi-stat-subtext">
-                            <span class="kpi-badge-neutral">Degree programs</span>
-                        </div>
-                    </div>
-
-                    <div class="stat-card kpi-stat-card">
-                        <div class="kpi-stat-header">
-                            <span class="kpi-stat-title">Registered Alumni</span>
-                            <div class="kpi-stat-icon">
-                                <i class="fas fa-user-graduate"></i>
-                            </div>
-                        </div>
-                        <div class="kpi-stat-value" id="totalCollegesAlumniStat">—</div>
-                        <div class="kpi-stat-subtext">
-                            <span class="kpi-badge-neutral">Graduate records</span>
-                        </div>
-                    </div>
-
-                    <div class="stat-card kpi-stat-card">
-                        <div class="kpi-stat-header">
-                            <span class="kpi-stat-title">Active Members</span>
-                            <div class="kpi-stat-icon">
-                                <i class="fas fa-user-check"></i>
-                            </div>
-                        </div>
-                        <div class="kpi-stat-value" id="totalCollegesActiveStat">—</div>
-                        <div class="kpi-stat-subtext">
-                            <span class="kpi-badge-neutral" id="totalCollegesActivePercentBadge">Verified profiles</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Asymmetric Main Grid: Colleges Table (Primary) & Engagement Ratio (Secondary) -->
-                <div class="colleges-layout-grid">
-                    <!-- Module 1: Colleges Directory Table -->
-                    <div class="section-card colleges-table-card college-table-card">
-                        <div class="section-header colleges-card-header">
-                            <div class="chart-header-title">
-                                <div class="colleges-title-wrap">
-                                    <h3>Colleges Directory</h3>
-                                    <span id="collegesCountBadge" class="colleges-count-pill">0 Colleges</span>
-                                </div>
-                                <span class="chart-header-subtitle">Registered academic colleges, programs, and coordinator assignments</span>
-                            </div>
-                            <div class="colleges-header-controls">
-                                <div class="colleges-search-wrap">
-                                    <i class="fas fa-search" aria-hidden="true"></i>
-                                    <input type="text" id="collegeSearch" class="colleges-search-input" placeholder="Search college or coordinator..." autocomplete="off">
-                                </div>
+                            <div class="col-search-box">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <input type="text" id="collegeSearch" class="colleges-search-input" placeholder="Search college or coordinator..." autocomplete="off">
                             </div>
                         </div>
 
-                        <div class="colleges-table-shell">
+                        <div class="col-table-scroll">
                             <table class="colleges-table">
                                 <thead>
                                     <tr>
-                                        <th>College</th>
-                                        <th>Departments</th>
-                                        <th>Alumni</th>
-                                        <th>Active Rate</th>
-                                        <th>Coordinators</th>
-                                        <th style="width: 110px; text-align: right;">Actions</th>
+                                        <th class="c-college">College</th>
+                                        <th class="c-depts">Departments</th>
+                                        <th class="c-alumni">Alumni</th>
+                                        <th class="c-rate">Active Rate</th>
+                                        <th class="c-coord">Coordinators</th>
+                                        <th class="c-actions">Actions</th>
                                     </tr>
                                 </thead>
                                 <tbody id="collegesTableBody">
                                     <tr>
-                                        <td colspan="5" class="colleges-loading-cell">
+                                        <td colspan="6" class="colleges-loading-cell">
                                             <i class="fas fa-spinner fa-spin"></i>
                                             <span>Loading colleges directory...</span>
                                         </td>
@@ -213,25 +930,23 @@
                                 </tbody>
                             </table>
                         </div>
-                    </div>
-
-                    <!-- Module 2: College Statistics Overview -->
-                    <div class="section-card colleges-stats-card">
-                        <div class="section-header colleges-card-header">
-                            <div class="chart-header-title">
-                                <h3>Alumni Engagement Ratio</h3>
-                                <span class="chart-header-subtitle">Active verification and response rate per academic unit</span>
-                            </div>
-                        </div>
-                        <div id="collegesStatsContainer" class="colleges-stats-list">
-                            <div class="colleges-loading-cell">
-                                <i class="fas fa-spinner fa-spin"></i>
-                                <span>Loading statistics...</span>
-                            </div>
-                        </div>
-                    </div>
+                    </section>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Right-Side Sliding College Details & Alumni Engagement Drawer -->
+    <div id="collegeDrawerBackdrop" class="col-drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="collegeDrawerTitle" onclick="if (event.target === this) closeCollegeDetailsDrawer();">
+        <div class="col-drawer">
+            <div class="col-drawer-header">
+                <h3 id="collegeDrawerTitle"><i class="fas fa-building-columns" aria-hidden="true"></i> College Overview</h3>
+                <button type="button" class="col-drawer-close" onclick="closeCollegeDetailsDrawer()" aria-label="Close">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
+            </div>
+            <div class="col-drawer-body" id="collegeDrawerBody"></div>
+            <div class="col-drawer-footer" id="collegeDrawerFooter"></div>
         </div>
     </div>
 
@@ -272,6 +987,153 @@
 
     <script src="StaffCommon.js"></script>
     <script>
+        function openCollegeDetailsDrawer(collegeId) {
+            const list = Array.isArray(window.localCollegesData) ? window.localCollegesData : (typeof localCollegesData !== 'undefined' && Array.isArray(localCollegesData) ? localCollegesData : []);
+            const col = list.find(c => Number(c.college_id) === Number(collegeId));
+            if (!col) return;
+
+            const backdrop = document.getElementById('collegeDrawerBackdrop');
+            const bodyEl = document.getElementById('collegeDrawerBody');
+            const footEl = document.getElementById('collegeDrawerFooter');
+            if (!backdrop || !bodyEl || !footEl) return;
+
+            const esc = (v) => (typeof escapeHtml === 'function' ? escapeHtml(v) : String(v ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])));
+            const abbr = (col.abbreviation || (typeof generateCollegeAbbreviation === 'function' ? generateCollegeAbbreviation(col.college) : 'COL')).toUpperCase();
+            const deptsCount = Number(col.totalCourses || col.totalDepartments || 0);
+            const alumniCount = Number(col.totalAlumni || 0);
+            const activeCount = Number(col.activeAlumni || 0);
+            const inactiveCount = Math.max(0, alumniCount - activeCount);
+            const ratio = alumniCount > 0 ? Math.round((activeCount / alumniCount) * 100) : 0;
+
+            let ratioClass = 'ratio-neutral';
+            if (ratio >= 70) ratioClass = 'ratio-high';
+            else if (ratio >= 40) ratioClass = 'ratio-medium';
+            else if (alumniCount > 0) ratioClass = 'ratio-low';
+
+            const depts = Array.isArray(col.departments) ? col.departments : [];
+            const deptsHtml = depts.length > 0
+                ? depts.map(d => {
+                    const dName = (d.name || '').trim() || 'Unnamed Department';
+                    return `
+                        <div class="col-drawer-dept-item">
+                            <span class="col-drawer-dept-icon"><i class="fas fa-network-wired" aria-hidden="true"></i></span>
+                            <span class="col-drawer-dept-name">${esc(dName)}</span>
+                        </div>
+                    `;
+                }).join('')
+                : `<div class="col-drawer-empty-note"><i class="fas fa-circle-info" aria-hidden="true"></i><span>No departments registered under this college yet.</span></div>`;
+
+            const coords = Array.isArray(col.coordinators) ? col.coordinators : [];
+            const coordsHtml = coords.length > 0
+                ? `<div class="col-drawer-coord-list">${coords.map(c => {
+                    const name = (c.name || '').trim() || c.email || 'Coordinator';
+                    const email = (c.email || '').trim() || 'No email listed';
+                    const initials = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join('') || 'C';
+                    return `
+                        <div class="col-drawer-coord-item">
+                            <span class="col-drawer-coord-avatar">${esc(initials)}</span>
+                            <div class="col-drawer-coord-info">
+                                <strong>${esc(name)}</strong>
+                                <small>${esc(email)}</small>
+                            </div>
+                        </div>
+                    `;
+                }).join('')}</div>`
+                : `<div class="col-drawer-empty-note"><i class="fas fa-circle-info" aria-hidden="true"></i><span>No coordinator assigned to this college yet.</span></div>`;
+
+            bodyEl.innerHTML = `
+                <div class="col-drawer-hero">
+                    <span class="col-drawer-badge">${esc(abbr.slice(0, 5))}</span>
+                    <div style="min-width:0;">
+                        <h4 class="col-drawer-title">${esc(col.college)}</h4>
+                        <span class="col-drawer-code"><i class="fas fa-hashtag" aria-hidden="true"></i> ${esc(col.abbreviation || abbr)} &middot; ${deptsCount} ${deptsCount === 1 ? 'Department' : 'Departments'}</span>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="col-drawer-section-lbl">Alumni Engagement</div>
+                    <div class="col-engagement-card">
+                        <div class="col-engagement-top">
+                            <div>
+                                <div class="col-engagement-pct">${ratio}%</div>
+                                <div style="font-size:12px; color:#64748b; margin-top:2px;">Active verification rate</div>
+                            </div>
+                            <span class="college-ratio-pill ${ratioClass}">${activeCount.toLocaleString()} / ${alumniCount.toLocaleString()} Active</span>
+                        </div>
+                        <div class="col-engagement-track">
+                            <div class="col-engagement-fill ${ratioClass}" style="width: ${ratio}%;"></div>
+                        </div>
+                        <div class="col-drawer-metrics">
+                            <div class="col-drawer-metric">
+                                <strong>${alumniCount.toLocaleString()}</strong>
+                                <span>Total Alumni</span>
+                            </div>
+                            <div class="col-drawer-metric">
+                                <strong style="color:#15803d;">${activeCount.toLocaleString()}</strong>
+                                <span>Active</span>
+                            </div>
+                            <div class="col-drawer-metric">
+                                <strong style="color:#64748b;">${inactiveCount.toLocaleString()}</strong>
+                                <span>Untracked</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:10px;">
+                    <div class="col-drawer-tabs" role="tablist" aria-label="College details sections">
+                        <button type="button" class="col-drawer-tab is-active" role="tab" aria-selected="true" data-col-tab="departments" onclick="switchCollegeDrawerTab('departments')">
+                            <i class="fas fa-network-wired" aria-hidden="true"></i>
+                            <span>Departments</span>
+                            <span class="col-tab-badge">${depts.length}</span>
+                        </button>
+                        <button type="button" class="col-drawer-tab" role="tab" aria-selected="false" data-col-tab="coordinators" onclick="switchCollegeDrawerTab('coordinators')">
+                            <i class="fas fa-user-tie" aria-hidden="true"></i>
+                            <span>Coordinators</span>
+                            <span class="col-tab-badge">${coords.length}</span>
+                        </button>
+                    </div>
+                    <div class="col-drawer-tabpanel is-active" data-col-panel="departments" role="tabpanel">
+                        ${deptsHtml}
+                    </div>
+                    <div class="col-drawer-tabpanel" data-col-panel="coordinators" role="tabpanel">
+                        ${coordsHtml}
+                    </div>
+                </div>
+            `;
+
+            footEl.innerHTML = `
+                <button type="button" class="col-drawer-delete-btn" onclick='closeCollegeDetailsDrawer(); deleteCollegeRecord(${Number(col.college_id)}, ${JSON.stringify(String(col.college || ''))});'>
+                    <i class="fas fa-trash" aria-hidden="true"></i>
+                    <span>Delete College</span>
+                </button>
+                <button type="button" class="alumni-btn alumni-btn-secondary" onclick="closeCollegeDetailsDrawer()">Close</button>
+            `;
+
+            backdrop.classList.add('open');
+        }
+
+        function switchCollegeDrawerTab(tabName) {
+            const bodyEl = document.getElementById('collegeDrawerBody');
+            if (!bodyEl) return;
+            bodyEl.querySelectorAll('[data-col-tab]').forEach((btn) => {
+                const isActive = btn.dataset.colTab === tabName;
+                btn.classList.toggle('is-active', isActive);
+                btn.setAttribute('aria-selected', String(isActive));
+            });
+            bodyEl.querySelectorAll('[data-col-panel]').forEach((panel) => {
+                panel.classList.toggle('is-active', panel.dataset.colPanel === tabName);
+            });
+        }
+
+        function closeCollegeDetailsDrawer() {
+            document.getElementById('collegeDrawerBackdrop')?.classList.remove('open');
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') closeCollegeDetailsDrawer();
+        });
+
         document.addEventListener('DOMContentLoaded', function() {
             if (typeof loadCollegesPage === 'function') {
                 loadCollegesPage();

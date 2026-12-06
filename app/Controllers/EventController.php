@@ -173,6 +173,16 @@ class EventController extends BaseController
         }
 
         $poster = $this->resolvePosterFromSession();
+        $currentUserId = (int) ($poster['posted_by'] ?? 0);
+        $mineParam = strtolower(trim((string) ($this->request->getGet('mine') ?? '')));
+        if (in_array($mineParam, ['1', 'true', 'yes'], true) || $filter === 'mine') {
+            $events = $currentUserId > 0
+                ? array_values(array_filter(
+                    $events,
+                    static fn (array $ev): bool => (int) ($ev['posted_by'] ?? 0) === $currentUserId
+                ))
+                : [];
+        }
 
         return $this->response->setJSON([
             'success' => true,
@@ -335,6 +345,15 @@ class EventController extends BaseController
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
                 'message' => 'Event not found.',
+            ]);
+        }
+
+        // Completed / finished events cannot be edited or cancelled (only deleted)
+        $computedExistingStatus = strtolower(trim((string) $this->eventModel->computeEventStatus($existing)));
+        if ($computedExistingStatus === 'completed') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Completed events can no longer be edited or cancelled.',
             ]);
         }
 

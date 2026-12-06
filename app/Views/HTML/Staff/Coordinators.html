@@ -8,12 +8,90 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="StaffCommon.css">
     <style>
-        /* Coordinator Management — Scoped Page Styles */
+        /* Coordinator Management — Scoped Page Styles (Full-Viewport Table, 9px Bottom Gap) */
+        .main-content {
+            height: 100vh !important;
+            max-height: 100vh !important;
+            padding: 0 28px 9px !important;
+            box-sizing: border-box !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+        }
+        .top-bar {
+            flex: 0 0 auto;
+            margin-bottom: 12px !important;
+        }
         .coord-page {
+            flex: 1 1 auto;
+            min-height: 0;
             display: flex;
             flex-direction: column;
-            gap: 18px;
-            padding-bottom: 24px;
+            gap: 12px;
+            padding-bottom: 0;
+            overflow: hidden;
+        }
+
+        /* Compact Top Strip: Stat Pills (Left) + Add Coordinator CTA (Right) */
+        .coord-compact-top {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .coord-compact-stats {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .coord-compact-stat {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            padding: 8px 14px 8px 10px;
+            box-shadow: 0 1px 3px rgba(12, 31, 61, 0.04);
+        }
+        .coord-compact-stat .coord-stat-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            font-size: 13px;
+        }
+        .coord-compact-stat-copy {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+        }
+        .coord-compact-stat-copy .coord-stat-label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+        }
+        .coord-compact-stat-copy .coord-stat-value {
+            font-size: 18px;
+            font-weight: 800;
+            color: #0c1f3d;
+            line-height: 1;
+        }
+        .coord-card {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            margin-bottom: 0 !important;
+        }
+        .coord-toolbar,
+        .coord-pagination-bar {
+            flex: 0 0 auto;
         }
 
         /* Page Header */
@@ -223,23 +301,35 @@
 
         /* Clean Table */
         .coord-table-wrap {
+            flex: 1 1 auto;
+            min-height: 0;
             width: 100%;
-            overflow-x: auto;
+            overflow-y: auto;
+            overflow-x: hidden;
+            scrollbar-width: thin;
         }
         .coord-table {
             width: 100%;
+            table-layout: fixed;
             border-collapse: collapse;
             text-align: left;
             font-size: 13.5px;
         }
+        .coord-table th.col-coord { width: 26%; }
+        .coord-table th.col-email { width: 26%; }
+        .coord-table th.col-college { width: 32%; }
+        .coord-table th.col-actions { width: 16%; }
         .coord-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
             padding: 12px 16px;
             font-size: 11.5px;
             font-weight: 600;
             text-transform: uppercase;
             letter-spacing: 0.04em;
             color: #64748b;
-            background: #ffffff;
+            background: #f8fafc;
             border-bottom: 1px solid #e2e8f0;
             white-space: nowrap;
         }
@@ -248,13 +338,17 @@
         }
         .coord-table tbody tr {
             border-bottom: 1px solid #f1f5f9;
-            transition: background 0.12s ease;
+            transition: background 0.14s ease;
+            cursor: pointer;
         }
         .coord-table tbody tr:last-child {
             border-bottom: none;
         }
         .coord-table tbody tr:hover {
-            background: #f8fafc;
+            background: #f5f9ff;
+        }
+        .coord-table tbody tr:hover .coord-name-btn {
+            color: #1b365d;
         }
         .coord-table tbody td {
             padding: 13px 16px;
@@ -267,7 +361,7 @@
             display: flex;
             align-items: center;
             gap: 11px;
-            min-width: 180px;
+            min-width: 0;
         }
         .coord-avatar {
             width: 34px;
@@ -313,10 +407,10 @@
             color: #334155;
             font-size: 12.5px;
             font-weight: 500;
-            max-width: 240px;
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
+            max-width: 100%;
+            white-space: normal;
+            line-height: 1.35;
+            word-break: break-word;
         }
         .coord-college-pill.is-unassigned {
             background: #fefce8;
@@ -554,114 +648,160 @@
             display: block;
         }
 
-        /* Profile Details Side Drawer */
+        /* Profile Details Side Drawer — Matches USTP Navy & Gold College Drawer */
         .coord-drawer-backdrop {
             position: fixed;
             inset: 0;
-            background: rgba(15, 23, 42, 0.42);
+            background: rgba(12, 31, 61, 0.45);
+            backdrop-filter: blur(3px);
             z-index: 1200;
-            display: none;
+            display: flex;
             justify-content: flex-end;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.22s ease;
         }
         .coord-drawer-backdrop.open {
-            display: flex;
+            opacity: 1;
+            pointer-events: auto;
         }
         .coord-drawer {
             width: 100%;
             max-width: 440px;
             height: 100%;
             background: #ffffff;
-            box-shadow: -8px 0 28px rgba(15, 23, 42, 0.14);
+            box-shadow: -10px 0 36px rgba(12, 31, 61, 0.22);
             display: flex;
             flex-direction: column;
+            transform: translateX(100%);
+            transition: transform 0.26s cubic-bezier(0.16, 1, 0.3, 1);
             overflow: hidden;
         }
+        .coord-drawer-backdrop.open .coord-drawer {
+            transform: translateX(0);
+        }
         .coord-drawer-header {
-            padding: 18px 20px;
-            border-bottom: 1px solid #e2e8f0;
+            padding: 16px 20px;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%);
+            border-bottom: 3px solid #f4b41a;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
+            flex-shrink: 0;
         }
         .coord-drawer-header h3 {
             margin: 0;
-            font-size: 16px;
-            font-weight: 700;
-            color: #0f172a;
+            font-size: 15.5px;
+            font-weight: 800;
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .coord-drawer-header h3 i {
+            color: #f4b41a;
+        }
+        .coord-drawer-close {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            transition: background 0.15s ease;
+        }
+        .coord-drawer-close:hover {
+            background: rgba(255, 255, 255, 0.24);
         }
         .coord-drawer-body {
-            flex: 1;
+            flex: 1 1 auto;
             overflow-y: auto;
             padding: 20px;
             display: flex;
             flex-direction: column;
             gap: 18px;
+            scrollbar-width: thin;
         }
         .coord-drawer-profile-top {
             display: flex;
             align-items: center;
             gap: 14px;
             padding-bottom: 16px;
-            border-bottom: 1px solid #f1f5f9;
+            border-bottom: 1px solid #e2e8f0;
         }
         .coord-drawer-avatar {
             width: 52px;
             height: 52px;
-            border-radius: 50%;
-            background: #e8eff7;
-            color: #173d73;
-            font-size: 18px;
-            font-weight: 700;
+            border-radius: 13px;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%);
+            color: #f4b41a;
+            font-size: 16px;
+            font-weight: 800;
             display: inline-flex;
             align-items: center;
             justify-content: center;
             flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(12, 31, 61, 0.18);
         }
         .coord-drawer-name {
-            margin: 0 0 4px;
+            margin: 0 0 3px;
             font-size: 16px;
-            font-weight: 700;
-            color: #0f172a;
+            font-weight: 800;
+            color: #0c1f3d;
+            line-height: 1.3;
         }
         .coord-drawer-email {
-            font-size: 13px;
+            font-size: 12.5px;
             color: #64748b;
             word-break: break-all;
+        }
+        .coord-drawer-section-lbl {
+            font-size: 10.5px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: #64748b;
+            margin: 0 0 8px;
         }
         .coord-detail-list {
             display: grid;
             grid-template-columns: 1fr;
-            gap: 10px;
+            gap: 8px;
         }
         .coord-detail-row {
             display: flex;
             justify-content: space-between;
             align-items: flex-start;
             gap: 12px;
-            padding: 9px 12px;
-            border-radius: 8px;
+            padding: 10px 12px;
+            border-radius: 10px;
             background: #f8fafc;
-            border: 1px solid #f1f5f9;
+            border: 1px solid #e2e8f0;
             font-size: 13px;
         }
         .coord-detail-label {
             color: #64748b;
-            font-weight: 500;
+            font-weight: 600;
             flex-shrink: 0;
         }
         .coord-detail-value {
             color: #0f172a;
-            font-weight: 600;
+            font-weight: 700;
             text-align: right;
             word-break: break-word;
         }
         .coord-activity-section h4 {
-            margin: 0 0 10px;
-            font-size: 12.5px;
-            font-weight: 700;
+            margin: 0 0 8px;
+            font-size: 10.5px;
+            font-weight: 800;
             text-transform: uppercase;
-            letter-spacing: 0.04em;
+            letter-spacing: 0.08em;
             color: #64748b;
         }
         .coord-activity-list {
@@ -672,13 +812,13 @@
         .coord-activity-item {
             padding: 10px 12px;
             border: 1px solid #e2e8f0;
-            border-radius: 8px;
+            border-radius: 10px;
             background: #ffffff;
             font-size: 12.5px;
         }
         .coord-activity-action {
             color: #0f172a;
-            font-weight: 600;
+            font-weight: 700;
         }
         .coord-activity-time {
             color: #64748b;
@@ -694,6 +834,15 @@
             justify-content: flex-end;
             gap: 8px;
             flex-wrap: wrap;
+            flex-shrink: 0;
+        }
+        .coord-drawer-footer .btn-secondary {
+            height: 36px;
+            padding: 0 13px;
+            font-size: 12.5px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
         }
 
         /* Remodeled Add / Edit Coordinator Modal (matches Add Alumni Modal) */
@@ -991,48 +1140,28 @@
             </div>
 
             <div id="coordinatorsPage" class="coord-page">
-                <!-- A. Page Header -->
-                <div class="coord-page-header">
-                    <div>
-                        <h2 class="coord-page-title">Coordinator Management</h2>
-                        <p class="coord-page-subtitle">Manage coordinator accounts and their assigned colleges.</p>
+                <!-- Compact Stats + Add Coordinator Strip -->
+                <div class="coord-compact-top">
+                    <div class="coord-compact-stats">
+                        <div class="coord-compact-stat">
+                            <span class="coord-stat-icon"><i class="fas fa-user-tie"></i></span>
+                            <div class="coord-compact-stat-copy">
+                                <span class="coord-stat-label">Total Coordinators</span>
+                                <span class="coord-stat-value" id="statTotalCoordinators">0</span>
+                            </div>
+                        </div>
+                        <div class="coord-compact-stat">
+                            <span class="coord-stat-icon is-active"><i class="fas fa-user-check"></i></span>
+                            <div class="coord-compact-stat-copy">
+                                <span class="coord-stat-label">Active</span>
+                                <span class="coord-stat-value" id="statActiveCoordinators">0</span>
+                            </div>
+                        </div>
                     </div>
                     <button type="button" class="coord-add-btn" onclick="openAddCoordinatorModal()">
                         <i class="fas fa-plus"></i>
                         <span>Add Coordinator</span>
                     </button>
-                </div>
-
-                <!-- B. Summary Cards -->
-                <div class="coord-summary-grid">
-                    <div class="coord-stat-card">
-                        <div class="coord-stat-meta">
-                            <span class="coord-stat-label">Total Coordinators</span>
-                            <span class="coord-stat-value" id="statTotalCoordinators">0</span>
-                        </div>
-                        <span class="coord-stat-icon"><i class="fas fa-user-tie"></i></span>
-                    </div>
-                    <div class="coord-stat-card">
-                        <div class="coord-stat-meta">
-                            <span class="coord-stat-label">Active Coordinators</span>
-                            <span class="coord-stat-value" id="statActiveCoordinators">0</span>
-                        </div>
-                        <span class="coord-stat-icon is-active"><i class="fas fa-user-check"></i></span>
-                    </div>
-                    <div class="coord-stat-card">
-                        <div class="coord-stat-meta">
-                            <span class="coord-stat-label">Inactive Coordinators</span>
-                            <span class="coord-stat-value" id="statInactiveCoordinators">0</span>
-                        </div>
-                        <span class="coord-stat-icon is-inactive"><i class="fas fa-user-slash"></i></span>
-                    </div>
-                    <div class="coord-stat-card">
-                        <div class="coord-stat-meta">
-                            <span class="coord-stat-label">Recently Added (30d)</span>
-                            <span class="coord-stat-value" id="statRecentCoordinators">0</span>
-                        </div>
-                        <span class="coord-stat-icon is-recent"><i class="fas fa-user-clock"></i></span>
-                    </div>
                 </div>
 
                 <!-- C & D. Toolbar + Table + Pagination Card -->
@@ -1068,18 +1197,15 @@
                         <table class="coord-table">
                             <thead>
                                 <tr>
-                                    <th>Coordinator</th>
-                                    <th>Email Address</th>
-                                    <th>Assigned College</th>
-                                    <th>Account Status</th>
-                                    <th>Date Created</th>
-                                    <th>Last Activity</th>
+                                    <th class="col-coord">Coordinator</th>
+                                    <th class="col-email">Email Address</th>
+                                    <th class="col-college">Assigned College</th>
                                     <th class="col-actions">Actions</th>
                                 </tr>
                             </thead>
                             <tbody id="coordinatorsTableBody">
                                 <tr>
-                                    <td colspan="7" class="coord-empty-state">Loading coordinators...</td>
+                                    <td colspan="4" class="coord-empty-state">Loading coordinators...</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -1088,15 +1214,6 @@
                     <div class="coord-pagination-bar">
                         <div class="coord-pagination-left">
                             <span id="coordPaginationInfo">Showing 0 of 0 coordinators</span>
-                            <label class="coord-per-page">
-                                <span>Rows per page:</span>
-                                <select id="coordPerPageSelect">
-                                    <option value="10" selected>10</option>
-                                    <option value="25">25</option>
-                                    <option value="50">50</option>
-                                    <option value="100">100</option>
-                                </select>
-                            </label>
                         </div>
                         <div class="coord-pagination-controls">
                             <button type="button" class="coord-page-btn" id="coordPrevPageBtn" onclick="changeCoordinatorPage(-1)" disabled>
@@ -1210,8 +1327,10 @@
     <div id="coordProfileBackdrop" class="coord-drawer-backdrop" role="dialog" aria-modal="true" aria-labelledby="coordDrawerTitle" onclick="if (event.target === this) closeCoordinatorProfile();">
         <div class="coord-drawer">
             <div class="coord-drawer-header">
-                <h3 id="coordDrawerTitle">Coordinator Profile</h3>
-                <button class="modal-close" type="button" onclick="closeCoordinatorProfile()" aria-label="Close">&times;</button>
+                <h3 id="coordDrawerTitle"><i class="fas fa-user-tie" aria-hidden="true"></i> Coordinator Profile</h3>
+                <button class="coord-drawer-close" type="button" onclick="closeCoordinatorProfile()" aria-label="Close">
+                    <i class="fas fa-times" aria-hidden="true"></i>
+                </button>
             </div>
             <div class="coord-drawer-body" id="coordDrawerBody">
                 <div class="coord-empty-state">Loading profile...</div>
@@ -1227,7 +1346,7 @@
     <script>
         const coordState = {
             page: 1,
-            perPage: 10,
+            perPage: 15,
             search: '',
             college: '',
             status: '',
@@ -1417,7 +1536,7 @@
             const cached = (!forceRefresh && cache) ? cache.get(cacheKey) : null;
 
             if (!cached && tbody && window.SkeletonLoader) {
-                window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 5, { doubleLineCols: [0], badgeCols: [3], actionCol: true }));
+                window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(4, 5, { doubleLineCols: [0], actionCol: true }));
             }
 
             const url = coordApiUrl(`staff/coordinators?${qs}`);
@@ -1449,13 +1568,13 @@
                     console.error('Error loading coordinators:', err);
                     if (tbody && window.SkeletonLoader) {
                         window.SkeletonLoader.showError(tbody, {
-                            colspan: 7,
+                            colspan: 4,
                             title: 'Error loading coordinators',
                             message: err.message || 'Could not reach the server.',
                             onRetry: () => loadCoordinators(true)
                         });
                     } else if (tbody) {
-                        tbody.innerHTML = '<tr><td colspan="7" class="coord-empty-state">Unable to load coordinator accounts.</td></tr>';
+                        tbody.innerHTML = '<tr><td colspan="4" class="coord-empty-state">Unable to load coordinator accounts.</td></tr>';
                     }
                 });
         }
@@ -1469,7 +1588,7 @@
                 const hasFilter = Boolean(coordState.search || coordState.college || coordState.status);
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="7" class="coord-empty-state">
+                        <td colspan="4" class="coord-empty-state">
                             <i class="fas fa-user-tie"></i>
                             <strong>${hasFilter ? 'No matching coordinators found' : 'No coordinator accounts yet'}</strong>
                             <p>${hasFilter ? 'Try adjusting your search or filter criteria.' : 'Click "Add Coordinator" above to create the first coordinator account.'}</p>
@@ -1483,25 +1602,19 @@
                 const fullName = coord.fullName || `${coord.firstName || ''} ${coord.lastName || ''}`.trim() || coord.email;
                 const initials = getInitials(coord.firstName, coord.lastName, coord.email);
                 const isActive = String(coord.status || 'Active').toLowerCase() !== 'inactive';
-                const statusClass = isActive ? 'is-active' : 'is-inactive';
-                const statusLabel = isActive ? 'Active' : 'Inactive';
                 const collegeText = coord.college || 'Unassigned';
                 const collegeClass = coord.college ? '' : ' is-unassigned';
-                const lastActDisplay = coord.lastActivity ? formatDateShort(coord.lastActivity) : '—';
-                const lastActTitle = coord.lastActivity
-                    ? `${coord.lastActivityAction ? coord.lastActivityAction + ' • ' : ''}${formatDateTimeManila(coord.lastActivity)}`
-                    : 'No recorded activity yet';
 
                 const toggleIcon = isActive ? 'fa-user-slash' : 'fa-user-check';
                 const toggleClass = isActive ? 'coord-action-deactivate' : 'coord-action-activate';
                 const toggleTitle = isActive ? 'Deactivate coordinator' : 'Activate coordinator';
 
                 return `
-                    <tr>
+                    <tr onclick="openCoordinatorProfile(${idx})">
                         <td>
                             <div class="coord-identity">
                                 <span class="coord-avatar" aria-hidden="true">${escapeHtml(initials)}</span>
-                                <button type="button" class="coord-name-btn" onclick="openCoordinatorProfile(${idx})" title="View profile details">
+                                <button type="button" class="coord-name-btn" onclick="event.stopPropagation(); openCoordinatorProfile(${idx})" title="View profile details">
                                     ${escapeHtml(fullName)}
                                 </button>
                             </div>
@@ -1512,26 +1625,18 @@
                                 ${escapeHtml(collegeText)}
                             </span>
                         </td>
-                        <td>
-                            <span class="coord-status-badge ${statusClass}">
-                                <span class="coord-status-dot"></span>
-                                ${statusLabel}
-                            </span>
-                        </td>
-                        <td class="coord-date-cell">${formatDateShort(coord.createdAt)}</td>
-                        <td class="coord-date-cell" title="${escapeHtml(lastActTitle)}">${lastActDisplay}</td>
                         <td class="coord-actions-cell">
                             <div class="coord-actions-group">
-                                <button type="button" class="coord-action-btn coord-action-view" onclick="openCoordinatorProfile(${idx})" title="View profile" aria-label="View profile">
+                                <button type="button" class="coord-action-btn coord-action-view" onclick="event.stopPropagation(); openCoordinatorProfile(${idx})" title="View profile" aria-label="View profile">
                                     <i class="fas fa-eye"></i>
                                 </button>
-                                <button type="button" class="coord-action-btn coord-action-edit" onclick="openEditCoordinatorModal(${idx})" title="Edit coordinator" aria-label="Edit coordinator">
+                                <button type="button" class="coord-action-btn coord-action-edit" onclick="event.stopPropagation(); openEditCoordinatorModal(${idx})" title="Edit coordinator" aria-label="Edit coordinator">
                                     <i class="fas fa-pen"></i>
                                 </button>
-                                <button type="button" class="coord-action-btn ${toggleClass}" onclick="toggleCoordinatorStatus(${idx})" title="${toggleTitle}" aria-label="${toggleTitle}">
+                                <button type="button" class="coord-action-btn ${toggleClass}" onclick="event.stopPropagation(); toggleCoordinatorStatus(${idx})" title="${toggleTitle}" aria-label="${toggleTitle}">
                                     <i class="fas ${toggleIcon}"></i>
                                 </button>
-                                <button type="button" class="coord-action-btn coord-action-delete" onclick="deleteCoordinatorAccount(${idx})" title="Delete coordinator" aria-label="Delete coordinator">
+                                <button type="button" class="coord-action-btn coord-action-delete" onclick="event.stopPropagation(); deleteCoordinatorAccount(${idx})" title="Delete coordinator" aria-label="Delete coordinator">
                                     <i class="fas fa-trash-alt"></i>
                                 </button>
                             </div>
@@ -1922,22 +2027,25 @@
                     </div>
                 </div>
 
-                <div class="coord-detail-list">
-                    <div class="coord-detail-row">
-                        <span class="coord-detail-label">Assigned College</span>
-                        <span class="coord-detail-value">${escapeHtml(profile.college || 'Unassigned')}</span>
-                    </div>
-                    <div class="coord-detail-row">
-                        <span class="coord-detail-label">Campus</span>
-                        <span class="coord-detail-value">${escapeHtml(profile.campus || '—')}</span>
-                    </div>
-                    <div class="coord-detail-row">
-                        <span class="coord-detail-label">Date Created</span>
-                        <span class="coord-detail-value">${formatDateShort(profile.createdAt)}</span>
-                    </div>
-                    <div class="coord-detail-row">
-                        <span class="coord-detail-label">Last Login</span>
-                        <span class="coord-detail-value">${profile.lastLogin ? formatDateTimeManila(profile.lastLogin) : 'Not recorded'}</span>
+                <div>
+                    <div class="coord-drawer-section-lbl">Account Details</div>
+                    <div class="coord-detail-list">
+                        <div class="coord-detail-row">
+                            <span class="coord-detail-label">Assigned College</span>
+                            <span class="coord-detail-value">${escapeHtml(profile.college || 'Unassigned')}</span>
+                        </div>
+                        <div class="coord-detail-row">
+                            <span class="coord-detail-label">Campus</span>
+                            <span class="coord-detail-value">${escapeHtml(profile.campus || '—')}</span>
+                        </div>
+                        <div class="coord-detail-row">
+                            <span class="coord-detail-label">Date Created</span>
+                            <span class="coord-detail-value">${formatDateShort(profile.createdAt)}</span>
+                        </div>
+                        <div class="coord-detail-row">
+                            <span class="coord-detail-label">Last Login</span>
+                            <span class="coord-detail-value">${profile.lastLogin ? formatDateTimeManila(profile.lastLogin) : 'Not recorded'}</span>
+                        </div>
                     </div>
                 </div>
 

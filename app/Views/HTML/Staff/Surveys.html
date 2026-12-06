@@ -15,7 +15,391 @@
                 document.documentElement.classList.add('staff-sidebar-collapsed');
             }
         })();
-    </script></head>
+    </script>
+    <style>
+        /* ==================================================================
+           Head Admin Surveys Page — Executive Full-Viewport Layout (9px Gap)
+           ================================================================== */
+        .main-content {
+            height: 100vh !important;
+            max-height: 100vh !important;
+            padding: 0 28px 9px !important;
+            box-sizing: border-box !important;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+        }
+        .top-bar {
+            flex: 0 0 auto;
+            margin-bottom: 12px !important;
+        }
+
+        .survey-exec-page {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow: hidden;
+        }
+
+        /* Compact Top Strip: Live KPI Pills (Left) + Primary Actions (Right) */
+        .srv-compact-top {
+            flex: 0 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .srv-kpi-strip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .srv-kpi-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 11px;
+            padding: 8px 14px 8px 10px;
+            box-shadow: 0 1px 3px rgba(12, 31, 61, 0.04);
+        }
+        .srv-kpi-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13.5px;
+            flex-shrink: 0;
+        }
+        .srv-kpi-icon.is-navy { background: #eff6ff; color: #1b365d; }
+        .srv-kpi-icon.is-green { background: #dcfce7; color: #15803d; }
+        .srv-kpi-icon.is-gold { background: #fef3c7; color: #b45309; }
+        .srv-kpi-icon.is-slate { background: #f1f5f9; color: #475569; }
+        .srv-kpi-copy {
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+        .srv-kpi-label {
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #64748b;
+            line-height: 1.1;
+        }
+        .srv-kpi-val {
+            font-size: 17px;
+            font-weight: 800;
+            color: #0c1f3d;
+            font-variant-numeric: tabular-nums;
+            line-height: 1.15;
+        }
+
+        .srv-top-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .srv-top-actions button {
+            height: 38px !important;
+            padding: 0 15px !important;
+            font-size: 13px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 7px !important;
+            width: auto !important;
+        }
+
+        /* Full-Viewport Published Surveys Card */
+        .srv-main-card {
+            flex: 1 1 auto;
+            min-height: 0;
+            display: flex !important;
+            flex-direction: column !important;
+            overflow: hidden !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            border-top: 3px solid #1b365d !important;
+            border-radius: 14px !important;
+            box-shadow: 0 4px 14px rgba(12, 31, 61, 0.05) !important;
+        }
+        .srv-card-head {
+            flex: 0 0 auto;
+            padding: 13px 18px;
+            background: #fafcff;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+        .srv-card-title-wrap {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+        .srv-card-title-wrap h3 {
+            margin: 0;
+            font-size: 14.5px;
+            font-weight: 800;
+            color: #0c1f3d;
+        }
+        .srv-count-pill {
+            padding: 3px 9px;
+            border-radius: 999px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1b365d;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .srv-head-tools {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .srv-filter-group {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 3px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 9px;
+        }
+        .srv-filter-pill {
+            height: 28px;
+            padding: 0 10px;
+            border: none;
+            border-radius: 7px;
+            background: transparent;
+            color: #475569;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.14s ease, color 0.14s ease;
+        }
+        .srv-filter-pill:hover { color: #0c1f3d; }
+        .srv-filter-pill.is-active {
+            background: #1b365d;
+            color: #ffffff;
+        }
+        .srv-search-box {
+            position: relative;
+            width: 240px;
+            max-width: 100%;
+        }
+        .srv-search-box i {
+            position: absolute;
+            left: 11px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #94a3b8;
+            font-size: 12px;
+            pointer-events: none;
+        }
+        .srv-search-box input {
+            width: 100%;
+            height: 34px;
+            padding: 0 11px 0 31px;
+            border: 1px solid #cbd5e1;
+            border-radius: 9px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 12.5px;
+            outline: none;
+        }
+
+        /* Scrollable Survey Cards Grid */
+        .srv-feed-scroll {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 16px 18px;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+        #staffSurveyList.survey-feed {
+            display: grid !important;
+            grid-template-columns: repeat(auto-fill, minmax(400px, 1fr)) !important;
+            gap: 14px !important;
+            align-items: start;
+        }
+        #staffSurveyList .event-state-card {
+            grid-column: 1 / -1;
+        }
+        #staffSurveyList .staff-survey-card {
+            margin: 0 !important;
+            padding: 15px 16px !important;
+            background: #ffffff !important;
+            border: 1px solid #e2e8f0 !important;
+            border-left: 3.5px solid #1b365d !important;
+            border-radius: 12px !important;
+            box-shadow: 0 2px 6px rgba(12, 31, 61, 0.04) !important;
+            display: flex !important;
+            flex-direction: column !important;
+            gap: 10px !important;
+            cursor: pointer;
+            transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease !important;
+        }
+        #staffSurveyList .staff-survey-card:hover {
+            transform: translateY(-2px);
+            border-color: #cbd5e1 !important;
+            border-left-color: #f4b41a !important;
+            box-shadow: 0 8px 20px rgba(12, 31, 61, 0.08) !important;
+        }
+        #staffSurveyList .staff-survey-card.is-selected {
+            border-color: #1b365d !important;
+            border-left-color: #f4b41a !important;
+            background: #fafcff !important;
+        }
+        #staffSurveyList .staff-survey-card-top {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+        #staffSurveyList .staff-survey-card-top h4 {
+            margin: 0;
+            font-size: 14.5px !important;
+            font-weight: 800 !important;
+            color: #0c1f3d !important;
+            line-height: 1.3;
+        }
+        #staffSurveyList .staff-survey-meta {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 14px !important;
+            font-size: 12px !important;
+            color: #64748b !important;
+        }
+        #staffSurveyList .staff-survey-meta span {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+        #staffSurveyList .staff-survey-actions {
+            display: flex;
+            align-items: center;
+            gap: 7px !important;
+            padding-top: 10px;
+            border-top: 1px solid #f1f5f9;
+        }
+        #staffSurveyList .staff-survey-actions button {
+            width: 34px !important;
+            height: 34px !important;
+            padding: 0 !important;
+            border-radius: 8px !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            font-size: 13px !important;
+        }
+        #staffSurveyList .staff-survey-actions .btn-danger {
+            margin-left: auto;
+            background: #fef2f2 !important;
+            border: 1px solid #fecaca !important;
+            color: #dc2626 !important;
+        }
+        #staffSurveyList .staff-survey-actions .btn-danger:hover {
+            background: #fee2e2 !important;
+            border-color: #ef4444 !important;
+        }
+
+        /* USTP Navy & Gold Polish for Create Survey Choice Modal (Pinned Header & Footer + Scrollable Body) */
+        .survey-choice-modal-content {
+            padding: 0 !important;
+            overflow: hidden !important;
+            border-radius: 16px !important;
+            max-height: calc(100vh - 48px) !important;
+            display: flex !important;
+            flex-direction: column !important;
+        }
+        .survey-choice-modal-header {
+            flex: 0 0 auto;
+            padding: 18px 24px !important;
+            margin-bottom: 0 !important;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%) !important;
+            border-bottom: 3px solid #f4b41a !important;
+            align-items: center !important;
+        }
+        .survey-choice-modal-body {
+            flex: 1 1 auto;
+            min-height: 0;
+            overflow-y: auto;
+            padding: 20px 24px;
+            scrollbar-width: thin;
+            scrollbar-color: #cbd5e1 transparent;
+        }
+        .survey-choice-modal-body::-webkit-scrollbar {
+            width: 6px;
+        }
+        .survey-choice-modal-body::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 999px;
+        }
+        .survey-choice-modal-title {
+            color: #ffffff !important;
+            font-size: 17px !important;
+            font-weight: 800 !important;
+        }
+        .survey-choice-modal-desc {
+            color: rgba(226, 232, 240, 0.84) !important;
+            font-size: 12.5px !important;
+        }
+        .survey-choice-header-icon {
+            background: rgba(244, 180, 26, 0.18) !important;
+            color: #f4b41a !important;
+            border-radius: 10px !important;
+        }
+        .survey-choice-modal-close {
+            width: 32px !important;
+            height: 32px !important;
+            background: rgba(255, 255, 255, 0.14) !important;
+            color: #ffffff !important;
+            justify-content: center !important;
+        }
+        .survey-choice-modal-close:hover {
+            background: rgba(255, 255, 255, 0.24) !important;
+            color: #ffffff !important;
+        }
+        .survey-choice-cards-grid {
+            padding: 0 !important;
+            margin-bottom: 16px !important;
+        }
+        .survey-template-select-section {
+            margin: 0 !important;
+        }
+        .survey-choice-modal-actions {
+            flex: 0 0 auto;
+            padding: 14px 24px !important;
+            margin: 0 !important;
+            background: #f8fafc !important;
+            border-top: 1px solid #e2e8f0 !important;
+        }
+
+        @media (max-width: 900px) {
+            #staffSurveyList.survey-feed {
+                grid-template-columns: 1fr !important;
+            }
+        }
+    </style>
+</head>
 <body>
     <div class="dashboard-container">
         <div class="sidebar">
@@ -72,36 +456,84 @@
 
         <div class="main-content">
             <div class="top-bar">
-                <div class="page-title">Survey Builder & Analytics</div>
+                <div class="page-title">Survey Builder &amp; Analytics</div>
                 <div class="staff-info">
-                    <span class="staff-name">Sarah Johnson</span>
+                    <span class="staff-name">Head Admin</span>
                     <div class="staff-avatar">
                         <i class="fas fa-user"></i>
                     </div>
                 </div>
             </div>
 
-            <div class="survey-admin-layout">
-                <section class="section-card survey-feed-panel">
-                    <div class="section-header">
-                        <div>
-                            <h3><i class="fas fa-list"></i> Published Surveys</h3>
-                            <p class="news-admin-subtitle">Select a survey to manage questions, status, and cycles.</p>
+            <div class="survey-exec-page">
+                <!-- Compact KPI Pills + Actions Strip -->
+                <div class="srv-compact-top">
+                    <div class="srv-kpi-strip">
+                        <div class="srv-kpi-pill">
+                            <span class="srv-kpi-icon is-navy"><i class="fas fa-file-alt"></i></span>
+                            <div class="srv-kpi-copy">
+                                <span class="srv-kpi-label">Total Surveys</span>
+                                <span class="srv-kpi-val" id="srvTotalStat">0</span>
+                            </div>
+                        </div>
+                        <div class="srv-kpi-pill">
+                            <span class="srv-kpi-icon is-green"><i class="fas fa-bullhorn"></i></span>
+                            <div class="srv-kpi-copy">
+                                <span class="srv-kpi-label">Posted</span>
+                                <span class="srv-kpi-val" id="srvPostedStat">0</span>
+                            </div>
+                        </div>
+                        <div class="srv-kpi-pill">
+                            <span class="srv-kpi-icon is-gold"><i class="fas fa-lock-open"></i></span>
+                            <div class="srv-kpi-copy">
+                                <span class="srv-kpi-label">Open</span>
+                                <span class="srv-kpi-val" id="srvOpenStat">0</span>
+                            </div>
+                        </div>
+                        <div class="srv-kpi-pill">
+                            <span class="srv-kpi-icon is-slate"><i class="fas fa-lock"></i></span>
+                            <div class="srv-kpi-copy">
+                                <span class="srv-kpi-label">Closed</span>
+                                <span class="srv-kpi-val" id="srvClosedStat">0</span>
+                            </div>
                         </div>
                     </div>
-                    <div id="staffSurveyList" class="survey-feed"></div>
-                </section>
 
-                <aside class="section-card survey-actions-panel">
-                    <button class="btn-primary survey-side-btn" type="button" onclick="openSurveyComposer()">
-                        <i class="fas fa-plus"></i>
-                        <span>Add New Survey Form</span>
-                    </button>
-                    <button id="generateReportBtn" class="btn-secondary survey-side-btn" type="button" onclick="openReportWizardModal()">
-                        <i class="fas fa-file-export"></i>
-                        <span>Generate Report</span>
-                    </button>
-                </aside>
+                    <div class="srv-top-actions">
+                        <button id="generateReportBtn" class="btn-secondary" type="button" onclick="openReportWizardModal()">
+                            <i class="fas fa-file-export"></i>
+                            <span>Generate Report</span>
+                        </button>
+                        <button class="btn-primary" type="button" onclick="openSurveyComposer()">
+                            <i class="fas fa-plus"></i>
+                            <span>Add New Survey Form</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Full-Viewport Published Surveys Card -->
+                <section class="section-card srv-main-card">
+                    <div class="srv-card-head">
+                        <div class="srv-card-title-wrap">
+                            <h3>Published Surveys</h3>
+                            <span id="srvCountBadge" class="srv-count-pill">0 Surveys</span>
+                        </div>
+                        <div class="srv-head-tools">
+                            <div class="srv-filter-group" role="tablist" aria-label="Filter surveys by status">
+                                <button type="button" class="srv-filter-pill is-active" data-srv-filter="all">All</button>
+                                <button type="button" class="srv-filter-pill" data-srv-filter="posted">Posted</button>
+                                <button type="button" class="srv-filter-pill" data-srv-filter="closed">Closed</button>
+                            </div>
+                            <div class="srv-search-box">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <input type="search" id="srvSearchInput" placeholder="Search surveys..." autocomplete="off">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="srv-feed-scroll">
+                        <div id="staffSurveyList" class="survey-feed"></div>
+                    </div>
+                </section>
             </div>
         </div>
     </div>
@@ -124,6 +556,7 @@
                 </button>
             </div>
 
+            <div class="survey-choice-modal-body">
             <div class="survey-choice-cards-grid">
                 <!-- Option 1: Make New Form -->
                 <div class="survey-choice-card active" id="choiceCardNew" onclick="selectSurveyCreationMode('new')">
@@ -185,6 +618,7 @@
                     <i class="fas fa-folder-open"></i>
                     <p>No previous survey forms available to copy. Please proceed with "Make New Form".</p>
                 </div>
+            </div>
             </div>
 
             <div class="modal-buttons survey-choice-modal-actions">
@@ -499,5 +933,69 @@
     </div>
 
     <script src="StaffCommon.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const listEl = document.getElementById('staffSurveyList');
+            const searchEl = document.getElementById('srvSearchInput');
+            const filterBtns = Array.from(document.querySelectorAll('[data-srv-filter]'));
+            let activeFilter = 'all';
+
+            function syncSurveyStatsAndFilter() {
+                if (!listEl) return;
+                const cards = Array.from(listEl.querySelectorAll('.staff-survey-card'));
+                const total = cards.length;
+                let posted = 0;
+                let closed = 0;
+                let open = 0;
+
+                const q = (searchEl?.value || '').trim().toLowerCase();
+                let visibleCount = 0;
+
+                cards.forEach((card) => {
+                    const txt = card.textContent.toLowerCase();
+                    const statusText = (card.querySelector('.staff-survey-status')?.textContent || '').toLowerCase();
+                    const isClosed = statusText.includes('closed');
+                    const isPosted = txt.includes('posted') && !txt.includes('not posted');
+
+                    if (isPosted) posted++;
+                    if (isClosed) closed++;
+                    else open++;
+
+                    let matchFilter = true;
+                    if (activeFilter === 'posted') matchFilter = isPosted;
+                    else if (activeFilter === 'closed') matchFilter = isClosed;
+
+                    const matchSearch = !q || txt.includes(q);
+                    const show = matchFilter && matchSearch;
+                    card.style.display = show ? '' : 'none';
+                    if (show) visibleCount++;
+                });
+
+                const setTxt = (id, v) => {
+                    const el = document.getElementById(id);
+                    if (el) el.textContent = String(v);
+                };
+                setTxt('srvTotalStat', total);
+                setTxt('srvPostedStat', posted);
+                setTxt('srvOpenStat', open);
+                setTxt('srvClosedStat', closed);
+                setTxt('srvCountBadge', `${visibleCount} Survey${visibleCount === 1 ? '' : 's'}`);
+            }
+
+            if (listEl) {
+                const observer = new MutationObserver(() => syncSurveyStatsAndFilter());
+                observer.observe(listEl, { childList: true });
+            }
+            searchEl?.addEventListener('input', syncSurveyStatsAndFilter);
+            filterBtns.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    filterBtns.forEach((b) => b.classList.remove('is-active'));
+                    btn.classList.add('is-active');
+                    activeFilter = btn.dataset.srvFilter || 'all';
+                    syncSurveyStatsAndFilter();
+                });
+            });
+        });
+    </script>
 </body>
 </html>
