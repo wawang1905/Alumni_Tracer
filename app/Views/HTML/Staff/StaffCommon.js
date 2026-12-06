@@ -2159,11 +2159,19 @@ function renderDistributionChart(containerId, records, titleLabel) {
     `;
 }
 
+const _dashboardDistributionCache = {
+    college: { records: [], segments: [], total: 0 },
+    course: { records: [], segments: [], total: 0 }
+};
+let _activeDashboardDrawerAlumni = [];
+let _activeDashboardDrawerContext = null;
+
 function renderPieDistributionChart(containerId, records, titleLabel) {
     const container = document.getElementById(containerId);
     if (!container) return;
 
     if (!Array.isArray(records) || records.length === 0) {
+        _dashboardDistributionCache[titleLabel] = { records: [], segments: [], total: 0 };
         container.innerHTML = `<div class="chart-empty-state">No alumni records found for ${escapeHtml(titleLabel)}.</div>`;
         return;
     }
@@ -2173,6 +2181,7 @@ function renderPieDistributionChart(containerId, records, titleLabel) {
         : buildDistributionEntries(records, 'course');
 
     if (entries.length === 0) {
+        _dashboardDistributionCache[titleLabel] = { records: [], segments: [], total: 0 };
         container.innerHTML = `<div class="chart-empty-state">No ${escapeHtml(titleLabel)} data found for this batch.</div>`;
         return;
     }
@@ -2194,6 +2203,8 @@ function renderPieDistributionChart(containerId, records, titleLabel) {
         return segment;
     });
 
+    _dashboardDistributionCache[titleLabel] = { records, segments, total };
+
     container.innerHTML = `
         <div class="pie-chart-layout">
             <div class="pie-chart-donut" style="background: conic-gradient(${segments.map((segment) => segment.gradient).join(', ')});">
@@ -2203,9 +2214,14 @@ function renderPieDistributionChart(containerId, records, titleLabel) {
                 </div>
             </div>
             <div class="status-legend chart-legend-scroll">
-                <div class="distribution-chart-summary">Showing ${records.length} record${records.length === 1 ? '' : 's'}</div>
-                ${segments.map((segment) => `
-                    <div class="status-legend-item">
+                <div class="distribution-chart-summary">Showing ${records.length} record${records.length === 1 ? '' : 's'} · Click a card to inspect</div>
+                ${segments.map((segment, idx) => `
+                    <div class="status-legend-item is-clickable"
+                         role="button"
+                         tabindex="0"
+                         title="View all details for ${escapeHtml(segment.label)}"
+                         onclick="openDashboardDistributionDrawer('${titleLabel}', ${idx})"
+                         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openDashboardDistributionDrawer('${titleLabel}', ${idx});}">
                         <span class="status-legend-swatch" style="background:${segment.color};"></span>
                         <div class="status-legend-copy">
                             <div class="status-legend-line">
@@ -2219,12 +2235,295 @@ function renderPieDistributionChart(containerId, records, titleLabel) {
                                 <div class="status-legend-bar-fill" style="width:${Math.max(segment.percentage, segment.count > 0 ? 3 : 0)}%;background:${segment.color};"></div>
                             </div>
                         </div>
+                        <i class="fas fa-chevron-right status-legend-chevron" aria-hidden="true"></i>
                     </div>
                 `).join('')}
             </div>
         </div>
     `;
 }
+
+function openDashboardDistributionDrawer(type, indexOrLabel) {
+    const drawer = document.getElementById('dashboardDistributionDrawer');
+    if (!drawer) return;
+
+    const isCollege = type === 'college';
+    const cache = _dashboardDistributionCache[isCollege ? 'college' : 'course'] || { records: [], segments: [], total: 0 };
+    const sourceRecords = Array.isArray(cache.records) && cache.records.length > 0
+        ? cache.records
+        : (isCollege ? getFilteredDashboardAlumni(selectedDashboardBatchFilter) : getFilteredCourseDashboardAlumni());
+
+    let targetLabel = '';
+    if (typeof indexOrLabel === 'number') {
+        const seg = cache.segments[indexOrLabel];
+        if (!seg) return;
+        targetLabel = seg.label;
+    } else {
+        targetLabel = String(indexOrLabel || '').trim();
+        if (!targetLabel) return;
+    }
+
+    const fieldKey = isCollege ? 'college' : 'course';
+    const matchedAlumni = sourceRecords.filter((record) => {
+        const val = String(record?.[fieldKey] || '').trim() || 'Unassigned';
+        return val === targetLabel;
+    });
+
+    _activeDashboardDrawerContext = { type: isCollege ? 'college' : 'course', label: targetLabel };
+
+    const totalScope = sourceRecords.length;
+    const count = matchedAlumni.length;
+    const sharePct = totalScope > 0 ? Math.round((count / totalScope) * 100) : 0;
+
+    // Employment rate from eligible survey (at least 1 week after posting)
+    const empData = window._dashboardDistributionEmployment || null;
+    const hasEligibleSurvey = Boolean(empData && empData.hasEligibleSurvey);
+    const empMap = hasEligibleSurvey
+        ? (isCollege ? (empData.byCollege || {}) : (empData.byCourse || {}))
+        : {};
+    const empEntry = empMap[targetLabel.toLowerCase().trim()] || { employed: 0, unemployed: 0, responded: 0 };
+    const employedCount = Number(empEntry.employed || 0);
+    const unemployedCount = Number(empEntry.unemployed || 0);
+    const respondedCount = Number(empEntry.responded || 0);
+    const employmentRatePct = hasEligibleSurvey && count > 0
+        ? Math.round((employedCount / count) * 1000) / 10
+        : 0;
+    const employmentRateDisplay = hasEligibleSurvey ? `${employmentRatePct}%` : '—';
+    const surveyTitle = empData?.survey?.title ? String(empData.survey.title) : '';
+
+    // Batch breakdown
+    const batchMap = {};
+    matchedAlumni.forEach((a) => {
+        const yr = getBatchYearLabel(a.graduationYear);
+        batchMap[yr] = (batchMap[yr] || 0) + 1;
+    });
+    const batchEntries = Object.entries(batchMap).sort(([a], [b]) => String(b).localeCompare(String(a)));
+
+    // Sub-unit breakdown: Courses (for College) or Parent Colleges (for Course)
+    const courseEntries = isCollege ? buildDistributionEntries(matchedAlumni, 'course') : [];
+    const parentColleges = !isCollege ? buildDistributionEntries(matchedAlumni, 'college') : [];
+
+    // Header text
+    const scopeLabel = selectedDashboardBatchFilter === 'all' ? 'All Batches' : `Batch ${selectedDashboardBatchFilter}`;
+    const typeBadgeEl = document.getElementById('dashDrawerTypeBadge');
+    const scopeBadgeEl = document.getElementById('dashDrawerScopeBadge');
+    const titleEl = document.getElementById('dashDrawerTitle');
+    const subtitleEl = document.getElementById('dashDrawerSubtitle');
+    const footerMetaEl = document.getElementById('dashDrawerFooterMeta');
+
+    if (typeBadgeEl) typeBadgeEl.textContent = isCollege ? 'College Distribution' : 'Department / Course';
+    if (scopeBadgeEl) scopeBadgeEl.textContent = scopeLabel;
+    if (titleEl) titleEl.textContent = targetLabel;
+    if (subtitleEl) {
+        const parentHint = !isCollege && parentColleges.length > 0
+            ? ` · ${parentColleges.map(([c]) => c).join(', ')}`
+            : '';
+        subtitleEl.textContent = `${count} alumni (${sharePct}% of ${totalScope} in ${scopeLabel})${parentHint}`;
+    }
+    if (footerMetaEl) {
+        footerMetaEl.textContent = `${count} record${count === 1 ? '' : 's'} in ${scopeLabel}`;
+    }
+
+    _activeDashboardDrawerAlumni = matchedAlumni.slice().sort((a, b) =>
+        getAlumniDisplayName(a).localeCompare(getAlumniDisplayName(b))
+    );
+
+    const thirdKpiLabel = isCollege ? 'Departments' : 'Batches';
+    const thirdKpiValue = isCollege ? courseEntries.length : batchEntries.length;
+    const thirdKpiSub = isCollege
+        ? `${batchEntries.length} batch${batchEntries.length === 1 ? '' : 'es'}`
+        : (parentColleges[0]?.[0] || 'General');
+
+    const bodyEl = document.getElementById('dashDrawerBody');
+    if (bodyEl) {
+        bodyEl.innerHTML = `
+            <div class="dash-drawer-kpi-grid">
+                <div class="dash-drawer-kpi">
+                    <span class="dash-drawer-kpi-label">Total Alumni</span>
+                    <span class="dash-drawer-kpi-value">${count}</span>
+                    <span class="dash-drawer-kpi-sub">${sharePct}% of scope</span>
+                </div>
+                <div class="dash-drawer-kpi">
+                    <span class="dash-drawer-kpi-label">Employment Rate</span>
+                    <span class="dash-drawer-kpi-value">${employmentRateDisplay}</span>
+                    <span class="dash-drawer-kpi-sub">${hasEligibleSurvey ? `${employedCount} of ${count} employed` : 'Pending 1-week survey'}</span>
+                </div>
+                <div class="dash-drawer-kpi">
+                    <span class="dash-drawer-kpi-label">${thirdKpiLabel}</span>
+                    <span class="dash-drawer-kpi-value">${thirdKpiValue}</span>
+                    <span class="dash-drawer-kpi-sub" title="${escapeHtml(thirdKpiSub)}">${escapeHtml(thirdKpiSub.length > 18 ? thirdKpiSub.slice(0, 17) + '…' : thirdKpiSub)}</span>
+                </div>
+            </div>
+
+            <div class="dash-drawer-section">
+                <div class="dash-drawer-section-head">
+                    <h4 class="dash-drawer-section-title"><i class="fas fa-briefcase"></i> Employment Rate</h4>
+                    <span class="dash-drawer-section-count">${employmentRateDisplay}</span>
+                </div>
+                <div class="dash-drawer-emp-bar-wrap">
+                    <div class="dash-drawer-bar-track dash-drawer-emp-track">
+                        <div class="dash-drawer-bar-fill" style="width:${hasEligibleSurvey ? Math.min(100, Math.max(employmentRatePct, employedCount > 0 ? 3 : 0)) : 0}%;"></div>
+                    </div>
+                </div>
+                <div class="dash-drawer-status-pills">
+                    <div class="dash-drawer-status-pill">
+                        <span class="dash-drawer-status-left">
+                            <span class="dash-drawer-status-dot" style="background:#059669;"></span>
+                            <span>Employed</span>
+                        </span>
+                        <span class="dash-drawer-status-val">${hasEligibleSurvey ? employedCount : '—'}</span>
+                    </div>
+                    <div class="dash-drawer-status-pill">
+                        <span class="dash-drawer-status-left">
+                            <span class="dash-drawer-status-dot" style="background:#d97706;"></span>
+                            <span>Unemployed</span>
+                        </span>
+                        <span class="dash-drawer-status-val">${hasEligibleSurvey ? unemployedCount : '—'}</span>
+                    </div>
+                </div>
+                <p class="dash-drawer-emp-note">
+                    <i class="fas fa-circle-info" aria-hidden="true"></i>
+                    <span>This is based on the previous survey${surveyTitle ? ` (${escapeHtml(surveyTitle)})` : ''}.${!hasEligibleSurvey ? ' New surveys are included 1 week after posting.' : (respondedCount > 0 ? ` ${respondedCount} response${respondedCount === 1 ? '' : 's'} recorded.` : '')}</span>
+                </p>
+            </div>
+
+            ${isCollege ? `
+                <div class="dash-drawer-section">
+                    <div class="dash-drawer-section-head">
+                        <h4 class="dash-drawer-section-title"><i class="fas fa-sitemap"></i> Departments / Courses</h4>
+                        <span class="dash-drawer-section-count">${courseEntries.length}</span>
+                    </div>
+                    <div class="dash-drawer-sublist">
+                        ${courseEntries.map(([courseName, courseCount]) => {
+                            const pct = count > 0 ? Math.round((courseCount / count) * 100) : 0;
+                            const safeArg = encodeURIComponent(courseName);
+                            return `
+                                <div class="dash-drawer-subrow" onclick="openDashboardDistributionDrawer('course', decodeURIComponent('${safeArg}'))" title="Inspect ${escapeHtml(courseName)}">
+                                    <div class="dash-drawer-subrow-top">
+                                        <span class="dash-drawer-subrow-name">${escapeHtml(courseName)}</span>
+                                        <span class="dash-drawer-subrow-meta">${courseCount} (${pct}%)</span>
+                                    </div>
+                                    <div class="dash-drawer-bar-track">
+                                        <div class="dash-drawer-bar-fill" style="width:${Math.max(pct, 4)}%;"></div>
+                                    </div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                </div>
+            ` : ''}
+
+            <div class="dash-drawer-section">
+                <div class="dash-drawer-section-head">
+                    <h4 class="dash-drawer-section-title"><i class="fas fa-layer-group"></i> Graduation Batches</h4>
+                    <span class="dash-drawer-section-count">${batchEntries.length}</span>
+                </div>
+                <div class="dash-drawer-chip-wrap">
+                    ${batchEntries.map(([yr, yrCount]) => `
+                        <span class="dash-drawer-chip">
+                            <span>${escapeHtml(yr === 'Unassigned' ? 'Unassigned' : 'Batch ' + yr)}</span>
+                            <strong>${yrCount}</strong>
+                        </span>
+                    `).join('')}
+                </div>
+            </div>
+
+            <div class="dash-drawer-section">
+                <div class="dash-drawer-section-head">
+                    <h4 class="dash-drawer-section-title"><i class="fas fa-users"></i> Alumni List</h4>
+                    <span id="dashDrawerAlumniCount" class="dash-drawer-section-count">${count}</span>
+                </div>
+                <div class="dash-drawer-search-wrap">
+                    <i class="fas fa-search"></i>
+                    <input type="text" id="dashDrawerAlumniSearch" class="dash-drawer-search" placeholder="Search name, ID, email, or batch..." oninput="filterDashboardDrawerAlumni()">
+                </div>
+                <div id="dashDrawerAlumniList" class="dash-drawer-alumni-list"></div>
+            </div>
+        `;
+        renderDashboardDrawerAlumniList(_activeDashboardDrawerAlumni, isCollege);
+    }
+
+    drawer.classList.add('open');
+    drawer.setAttribute('aria-hidden', 'false');
+}
+
+function renderDashboardDrawerAlumniList(list, showCourse = true) {
+    const container = document.getElementById('dashDrawerAlumniList');
+    const countEl = document.getElementById('dashDrawerAlumniCount');
+    if (!container) return;
+
+    if (countEl) countEl.textContent = String(list.length);
+
+    if (!Array.isArray(list) || list.length === 0) {
+        container.innerHTML = '<div class="chart-empty-state" style="padding: 18px 8px;">No matching alumni records.</div>';
+        return;
+    }
+
+    container.innerHTML = list.map((alumni) => {
+        const name = getAlumniDisplayName(alumni);
+        const subParts = [];
+        if (alumni.alumniId) subParts.push(alumni.alumniId);
+        if (showCourse && alumni.course) subParts.push(alumni.course);
+        else if (alumni.email) subParts.push(alumni.email);
+        const batchLabel = getBatchYearLabel(alumni.graduationYear);
+        const statusKey = String(alumni.status || 'inactive').toLowerCase();
+
+        return `
+            <div class="dash-drawer-alumni-item">
+                <div class="dash-drawer-alumni-main">
+                    <span class="dash-drawer-alumni-name">${escapeHtml(name)}</span>
+                    <span class="dash-drawer-alumni-sub">${escapeHtml(subParts.join(' · ') || 'No additional info')}</span>
+                </div>
+                <div class="dash-drawer-alumni-right">
+                    <span class="dash-drawer-batch-tag">${escapeHtml(batchLabel === 'Unassigned' ? 'No Batch' : 'Batch ' + batchLabel)}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+}
+
+function filterDashboardDrawerAlumni() {
+    const input = document.getElementById('dashDrawerAlumniSearch');
+    const query = (input ? input.value : '').trim().toLowerCase();
+    const typeBadge = document.getElementById('dashDrawerTypeBadge');
+    const showCourse = typeBadge ? typeBadge.textContent.toLowerCase().includes('college') : true;
+
+    if (!query) {
+        renderDashboardDrawerAlumniList(_activeDashboardDrawerAlumni, showCourse);
+        return;
+    }
+
+    const filtered = _activeDashboardDrawerAlumni.filter((alumni) => {
+        const haystack = [
+            getAlumniDisplayName(alumni),
+            alumni.alumniId,
+            alumni.email,
+            alumni.course,
+            alumni.college,
+            getBatchYearLabel(alumni.graduationYear),
+            alumni.status
+        ].filter(Boolean).join(' ').toLowerCase();
+        return haystack.includes(query);
+    });
+
+    renderDashboardDrawerAlumniList(filtered, showCourse);
+}
+
+function closeDashboardDistributionDrawer() {
+    const drawer = document.getElementById('dashboardDistributionDrawer');
+    if (!drawer) return;
+    drawer.classList.remove('open');
+    drawer.setAttribute('aria-hidden', 'true');
+}
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        const drawer = document.getElementById('dashboardDistributionDrawer');
+        if (drawer && drawer.classList.contains('open')) {
+            closeDashboardDistributionDrawer();
+        }
+    }
+});
 
 function renderCollegeDistributionChart() {
     renderPieDistributionChart(
@@ -7663,6 +7962,12 @@ async function loadDashboardData(batchYear = null, options = {}) {
         if (document.getElementById('timeToFirstJobValue')) {
             renderTimeToFirstJobCardState('ready', data.timeToFirstEmployment || null);
         }
+
+        window._dashboardDistributionEmployment = data.distributionEmployment || null;
+        const openDrawer = document.getElementById('dashboardDistributionDrawer');
+        if (openDrawer && openDrawer.classList.contains('open') && _activeDashboardDrawerContext) {
+            openDashboardDistributionDrawer(_activeDashboardDrawerContext.type, _activeDashboardDrawerContext.label);
+        }
     } catch (error) {
         console.error('Error loading dashboard data:', error);
 
@@ -7882,11 +8187,11 @@ async function wizardInitData(targetSurveyId = null) {
 function wizardUpdateStepperUI() {
     const step = reportWizardState.currentStep;
     const subtitles = [
-        'Step 1 of 5: Select Survey / Form',
-        'Step 2 of 5: Choose Categories & Questions',
-        'Step 3 of 5: Filter Responses',
-        'Step 4 of 5: Select Export Document Format',
-        'Step 5 of 5: Review Configuration & Generate'
+        'Step 1 of 5 · Pick a Survey',
+        'Step 2 of 5 · Choose Questions',
+        'Step 3 of 5 · Filter Who to Include',
+        'Step 4 of 5 · Report Style & File',
+        'Step 5 of 5 · Review & Download'
     ];
 
     const subEl = document.getElementById('wizardModalSubtitle');
@@ -8575,11 +8880,11 @@ function renderWizardReviewSummary() {
     if (surveyTitleEl) surveyTitleEl.textContent = reportWizardState.selectedSurvey.title || 'Untitled Survey';
 
     const reportTypeNames = {
-        alumni_tracer: 'Alumni Tracer',
-        graphs: 'Graphs',
-        raw_numbers: 'Raw number of every total number answer gathered'
+        alumni_tracer: 'Tracer Summary',
+        graphs: 'Charts & Graphs',
+        raw_numbers: 'Answer Counts'
     };
-    if (reportTypeEl) reportTypeEl.textContent = reportTypeNames[reportWizardState.reportType] || 'Alumni Tracer';
+    if (reportTypeEl) reportTypeEl.textContent = reportTypeNames[reportWizardState.reportType] || 'Tracer Summary';
 
     const selectedQCount = reportWizardState.selectedQuestionIds.size;
     const catCount = (reportWizardState.selectedSurvey.categories || []).filter((c) => {
@@ -8587,23 +8892,23 @@ function renderWizardReviewSummary() {
     }).length;
 
     if (dataSummaryEl) {
-        dataSummaryEl.textContent = `${catCount} Categor${catCount === 1 ? 'y' : 'ies'}, ${selectedQCount} Question${selectedQCount === 1 ? '' : 's'} included`;
+        dataSummaryEl.textContent = `${selectedQCount} question${selectedQCount === 1 ? '' : 's'} (${catCount} section${catCount === 1 ? '' : 's'})`;
     }
 
     const formatNames = {
-        pdf: 'PDF Document (.pdf)',
-        docx: 'Word Document (.docx)',
-        csv: 'Excel / CSV Spreadsheet (.xlsx)'
+        pdf: 'PDF (.pdf)',
+        docx: 'Word (.docx)',
+        csv: 'Excel (.xlsx)'
     };
-    if (formatEl) formatEl.textContent = formatNames[reportWizardState.format] || 'PDF';
+    if (formatEl) formatEl.textContent = formatNames[reportWizardState.format] || 'PDF (.pdf)';
 
     // Filter pills
     if (filtersListEl) {
         const filterPills = [];
         const f = reportWizardState.filters;
-        if (f.graduation_year) filterPills.push(`Graduation Year: Class of ${escapeHtml(f.graduation_year)}`);
+        if (f.graduation_year) filterPills.push(`Batch: ${escapeHtml(f.graduation_year)}`);
         if (f.college) filterPills.push(`College: ${escapeHtml(f.college)}`);
-        if (f.course) filterPills.push(`Program: ${escapeHtml(f.course)}`);
+        if (f.course) filterPills.push(`Course: ${escapeHtml(f.course)}`);
         if (f.review_status && f.review_status !== 'all') filterPills.push(`Status: ${escapeHtml(f.review_status)}`);
         if (f.date_from) filterPills.push(`From: ${escapeHtml(f.date_from)}`);
         if (f.date_to) filterPills.push(`To: ${escapeHtml(f.date_to)}`);

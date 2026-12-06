@@ -8634,3 +8634,1079 @@ select.minimal-input:disabled {
         border-radius: 999px;
     }
 }
+
+/* ==========================================================================
+   ALUMNI SURVEY RESPOND — REDESIGNED 2-COLUMN WORKSPACE (USTP NAVY & GOLD)
+   ========================================================================== */
+
+.alumni-survey-respond-page .survey-respond-workspace {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    padding-bottom: 32px;
+}
+
+/* Hero Banner */
+.alumni-survey-respond-page .survey-respond-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 68%, #214578 100%);
+    color: #ffffff;
+    padding: 22px 26px 26px;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: 0 14px 34px rgba(12, 31, 61, 0.16);
+}
+
+.alumni-survey-respond-page .survey-respond-hero::after {
+    content: "";
+    position: absolute;
+    right: -40px;
+    top: -40px;
+    width: 220px;
+    height: 220px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(244, 180, 26, 0.18) 0%, rgba(244, 180, 26, 0) 70%);
+    pointer-events: none;
+}
+
+.alumni-survey-respond-page .survey-respond-hero-top {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.alumni-survey-respond-page .survey-back-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: #ffffff;
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.alumni-survey-respond-page .survey-back-pill:hover {
+    background: rgba(255, 255, 255, 0.22);
+    text-decoration: none;
+    transform: translateX(-2px);
+}
+
+.alumni-survey-respond-page .survey-respond-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(244, 180, 26, 0.18);
+    border: 1px solid rgba(244, 180, 26, 0.45);
+    color: #f4b41a;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+}
+
+.alumni-survey-respond-page .survey-respond-hero-copy {
+    position: relative;
+    z-index: 1;
+}
+
+.alumni-survey-respond-page .survey-respond-hero-copy h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: #ffffff;
+}
+
+.alumni-survey-respond-page .survey-respond-hero-copy p {
+    margin: 6px 0 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: rgba(226, 232, 240, 0.9);
+}
+
+.alumni-survey-respond-page .survey-respond-hero-progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 4px;
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.alumni-survey-respond-page .survey-respond-hero-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #f4b41a 0%, #fbbf24 100%);
+    transition: width 0.35s ease;
+}
+
+/* 2-Column Workspace Grid */
+.alumni-survey-respond-page .survey-respond-grid {
+    display: grid;
+    grid-template-columns: 280px minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+}
+
+/* Left Sticky Rail */
+.alumni-survey-respond-page .survey-respond-rail {
+    position: sticky;
+    top: 86px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.alumni-survey-respond-page .survey-respond-progress-card {
+    margin: 0;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(12, 31, 61, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.alumni-survey-respond-page .survey-respond-progress-top {
+    margin-bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.alumni-survey-respond-page .survey-respond-step-badge {
+    background: #eff6ff;
+    color: #1b365d;
+    border: 1px solid #dbeafe;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+
+.alumni-survey-respond-page .survey-respond-pct-label {
+    font-size: 13px;
+    font-weight: 800;
+    color: #0c1f3d;
+    font-variant-numeric: tabular-nums;
+}
+
+.alumni-survey-respond-page .survey-respond-progress-track {
+    height: 7px;
+    background: #e2e8f0;
+    border-radius: 999px;
+}
+
+.alumni-survey-respond-page .survey-respond-progress-fill {
+    background: linear-gradient(90deg, #1b365d 0%, #f4b41a 100%);
+    border-radius: 999px;
+}
+
+.alumni-survey-respond-page .survey-respond-remaining-badge {
+    font-size: 12px;
+    color: #64748b;
+    font-weight: 600;
+}
+
+/* Section Outline Card */
+.alumni-survey-respond-page .survey-outline-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 14px;
+    box-shadow: 0 4px 14px rgba(12, 31, 61, 0.04);
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.alumni-survey-respond-page .survey-outline-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #475569;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.alumni-survey-respond-page .survey-outline-count {
+    background: #f1f5f9;
+    color: #1b365d;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.alumni-survey-respond-page .survey-outline-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 360px;
+    overflow-y: auto;
+    padding-right: 2px;
+}
+
+.alumni-survey-respond-page .survey-outline-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.alumni-survey-respond-page .survey-outline-item.is-current {
+    background: #f0f6ff;
+    border-color: #bfdbfe;
+}
+
+.alumni-survey-respond-page .survey-outline-item.is-done {
+    background: #f8fafc;
+}
+
+.alumni-survey-respond-page .survey-outline-marker {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11.5px;
+    font-weight: 800;
+    flex-shrink: 0;
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.alumni-survey-respond-page .survey-outline-item.is-current .survey-outline-marker {
+    background: #1b365d;
+    color: #f4b41a;
+}
+
+.alumni-survey-respond-page .survey-outline-item.is-done .survey-outline-marker {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.alumni-survey-respond-page .survey-outline-copy {
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+}
+
+.alumni-survey-respond-page .survey-outline-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #334155;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.alumni-survey-respond-page .survey-outline-item.is-current .survey-outline-name {
+    color: #0c1f3d;
+    font-weight: 700;
+}
+
+.alumni-survey-respond-page .survey-outline-meta {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+.alumni-survey-respond-page .survey-rail-tip {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+    color: #92400e;
+    font-size: 12px;
+    line-height: 1.45;
+}
+
+.alumni-survey-respond-page .survey-rail-tip i {
+    color: #d97706;
+    margin-top: 2px;
+    flex-shrink: 0;
+}
+
+.alumni-survey-respond-page .survey-rail-tip p {
+    margin: 0;
+}
+
+/* Right Main Canvas */
+.alumni-survey-respond-page .survey-respond-main {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.alumni-survey-respond-page .survey-detail-desc-card {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-left: 4px solid #f4b41a;
+    border-radius: 12px;
+    padding: 14px 18px;
+}
+
+.alumni-survey-respond-page .survey-detail-desc-card .survey-detail-desc {
+    margin: 0;
+    font-size: 13.5px;
+    color: #475569;
+    line-height: 1.55;
+}
+
+.alumni-survey-respond-page .survey-respond-category-card {
+    margin-bottom: 0;
+    padding: 0;
+    border-radius: 16px;
+    border: 1px solid #e2e8f0;
+    background: #ffffff;
+    box-shadow: 0 8px 24px rgba(12, 31, 61, 0.05);
+    overflow: hidden;
+}
+
+.alumni-survey-respond-page .survey-respond-category-header {
+    padding: 20px 24px 18px;
+    margin-bottom: 0;
+    background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.alumni-survey-respond-page .survey-respond-category-title-row {
+    align-items: center;
+    gap: 13px;
+}
+
+.alumni-survey-respond-page .survey-respond-cat-num {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%);
+    color: #f4b41a;
+    font-size: 15px;
+    font-weight: 800;
+    box-shadow: 0 4px 10px rgba(12, 31, 61, 0.16);
+}
+
+.alumni-survey-respond-page .survey-respond-category-heading-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.alumni-survey-respond-page .survey-respond-category-kicker {
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #64748b;
+}
+
+.alumni-survey-respond-page .survey-respond-category-title {
+    font-size: 19px;
+    font-weight: 800;
+    color: #0c1f3d;
+    line-height: 1.25;
+}
+
+.alumni-survey-respond-page .survey-respond-category-description {
+    margin: 10px 0 0 49px;
+    font-size: 13.5px;
+    color: #64748b;
+    line-height: 1.5;
+}
+
+/* Individual Question Cards */
+.alumni-survey-respond-page .survey-question-list {
+    margin-top: 0;
+    padding: 20px 24px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+.alumni-survey-respond-page .survey-question-item {
+    margin-bottom: 0;
+    padding: 18px 20px;
+    border: 1px solid #e2e8f0;
+    border-radius: 13px;
+    background: #fcfdff;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.alumni-survey-respond-page .survey-question-item:last-child {
+    margin-bottom: 0;
+    padding: 18px 20px;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.alumni-survey-respond-page .survey-question-item:focus-within {
+    border-color: #1b365d;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.08);
+}
+
+.alumni-survey-respond-page .survey-question-text {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 12px;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #0f172a;
+    line-height: 1.45;
+}
+
+.alumni-survey-respond-page .survey-question-num {
+    min-width: 26px;
+    height: 26px;
+    padding: 0 7px;
+    border-radius: 7px;
+    background: #eff6ff;
+    color: #1b365d;
+    font-size: 12px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-right: 0;
+    margin-top: 1px;
+}
+
+.alumni-survey-respond-page .survey-question-prompt {
+    flex: 1;
+    min-width: 0;
+}
+
+.alumni-survey-respond-page .survey-question-req-star {
+    color: #dc2626;
+    font-weight: 800;
+    margin-left: 4px;
+}
+
+.alumni-survey-respond-page .survey-question-optional-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 600;
+    vertical-align: middle;
+}
+
+.alumni-survey-respond-page .survey-question-control {
+    padding-left: 36px;
+}
+
+.alumni-survey-respond-page .survey-question-control input[type="text"],
+.alumni-survey-respond-page .survey-question-control input[type="number"],
+.alumni-survey-respond-page .survey-question-control input[type="date"],
+.alumni-survey-respond-page .survey-question-control input[type="email"],
+.alumni-survey-respond-page .survey-question-control select,
+.alumni-survey-respond-page .survey-question-control textarea {
+    width: 100%;
+    padding: 10px 13px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #ffffff;
+    font-family: inherit;
+    font-size: 13.5px;
+    color: #0f172a;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.alumni-survey-respond-page .survey-question-control input:focus,
+.alumni-survey-respond-page .survey-question-control select:focus,
+.alumni-survey-respond-page .survey-question-control textarea:focus {
+    outline: none;
+    border-color: #1b365d;
+    box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.12);
+}
+
+.alumni-survey-respond-page .survey-empty-section {
+    text-align: center;
+    padding: 36px 16px;
+    color: #94a3b8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+}
+
+.alumni-survey-respond-page .survey-empty-section i {
+    font-size: 24px;
+}
+
+/* Bottom Navigation Bar */
+.alumni-survey-respond-page .survey-respond-nav-actions {
+    margin-top: 0;
+    padding: 14px 20px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 6px 18px rgba(12, 31, 61, 0.05);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.alumni-survey-respond-page .survey-nav-step-hint {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.alumni-survey-respond-page .survey-nav-btn-back,
+.alumni-survey-respond-page .survey-nav-btn-next,
+.alumni-survey-respond-page .survey-btn-submit {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 13.5px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.alumni-survey-respond-page .survey-nav-btn-next {
+    background: linear-gradient(135deg, #1b365d 0%, #0c1f3d 100%);
+    color: #ffffff;
+}
+
+/* Responsive Collapse */
+@media (max-width: 960px) {
+    .alumni-survey-respond-page .survey-respond-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .alumni-survey-respond-page .survey-respond-rail {
+        position: static;
+    }
+
+    .alumni-survey-respond-page .survey-outline-card,
+    .alumni-survey-respond-page .survey-rail-tip {
+        display: none;
+    }
+}
+
+@media (max-width: 640px) {
+    .alumni-survey-respond-page .survey-respond-hero {
+        padding: 18px 18px 22px;
+    }
+
+    .alumni-survey-respond-page .survey-respond-hero-copy h1 {
+        font-size: 20px;
+    }
+
+    .alumni-survey-respond-page .survey-respond-category-header,
+    .alumni-survey-respond-page .survey-question-list {
+        padding: 16px;
+    }
+
+    .alumni-survey-respond-page .survey-respond-category-description {
+        margin-left: 0;
+    }
+
+    .alumni-survey-respond-page .survey-question-control {
+        padding-left: 0;
+    }
+
+    .alumni-survey-respond-page .survey-respond-nav-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .alumni-survey-respond-page .survey-nav-step-hint {
+        text-align: center;
+    }
+
+    .alumni-survey-respond-page .survey-nav-left,
+    .alumni-survey-respond-page .survey-nav-right,
+    .alumni-survey-respond-page .survey-nav-btn-back,
+    .alumni-survey-respond-page .survey-nav-btn-next,
+    .alumni-survey-respond-page .survey-btn-submit {
+        width: 100%;
+    }
+}
+
+/* ==========================================================================
+   ALUMNI SURVEYS LIST — REDESIGNED WORKSPACE & CARDS (USTP NAVY & GOLD)
+   ========================================================================== */
+
+.alumni-surveys-page .alumni-surveys-workspace {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    padding-bottom: 32px;
+}
+
+/* Hero Banner */
+.alumni-surveys-page .alumni-surveys-hero {
+    position: relative;
+    overflow: hidden;
+    border-radius: 18px;
+    background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 68%, #214578 100%);
+    color: #ffffff;
+    padding: 24px 26px;
+    border-bottom: 3px solid #f4b41a;
+    box-shadow: 0 14px 34px rgba(12, 31, 61, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    flex-wrap: wrap;
+}
+
+.alumni-surveys-page .alumni-surveys-hero::after {
+    content: "";
+    position: absolute;
+    right: -40px;
+    top: -40px;
+    width: 240px;
+    height: 240px;
+    border-radius: 999px;
+    background: radial-gradient(circle, rgba(244, 180, 26, 0.18) 0%, rgba(244, 180, 26, 0) 70%);
+    pointer-events: none;
+}
+
+.alumni-surveys-page .alumni-surveys-hero-copy {
+    position: relative;
+    z-index: 1;
+    flex: 1 1 380px;
+    min-width: 0;
+}
+
+.alumni-surveys-page .alumni-surveys-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(244, 180, 26, 0.18);
+    border: 1px solid rgba(244, 180, 26, 0.42);
+    color: #f4b41a;
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-bottom: 10px;
+}
+
+.alumni-surveys-page .alumni-surveys-hero-copy h1 {
+    margin: 0;
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: #ffffff;
+}
+
+.alumni-surveys-page .alumni-surveys-hero-copy p {
+    margin: 6px 0 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: rgba(226, 232, 240, 0.9);
+    max-width: 580px;
+}
+
+.alumni-surveys-page .alumni-surveys-hero-stats {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: stretch;
+    gap: 10px;
+    flex-shrink: 0;
+}
+
+.alumni-surveys-page .alumni-surveys-stat-box {
+    min-width: 88px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    backdrop-filter: blur(4px);
+}
+
+.alumni-surveys-page .alumni-surveys-stat-box.is-gold {
+    background: rgba(244, 180, 26, 0.16);
+    border-color: rgba(244, 180, 26, 0.42);
+}
+
+.alumni-surveys-page .alumni-surveys-stat-box.is-emerald {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(52, 211, 153, 0.36);
+}
+
+.alumni-surveys-page .alumni-surveys-stat-label {
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: rgba(226, 232, 240, 0.85);
+}
+
+.alumni-surveys-page .alumni-surveys-stat-box strong {
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: #ffffff;
+    font-variant-numeric: tabular-nums;
+}
+
+.alumni-surveys-page .alumni-surveys-stat-box.is-gold strong {
+    color: #f4b41a;
+}
+
+.alumni-surveys-page .alumni-surveys-stat-box.is-emerald strong {
+    color: #6ee7b7;
+}
+
+/* Search & Status Filter Toolbar */
+.alumni-surveys-page .alumni-surveys-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 12px 16px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px rgba(12, 31, 61, 0.04);
+}
+
+.alumni-surveys-page .alumni-surveys-search-wrap {
+    position: relative;
+    flex: 1 1 260px;
+    max-width: 400px;
+}
+
+.alumni-surveys-page .alumni-surveys-search-wrap i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #94a3b8;
+    font-size: 13px;
+    pointer-events: none;
+}
+
+.alumni-surveys-page .alumni-surveys-search-input {
+    width: 100%;
+    height: 38px;
+    padding: 0 12px 0 36px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    font-family: inherit;
+    font-size: 13px;
+    color: #0f172a;
+    background: #f8fafc;
+    outline: none;
+    transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.alumni-surveys-page .alumni-surveys-search-input:focus {
+    background: #ffffff;
+    border-color: #1b365d;
+    box-shadow: 0 0 0 3px rgba(27, 54, 93, 0.12);
+}
+
+.alumni-surveys-page .alumni-surveys-filter-pills {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.alumni-surveys-page .alumni-surveys-pill {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 6px 13px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.alumni-surveys-page .alumni-surveys-pill:hover {
+    color: #0c1f3d;
+}
+
+.alumni-surveys-page .alumni-surveys-pill.active {
+    background: #1b365d;
+    color: #ffffff;
+    box-shadow: 0 2px 8px rgba(12, 31, 61, 0.2);
+}
+
+/* Multi-column Responsive Survey Grid */
+.alumni-surveys-page #alumniSurveysGrid.surveys-grid--cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 18px;
+    align-items: stretch;
+}
+
+/* Upgraded Survey Cards (works on Surveys.html and Main.html preview) */
+.alumni-surveys-page .survey-pick-card {
+    max-width: none;
+    width: 100%;
+    min-height: 220px;
+    padding: 0;
+    border-radius: 16px;
+    border: 1px solid #e2e8f0;
+    border-top: 4px solid #1b365d;
+    background: #ffffff;
+    box-shadow: 0 6px 20px rgba(12, 31, 61, 0.05);
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+    overflow: hidden;
+}
+
+.alumni-surveys-page .survey-pick-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 14px 30px rgba(12, 31, 61, 0.11);
+    border-color: #cbd5e1;
+    border-top-color: #f4b41a;
+}
+
+.alumni-surveys-page .survey-pick-card.survey-pick-card--done {
+    border-top-color: #10b981;
+}
+
+.alumni-surveys-page .survey-pick-card.survey-pick-card--closed {
+    border-top-color: #94a3b8;
+    background: #fafbfc;
+}
+
+.alumni-surveys-page .survey-pick-card-inner {
+    height: 100%;
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.survey-pick-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.survey-card-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+.survey-card-pill.is-open {
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+}
+
+.survey-card-pill.is-done {
+    background: #ecfdf5;
+    color: #047857;
+    border: 1px solid #a7f3d0;
+}
+
+.survey-card-pill.is-closed {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+}
+
+.survey-card-count-chip {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.alumni-surveys-page .survey-pick-card-title {
+    margin: 2px 0 0;
+    font-size: 16.5px;
+    font-weight: 800;
+    color: #0c1f3d;
+    line-height: 1.3;
+}
+
+.survey-pick-card-desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.5;
+    color: #475569;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.alumni-surveys-page .survey-pick-card-meta {
+    margin: 0;
+    font-size: 12px;
+    color: #64748b;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    line-height: 1.45;
+}
+
+.alumni-surveys-page .survey-pick-card-meta i {
+    margin-top: 2px;
+    color: #94a3b8;
+    flex-shrink: 0;
+}
+
+.alumni-surveys-page .survey-pick-card-footer {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid #f1f5f9;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.alumni-surveys-page a.survey-respond-btn {
+    width: 100%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px 16px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #1b365d 0%, #0c1f3d 100%);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.alumni-surveys-page a.survey-respond-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(12, 31, 61, 0.22);
+}
+
+.alumni-surveys-page .survey-view-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.alumni-surveys-page .survey-pick-card-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #047857;
+}
+
+.alumni-surveys-page .survey-pick-card-closed-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #64748b;
+}
+
+@media (max-width: 720px) {
+    .alumni-surveys-page .alumni-surveys-hero {
+        padding: 20px 18px;
+    }
+
+    .alumni-surveys-page .alumni-surveys-hero-stats {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .alumni-surveys-page .alumni-surveys-search-wrap {
+        max-width: none;
+        width: 100%;
+    }
+
+    .alumni-surveys-page .alumni-surveys-filter-pills {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+    }
+
+    .alumni-surveys-page .alumni-surveys-pill {
+        padding: 6px 6px;
+        text-align: center;
+    }
+
+    .alumni-surveys-page #alumniSurveysGrid.surveys-grid--cards {
+        grid-template-columns: 1fr;
+    }
+}

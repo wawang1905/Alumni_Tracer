@@ -2028,13 +2028,69 @@ function renderSurveyReminderWidget(surveys) {
 /**
  * Survey picker cards: title only, Respond opens SurveyRespond.html (max 3 columns — see CSS).
  */
+let _alumniSurveysAllCache = [];
+let _alumniSurveyFilter = 'all';
+let _alumniSurveySearch = '';
+
+function setAlumniSurveyFilter(filter) {
+    _alumniSurveyFilter = filter || 'all';
+    document.querySelectorAll('[data-survey-filter]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-survey-filter') === _alumniSurveyFilter);
+    });
+    renderSurveyCards('alumniSurveysGrid', _alumniSurveysAllCache);
+}
+
+function handleAlumniSurveySearch() {
+    const input = document.getElementById('alumniSurveySearchInput');
+    _alumniSurveySearch = (input ? input.value : '').trim().toLowerCase();
+    renderSurveyCards('alumniSurveysGrid', _alumniSurveysAllCache);
+}
+
 function renderSurveyCards(targetId, surveys, limit = null) {
     const container = document.getElementById(targetId);
     if (!container) return;
 
-    const list = limit ? surveys.slice(0, limit) : surveys;
+    const allSurveys = Array.isArray(surveys) ? surveys : [];
+    const isSurveysPageGrid = targetId === 'alumniSurveysGrid';
+
+    if (isSurveysPageGrid) {
+        _alumniSurveysAllCache = allSurveys;
+        const totalCount = allSurveys.length;
+        const doneCount = allSurveys.filter((s) => Boolean(s.alreadyResponded)).length;
+        const openCount = allSurveys.filter((s) => !Boolean(s.alreadyResponded) && Boolean(s.isAcceptingResponses)).length;
+        const statTotal = document.getElementById('alumniSurveyStatTotal');
+        const statOpen = document.getElementById('alumniSurveyStatOpen');
+        const statDone = document.getElementById('alumniSurveyStatDone');
+        if (statTotal) statTotal.textContent = String(totalCount);
+        if (statOpen) statOpen.textContent = String(openCount);
+        if (statDone) statDone.textContent = String(doneCount);
+    }
+
+    let list = limit ? allSurveys.slice(0, limit) : allSurveys.slice();
+
+    if (isSurveysPageGrid) {
+        if (_alumniSurveyFilter === 'open') {
+            list = list.filter((s) => !Boolean(s.alreadyResponded) && Boolean(s.isAcceptingResponses));
+        } else if (_alumniSurveyFilter === 'submitted') {
+            list = list.filter((s) => Boolean(s.alreadyResponded));
+        } else if (_alumniSurveyFilter === 'closed') {
+            list = list.filter((s) => !Boolean(s.alreadyResponded) && !Boolean(s.isAcceptingResponses));
+        }
+
+        if (_alumniSurveySearch) {
+            list = list.filter((s) => {
+                const hay = `${s.title || ''} ${s.description || ''}`.toLowerCase();
+                return hay.includes(_alumniSurveySearch);
+            });
+        }
+    }
+
     if (list.length === 0) {
-        container.innerHTML = createEmptyState('fa-clipboard-question', 'No surveys available', 'When staff publishes surveys, you will see them here.');
+        if (isSurveysPageGrid && allSurveys.length > 0) {
+            container.innerHTML = createEmptyState('fa-filter', 'No matching surveys', 'Try clearing your search or selecting another status filter.');
+        } else {
+            container.innerHTML = createEmptyState('fa-clipboard-question', 'No surveys available', 'When staff publishes surveys, you will see them here.');
+        }
         return;
     }
 
@@ -2045,40 +2101,58 @@ function renderSurveyCards(targetId, surveys, limit = null) {
         const responseCount = Number(survey.responseCount || 0);
         const respondHref = getSurveyRespondUrl(survey.id);
         const categories = getSurveyCategoryGroups(survey);
+        const sectionCount = categories.length;
         const qNote = categories.reduce((total, category) => total + category.questions.length, 0);
 
         const cardMods = [responded ? 'survey-pick-card--done' : '', closed ? 'survey-pick-card--closed' : ''].filter(Boolean).join(' ');
 
-        let footerHtml;
+        let statusPillHtml;
         if (responded) {
-            footerHtml = `<span class="survey-pick-card-status"><i class="fas fa-circle-check"></i> Submitted</span>`;
+            statusPillHtml = `<span class="survey-card-pill is-done"><i class="fas fa-circle-check"></i> Submitted</span>`;
         } else if (closed) {
-            footerHtml = `
-                <div class="survey-pick-card-footer-stack">
-                    <span class="survey-pick-card-closed-label"><i class="fas fa-lock"></i> Unavailable</span>
-                    <a class="button-secondary survey-view-btn" href="${escapeHtml(respondHref)}"><i class="fas fa-eye"></i><span>View survey</span></a>
-                </div>`;
+            statusPillHtml = `<span class="survey-card-pill is-closed"><i class="fas fa-lock"></i> Closed</span>`;
         } else {
-            footerHtml = `<a class="button-primary survey-respond-btn" href="${escapeHtml(respondHref)}"><i class="fas fa-reply"></i><span>Respond</span></a>`;
+            statusPillHtml = `<span class="survey-card-pill is-open"><i class="fas fa-bolt"></i> Open</span>`;
         }
 
-        const needsAnswer = !responded && !closed;
-        const statusBadge = needsAnswer
-            ? `<span class="survey-card-new-badge"><i class="fas fa-bell"></i> Open</span>`
-            : '';
+        let footerHtml;
+        if (responded) {
+            footerHtml = `
+                <span class="survey-pick-card-status"><i class="fas fa-circle-check"></i> Completed</span>
+                <a class="button-secondary survey-view-btn" href="${escapeHtml(respondHref)}"><i class="fas fa-eye"></i><span>View</span></a>
+            `;
+        } else if (closed) {
+            footerHtml = `
+                <span class="survey-pick-card-closed-label"><i class="fas fa-lock"></i> Unavailable</span>
+                <a class="button-secondary survey-view-btn" href="${escapeHtml(respondHref)}"><i class="fas fa-eye"></i><span>View Survey</span></a>
+            `;
+        } else {
+            footerHtml = `<a class="button-primary survey-respond-btn" href="${escapeHtml(respondHref)}"><span>Start Survey</span><i class="fas fa-arrow-right"></i></a>`;
+        }
 
-        const metaText = `${qNote} question${qNote === 1 ? '' : 's'} · ${getSurveyAvailabilityNote(survey)}${responseCount > 0 ? ` · ${responseCount} past submission${responseCount === 1 ? '' : 's'}` : ''}${allowMulti ? ' · Multiple responses allowed' : ''}`;
-        const cardHtml = `
+        const descSnippet = String(survey.description || '').trim();
+        const availabilityNote = getSurveyAvailabilityNote(survey);
+        const extraMeta = [
+            availabilityNote,
+            responseCount > 0 ? `${responseCount} past submission${responseCount === 1 ? '' : 's'}` : '',
+            allowMulti ? 'Multiple responses allowed' : ''
+        ].filter(Boolean).join(' · ');
+
+        return `
         <article class="survey-pick-card ${cardMods}">
             <div class="survey-pick-card-inner">
-                <h4 class="survey-pick-card-title">${escapeHtml(survey.title || 'Survey')}${statusBadge}</h4>
-                <p class="survey-pick-card-meta">${escapeHtml(metaText)}</p>
+                <div class="survey-pick-card-top">
+                    ${statusPillHtml}
+                    <span class="survey-card-count-chip">${sectionCount} section${sectionCount === 1 ? '' : 's'} · ${qNote} Q${qNote === 1 ? '' : 's'}</span>
+                </div>
+                <h4 class="survey-pick-card-title">${escapeHtml(survey.title || 'Survey')}</h4>
+                ${descSnippet ? `<p class="survey-pick-card-desc">${escapeHtml(descSnippet)}</p>` : ''}
+                <p class="survey-pick-card-meta"><i class="far fa-clock" aria-hidden="true"></i> <span>${escapeHtml(extraMeta)}</span></p>
                 <div class="survey-pick-card-footer">
                     ${footerHtml}
                 </div>
             </div>
         </article>`;
-        return cardHtml;
     }).join('');
 }
 
@@ -2240,81 +2314,138 @@ function renderSurveyDetailForm(mountId, survey) {
         questionOffset += (categories[i]?.questions?.length || 0);
     }
 
-    mount.innerHTML = `
-        <div class="survey-detail-inner${formLocked ? ' survey-detail-inner--locked' : ''}">
-            ${closedBanner}
-            ${respondedBannerHtml}
-            ${descHtml}
+    const visitedSet = new Set(Array.isArray(surveyRespondSession.history) ? surveyRespondSession.history : [0]);
 
-            <!-- Category Stepper Progress Bar -->
-            <div class="survey-respond-progress-card">
-                <div class="survey-respond-progress-top">
-                    <div class="survey-respond-step-badge">
-                        <i class="fas fa-layer-group"></i> Section ${currentCatIndex + 1} of ${totalCategories}
+    const outlineItemsHtml = categories.map((cat, idx) => {
+        const isCurrent = idx === currentCatIndex;
+        const isVisited = visitedSet.has(idx) && !isCurrent;
+        const qCount = Array.isArray(cat.questions) ? cat.questions.length : 0;
+        const stateClass = isCurrent ? 'is-current' : (isVisited ? 'is-done' : 'is-upcoming');
+        return `
+            <div class="survey-outline-item ${stateClass}">
+                <span class="survey-outline-marker">
+                    ${isVisited ? '<i class="fas fa-check" aria-hidden="true"></i>' : (idx + 1)}
+                </span>
+                <div class="survey-outline-copy">
+                    <span class="survey-outline-name">${escapeHtml(cat.name || `Section ${idx + 1}`)}</span>
+                    <span class="survey-outline-meta">${qCount} question${qCount === 1 ? '' : 's'}</span>
+                </div>
+            </div>
+        `;
+    }).join('');
+
+    mount.innerHTML = `
+        <div class="survey-detail-inner survey-respond-grid${formLocked ? ' survey-detail-inner--locked' : ''}">
+            <!-- Left Sticky Progress & Section Outline Rail -->
+            <aside class="survey-respond-rail" aria-label="Survey progress and sections">
+                <div class="survey-respond-progress-card">
+                    <div class="survey-respond-progress-top">
+                        <div class="survey-respond-step-badge">
+                            <i class="fas fa-layer-group" aria-hidden="true"></i>
+                            <span>Section ${currentCatIndex + 1} of ${totalCategories}</span>
+                        </div>
+                        <span class="survey-respond-pct-label">${progressPercent}%</span>
+                    </div>
+                    <div class="survey-respond-progress-track">
+                        <div class="survey-respond-progress-fill" style="width: ${progressPercent}%;"></div>
                     </div>
                     <div class="survey-respond-remaining-badge">
                         ${categoriesLeft > 0
-            ? `<i class="fas fa-hourglass-half"></i> ${categoriesLeft} section${categoriesLeft === 1 ? '' : 's'} left`
-            : `<i class="fas fa-flag-checkered"></i> Final section`}
+            ? `<i class="fas fa-hourglass-half" aria-hidden="true"></i> ${categoriesLeft} section${categoriesLeft === 1 ? '' : 's'} remaining`
+            : `<i class="fas fa-flag-checkered" aria-hidden="true"></i> Final section`}
                     </div>
                 </div>
-                <div class="survey-respond-progress-track">
-                    <div class="survey-respond-progress-fill" style="width: ${progressPercent}%;"></div>
-                </div>
-            </div>
 
-            <!-- Active Category Card -->
-            <div class="survey-respond-category-card">
-                <div class="survey-respond-category-header">
-                    <div class="survey-respond-category-title-row">
-                        <span class="survey-respond-cat-num">${currentCatIndex + 1}</span>
-                        <h2 class="survey-respond-category-title">${escapeHtml(currentCategory.name || 'General')}</h2>
+                <div class="survey-outline-card">
+                    <div class="survey-outline-head">
+                        <span>Survey Sections</span>
+                        <span class="survey-outline-count">${totalCategories}</span>
                     </div>
-                    ${currentCategory.description ? `<p class="survey-respond-category-description">${escapeHtml(currentCategory.description)}</p>` : ''}
+                    <div class="survey-outline-list">
+                        ${outlineItemsHtml}
+                    </div>
                 </div>
 
-                <div class="survey-question-list">
-                    ${(currentCategory.questions || []).length === 0
-            ? `<div style="text-align:center;padding:30px;color:#94a3b8;"><i class="fas fa-inbox" style="font-size:24px;margin-bottom:8px;display:block;"></i>No questions in this section.</div>`
-            : currentCategory.questions.map((question, index) => {
-                const isReq = isAlumniSurveyQuestionRequired(question);
-                return `
-                            <div class="survey-question-item">
-                                <div class="survey-question-text">
-                                    <span class="survey-question-num">${questionOffset + index + 1}.</span> 
-                                    ${escapeHtml(question.text || '')}
-                                    ${isReq
-                        ? '<span class="survey-question-req-star" style="color:#ef4444;font-weight:700;margin-left:4px;" title="Required">*</span>'
-                        : ' <span class="survey-question-optional-tag" style="font-size:12px;color:#94a3b8;font-weight:normal;margin-left:4px;">(Optional)</span>'}
-                                </div>
-                                ${renderSurveyAnswerInput(sid, question, formLocked)}
+                <div class="survey-rail-tip">
+                    <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                    <p>Required fields are marked with <strong>*</strong>. Your answers stay saved as you move between sections.</p>
+                </div>
+            </aside>
+
+            <!-- Right Main Question Canvas -->
+            <div class="survey-respond-main">
+                ${closedBanner}
+                ${respondedBannerHtml}
+                ${descHtml ? `<div class="survey-detail-desc-card">${descHtml}</div>` : ''}
+
+                <!-- Active Category Card -->
+                <div class="survey-respond-category-card">
+                    <div class="survey-respond-category-header">
+                        <div class="survey-respond-category-title-row">
+                            <span class="survey-respond-cat-num">${currentCatIndex + 1}</span>
+                            <div class="survey-respond-category-heading-copy">
+                                <span class="survey-respond-category-kicker">Section ${currentCatIndex + 1} of ${totalCategories}</span>
+                                <h2 class="survey-respond-category-title">${escapeHtml(currentCategory.name || 'General')}</h2>
                             </div>
-                            `;
-            }).join('')}
+                        </div>
+                        ${currentCategory.description ? `<p class="survey-respond-category-description">${escapeHtml(currentCategory.description)}</p>` : ''}
+                    </div>
+
+                    <div class="survey-question-list">
+                        ${(currentCategory.questions || []).length === 0
+                ? `<div class="survey-empty-section"><i class="fas fa-inbox"></i><span>No questions in this section.</span></div>`
+                : currentCategory.questions.map((question, index) => {
+                    const isReq = isAlumniSurveyQuestionRequired(question);
+                    return `
+                                <div class="survey-question-item">
+                                    <div class="survey-question-text">
+                                        <span class="survey-question-num">${questionOffset + index + 1}</span>
+                                        <span class="survey-question-prompt">
+                                            ${escapeHtml(question.text || '')}
+                                            ${isReq
+                            ? '<span class="survey-question-req-star" title="Required">*</span>'
+                            : '<span class="survey-question-optional-tag">Optional</span>'}
+                                        </span>
+                                    </div>
+                                    <div class="survey-question-control">
+                                        ${renderSurveyAnswerInput(sid, question, formLocked)}
+                                    </div>
+                                </div>
+                                `;
+                }).join('')}
+                    </div>
                 </div>
-            </div>
 
-            <!-- Stepper Action Navigation -->
-            <div class="survey-actions survey-respond-nav-actions">
-                ${!isFirstStep
-            ? `<button class="button-secondary" type="button" onclick="surveyRespondGoBack(${sid})">
-                        <i class="fas fa-arrow-left"></i> Previous
-                    </button>`
-            : `<div></div>`}
+                <!-- Stepper Action Navigation -->
+                <div class="survey-actions survey-respond-nav-actions">
+                    <div class="survey-nav-left">
+                        ${!isFirstStep
+                ? `<button class="button-secondary survey-nav-btn-back" type="button" onclick="surveyRespondGoBack(${sid})">
+                                <i class="fas fa-arrow-left"></i> Previous
+                            </button>`
+                : `<a class="button-secondary survey-nav-btn-back" href="Surveys.html">
+                                <i class="fas fa-arrow-left"></i> All Surveys
+                            </a>`}
+                    </div>
 
-                ${showSubmit
-            ? (isLastStep
-                ? `<button class="button-primary survey-btn-submit" type="button" onclick="surveyRespondNextOrSubmit(${sid})">
-                            <i class="fas fa-paper-plane"></i> Submit answers
-                        </button>`
-                : `<button class="button-primary" type="button" onclick="surveyRespondNextOrSubmit(${sid})">
-                            Continue <i class="fas fa-arrow-right"></i>
-                        </button>`)
-            : (!isLastStep
-                ? `<button class="button-secondary" type="button" onclick="surveyRespondNextOrSubmit(${sid})">
-                            Next section <i class="fas fa-arrow-right"></i>
-                        </button>`
-                : `<p class="section-note survey-actions-note">${closed ? 'This survey is closed.' : 'You have already submitted.'}</p>`)}
+                    <span class="survey-nav-step-hint">Section ${currentCatIndex + 1} of ${totalCategories}</span>
+
+                    <div class="survey-nav-right">
+                        ${showSubmit
+                ? (isLastStep
+                    ? `<button class="button-primary survey-btn-submit" type="button" onclick="surveyRespondNextOrSubmit(${sid})">
+                                    <i class="fas fa-paper-plane"></i> Submit Answers
+                                </button>`
+                    : `<button class="button-primary survey-nav-btn-next" type="button" onclick="surveyRespondNextOrSubmit(${sid})">
+                                    Continue <i class="fas fa-arrow-right"></i>
+                                </button>`)
+                : (!isLastStep
+                    ? `<button class="button-secondary survey-nav-btn-next" type="button" onclick="surveyRespondNextOrSubmit(${sid})">
+                                    Next Section <i class="fas fa-arrow-right"></i>
+                                </button>`
+                    : `<p class="section-note survey-actions-note">${closed ? 'This survey is closed.' : 'You have already submitted.'}</p>`)}
+                    </div>
+                </div>
             </div>
         </div>
     `;
@@ -2324,7 +2455,19 @@ function renderSurveyDetailForm(mountId, survey) {
 
     const pageTitle = document.getElementById('surveyRespondPageTitle');
     const pageSub = document.getElementById('surveyRespondPageSubtitle');
+    const heroBadge = document.getElementById('surveyRespondHeroBadge');
+    const heroProgressFill = document.getElementById('surveyRespondHeroProgressFill');
     if (pageTitle) pageTitle.textContent = survey.title || 'Survey';
+    if (heroProgressFill) heroProgressFill.style.width = `${progressPercent}%`;
+    if (heroBadge) {
+        if (responded) {
+            heroBadge.innerHTML = '<i class="fas fa-circle-check" aria-hidden="true"></i><span>Submitted</span>';
+        } else if (closed) {
+            heroBadge.innerHTML = '<i class="fas fa-lock" aria-hidden="true"></i><span>Read-Only</span>';
+        } else {
+            heroBadge.innerHTML = `<i class="fas fa-layer-group" aria-hidden="true"></i><span>Section ${currentCatIndex + 1} of ${totalCategories}</span>`;
+        }
+    }
     if (pageSub) {
         if (responded) {
             pageSub.textContent = 'Your submission for this survey is on file.';
@@ -2332,7 +2475,7 @@ function renderSurveyDetailForm(mountId, survey) {
             pageSub.textContent = `${getSurveyAvailabilityNote(survey)}. Questions below are read-only.`;
         } else {
             pageSub.textContent = totalQuestions
-                ? `${getSurveyAvailabilityNote(survey)}. Section ${currentCatIndex + 1} of ${totalCategories}.`
+                ? `${getSurveyAvailabilityNote(survey)} · ${totalQuestions} total question${totalQuestions === 1 ? '' : 's'} across ${totalCategories} section${totalCategories === 1 ? '' : 's'}.`
                 : 'No questions are available for this survey yet.';
         }
     }

@@ -6,7 +6,7 @@
     <title>Surveys - GradVision</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="AlumniCommon.css?v=20261204y">
+    <link rel="stylesheet" href="AlumniCommon.css?v=20261206b">
     <script>
         (function() {
             if (localStorage.getItem('alumniSidebarCollapsed') === 'true') {
@@ -15,7 +15,7 @@
         })();
     </script>
 </head>
-<body>
+<body class="alumni-surveys-page">
     <div class="alumni-shell">
         <div class="alumni-sidebar-overlay" id="alumniSidebarOverlay"></div>
         <aside class="alumni-sidebar" id="alumniSidebar" aria-label="Alumni Navigation">
@@ -92,18 +92,50 @@
                 </div>
             </header>
 
-            <section class="content-card surveys-header-card">
-                <div class="section-header">
-                    <div>
-                        <h3>Available Surveys</h3>
-                        <p>Choose a survey and click Respond to answer on a dedicated page.</p>
+            <div class="alumni-surveys-workspace">
+                <section class="alumni-surveys-hero">
+                    <div class="alumni-surveys-hero-copy">
+                        <span class="alumni-surveys-eyebrow">
+                            <i class="fas fa-clipboard-list" aria-hidden="true"></i>
+                            <span>USTP Alumni Tracer</span>
+                        </span>
+                        <h1>Available Surveys</h1>
+                        <p>Share your career milestones and feedback through official tracer studies to help strengthen university programs.</p>
                     </div>
-                </div>
-            </section>
-            <div id="alumniSurveysGrid" class="surveys-grid surveys-grid--cards scroll-panel" data-fit-viewport></div>
+                    <div class="alumni-surveys-hero-stats" aria-label="Survey summary">
+                        <div class="alumni-surveys-stat-box">
+                            <span class="alumni-surveys-stat-label">Total</span>
+                            <strong id="alumniSurveyStatTotal">0</strong>
+                        </div>
+                        <div class="alumni-surveys-stat-box is-gold">
+                            <span class="alumni-surveys-stat-label">Open</span>
+                            <strong id="alumniSurveyStatOpen">0</strong>
+                        </div>
+                        <div class="alumni-surveys-stat-box is-emerald">
+                            <span class="alumni-surveys-stat-label">Submitted</span>
+                            <strong id="alumniSurveyStatDone">0</strong>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="alumni-surveys-toolbar" aria-label="Filter surveys">
+                    <div class="alumni-surveys-search-wrap">
+                        <i class="fas fa-search" aria-hidden="true"></i>
+                        <input type="text" id="alumniSurveySearchInput" class="alumni-surveys-search-input" placeholder="Search surveys by title or description..." oninput="handleAlumniSurveySearch()">
+                    </div>
+                    <div class="alumni-surveys-filter-pills" role="tablist" aria-label="Survey status filter">
+                        <button type="button" class="alumni-surveys-pill active" data-survey-filter="all" onclick="setAlumniSurveyFilter('all')">All</button>
+                        <button type="button" class="alumni-surveys-pill" data-survey-filter="open" onclick="setAlumniSurveyFilter('open')">Open</button>
+                        <button type="button" class="alumni-surveys-pill" data-survey-filter="submitted" onclick="setAlumniSurveyFilter('submitted')">Submitted</button>
+                        <button type="button" class="alumni-surveys-pill" data-survey-filter="closed" onclick="setAlumniSurveyFilter('closed')">Closed</button>
+                    </div>
+                </section>
+
+                <div id="alumniSurveysGrid" class="surveys-grid surveys-grid--cards"></div>
+            </div>
         </main>
     </div>
 
-    <script src="AlumniCommon.js?v=20261204x"></script>
+    <script src="AlumniCommon.js?v=20261206b"></script>
 </body>
 </html>

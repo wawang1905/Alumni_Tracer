@@ -6,7 +6,7 @@
     <title>Respond to Survey - GradVision</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
-    <link rel="stylesheet" href="AlumniCommon.css?v=20261204y">
+    <link rel="stylesheet" href="AlumniCommon.css?v=20261206a">
     <script>
         (function() {
             if (localStorage.getItem('alumniSidebarCollapsed') === 'true') {
@@ -15,7 +15,7 @@
         })();
     </script>
 </head>
-<body>
+<body class="alumni-survey-respond-page">
     <div class="alumni-shell">
         <div class="alumni-sidebar-overlay" id="alumniSidebarOverlay"></div>
         <aside class="alumni-sidebar" id="alumniSidebar" aria-label="Alumni Navigation">
@@ -92,13 +92,29 @@
                 </div>
             </header>
 
-            <section class="content-card survey-detail-card">
-                <div class="survey-detail-header" style="margin-bottom: 14px;">
-                    <a class="survey-back-link" href="Surveys.html"><i class="fas fa-arrow-left"></i> Back to surveys</a>
-                    <h2 id="surveyRespondPageTitle" style="font-size: 20px; margin: 0;">Survey</h2>
-                </div>
+            <div class="survey-respond-workspace">
+                <section class="survey-respond-hero">
+                    <div class="survey-respond-hero-top">
+                        <a class="survey-back-link survey-back-pill" href="Surveys.html">
+                            <i class="fas fa-arrow-left" aria-hidden="true"></i>
+                            <span>Back to Surveys</span>
+                        </a>
+                        <span id="surveyRespondHeroBadge" class="survey-respond-hero-badge">
+                            <i class="fas fa-clipboard-list" aria-hidden="true"></i>
+                            <span>Loading survey...</span>
+                        </span>
+                    </div>
+                    <div class="survey-respond-hero-copy">
+                        <h1 id="surveyRespondPageTitle">Survey</h1>
+                        <p id="surveyRespondPageSubtitle">Please complete the tracer survey sections below.</p>
+                    </div>
+                    <div class="survey-respond-hero-progress" aria-hidden="true">
+                        <div id="surveyRespondHeroProgressFill" class="survey-respond-hero-progress-fill" style="width: 0%;"></div>
+                    </div>
+                </section>
+
                 <div id="alumniSurveyDetailMount"></div>
-            </section>
+            </div>
         </main>
     </div>
 
@@ -145,6 +161,6 @@
         </div>
     </div>
 
-    <script src="AlumniCommon.js?v=20261204x"></script>
+    <script src="AlumniCommon.js?v=20261206a"></script>
 </body>
 </html>

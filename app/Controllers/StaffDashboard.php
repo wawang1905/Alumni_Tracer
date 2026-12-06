@@ -73,15 +73,17 @@ class StaffDashboard extends BaseController
             $employmentRate = $this->calculateEmploymentRate($scope, $totalAlumni, $batchYear);
             $curriculumAlignment = $this->calculateCurriculumAlignment($scope, $batchYear);
             $timeToFirstEmployment = $this->calculateTimeToFirstEmployment($scope, $batchYear);
+            $distributionEmployment = $this->calculateDistributionEmployment($scope, $batchYear);
 
             $data = [
-                'totalAlumni'           => $totalAlumni,
-                'activeAlumni'          => $activeAlumni,
-                'upcomingEvents'        => $this->eventModel->getUpcomingEventsCount(),
-                'tracedGraduates'       => $tracedGraduates,
-                'employmentRate'        => $employmentRate,
-                'curriculumAlignment'   => $curriculumAlignment,
-                'timeToFirstEmployment' => $timeToFirstEmployment,
+                'totalAlumni'            => $totalAlumni,
+                'activeAlumni'           => $activeAlumni,
+                'upcomingEvents'         => $this->eventModel->getUpcomingEventsCount(),
+                'tracedGraduates'        => $tracedGraduates,
+                'employmentRate'         => $employmentRate,
+                'curriculumAlignment'    => $curriculumAlignment,
+                'timeToFirstEmployment'  => $timeToFirstEmployment,
+                'distributionEmployment' => $distributionEmployment,
             ];
 
             return $this->response->setJSON($data);
@@ -363,6 +365,171 @@ class StaffDashboard extends BaseController
             'employedCount'  => $employedCount,
             'totalAlumni'    => $safeTotal,
             'employmentRate' => $employmentRate,
+        ];
+    }
+
+    /**
+     * Calculate per-College and per-Department/Course employment counts using the latest
+     * posted survey that has been live for at least 1 week (7 days). Newly posted surveys
+     * under 1 week old are skipped in favor of the previous eligible survey.
+     *
+     * @param array<string, mixed>|null $scope
+     * @return array<string, mixed>
+     */
+    public function calculateDistributionEmployment(?array $scope, ?string $batchYear = null): array
+    {
+        $db = \Config\Database::connect();
+        $scopeService = new \App\Services\AssignmentScopeService();
+
+        $surveyBuilder = $db->table('surveys')
+            ->select('id, title, open_datetime, created_at, survey_state, status, campus_id')
+            ->where("LOWER(TRIM(COALESCE(survey_state, ''))) != 'not posted'", null, false)
+            ->where("LOWER(TRIM(COALESCE(status, ''))) != 'draft'", null, false)
+            ->orderBy('COALESCE(open_datetime, created_at)', 'DESC', false)
+            ->orderBy('id', 'DESC');
+
+        if ($scope !== null && !empty($scope['campusId'])) {
+            $campusId = (int) $scope['campusId'];
+            $surveyBuilder->groupStart()
+                ->where('campus_id', $campusId)
+                ->orWhere('campus_id IS NULL', null, false)
+            ->groupEnd();
+        }
+
+        $surveys = $surveyBuilder->get()->getResultArray();
+
+        $oneWeekCutoff = time() - (7 * 86400);
+        $eligibleSurvey = null;
+        $eligiblePostedAt = null;
+        $skippedNewerSurvey = null;
+
+        foreach ($surveys as $s) {
+            $postedRaw = trim((string) ($s['open_datetime'] ?? '')) !== ''
+                ? (string) $s['open_datetime']
+                : (string) ($s['created_at'] ?? '');
+            $postedTs = $postedRaw !== '' ? strtotime($postedRaw) : false;
+
+            if ($postedTs !== false && $postedTs <= $oneWeekCutoff) {
+                $eligibleSurvey = $s;
+                $eligiblePostedAt = $postedRaw;
+                break;
+            }
+
+            if ($skippedNewerSurvey === null) {
+                $skippedNewerSurvey = $s;
+            }
+        }
+
+        if ($eligibleSurvey === null) {
+            return [
+                'hasEligibleSurvey' => false,
+                'survey'            => null,
+                'byCollege'         => [],
+                'byCourse'          => [],
+            ];
+        }
+
+        $surveyId = (int) ($eligibleSurvey['id'] ?? 0);
+
+        $builder = $db->table('answers a')
+            ->select(
+                "COALESCE(NULLIF(LOWER(TRIM(al.\"Email\")), ''), NULLIF(TRIM(al.alumni_id::text), '')) AS alumni_key, "
+                . "COALESCE(NULLIF(TRIM(ch.choice_text), ''), NULLIF(TRIM(a.answer_text), '')) AS raw_answer, "
+                . "COALESCE(NULLIF(TRIM(col.\"College_Name\"), ''), NULLIF(TRIM(col.\"Abbreviation\"), ''), 'Unassigned') AS college_name, "
+                . "NULLIF(TRIM(col.\"Abbreviation\"), '') AS college_abbr, "
+                . "COALESCE(NULLIF(TRIM(d.\"Department_Name\"), ''), NULLIF(TRIM(d.\"Abbreviation\"), ''), 'Unassigned') AS department_name, "
+                . "NULLIF(TRIM(d.\"Abbreviation\"), '') AS department_abbr",
+                false
+            )
+            ->join('questions q', 'q.id = a.question_id', 'inner')
+            ->join('responses r', 'r.id = a.response_id', 'inner')
+            ->join('choices ch', 'ch.id = a.choice_id', 'left')
+            ->join(
+                'alumni al',
+                '(NULLIF(TRIM(r.user_email), \'\') IS NOT NULL AND LOWER(TRIM(al."Email")) = LOWER(TRIM(r.user_email)))'
+                . ' OR (NULLIF(TRIM(r.user_email), \'\') IS NULL AND NULLIF(TRIM(r.user_id), \'\') IS NOT NULL AND TRIM(al.alumni_id::text) = TRIM(r.user_id))',
+                'inner'
+            )
+            ->join('colleges col', 'col."College_ID" = al."College_ID"', $scope !== null ? 'inner' : 'left')
+            ->join('departments d', 'd."Department_ID" = al."Department_ID"', 'left')
+            ->where('r.survey_id', $surveyId)
+            ->groupStart()
+                ->where("LOWER(REGEXP_REPLACE(TRIM(q.question_text), '\\s+', ' ', 'g')) IN ('what is your employment status?', 'what is your employment status')", null, false)
+                ->orWhere("LOWER(TRIM(COALESCE(q.analytics_key, ''))) = 'employment_status'", null, false)
+            ->groupEnd()
+            ->orderBy('r.submitted_at', 'DESC')
+            ->orderBy('r.id', 'DESC');
+
+        if ($scope !== null) {
+            $scopeService->applyAlumniScope($builder, $scope, 'al', 'col', 'd');
+        }
+
+        if ($batchYear !== null && $batchYear !== '') {
+            $builder->where('TRIM(al."GraduationYear"::text)', $batchYear);
+        }
+
+        $rows = $builder->get()->getResultArray();
+
+        $seenAlumni = [];
+        $byCollege = [];
+        $byCourse = [];
+
+        $incrementBucket = static function (array &$map, string $key, string $status): void {
+            $norm = strtolower(trim($key));
+            if ($norm === '') {
+                return;
+            }
+            if (!isset($map[$norm])) {
+                $map[$norm] = ['employed' => 0, 'unemployed' => 0, 'responded' => 0];
+            }
+            $map[$norm]['responded']++;
+            if ($status === 'employed') {
+                $map[$norm]['employed']++;
+            } else {
+                $map[$norm]['unemployed']++;
+            }
+        };
+
+        foreach ($rows as $row) {
+            $alumniKey = trim((string) ($row['alumni_key'] ?? ''));
+            if ($alumniKey === '' || isset($seenAlumni[$alumniKey])) {
+                continue;
+            }
+
+            $normalized = strtolower(trim((string) preg_replace('/\s+/', ' ', (string) ($row['raw_answer'] ?? ''))));
+            if ($normalized !== 'employed' && $normalized !== 'unemployed') {
+                continue;
+            }
+
+            $seenAlumni[$alumniKey] = true;
+
+            $collegeName = (string) ($row['college_name'] ?? 'Unassigned');
+            $collegeAbbr = trim((string) ($row['college_abbr'] ?? ''));
+            $deptName = (string) ($row['department_name'] ?? 'Unassigned');
+            $deptAbbr = trim((string) ($row['department_abbr'] ?? ''));
+
+            $incrementBucket($byCollege, $collegeName, $normalized);
+            if ($collegeAbbr !== '' && strtolower($collegeAbbr) !== strtolower(trim($collegeName))) {
+                $incrementBucket($byCollege, $collegeAbbr, $normalized);
+            }
+
+            $incrementBucket($byCourse, $deptName, $normalized);
+            if ($deptAbbr !== '' && strtolower($deptAbbr) !== strtolower(trim($deptName))) {
+                $incrementBucket($byCourse, $deptAbbr, $normalized);
+            }
+        }
+
+        return [
+            'hasEligibleSurvey' => true,
+            'survey'            => [
+                'id'                                   => $surveyId,
+                'title'                                => (string) ($eligibleSurvey['title'] ?? 'Previous Survey'),
+                'postedAt'                             => $eligiblePostedAt,
+                'usedPreviousBecauseNewIsUnderOneWeek' => $skippedNewerSurvey !== null,
+                'skippedNewerSurveyTitle'              => $skippedNewerSurvey ? (string) ($skippedNewerSurvey['title'] ?? '') : null,
+            ],
+            'byCollege'         => $byCollege,
+            'byCourse'          => $byCourse,
         ];
     }
 

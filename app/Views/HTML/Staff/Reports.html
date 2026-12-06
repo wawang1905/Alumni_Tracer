@@ -162,10 +162,10 @@
             <!-- Modal Header -->
             <div class="report-wizard-header">
                 <div class="report-wizard-title-wrap">
-                    <div class="report-wizard-icon"><i class="fas fa-file-waveform"></i></div>
+                    <div class="report-wizard-icon"><i class="fas fa-file-lines"></i></div>
                     <div>
-                        <h3 id="wizardModalTitle">Survey Report Generator</h3>
-                        <p id="wizardModalSubtitle">Step 1 of 5: Select Survey / Form</p>
+                        <h3 id="wizardModalTitle">Create Survey Report</h3>
+                        <p id="wizardModalSubtitle">Step 1 of 5 · Pick a Survey</p>
                     </div>
                 </div>
                 <button type="button" class="report-wizard-close-btn" onclick="closeReportWizardModal()" aria-label="Close modal"><i class="fas fa-xmark"></i></button>
@@ -180,7 +180,7 @@
                 <div class="wizard-step-line"></div>
                 <div class="wizard-step-node" data-step="2" onclick="wizardJumpToStep(2)">
                     <span class="step-num"><i class="fas fa-check"></i><b>2</b></span>
-                    <span class="step-label">Data</span>
+                    <span class="step-label">Questions</span>
                 </div>
                 <div class="wizard-step-line"></div>
                 <div class="wizard-step-node" data-step="3" onclick="wizardJumpToStep(3)">
@@ -190,7 +190,7 @@
                 <div class="wizard-step-line"></div>
                 <div class="wizard-step-node" data-step="4" onclick="wizardJumpToStep(4)">
                     <span class="step-num"><i class="fas fa-check"></i><b>4</b></span>
-                    <span class="step-label">Type &amp; Format</span>
+                    <span class="step-label">Style &amp; File</span>
                 </div>
                 <div class="wizard-step-line"></div>
                 <div class="wizard-step-node" data-step="5" onclick="wizardJumpToStep(5)">
@@ -202,28 +202,28 @@
             <!-- Modal Body (Scrollable step containers) -->
             <div class="report-wizard-body">
                 
-                <!-- STEP 1: Select Survey -->
+                <!-- STEP 1: Pick a Survey -->
                 <div class="wizard-step-pane" id="wizardPane1" data-step="1">
                     <div class="wizard-step-intro">
-                        <h4><i class="fas fa-clipboard-list"></i> Select Survey or Tracer Form</h4>
-                        <p>Choose the survey you want to generate a report from. Only one survey can be selected at a time.</p>
+                        <h4><i class="fas fa-clipboard-list"></i> Pick a Survey</h4>
+                        <p>Choose which survey you want to create a report from.</p>
                     </div>
                     <div class="wizard-search-box">
                         <i class="fas fa-search"></i>
-                        <input type="search" id="wizardSurveySearch" placeholder="Search surveys by title or description..." oninput="filterWizardSurveys()" autocomplete="off">
+                        <input type="search" id="wizardSurveySearch" placeholder="Search surveys..." oninput="filterWizardSurveys()" autocomplete="off">
                     </div>
                     <div id="wizardSurveyListContainer" class="wizard-survey-grid">
-                        <div class="wizard-loading-state"><i class="fas fa-spinner fa-spin"></i> Loading available surveys...</div>
+                        <div class="wizard-loading-state"><i class="fas fa-spinner fa-spin"></i> Loading surveys...</div>
                     </div>
                 </div>
 
-                <!-- STEP 2: Choose Data to Include -->
+                <!-- STEP 2: Choose Questions -->
                 <div class="wizard-step-pane" id="wizardPane2" data-step="2" hidden>
                     <div class="wizard-step-intro">
                         <div class="wizard-step-intro-head">
                             <div>
-                                <h4><i class="fas fa-list-check"></i> Choose Categories &amp; Questions</h4>
-                                <p>Select which questions should appear in the generated report. Text and image questions are unselected by default.</p>
+                                <h4><i class="fas fa-list-check"></i> Choose Questions</h4>
+                                <p>Check the questions you want included in your report.</p>
                             </div>
                             <span id="wizardQuestionSelectionBadge" class="wizard-counter-badge">0 selected</span>
                         </div>
@@ -231,11 +231,11 @@
                     <div class="wizard-toolbar-row">
                         <div class="wizard-search-box is-compact">
                             <i class="fas fa-search"></i>
-                            <input type="search" id="wizardQuestionSearch" placeholder="Search questions in selected survey..." oninput="filterWizardQuestions()" autocomplete="off">
+                            <input type="search" id="wizardQuestionSearch" placeholder="Search questions..." oninput="filterWizardQuestions()" autocomplete="off">
                         </div>
                         <div class="wizard-bulk-actions">
                             <button type="button" class="btn-wizard-action" onclick="wizardToggleAllQuestions(true)"><i class="fas fa-check-double"></i> Select All</button>
-                            <button type="button" class="btn-wizard-action is-secondary" onclick="wizardToggleAllQuestions(false)"><i class="fas fa-xmark"></i> Clear All</button>
+                            <button type="button" class="btn-wizard-action is-secondary" onclick="wizardToggleAllQuestions(false)"><i class="fas fa-xmark"></i> Clear</button>
                         </div>
                     </div>
                     <div id="wizardCategoriesContainer" class="wizard-categories-list">
@@ -243,32 +243,36 @@
                     </div>
                 </div>
 
-                <!-- STEP 3: Filter Responses -->
+                <!-- STEP 3: Filter Who to Include -->
                 <div class="wizard-step-pane" id="wizardPane3" data-step="3" hidden>
                     <div class="wizard-step-intro">
-                        <h4><i class="fas fa-filter"></i> Filter Responses (Optional)</h4>
-                        <p>Narrow down which respondent records to include. Leave blank to include all survey responses.</p>
+                        <div class="wizard-step-intro-head">
+                            <div>
+                                <h4><i class="fas fa-filter"></i> Filter Who to Include <span class="wizard-optional-pill">Optional</span></h4>
+                                <p>Leave these blank to include everyone who answered the survey.</p>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Live Match Banner -->
                     <div class="wizard-live-match-banner">
-                        <div class="match-icon"><i class="fas fa-users-viewfinder"></i></div>
+                        <div class="match-icon"><i class="fas fa-users"></i></div>
                         <div class="match-info">
-                            <span>Matching Survey Responses:</span>
-                            <strong id="wizardLiveMatchCount">Loading count...</strong>
+                            <span>Matching Responses</span>
+                            <strong id="wizardLiveMatchCount">Loading...</strong>
                         </div>
-                        <button type="button" class="btn-wizard-action is-secondary" onclick="wizardResetFilters()"><i class="fas fa-rotate-left"></i> Reset Filters</button>
+                        <button type="button" class="btn-wizard-action is-secondary" onclick="wizardResetFilters()"><i class="fas fa-rotate-left"></i> Reset</button>
                     </div>
 
                     <div class="wizard-filter-sections">
-                        <!-- System / Demographic Filters -->
+                        <!-- Basic Filters -->
                         <div class="wizard-filter-group">
-                            <h5><i class="fas fa-graduation-cap"></i> Alumni &amp; Submission Filters</h5>
+                            <h5><i class="fas fa-sliders"></i> Basic Filters</h5>
                             <div class="wizard-filter-grid">
                                 <label class="wizard-field">
-                                    <span>Graduation Year</span>
+                                    <span>Batch Year</span>
                                     <select id="wizardFilterYear" onchange="wizardOnFilterChange()">
-                                        <option value="">All graduation years</option>
+                                        <option value="">All batches</option>
                                     </select>
                                 </label>
                                 <label class="wizard-field">
@@ -278,38 +282,38 @@
                                     </select>
                                 </label>
                                 <label class="wizard-field">
-                                    <span>Department / Program</span>
+                                    <span>Course / Department</span>
                                     <select id="wizardFilterCourse" onchange="wizardOnFilterChange()">
-                                        <option value="">All departments &amp; programs</option>
+                                        <option value="">All courses</option>
                                     </select>
                                 </label>
                                 <label class="wizard-field">
-                                    <span>Review Status</span>
+                                    <span>Status</span>
                                     <select id="wizardFilterReviewStatus" onchange="wizardOnFilterChange()">
-                                        <option value="all">All review statuses</option>
+                                        <option value="all">All statuses</option>
                                         <option value="reviewed">Reviewed</option>
                                         <option value="pending">Pending</option>
                                         <option value="needs_revision">Needs Revision</option>
                                     </select>
                                 </label>
                                 <label class="wizard-field">
-                                    <span>Submitted From Date</span>
+                                    <span>From Date</span>
                                     <input type="date" id="wizardFilterDateFrom" onchange="wizardOnFilterChange()">
                                 </label>
                                 <label class="wizard-field">
-                                    <span>Submitted To Date</span>
+                                    <span>To Date</span>
                                     <input type="date" id="wizardFilterDateTo" onchange="wizardOnFilterChange()">
                                 </label>
                                 <label class="wizard-field is-span-2">
-                                    <span>Search Alumni Name or Email</span>
-                                    <input type="text" id="wizardFilterSearch" placeholder="Type name or email to filter..." oninput="wizardOnFilterChange()" autocomplete="off">
+                                    <span>Name or Email</span>
+                                    <input type="text" id="wizardFilterSearch" placeholder="Type a name or email..." oninput="wizardOnFilterChange()" autocomplete="off">
                                 </label>
                             </div>
                         </div>
 
-                        <!-- Dynamic Survey Answer Filters -->
+                        <!-- Filter by Answer -->
                         <div class="wizard-filter-group" id="wizardAnswerFilterSection">
-                            <h5><i class="fas fa-sliders"></i> Survey Answer Filters <small class="text-muted">(Filter respondents according to specific answers)</small></h5>
+                            <h5><i class="fas fa-check-square"></i> Filter by Answer <small class="text-muted">(Only include alumni who picked a specific answer)</small></h5>
                             <div id="wizardAnswerFiltersContainer" class="wizard-answer-filters-grid">
                                 <!-- Populated dynamically based on survey choice questions -->
                             </div>
@@ -317,12 +321,12 @@
                     </div>
                 </div>
 
-                <!-- STEP 4: Select Report Type & Document Format -->
+                <!-- STEP 4: Report Style & File Format -->
                 <div class="wizard-step-pane" id="wizardPane4" data-step="4" hidden>
-                    <!-- Section 1: Report Type -->
+                    <!-- Section 1: Report Style -->
                     <div class="wizard-step-intro">
-                        <h4><i class="fas fa-chart-pie"></i> Select Report Type</h4>
-                        <p>What type of report do you want to generate? Choose the presentation style and analytics depth.</p>
+                        <h4><i class="fas fa-chart-pie"></i> Report Style</h4>
+                        <p>Pick how you want the results laid out.</p>
                     </div>
 
                     <div class="wizard-report-type-grid">
@@ -330,9 +334,9 @@
                             <input type="radio" name="wizardReportType" value="alumni_tracer" checked onchange="wizardOnReportTypeSelect('alumni_tracer')">
                             <div class="wizard-format-inner">
                                 <div class="format-icon is-tracer"><i class="fas fa-user-graduate"></i></div>
-                                <h4>Alumni Tracer</h4>
-                                <p>Comprehensive institutional tracer outcome report with program demographics, employment metrics, and categorical question tables.</p>
-                                <span class="format-tag is-recommended">Institutional Tracer Report</span>
+                                <h4>Tracer Summary</h4>
+                                <p>Full overview with demographics, employment rates, and question tables.</p>
+                                <span class="format-tag is-recommended">Recommended</span>
                             </div>
                         </label>
 
@@ -340,9 +344,9 @@
                             <input type="radio" name="wizardReportType" value="graphs" onchange="wizardOnReportTypeSelect('graphs')">
                             <div class="wizard-format-inner">
                                 <div class="format-icon is-graphs"><i class="fas fa-chart-column"></i></div>
-                                <h4>Graphs</h4>
-                                <p>Visual chart report featuring a top overall distribution graph followed by a single-column College &amp; Department breakdown for every question.</p>
-                                <span class="format-tag">Top Graph + College &amp; Department Breakdown</span>
+                                <h4>Charts &amp; Graphs</h4>
+                                <p>Visual charts with college and course breakdowns for each question.</p>
+                                <span class="format-tag">Visual Charts</span>
                             </div>
                         </label>
 
@@ -350,19 +354,19 @@
                             <input type="radio" name="wizardReportType" value="raw_numbers" onchange="wizardOnReportTypeSelect('raw_numbers')">
                             <div class="wizard-format-inner">
                                 <div class="format-icon is-raw"><i class="fas fa-calculator"></i></div>
-                                <h4>Raw number of every total number answer gathered</h4>
-                                <p>Detailed frequency counts showing the raw total number of answers gathered for each choice, response tallies, and question totals.</p>
-                                <span class="format-tag">Raw Choice Frequency Counts</span>
+                                <h4>Answer Counts</h4>
+                                <p>Simple count of how many alumni picked each answer.</p>
+                                <span class="format-tag">Simple Tallies</span>
                             </div>
                         </label>
                     </div>
 
                     <div class="wizard-step-divider"></div>
 
-                    <!-- Section 2: Document Format -->
+                    <!-- Section 2: File Format -->
                     <div class="wizard-step-intro">
-                        <h4><i class="fas fa-file-export"></i> Select Export Document Format</h4>
-                        <p>Choose the file format for your generated report. Only one format can be selected.</p>
+                        <h4><i class="fas fa-file-arrow-down"></i> File Format</h4>
+                        <p>Choose which file type to download.</p>
                     </div>
 
                     <div class="wizard-format-grid">
@@ -370,9 +374,9 @@
                             <input type="radio" name="wizardFormat" value="pdf" checked onchange="wizardOnFormatSelect('pdf')">
                             <div class="wizard-format-inner">
                                 <div class="format-icon is-pdf"><i class="fas fa-file-pdf"></i></div>
-                                <h4>PDF Document (.pdf)</h4>
-                                <p>Standard printable PDF with university branding, summary metadata box, and structured response tables.</p>
-                                <span class="format-tag is-recommended">Recommended for presentations &amp; printing</span>
+                                <h4>PDF (.pdf)</h4>
+                                <p>Ready to print or present with USTP branding and clean tables.</p>
+                                <span class="format-tag is-recommended">Best for Printing</span>
                             </div>
                         </label>
 
@@ -380,54 +384,54 @@
                             <input type="radio" name="wizardFormat" value="docx" onchange="wizardOnFormatSelect('docx')">
                             <div class="wizard-format-inner">
                                 <div class="format-icon is-docx"><i class="fas fa-file-word"></i></div>
-                                <h4>Word Document (.docx)</h4>
-                                <p>Fully editable Microsoft Word document organized by survey category with styled tables.</p>
-                                <span class="format-tag">Best for reports requiring manual editing</span>
+                                <h4>Word (.docx)</h4>
+                                <p>Editable document organized by section if you need to add notes.</p>
+                                <span class="format-tag">Editable</span>
                             </div>
                         </label>
 
                         <label class="wizard-format-card" id="wizardFormatCardCsv">
                             <input type="radio" name="wizardFormat" value="csv" onchange="wizardOnFormatSelect('csv')">
                             <div class="wizard-format-inner">
-                                <div class="format-icon is-csv"><i class="fas fa-file-csv"></i></div>
-                                <h4>CSV / Excel Spreadsheet (.xlsx)</h4>
-                                <p>Tabular raw response data containing selected questions as columns, ready for Excel or SPSS analysis.</p>
-                                <span class="format-tag">Best for statistical analysis &amp; Excel</span>
+                                <div class="format-icon is-csv"><i class="fas fa-file-excel"></i></div>
+                                <h4>Excel (.xlsx)</h4>
+                                <p>Spreadsheet with answers in columns, ready for Excel analysis.</p>
+                                <span class="format-tag">Spreadsheet</span>
                             </div>
                         </label>
                     </div>
                 </div>
 
-                <!-- STEP 5: Review and Generate -->
+                <!-- STEP 5: Review & Download -->
                 <div class="wizard-step-pane" id="wizardPane5" data-step="5" hidden>
                     <div class="wizard-step-intro">
-                        <h4><i class="fas fa-clipboard-check"></i> Review Configuration &amp; Generate</h4>
-                        <p>Review the report scope, included data, and applied filters before exporting.</p>
+                        <h4><i class="fas fa-clipboard-check"></i> Ready to Download</h4>
+                        <p>Double-check your choices before creating the report.</p>
                     </div>
 
                     <div class="wizard-review-card">
                         <div class="wizard-review-section">
-                            <div class="review-label"><i class="fas fa-poll"></i> Selected Survey</div>
+                            <div class="review-label"><i class="fas fa-poll"></i> Survey</div>
                             <div class="review-value" id="wizardReviewSurveyTitle">—</div>
                         </div>
 
                         <div class="wizard-review-grid-3">
                             <div class="wizard-review-section">
-                                <div class="review-label"><i class="fas fa-chart-pie"></i> Report Type</div>
-                                <div class="review-value" id="wizardReviewReportType">Alumni Tracer</div>
+                                <div class="review-label"><i class="fas fa-chart-pie"></i> Style</div>
+                                <div class="review-value" id="wizardReviewReportType">Tracer Summary</div>
                             </div>
                             <div class="wizard-review-section">
-                                <div class="review-label"><i class="fas fa-layer-group"></i> Data Included</div>
+                                <div class="review-label"><i class="fas fa-list-check"></i> Questions</div>
                                 <div class="review-value" id="wizardReviewDataSummary">—</div>
                             </div>
                             <div class="wizard-review-section">
-                                <div class="review-label"><i class="fas fa-file"></i> Document Format</div>
+                                <div class="review-label"><i class="fas fa-file"></i> File</div>
                                 <div class="review-value" id="wizardReviewFormat">—</div>
                             </div>
                         </div>
 
                         <div class="wizard-review-section">
-                            <div class="review-label"><i class="fas fa-filter"></i> Active Filters</div>
+                            <div class="review-label"><i class="fas fa-filter"></i> Filters</div>
                             <div id="wizardReviewFiltersList" class="wizard-filter-pills-list">
                                 <!-- Filter tags/pills -->
                             </div>
@@ -435,10 +439,10 @@
 
                         <div class="wizard-review-highlight">
                             <div class="highlight-info">
-                                <span>Total Matching Responses</span>
+                                <span>Matching Responses</span>
                                 <h3 id="wizardReviewMatchCount">—</h3>
                             </div>
-                            <div class="highlight-note" id="wizardReviewMatchNote">Ready to compile and export.</div>
+                            <div class="highlight-note" id="wizardReviewMatchNote">Ready to create and download.</div>
                         </div>
                     </div>
                 </div>
@@ -449,9 +453,9 @@
             <div class="report-wizard-footer">
                 <button type="button" class="btn-wizard-footer is-cancel" onclick="closeReportWizardModal()">Cancel</button>
                 <div class="wizard-footer-right">
-                    <button type="button" id="wizardPrevBtn" class="btn-wizard-footer is-prev" onclick="wizardPrevStep()" style="display:none;"><i class="fas fa-arrow-left"></i> Previous</button>
-                    <button type="button" id="wizardNextBtn" class="btn-wizard-footer is-next" onclick="wizardNextStep()">Next Step <i class="fas fa-arrow-right"></i></button>
-                    <button type="button" id="wizardGenerateBtn" class="btn-wizard-footer is-generate" onclick="wizardExecuteGeneration()" style="display:none;"><i class="fas fa-file-export"></i> Generate &amp; Download Report</button>
+                    <button type="button" id="wizardPrevBtn" class="btn-wizard-footer is-prev" onclick="wizardPrevStep()" style="display:none;"><i class="fas fa-arrow-left"></i> Back</button>
+                    <button type="button" id="wizardNextBtn" class="btn-wizard-footer is-next" onclick="wizardNextStep()">Next <i class="fas fa-arrow-right"></i></button>
+                    <button type="button" id="wizardGenerateBtn" class="btn-wizard-footer is-generate" onclick="wizardExecuteGeneration()" style="display:none;"><i class="fas fa-download"></i> Download Report</button>
                 </div>
             </div>
         </div>

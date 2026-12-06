@@ -201,26 +201,13 @@
                     <div id="yearDistribution" class="chart-shell hero-line-chart-shell"></div>
                 </div>
 
-                <!-- Batch-Scoped Breakdown Grid (Status, College, Department / Course) -->
+                <!-- Batch-Scoped Breakdown Grid (College, Department / Course) -->
                 <div class="dashboard-breakdown-grid">
                     <div class="section-card chart-card">
                         <div class="section-header">
                             <div class="chart-header-title">
-                                <h3>Account &amp; Tracer Status</h3>
-                                <span class="chart-header-subtitle">Current verification and activity breakdown</span>
-                            </div>
-                            <div class="chart-header-controls">
-                                <span class="chart-scope-badge" data-dashboard-batch-badge>All Batches</span>
-                            </div>
-                        </div>
-                        <div id="alumniStatusChart" class="chart-shell"></div>
-                    </div>
-
-                    <div class="section-card chart-card">
-                        <div class="section-header">
-                            <div class="chart-header-title">
                                 <h3>Distribution by College</h3>
-                                <span class="chart-header-subtitle">Graduate share per academic unit</span>
+                                <span class="chart-header-subtitle">Graduate share per academic unit — click any card for details</span>
                             </div>
                             <div class="chart-header-controls">
                                 <span class="chart-scope-badge" data-dashboard-batch-badge>All Batches</span>
@@ -233,7 +220,7 @@
                         <div class="section-header">
                             <div class="chart-header-title">
                                 <h3>Distribution by Department / Course</h3>
-                                <span class="chart-header-subtitle">Program-level graduate concentration</span>
+                                <span class="chart-header-subtitle">Program-level graduate concentration — click any card for details</span>
                             </div>
                             <div class="chart-header-controls">
                                 <select id="courseCollegeFilter" class="chart-filter-select" onchange="handleDashboardCourseCollegeChange()">
@@ -282,6 +269,34 @@
 
     
     
+    <!-- Distribution Detail Side Drawer -->
+    <div id="dashboardDistributionDrawer" class="dash-drawer-backdrop" aria-hidden="true" onclick="if (event.target === this) closeDashboardDistributionDrawer();">
+        <aside class="dash-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="dashDrawerTitle">
+            <div class="dash-drawer-header">
+                <div class="dash-drawer-header-copy">
+                    <div class="dash-drawer-eyebrow-row">
+                        <span id="dashDrawerTypeBadge" class="dash-drawer-type-badge">College Distribution</span>
+                        <span id="dashDrawerScopeBadge" class="dash-drawer-scope-badge">All Batches</span>
+                    </div>
+                    <h3 id="dashDrawerTitle">—</h3>
+                    <p id="dashDrawerSubtitle">—</p>
+                </div>
+                <button type="button" class="dash-drawer-close" onclick="closeDashboardDistributionDrawer()" aria-label="Close details">&times;</button>
+            </div>
+            <div id="dashDrawerBody" class="dash-drawer-body"></div>
+            <div class="dash-drawer-footer">
+                <span id="dashDrawerFooterMeta" class="dash-drawer-footer-meta"></span>
+                <div class="dash-drawer-footer-actions">
+                    <button type="button" class="dash-drawer-btn-secondary" onclick="closeDashboardDistributionDrawer()">Close</button>
+                    <button type="button" class="dash-drawer-btn-primary" onclick="location.href='AlumniManagement.html'">
+                        <i class="fas fa-users"></i>
+                        <span>Alumni Directory</span>
+                    </button>
+                </div>
+            </div>
+        </aside>
+    </div>
+
 </body>
 <script src="StaffCommon.js"></script>
 
