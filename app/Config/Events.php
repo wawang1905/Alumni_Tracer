@@ -142,7 +142,20 @@ Events::on('post_system', static function (): void {
         }
 
         $pathParts = array_values(array_filter(explode('/', trim($pathOnly, '/'))));
-        $module = strtolower((string) ($pathParts[0] ?? 'general'));
+        $lowerPath = strtolower($pathOnly);
+        $module = 'general';
+        foreach (['payments', 'surveys', 'events', 'news', 'coordinators', 'colleges', 'departments', 'batches', 'reports', 'alumni', 'auth', 'developer'] as $knownMod) {
+            if (str_contains($lowerPath, $knownMod)) {
+                $module = $knownMod;
+                break;
+            }
+        }
+        if ($module === 'general') {
+            $filteredParts = array_values(array_filter($pathParts, static function (string $part): bool {
+                return ! in_array(strtolower($part), ['alumni_tracer', 'public', 'index.php', 'staff', 'coordinator', 'api'], true);
+            }));
+            $module = strtolower((string) ($filteredParts[0] ?? 'general'));
+        }
 
         $techDetails = [
             'method' => (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'),

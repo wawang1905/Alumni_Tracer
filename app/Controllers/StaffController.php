@@ -7409,6 +7409,41 @@ class StaffController extends BaseController
         }
     }
 
+    /**
+     * Authenticated endpoint for Payments.html to report client-side / network / validation
+     * errors into Developer System Monitoring (both `activities` and `system_error_logs`).
+     */
+    public function logPaymentClientEvent(): ResponseInterface
+    {
+        if (! $this->isStaffAuthorized() && ! $this->isCoordinatorAuthorized()) {
+            return $this->response->setStatusCode(401)->setJSON(['success' => false]);
+        }
+
+        $input = $this->request->getJSON(true) ?? $this->request->getPost();
+        $action = trim((string) ($input['action'] ?? 'payment_client_error'));
+        $message = trim((string) ($input['message'] ?? 'Payment UI error encountered.'));
+        $severity = strtolower(trim((string) ($input['severity'] ?? 'medium')));
+        $errorType = strtolower(trim((string) ($input['error_type'] ?? 'application_error')));
+        $endpoint = trim((string) ($input['endpoint'] ?? 'staff/Payments.html'));
+        $details = is_array($input['details'] ?? null) ? $input['details'] : [];
+
+        $this->logPaymentMonitoringActivity($action !== '' ? $action : 'payment_client_error', array_merge($details, [
+            'reason' => $message,
+        ]), 'failed');
+
+        $this->logPaymentMonitoringError(
+            in_array($errorType, ['application_error', 'api_error', 'database_error', 'auth_error'], true) ? $errorType : 'application_error',
+            in_array($severity, ['critical', 'high', 'medium', 'low'], true) ? $severity : 'medium',
+            $message,
+            $endpoint !== '' ? $endpoint : 'staff/Payments.html',
+            isset($input['http_status']) && is_numeric($input['http_status']) ? (int) $input['http_status'] : null,
+            null,
+            $details
+        );
+
+        return $this->response->setJSON(['success' => true]);
+    }
+
     public function createPayment(): ResponseInterface
     {
         if (! $this->isStaffAuthorized() && ! $this->isCoordinatorAuthorized()) {

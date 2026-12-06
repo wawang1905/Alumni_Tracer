@@ -80,6 +80,7 @@ $routes->group('', ['filter' => 'role:staff,coordinator'], static function (Rout
     $routes->get('staff/payments/export', 'StaffController::exportPayments');
     $routes->get('staff/payments/export-excel', 'StaffController::exportPaymentExcel');
     $routes->match(['GET', 'POST'], 'staff/payments/export-excel/check', 'StaffController::checkPaymentExcelCount');
+    $routes->post('staff/payments/monitor-event', 'StaffController::logPaymentClientEvent');
 
     // Event Management
     $routes->post('events/create', 'EventController::create');

@@ -2498,6 +2498,7 @@
 
             const selectedPurposeId = parseInt(document.getElementById('modalPaymentType').value, 10);
             if (!selectedPurposeId || isNaN(selectedPurposeId)) {
+                reportPaymentClientError('create_payment', 'Please select a valid payment purpose.', 'low', 'application_error');
                 alert('Please select a valid payment purpose.');
                 btn.disabled = false;
                 btn.innerHTML = originalText;
@@ -2517,8 +2518,10 @@
                 const existingPaid = findExistingAlumniIdPayment(alumniFk, payerEmailVal, studentNumVal, payerNameVal);
                 if (existingPaid) {
                     const refText = existingPaid.transaction_ref ? ` (Ref: ${existingPaid.transaction_ref})` : '';
-                    showAlumniIdAlreadyPaidWarning(`${payerNameVal || 'This alumnus'} has already paid for their Alumni ID${refText}.`);
-                    alert(`${payerNameVal || 'This alumnus'} has already paid for their Alumni ID${refText}.`);
+                    const dupMsg = `${payerNameVal || 'This alumnus'} has already paid for their Alumni ID${refText}.`;
+                    reportPaymentClientError('create_payment', dupMsg, 'low', 'application_error', { payer_name: payerNameVal, existing_ref: existingPaid.transaction_ref || '' });
+                    showAlumniIdAlreadyPaidWarning(dupMsg);
+                    alert(dupMsg);
                     btn.disabled = false;
                     btn.innerHTML = originalText;
                     return;
@@ -2529,8 +2532,10 @@
             const channelRefVal = (document.getElementById('modalChannelRef').value || '').trim();
             const channelRefErrEl = document.getElementById('modalChannelRefError');
             if (isElectronicPaymentMethod(selectedMethod) && !channelRefVal) {
+                const refMissingMsg = 'Reference number is required for GCash and bank/online payments.';
+                reportPaymentClientError('create_payment', refMissingMsg, 'low', 'application_error', { payment_method: selectedMethod, payer_name: payerNameVal });
                 if (channelRefErrEl) {
-                    channelRefErrEl.textContent = 'Reference number is required for GCash and bank/online payments.';
+                    channelRefErrEl.textContent = refMissingMsg;
                     channelRefErrEl.style.display = 'block';
                 }
                 document.getElementById('modalChannelRef').focus();
@@ -2596,6 +2601,7 @@
                 }
             } catch (err) {
                 console.error(err);
+                reportPaymentClientError('create_payment', 'Network error while recording payment: ' + (err?.message || String(err)), 'high', 'api_error', { payer_name: payload.payer_name, amount: payload.amount });
                 alert('Network error while recording payment.');
             } finally {
                 btn.disabled = false;
@@ -3024,6 +3030,34 @@
             };
             return map[method] || 'fas fa-credit-card';
         }
+
+        function reportPaymentClientError(action, message, severity = 'medium', errorType = 'application_error', details = {}) {
+            try {
+                fetch('payments/monitor-event', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                    credentials: 'same-origin',
+                    keepalive: true,
+                    body: JSON.stringify({
+                        action,
+                        message,
+                        severity,
+                        error_type: errorType,
+                        endpoint: 'staff/Payments.html',
+                        details
+                    })
+                }).catch(() => {});
+            } catch (_) {}
+        }
+
+        window.addEventListener('error', (event) => {
+            if (event && event.message) {
+                reportPaymentClientError('payment_ui_exception', event.message, 'high', 'application_error', {
+                    filename: event.filename || '',
+                    lineno: event.lineno || 0
+                });
+            }
+        });
 
         function escapeHtml(str) {
             if (!str) return '';

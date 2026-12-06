@@ -208,10 +208,8 @@ class SystemMonitoringService
                 'timestamp'      => gmdate('c'),
             ], JSON_UNESCAPED_SLASHES));
 
-            // 2. Persist sanitized error summary in Supabase PostgreSQL
-            $this->ensureSchema();
-            $db = Database::connect();
-            $db->table('system_error_logs')->insert([
+            // 2. Persist sanitized error summary in Supabase PostgreSQL (with local spool fallback if DB is unreachable)
+            $rowData = [
                 'fingerprint'       => $fingerprint,
                 'error_type'        => $errorType,
                 'severity'          => $sev,
@@ -227,11 +225,105 @@ class SystemMonitoringService
                 'technical_details' => $technicalDetails !== null ? json_encode($technicalDetails) : null,
                 'stack_trace'       => $stackTrace,
                 'resolution_status' => 'unresolved',
-            ]);
+            ];
+
+            try {
+                $this->ensureSchema();
+                $db = Database::connect();
+                $db->table('system_error_logs')->insert($rowData);
+            } catch (\Throwable $dbEx) {
+                $rowData['created_at'] = gmdate('c');
+                $this->spoolErrorLocally($rowData);
+            }
         } catch (\Throwable) {
             // Never throw from error recorder
         } finally {
             self::$recording = false;
+        }
+    }
+
+    private function getSpoolFilePath(): string
+    {
+        return rtrim(WRITEPATH, "\\/") . DIRECTORY_SEPARATOR . 'logs' . DIRECTORY_SEPARATOR . 'monitoring_error_spool.jsonl';
+    }
+
+    /**
+     * Spool an error record locally when Supabase PostgreSQL is momentarily unreachable.
+     *
+     * @param array<string, mixed> $rowData
+     */
+    private function spoolErrorLocally(array $rowData): void
+    {
+        try {
+            $path = $this->getSpoolFilePath();
+            $dir = dirname($path);
+            if (! is_dir($dir)) {
+                @mkdir($dir, 0775, true);
+            }
+            $line = json_encode($rowData, JSON_UNESCAPED_SLASHES);
+            if ($line !== false) {
+                @file_put_contents($path, $line . "\n", FILE_APPEND | LOCK_EX);
+            }
+        } catch (\Throwable) {
+            // Never throw
+        }
+    }
+
+    /**
+     * Flush any locally spooled errors into Supabase PostgreSQL once DB connectivity is restored.
+     */
+    public function flushSpooledErrors(): void
+    {
+        $path = $this->getSpoolFilePath();
+        if (! is_file($path) || filesize($path) === 0) {
+            return;
+        }
+
+        try {
+            $lines = @file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            if (! is_array($lines) || $lines === []) {
+                return;
+            }
+
+            $this->ensureSchema();
+            $db = Database::connect();
+            $remaining = [];
+
+            foreach ($lines as $line) {
+                $row = json_decode($line, true);
+                if (! is_array($row) || empty($row['error_message'])) {
+                    continue;
+                }
+                try {
+                    $db->table('system_error_logs')->insert([
+                        'fingerprint'       => (string) ($row['fingerprint'] ?? ''),
+                        'error_type'        => (string) ($row['error_type'] ?? 'application_error'),
+                        'severity'          => (string) ($row['severity'] ?? 'medium'),
+                        'error_message'     => (string) $row['error_message'],
+                        'module'            => (string) ($row['module'] ?? 'general'),
+                        'endpoint'          => $row['endpoint'] ?? null,
+                        'http_status'       => $row['http_status'] ?? null,
+                        'user_id'           => $row['user_id'] ?? null,
+                        'user_name'         => $row['user_name'] ?? null,
+                        'user_role'         => $row['user_role'] ?? null,
+                        'campus_id'         => $row['campus_id'] ?? null,
+                        'correlation_id'    => $row['correlation_id'] ?? null,
+                        'technical_details' => $row['technical_details'] ?? null,
+                        'stack_trace'       => $row['stack_trace'] ?? null,
+                        'resolution_status' => (string) ($row['resolution_status'] ?? 'unresolved'),
+                    ]);
+                } catch (\Throwable) {
+                    $remaining[] = $line;
+                }
+            }
+
+            if ($remaining === []) {
+                @unlink($path);
+            } else {
+                @file_put_contents($path, implode("\n", $remaining) . "\n", LOCK_EX);
+            }
+        } catch (\Throwable) {
+            // Keep spool intact for next attempt
         }
     }
 
@@ -272,6 +364,7 @@ class SystemMonitoringService
     public function getOverviewMetrics(?string $datePreset = '30d', ?string $dateFrom = null, ?string $dateTo = null): array
     {
         $this->ensureSchema();
+        $this->flushSpooledErrors();
         $db = Database::connect();
         $bounds = $this->resolveDateBounds($datePreset, $dateFrom, $dateTo);
 
@@ -510,6 +603,7 @@ class SystemMonitoringService
     public function queryErrors(array $filters, bool $forExport = false): array
     {
         $this->ensureSchema();
+        $this->flushSpooledErrors();
         $db = Database::connect();
 
         $where = [];
