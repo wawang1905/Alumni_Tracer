@@ -5878,19 +5878,54 @@ class StaffController extends BaseController
         $rawCampus = (string) ($coordinator['Campus'] ?? '');
         $campusName = $campusMap[$rawCampus] ?? $rawCampus;
         $firstName = trim((string) ($coordinator['First_Name'] ?? ''));
+        $middleName = trim((string) ($coordinator['Middle_Name'] ?? $coordinator['middle_name'] ?? ''));
         $lastName = trim((string) ($coordinator['Last_Name'] ?? ''));
+        $suffix = trim((string) ($coordinator['Suffix'] ?? $coordinator['suffix'] ?? ''));
+        $fullName = trim(implode(' ', array_filter([$firstName, $middleName, $lastName, $suffix], static fn ($v) => $v !== '')));
 
         return [
             'id'         => (string) ($coordinator['Email'] ?? ''),
             'firstName'  => $firstName,
+            'middleName' => $middleName,
             'lastName'   => $lastName,
-            'fullName'   => trim($firstName . ' ' . $lastName),
+            'suffix'     => $suffix,
+            'fullName'   => $fullName,
             'email'      => (string) ($coordinator['Email'] ?? ''),
             'campus'     => $campusName,
             'college'    => (string) ($coordinator['College'] ?? ''),
             'status'     => $this->normalizeCoordinatorStatusValue($coordinator['status'] ?? 'Active'),
             'createdAt'  => (string) ($coordinator['created_at'] ?? ''),
         ];
+    }
+
+    /**
+     * Check whether `Middle_Name` and `Suffix` columns exist on `public.user_accounts`.
+     *
+     * @return array{middle: bool, suffix: bool}
+     */
+    private function getUserAccountNameExtColumns(): array
+    {
+        static $cached = null;
+        if ($cached !== null) {
+            return $cached;
+        }
+        $cached = ['middle' => false, 'suffix' => false];
+        try {
+            $db = \Config\Database::connect();
+            $rows = $db->query(
+                "SELECT column_name FROM information_schema.columns
+                 WHERE table_schema = 'public' AND table_name = 'user_accounts'
+                   AND column_name IN ('Middle_Name', 'Suffix')"
+            )->getResultArray();
+            foreach ($rows as $r) {
+                $col = (string) ($r['column_name'] ?? '');
+                if ($col === 'Middle_Name') $cached['middle'] = true;
+                if ($col === 'Suffix') $cached['suffix'] = true;
+            }
+        } catch (\Throwable) {
+            // Leave false
+        }
+        return $cached;
     }
 
     public function getCoordinatorProfile(): ResponseInterface
@@ -6014,7 +6049,9 @@ class StaffController extends BaseController
         }
 
         $firstName = trim((string) ($input['firstName'] ?? ''));
+        $middleName = trim((string) ($input['middleName'] ?? ''));
         $lastName = trim((string) ($input['lastName'] ?? ''));
+        $suffix = trim((string) ($input['suffix'] ?? ''));
         $email = strtolower(trim((string) ($input['email'] ?? '')));
         $password = (string) ($input['password'] ?? '');
         $collegeInput = trim((string) ($input['college'] ?? $input['college_id'] ?? ''));
@@ -6097,6 +6134,13 @@ class StaffController extends BaseController
             'Department' => null,
             'College'    => (string) $collegeRow['College_Name'],
         ];
+        $nameExtCols = $this->getUserAccountNameExtColumns();
+        if ($nameExtCols['middle']) {
+            $coordinatorData['Middle_Name'] = $middleName !== '' ? $middleName : null;
+        }
+        if ($nameExtCols['suffix']) {
+            $coordinatorData['Suffix'] = $suffix !== '' ? $suffix : null;
+        }
         if ($hasStatusCol) {
             $coordinatorData['status'] = $status;
         }
@@ -6156,7 +6200,9 @@ class StaffController extends BaseController
 
         $originalEmail = strtolower(trim((string) ($input['originalEmail'] ?? $input['email'] ?? '')));
         $firstName = trim((string) ($input['firstName'] ?? ''));
+        $middleName = trim((string) ($input['middleName'] ?? ''));
         $lastName = trim((string) ($input['lastName'] ?? ''));
+        $suffix = trim((string) ($input['suffix'] ?? ''));
         $collegeInput = trim((string) ($input['college'] ?? $input['college_id'] ?? ''));
         $status = $this->normalizeCoordinatorStatusValue($input['status'] ?? 'Active');
 
@@ -6195,6 +6241,13 @@ class StaffController extends BaseController
                 'College'    => (string) $collegeRow['College_Name'],
                 'Department' => null,
             ];
+            $nameExtCols = $this->getUserAccountNameExtColumns();
+            if ($nameExtCols['middle']) {
+                $updatePayload['Middle_Name'] = $middleName !== '' ? $middleName : null;
+            }
+            if ($nameExtCols['suffix']) {
+                $updatePayload['Suffix'] = $suffix !== '' ? $suffix : null;
+            }
             if ($hasStatusCol) {
                 $updatePayload['status'] = $status;
             }

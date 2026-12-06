@@ -12,7 +12,9 @@ class UserAccountModel extends Model
     protected $useAutoIncrement = false;
     protected $allowedFields = [
         'First_Name',
+        'Middle_Name',
         'Last_Name',
+        'Suffix',
         'Role',
         'Email',
         'College',

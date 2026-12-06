@@ -1368,8 +1368,16 @@
                                 <input type="text" id="coordinatorFirstName" name="firstName" placeholder="e.g. Juan" maxlength="80" oninput="updateCoordModalPreview()" required>
                             </div>
                             <div class="cfm-field">
+                                <label for="coordinatorMiddleName">Middle Name</label>
+                                <input type="text" id="coordinatorMiddleName" name="middleName" placeholder="e.g. Santos (Optional)" maxlength="80" oninput="updateCoordModalPreview()">
+                            </div>
+                            <div class="cfm-field">
                                 <label for="coordinatorLastName">Last Name <span class="cm-required">*</span></label>
                                 <input type="text" id="coordinatorLastName" name="lastName" placeholder="e.g. Dela Cruz" maxlength="80" oninput="updateCoordModalPreview()" required>
+                            </div>
+                            <div class="cfm-field">
+                                <label for="coordinatorSuffix">Suffix</label>
+                                <input type="text" id="coordinatorSuffix" name="suffix" placeholder="e.g. Jr., III, PhD (Optional)" maxlength="30" oninput="updateCoordModalPreview()">
                             </div>
                             <div class="cfm-field" style="grid-column: 1 / -1;">
                                 <label for="coordinatorEmail">Email Address <span class="cm-required">*</span></label>
@@ -1796,13 +1804,15 @@
 
         function updateCoordModalPreview() {
             const first = (document.getElementById('coordinatorFirstName')?.value || '').trim();
+            const middle = (document.getElementById('coordinatorMiddleName')?.value || '').trim();
             const last = (document.getElementById('coordinatorLastName')?.value || '').trim();
+            const suffix = (document.getElementById('coordinatorSuffix')?.value || '').trim();
             const email = (document.getElementById('coordinatorEmail')?.value || '').trim();
             const college = (document.getElementById('coordinatorCollege')?.value || '').trim();
             const status = (document.getElementById('coordinatorStatus')?.value || 'Active').trim();
             const isActive = status.toLowerCase() !== 'inactive';
 
-            const fullName = [first, last].filter(Boolean).join(' ').trim() || 'New Coordinator';
+            const fullName = [first, middle, last, suffix].filter(Boolean).join(' ').trim() || 'New Coordinator';
             const initials = getInitials(first, last, email || 'CO');
             const metaParts = [email, college].filter(Boolean);
 
@@ -1891,7 +1901,9 @@
 
             populateCollegeDropdowns(coordState.colleges);
             document.getElementById('coordinatorFirstName').value = coord.firstName || '';
+            document.getElementById('coordinatorMiddleName').value = coord.middleName || '';
             document.getElementById('coordinatorLastName').value = coord.lastName || '';
+            document.getElementById('coordinatorSuffix').value = coord.suffix || '';
             const emailEl = document.getElementById('coordinatorEmail');
             if (emailEl) {
                 emailEl.value = coord.email || '';
@@ -1916,7 +1928,9 @@
             showCoordFormError('');
             const mode = document.getElementById('coordFormMode').value;
             const firstName = document.getElementById('coordinatorFirstName').value.trim();
+            const middleName = (document.getElementById('coordinatorMiddleName')?.value || '').trim();
             const lastName = document.getElementById('coordinatorLastName').value.trim();
+            const suffix = (document.getElementById('coordinatorSuffix')?.value || '').trim();
             const email = document.getElementById('coordinatorEmail').value.trim();
             const originalEmail = document.getElementById('coordOriginalEmail').value.trim();
             const password = document.getElementById('coordinatorPassword').value;
@@ -1946,8 +1960,8 @@
 
             const endpoint = mode === 'edit' ? 'staff/coordinators/update' : 'staff/coordinators/create';
             const payload = mode === 'edit'
-                ? { originalEmail: originalEmail || email, firstName, lastName, college, status }
-                : { firstName, lastName, email, password, college, status };
+                ? { originalEmail: originalEmail || email, firstName, middleName, lastName, suffix, college, status }
+                : { firstName, middleName, lastName, suffix, email, password, college, status };
 
             try {
                 const res = await fetch(coordApiUrl(endpoint), {
