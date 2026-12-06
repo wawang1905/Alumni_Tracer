@@ -10246,11 +10246,41 @@ async function loadCurrentBatchStructure(year) {
 }
 
 function getSelectedCollegeStructureObj() {
-    if (!currentBatchStructureData || !Array.isArray(currentBatchStructureData.colleges) || !selectedAlumniCollege) {
+    const rawTarget = selectedAlumniCollege
+        || (typeof getSelectedCollegeFromUrl === 'function' ? getSelectedCollegeFromUrl() : '')
+        || (document.getElementById('batchManualDeptCollege')?.value || '');
+    const target = String(rawTarget || '').trim().toLowerCase();
+    if (!target) {
         return null;
     }
-    const target = String(selectedAlumniCollege).trim().toLowerCase();
-    return currentBatchStructureData.colleges.find((c) => String(c.college || '').trim().toLowerCase() === target) || null;
+
+    if (currentBatchStructureData && Array.isArray(currentBatchStructureData.colleges)) {
+        const fromStruct = currentBatchStructureData.colleges.find((c) => {
+            const name = String(c.college || c.college_name || '').trim().toLowerCase();
+            const abbr = String(c.abbreviation || '').trim().toLowerCase();
+            return name === target || (abbr !== '' && abbr === target);
+        });
+        if (fromStruct && fromStruct.college_id) {
+            return fromStruct;
+        }
+    }
+
+    if (Array.isArray(batchCatalogCache) && batchCatalogCache.length > 0) {
+        const fromCatalog = batchCatalogCache.find((c) => {
+            const name = String(c.college_name || c.college || '').trim().toLowerCase();
+            const abbr = String(c.abbreviation || '').trim().toLowerCase();
+            return name === target || (abbr !== '' && abbr === target);
+        });
+        if (fromCatalog && fromCatalog.college_id) {
+            return {
+                college_id: Number(fromCatalog.college_id),
+                college: fromCatalog.college_name || fromCatalog.college || rawTarget,
+                abbreviation: fromCatalog.abbreviation || ''
+            };
+        }
+    }
+
+    return null;
 }
 
 async function refreshBatchDetailsWithStructure() {
@@ -10814,9 +10844,9 @@ async function openAddBatchDepartmentModal() {
     modal.style.display = 'flex';
     nameEl?.focus();
 
-    const colObj = getSelectedCollegeStructureObj();
     try {
         await fetchBatchCatalog(selectedAlumniBatchYear);
+        const colObj = getSelectedCollegeStructureObj();
         renderBatchCatalogSingleCollegeDepts(colObj?.college_id);
     } catch (e) {
         if (listEl) listEl.innerHTML = '<div class="batch-catalog-empty">Unable to load existing departments. You can still type one below.</div>';
@@ -10829,7 +10859,14 @@ function closeAddBatchDepartmentModal() {
 }
 
 async function submitAddBatchDepartment() {
-    const colObj = getSelectedCollegeStructureObj();
+    const activeBatchYear = selectedAlumniBatchYear || (typeof getSelectedBatchYearFromUrl === 'function' ? getSelectedBatchYearFromUrl() : '');
+    let colObj = getSelectedCollegeStructureObj();
+    if ((!colObj || !colObj.college_id) && activeBatchYear) {
+        try {
+            await fetchBatchCatalog(activeBatchYear);
+            colObj = getSelectedCollegeStructureObj();
+        } catch (_) {}
+    }
     if (!colObj || !colObj.college_id) {
         alert('Unable to resolve the selected college ID. Please reload this page.');
         return;
