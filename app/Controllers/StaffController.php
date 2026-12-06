@@ -7331,11 +7331,81 @@ class StaffController extends BaseController
                 'campuses' => $campuses,
                 'alumni' => $recentAlumni,
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            $this->logPaymentMonitoringError(
+                str_contains(strtolower($e->getMessage()), 'sql') || str_contains(strtolower($e->getMessage()), 'database') ? 'database_error' : 'application_error',
+                'high',
+                'Error fetching payments: ' . $e->getMessage(),
+                'staff/getPaymentsData',
+                500,
+                $e
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Error fetching payments: ' . $e->getMessage(),
             ]);
+        }
+    }
+
+    /**
+     * Record a Head Admin / Coordinator payment activity into `activities` so it appears
+     * in Developer System Monitoring -> Account Activities under module `payments`.
+     *
+     * @param array<string, mixed> $details
+     */
+    private function logPaymentMonitoringActivity(string $action, array $details = [], string $status = 'success'): void
+    {
+        try {
+            $authUser = session('auth_user') ?? ['name' => 'Head Admin', 'role' => 'head_admin'];
+            $details['module'] = 'payments';
+            $details['status'] = $status;
+
+            $activityModel = new \App\Models\Activity_Model();
+            $activityModel->logActivity(
+                $authUser,
+                $action,
+                'payments',
+                $details,
+                (string) ($authUser['role'] ?? 'staff'),
+                $this->request ? $this->request->getIPAddress() : '',
+                $this->request ? (string) $this->request->getUserAgent() : ''
+            );
+        } catch (\Throwable) {
+            // Never interrupt payment workflows if monitoring insert fails
+        }
+    }
+
+    /**
+     * Record a Head Admin / Coordinator payment error into `system_error_logs` so it appears
+     * in Developer System Monitoring -> Application / API & Database Errors under module `payments`.
+     *
+     * @param array<string, mixed> $extraDetails
+     */
+    private function logPaymentMonitoringError(
+        string $errorType,
+        string $severity,
+        string $message,
+        string $endpoint,
+        ?int $httpStatus = null,
+        ?\Throwable $ex = null,
+        array $extraDetails = []
+    ): void {
+        try {
+            $monitor = new \App\Services\SystemMonitoringService();
+            $context = [
+                'endpoint'          => $endpoint,
+                'http_status'       => $httpStatus,
+                'technical_details' => $extraDetails,
+            ];
+            if ($ex !== null) {
+                $context['stack_trace'] = $ex->getTraceAsString();
+                $context['technical_details']['exception_class'] = get_class($ex);
+                $context['technical_details']['file'] = $ex->getFile();
+                $context['technical_details']['line'] = $ex->getLine();
+            }
+            $monitor->recordError($errorType, $severity, $message, 'payments', $context);
+        } catch (\Throwable) {
+            // Never interrupt payment workflows if monitoring error log fails
         }
     }
 
@@ -7356,15 +7426,37 @@ class StaffController extends BaseController
         $channelRef = trim((string) ($input['channel_reference'] ?? $input['reference_number'] ?? ''));
 
         if ($payerName === '' || $amount <= 0) {
+            $msg = 'Payer name and a valid amount greater than 0 are required.';
+            $this->logPaymentMonitoringActivity('create_payment', [
+                'payer_name' => $payerName,
+                'amount'     => $amount,
+                'reason'     => $msg,
+            ], 'failed');
+            $this->logPaymentMonitoringError('application_error', 'low', $msg, 'staff/createPayment', 400, null, [
+                'payer_name' => $payerName,
+                'amount'     => $amount,
+            ]);
             return $this->response->setStatusCode(400)->setJSON([
                 'success' => false,
-                'message' => 'Payer name and a valid amount greater than 0 are required.',
+                'message' => $msg,
             ]);
         }
 
         $refError = $this->validatePaymentChannelReference($paymentMethod, $channelRef);
         if ($refError !== null) {
             $statusCode = str_contains($refError, 'already been used') ? 409 : 422;
+            $this->logPaymentMonitoringActivity('create_payment', [
+                'payer_name'        => $payerName,
+                'amount'            => $amount,
+                'payment_method'    => $paymentMethod,
+                'channel_reference' => $channelRef,
+                'reason'            => $refError,
+            ], 'failed');
+            $this->logPaymentMonitoringError('application_error', $statusCode === 409 ? 'medium' : 'low', $refError, 'staff/createPayment', $statusCode, null, [
+                'payer_name'        => $payerName,
+                'payment_method'    => $paymentMethod,
+                'channel_reference' => $channelRef,
+            ]);
             return $this->response->setStatusCode($statusCode)->setJSON([
                 'success' => false,
                 'message' => $refError,
@@ -7458,11 +7550,23 @@ class StaffController extends BaseController
                 $existingIdPay = $dupBuilder->get(1)->getRowArray();
                 if (is_array($existingIdPay)) {
                     $refNote = trim((string) ($existingIdPay['transaction_ref'] ?? ''));
+                    $dupMsg = $payerName . ' has already paid for their Alumni ID' . ($refNote !== '' ? " (Ref: {$refNote})." : '.');
+                    $this->logPaymentMonitoringActivity('create_payment', [
+                        'payer_name'   => $payerName,
+                        'amount'       => $amount,
+                        'payment_type' => $paymentType,
+                        'existing_ref' => $refNote,
+                        'reason'       => $dupMsg,
+                    ], 'failed');
+                    $this->logPaymentMonitoringError('application_error', 'low', $dupMsg, 'staff/createPayment', 409, null, [
+                        'payer_name'   => $payerName,
+                        'existing_ref' => $refNote,
+                    ]);
                     return $this->response->setStatusCode(409)->setJSON([
                         'success'                => false,
                         'already_paid_alumni_id' => true,
                         'existing_ref'           => $refNote,
-                        'message'                => $payerName . ' has already paid for their Alumni ID' . ($refNote !== '' ? " (Ref: {$refNote})." : '.'),
+                        'message'                => $dupMsg,
                     ]);
                 }
             }
@@ -7554,31 +7658,37 @@ class StaffController extends BaseController
             }
 
             if (! $insertId) {
+                $dbFailMsg = 'Failed to record payment in database.';
+                $this->logPaymentMonitoringActivity('create_payment', [
+                    'transaction_ref' => $ref,
+                    'payer_name'      => $payerName,
+                    'amount'          => $amount,
+                    'reason'          => $dbFailMsg,
+                ], 'failed');
+                $this->logPaymentMonitoringError('database_error', 'high', $dbFailMsg, 'staff/createPayment', 500, null, [
+                    'transaction_ref' => $ref,
+                    'payer_name'      => $payerName,
+                    'amount'          => $amount,
+                ]);
                 return $this->response->setStatusCode(500)->setJSON([
                     'success' => false,
-                    'message' => 'Failed to record payment in database.',
+                    'message' => $dbFailMsg,
                 ]);
             }
 
-            // Log activity
-            try {
-                $activityModel = new \App\Models\Activity_Model();
-                $activityModel->logActivity(
-                    session('auth_user') ?? ['name' => 'Head Admin'],
-                    'record_payment',
-                    'payments',
-                    [
-                        'transaction_ref'    => $ref,
-                        'payer_name'         => $payerName,
-                        'amount'             => $amount,
-                        'payment_purpose_id' => $paymentPurposeId,
-                        'payment_type'       => $paymentType,
-                        'status'             => $status,
-                    ]
-                );
-            } catch (\Exception $e) {
-                // Ignore activity log failure
-            }
+            // Log activity for Developer System Monitoring
+            $this->logPaymentMonitoringActivity('create_payment', [
+                'affected_record_id' => (string) $insertId,
+                'transaction_ref'    => $ref,
+                'payer_name'         => $payerName,
+                'amount'             => $amount,
+                'payment_method'     => $paymentMethod,
+                'payment_purpose_id' => $paymentPurposeId,
+                'payment_type'       => $paymentType,
+                'payment_status'     => $status,
+                'campus_id'          => $insertData['campus_id'] ?? null,
+                'college_id'         => $insertData['college_id'] ?? null,
+            ], 'success');
 
             $createdPayment = $paymentModel->find($insertId);
 
@@ -7598,10 +7708,25 @@ class StaffController extends BaseController
                 'payment' => $createdPayment,
                 'generated_alumni_id' => $generatedAlumniId,
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            $errMsg = 'Error recording payment: ' . $e->getMessage();
+            $this->logPaymentMonitoringActivity('create_payment', [
+                'payer_name' => $payerName,
+                'amount'     => $amount,
+                'reason'     => $errMsg,
+            ], 'failed');
+            $this->logPaymentMonitoringError(
+                str_contains(strtolower($e->getMessage()), 'sql') || str_contains(strtolower($e->getMessage()), 'database') ? 'database_error' : 'application_error',
+                'high',
+                $errMsg,
+                'staff/createPayment',
+                500,
+                $e,
+                ['payer_name' => $payerName, 'amount' => $amount]
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
-                'message' => 'Error recording payment: ' . $e->getMessage(),
+                'message' => $errMsg,
             ]);
         }
     }
@@ -7736,16 +7861,42 @@ class StaffController extends BaseController
                 }
             }
 
+            $this->logPaymentMonitoringActivity('update_payment', [
+                'affected_record_id' => (string) $paymentId,
+                'payment_id'         => $paymentId,
+                'transaction_ref'    => $updatedPayment['transaction_ref'] ?? '',
+                'payer_name'         => $updatedPayment['payer_name'] ?? '',
+                'amount'             => $updatedPayment['amount'] ?? null,
+                'payment_status'     => $updatedPayment['status'] ?? null,
+                'campus_id'          => $updatedPayment['campus_id'] ?? null,
+                'college_id'         => $updatedPayment['college_id'] ?? null,
+            ], 'success');
+
             return $this->response->setJSON([
                 'success' => true,
                 'message' => 'Payment updated successfully.',
                 'payment' => $updatedPayment,
                 'generated_alumni_id' => $generatedAlumniId,
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            $errMsg = 'Error updating payment: ' . $e->getMessage();
+            $this->logPaymentMonitoringActivity('update_payment', [
+                'affected_record_id' => (string) $paymentId,
+                'payment_id'         => $paymentId,
+                'reason'             => $errMsg,
+            ], 'failed');
+            $this->logPaymentMonitoringError(
+                str_contains(strtolower($e->getMessage()), 'sql') || str_contains(strtolower($e->getMessage()), 'database') ? 'database_error' : 'application_error',
+                'high',
+                $errMsg,
+                'staff/updatePayment',
+                500,
+                $e,
+                ['payment_id' => $paymentId]
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
-                'message' => 'Error updating payment: ' . $e->getMessage(),
+                'message' => $errMsg,
             ]);
         }
     }
@@ -7823,24 +7974,18 @@ class StaffController extends BaseController
 
             $paymentModel->update($paymentId, $updateData);
 
-            // Log activity
-            try {
-                $activityModel = new \App\Models\Activity_Model();
-                $activityModel->logActivity(
-                    session('auth_user') ?? ['name' => 'Head Admin'],
-                    'update_payment_status',
-                    'payments',
-                    [
-                        'payment_id' => $paymentId,
-                        'transaction_ref' => $payment['transaction_ref'],
-                        'old_status' => $payment['status'],
-                        'new_status' => $newStatus,
-                        'notes' => $notes,
-                    ]
-                );
-            } catch (\Exception $e) {
-                // Ignore activity log failure
-            }
+            // Log activity for Developer System Monitoring
+            $this->logPaymentMonitoringActivity('update_payment_status', [
+                'affected_record_id' => (string) $paymentId,
+                'payment_id'         => $paymentId,
+                'transaction_ref'    => $payment['transaction_ref'] ?? '',
+                'payer_name'         => $payment['payer_name'] ?? '',
+                'old_status'         => $payment['status'] ?? '',
+                'new_status'         => $newStatus,
+                'notes'              => $notes,
+                'campus_id'          => $payment['campus_id'] ?? null,
+                'college_id'         => $payment['college_id'] ?? null,
+            ], 'success');
 
             $updatedPayment = $paymentModel->find($paymentId);
 
@@ -7861,10 +8006,26 @@ class StaffController extends BaseController
                 'payment' => $updatedPayment,
                 'generated_alumni_id' => $generatedAlumniId,
             ]);
-        } catch (\Exception $e) {
+        } catch (\Throwable $e) {
+            $errMsg = 'Error updating payment status: ' . $e->getMessage();
+            $this->logPaymentMonitoringActivity('update_payment_status', [
+                'affected_record_id' => (string) $paymentId,
+                'payment_id'         => $paymentId,
+                'new_status'         => $newStatus,
+                'reason'             => $errMsg,
+            ], 'failed');
+            $this->logPaymentMonitoringError(
+                str_contains(strtolower($e->getMessage()), 'sql') || str_contains(strtolower($e->getMessage()), 'database') ? 'database_error' : 'application_error',
+                'high',
+                $errMsg,
+                'staff/updatePaymentStatus',
+                500,
+                $e,
+                ['payment_id' => $paymentId, 'new_status' => $newStatus]
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
-                'message' => 'Error updating payment status: ' . $e->getMessage(),
+                'message' => $errMsg,
             ]);
         }
     }
@@ -8188,70 +8349,57 @@ class StaffController extends BaseController
             ]);
         }
 
-        // Generate Excel file via PaymentReportService
-        $service = new \App\Services\PaymentReportService();
-        $spreadsheet = $service->generate($payments, $filters);
-        $filename = $service->generateFilename($filters);
-
-        // Log export activity in activities table
         try {
-            $activityModel = new \App\Models\Activity_Model();
-            $authUser = session('auth_user') ?? [
-                'name' => 'Head Admin',
-                'role' => 'head_admin',
-                'email' => session('auth_user.email') ?? session('auth_user.Email') ?? '',
-            ];
-            $userIp = $this->request->getIPAddress();
-            $userAgent = (string) $this->request->getUserAgent();
+            // Generate Excel file via PaymentReportService
+            $service = new \App\Services\PaymentReportService();
+            $spreadsheet = $service->generate($payments, $filters);
+            $filename = $service->generateFilename($filters);
 
-            $activityDetails = [
-                'name' => 'Head Admin',
-                'action' => 'Generated payment report',
-                'category' => 'Reports',
-                'description' => 'Head Admin generated an Excel payment transactions report.',
-                'filename' => $filename,
+            // Log export activity for Developer System Monitoring under module `payments`
+            $this->logPaymentMonitoringActivity('export_payment_report', [
+                'filename'               => $filename,
                 'exported_records_count' => count($payments),
-                'filters' => [
-                    'date_from' => $filters['date_from'] ?? 'all',
-                    'date_to' => $filters['date_to'] ?? 'all',
-                    'campus_id' => $filters['campus_id'] ?? 'all',
-                    'college_id' => $filters['college_id'] ?? 'all',
-                    'payment_type' => $filters['payment_type'] ?? 'all',
-                    'payment_method' => $filters['payment_method'] ?? 'all',
-                    'status' => $filters['status'] ?? 'all',
+                'filters'                => [
+                    'date_from'         => $filters['date_from'] ?? 'all',
+                    'date_to'           => $filters['date_to'] ?? 'all',
+                    'campus_id'         => $filters['campus_id'] ?? 'all',
+                    'college_id'        => $filters['college_id'] ?? 'all',
+                    'payment_type'      => $filters['payment_type'] ?? 'all',
+                    'payment_method'    => $filters['payment_method'] ?? 'all',
+                    'status'            => $filters['status'] ?? 'all',
                     'submitted_by_role' => $filters['submitted_by_role'] ?? 'all',
                 ],
-            ];
+            ], 'success');
 
-            $activityModel->logActivity(
-                $authUser,
-                'Generated payment report',
-                'Reports',
-                $activityDetails,
-                'staff',
-                $userIp,
-                $userAgent
-            );
-        } catch (\Exception $e) {
-            // Silently suppress activity log exceptions so report download proceeds
-            log_message('error', 'Failed to log payment report export activity: ' . $e->getMessage());
+            // Clean output buffers to prevent corrupting the binary XLSX file
+            while (ob_get_level() > 0) {
+                ob_end_clean();
+            }
+
+            // Send XLSX headers
+            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+            header('Content-Disposition: attachment; filename="' . $filename . '"');
+            header('Cache-Control: max-age=0, no-cache, no-store, must-revalidate');
+            header('Pragma: public');
+            header('Expires: 0');
+
+            $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
+            $writer->save('php://output');
+            exit;
+        } catch (\Throwable $e) {
+            $errMsg = 'Error exporting payment Excel report: ' . $e->getMessage();
+            $this->logPaymentMonitoringActivity('export_payment_report', [
+                'reason'  => $errMsg,
+                'filters' => $filters,
+            ], 'failed');
+            $this->logPaymentMonitoringError('application_error', 'high', $errMsg, 'staff/exportPaymentExcel', 500, $e, [
+                'filters' => $filters,
+            ]);
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => $errMsg,
+            ]);
         }
-
-        // Clean output buffers to prevent corrupting the binary XLSX file
-        while (ob_get_level() > 0) {
-            ob_end_clean();
-        }
-
-        // Send XLSX headers
-        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-        header('Content-Disposition: attachment; filename="' . $filename . '"');
-        header('Cache-Control: max-age=0, no-cache, no-store, must-revalidate');
-        header('Pragma: public');
-        header('Expires: 0');
-
-        $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
-        $writer->save('php://output');
-        exit;
     }
 
     /**
