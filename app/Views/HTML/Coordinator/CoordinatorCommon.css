@@ -5073,7 +5073,7 @@ html.coordinator-sidebar-collapsed .coordinator-sidebar .coordinator-sidebar-tog
 }
 
 .sr-table-foot {
-    padding: 14px 22px;
+    padding: 0 !important;
     background: #fafcff;
     border-top: 1px solid #e2e8f0;
 }
