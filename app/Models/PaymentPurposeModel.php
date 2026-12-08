@@ -28,15 +28,52 @@ class PaymentPurposeModel extends Model
     protected $updatedField  = 'updated_at';
 
     /**
-     * Get all active payment purposes.
+     * Get all active payment purposes (auto-seeding defaults if the table is empty).
      *
      * @return array<int, array<string, mixed>>
      */
     public function getActivePurposes(): array
     {
-        return $this->where('is_active', true)
+        $rows = $this->where('is_active', true)
             ->orderBy('id', 'ASC')
             ->findAll();
+
+        if ($rows === []) {
+            $this->seedDefaultPurposesIfEmpty();
+            $rows = $this->where('is_active', true)
+                ->orderBy('id', 'ASC')
+                ->findAll();
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Idempotently seed standard alumni payment purposes when the table has no rows.
+     */
+    public function seedDefaultPurposesIfEmpty(): void
+    {
+        try {
+            if ($this->countAllResults() > 0) {
+                return;
+            }
+
+            $defaults = [
+                ['code' => 'alumni_id',      'name' => 'Alumni ID Fee',               'description' => 'Official USTP Alumni Identification Card fee.',     'is_active' => true],
+                ['code' => 'membership',     'name' => 'Membership Fee',              'description' => 'Alumni Association membership dues.',              'is_active' => true],
+                ['code' => 'event_fee',      'name' => 'Event Fee',                   'description' => 'Registration fee for alumni homecoming or events.', 'is_active' => true],
+                ['code' => 'graduation_fee', 'name' => 'Graduation Fee',              'description' => 'Graduation-related alumni fee.',                   'is_active' => true],
+                ['code' => 'document_cert',  'name' => 'Document or Certificate Fee', 'description' => 'Fee for alumni certifications and documents.',      'is_active' => true],
+                ['code' => 'donation',       'name' => 'Donation',                    'description' => 'Voluntary alumni contribution or scholarship fund.', 'is_active' => true],
+                ['code' => 'other',          'name' => 'Other',                       'description' => 'Other miscellaneous alumni payments.',             'is_active' => true],
+            ];
+
+            foreach ($defaults as $row) {
+                $this->insert($row);
+            }
+        } catch (\Throwable) {
+            // Non-blocking
+        }
     }
 
     /**
