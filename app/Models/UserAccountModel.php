@@ -32,7 +32,7 @@ class UserAccountModel extends Model
             return null;
         }
 
-        $user = $this->where('LOWER("Email")', $normalized)->first();
+        $user = $this->where('LOWER(TRIM("Email"))', $normalized)->first();
 
         return is_array($user) ? $user : null;
     }
