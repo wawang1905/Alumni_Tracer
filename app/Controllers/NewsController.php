@@ -4,10 +4,13 @@ namespace App\Controllers;
 
 use App\Models\NewsModel;
 use App\Services\SupabaseStorageService;
+use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\ResponseInterface;
 
 class NewsController extends BaseController
 {
+    public const MAX_IMAGES = 10;
+
     private NewsModel $newsModel;
     private SupabaseStorageService $storage;
 
@@ -27,18 +30,7 @@ class NewsController extends BaseController
             ]);
         }
 
-        $items = array_map(function (array $item): array {
-            return [
-                'id' => (int) ($item['id'] ?? 0),
-                'title' => (string) ($item['title'] ?? ''),
-                'content' => (string) ($item['content'] ?? ''),
-                'link_url' => (string) ($item['link_url'] ?? ''),
-                'image_url' => $this->storage->resolvePublicUrl($item['image_path'] ?? null),
-                'author' => (string) ($item['author_name'] ?? 'Staff Office'),
-                'author_role' => (string) ($item['author_role'] ?? 'Staff'),
-                'created_at' => (string) ($item['created_at'] ?? ''),
-            ];
-        }, $this->newsModel->getAllPublished());
+        $items = array_map(fn (array $item): array => $this->formatNewsItem($item), $this->newsModel->getAllPublished());
 
         return $this->response->setJSON([
             'success' => true,
@@ -73,55 +65,28 @@ class NewsController extends BaseController
             ]);
         }
 
-        $imagePath = null;
-        $image = $this->request->getFile('image');
-        if ($image && $image->getError() !== UPLOAD_ERR_NO_FILE) {
-            if (! $image->isValid()) {
-                return $this->response->setStatusCode(422)->setJSON([
+        $uploadedFiles = $this->collectUploadedImages();
+        if (count($uploadedFiles) > self::MAX_IMAGES) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'You can upload a maximum of ' . self::MAX_IMAGES . ' pictures per news post.',
+            ]);
+        }
+
+        $storedPaths = [];
+        foreach ($uploadedFiles as $file) {
+            $stored = $this->storeUploadedImage($file);
+            if (($stored['ok'] ?? false) !== true) {
+                // Roll back any already-uploaded files for this failed post
+                foreach ($storedPaths as $p) {
+                    $this->deleteStoredImage($p);
+                }
+                return $this->response->setStatusCode((int) ($stored['status'] ?? 422))->setJSON([
                     'success' => false,
-                    'message' => 'Image upload failed: ' . $image->getErrorString(),
+                    'message' => (string) ($stored['message'] ?? 'Unable to upload image.'),
                 ]);
             }
-
-            $allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-            if (! in_array($image->getMimeType(), $allowedMimeTypes, true)) {
-                return $this->response->setStatusCode(422)->setJSON([
-                    'success' => false,
-                    'message' => 'Only JPG, PNG, WEBP, and GIF images are allowed.',
-                ]);
-            }
-
-            $newName = $image->getRandomName();
-            if ($this->storage->isConfigured()) {
-                $uploadedRef = $this->storage->uploadUploadedFile($image, 'news/' . $newName);
-                if ($uploadedRef === null) {
-                    return $this->response->setStatusCode(500)->setJSON([
-                        'success' => false,
-                        'message' => 'Unable to upload image to Supabase Storage. Please check storage settings and try again.',
-                    ]);
-                }
-                $imagePath = $uploadedRef;
-            } else {
-                $uploadDirectory = ROOTPATH . 'public/uploads/news';
-                if (! is_dir($uploadDirectory) && ! @mkdir($uploadDirectory, 0775, true)) {
-                    log_message('error', 'News image upload failed: unable to create directory {dir}', ['dir' => $uploadDirectory]);
-                    return $this->response->setStatusCode(500)->setJSON([
-                        'success' => false,
-                        'message' => 'Server upload folder is not writable. Please contact the administrator.',
-                    ]);
-                }
-
-                try {
-                    $image->move($uploadDirectory, $newName);
-                    $imagePath = 'uploads/news/' . $newName;
-                } catch (\Throwable $e) {
-                    log_message('error', 'News image move failed: {msg}', ['msg' => $e->getMessage()]);
-                    return $this->response->setStatusCode(500)->setJSON([
-                        'success' => false,
-                        'message' => 'Unable to save the uploaded image. Please try again.',
-                    ]);
-                }
-            }
+            $storedPaths[] = (string) $stored['path'];
         }
 
         $user = session('auth_user');
@@ -134,7 +99,8 @@ class NewsController extends BaseController
             'title' => $title,
             'content' => $content,
             'link_url' => $linkUrl !== '' ? $linkUrl : null,
-            'image_path' => $imagePath,
+            'image_path' => $storedPaths[0] ?? null,
+            'image_paths' => $storedPaths !== [] ? json_encode($storedPaths, JSON_UNESCAPED_SLASHES) : null,
             'author_name' => $authorName,
             'author_role' => (string) ($user['role'] ?? 'staff'),
         ];
@@ -142,23 +108,17 @@ class NewsController extends BaseController
         $this->newsModel->insert($payload);
         $id = (int) $this->newsModel->getInsertID();
         $savedPost = $this->newsModel->find($id);
-        $publishedAt = is_array($savedPost) && ! empty($savedPost['created_at'])
-            ? (string) $savedPost['created_at']
-            : (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format(\DateTimeInterface::ATOM);
+        if (! is_array($savedPost)) {
+            $savedPost = array_merge($payload, [
+                'id' => $id,
+                'created_at' => (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format(\DateTimeInterface::ATOM),
+            ]);
+        }
 
         return $this->response->setStatusCode(201)->setJSON([
             'success' => true,
             'message' => 'News post published successfully.',
-            'data' => [
-                'id' => $id,
-                'title' => $title,
-                'content' => $content,
-                'link_url' => $linkUrl,
-                'image_url' => $this->storage->resolvePublicUrl($imagePath),
-                'author' => $authorName,
-                'author_role' => (string) ($user['role'] ?? 'staff'),
-                'created_at' => $publishedAt,
-            ],
+            'data' => $this->formatNewsItem($savedPost),
         ]);
     }
 
@@ -198,85 +158,65 @@ class NewsController extends BaseController
             ]);
         }
 
-        $imagePath = (string) ($post['image_path'] ?? '');
-        $image = $this->request->getFile('image');
-        if ($image && $image->getError() !== UPLOAD_ERR_NO_FILE) {
-            if (! $image->isValid()) {
-                return $this->response->setStatusCode(422)->setJSON([
-                    'success' => false,
-                    'message' => 'Image upload failed: ' . $image->getErrorString(),
-                ]);
-            }
+        $existingPaths = NewsModel::extractImagePaths($post);
+        $retainedPaths = $existingPaths;
 
-            $allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-            if (! in_array($image->getMimeType(), $allowedMimeTypes, true)) {
-                return $this->response->setStatusCode(422)->setJSON([
-                    'success' => false,
-                    'message' => 'Only JPG, PNG, WEBP, and GIF images are allowed.',
-                ]);
-            }
-
-            $newName = $image->getRandomName();
-            if ($this->storage->isConfigured()) {
-                $uploadedRef = $this->storage->uploadUploadedFile($image, 'news/' . $newName);
-                if ($uploadedRef === null) {
-                    return $this->response->setStatusCode(500)->setJSON([
-                        'success' => false,
-                        'message' => 'Unable to upload image to Supabase Storage. Please try again.',
-                    ]);
-                }
-                $newImagePath = $uploadedRef;
-            } else {
-                $uploadDirectory = ROOTPATH . 'public/uploads/news';
-                if (! is_dir($uploadDirectory) && ! @mkdir($uploadDirectory, 0775, true)) {
-                    log_message('error', 'News image update failed: unable to create directory {dir}', ['dir' => $uploadDirectory]);
-                    return $this->response->setStatusCode(500)->setJSON([
-                        'success' => false,
-                        'message' => 'Server upload folder is not writable. Please contact the administrator.',
-                    ]);
-                }
-
-                try {
-                    $image->move($uploadDirectory, $newName);
-                    $newImagePath = 'uploads/news/' . $newName;
-                } catch (\Throwable $e) {
-                    log_message('error', 'News image update move failed: {msg}', ['msg' => $e->getMessage()]);
-                    return $this->response->setStatusCode(500)->setJSON([
-                        'success' => false,
-                        'message' => 'Unable to save the uploaded image. Please try again.',
-                    ]);
-                }
-            }
-
-            if ($imagePath !== '') {
-                if ($this->storage->isSupabaseReference($imagePath)) {
-                    $this->storage->deleteReference($imagePath);
-                } else {
-                    $oldImageFile = ROOTPATH . 'public/' . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $imagePath);
-                    if (is_file($oldImageFile)) {
-                        @unlink($oldImageFile);
+        // If client explicitly sent retained_images (JSON array of paths to keep), honor it
+        $retainedRaw = $this->request->getPost('retained_images');
+        if ($removeImage) {
+            $retainedPaths = [];
+        } elseif ($retainedRaw !== null && $retainedRaw !== '') {
+            $decoded = is_array($retainedRaw) ? $retainedRaw : json_decode((string) $retainedRaw, true);
+            if (is_array($decoded)) {
+                $allowedSet = array_flip($existingPaths);
+                $retainedPaths = [];
+                foreach ($decoded as $p) {
+                    $clean = trim((string) $p);
+                    if ($clean !== '' && isset($allowedSet[$clean]) && ! in_array($clean, $retainedPaths, true)) {
+                        $retainedPaths[] = $clean;
                     }
                 }
             }
+        }
 
-            $imagePath = $newImagePath;
-        } elseif ($removeImage && $imagePath !== '') {
-            if ($this->storage->isSupabaseReference($imagePath)) {
-                $this->storage->deleteReference($imagePath);
-            } else {
-                $oldImageFile = ROOTPATH . 'public/' . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $imagePath);
-                if (is_file($oldImageFile)) {
-                    @unlink($oldImageFile);
+        $uploadedFiles = $this->collectUploadedImages();
+        if (count($retainedPaths) + count($uploadedFiles) > self::MAX_IMAGES) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'A news post can have at most ' . self::MAX_IMAGES . ' pictures in total.',
+            ]);
+        }
+
+        $newlyStoredPaths = [];
+        foreach ($uploadedFiles as $file) {
+            $stored = $this->storeUploadedImage($file);
+            if (($stored['ok'] ?? false) !== true) {
+                foreach ($newlyStoredPaths as $p) {
+                    $this->deleteStoredImage($p);
                 }
+                return $this->response->setStatusCode((int) ($stored['status'] ?? 422))->setJSON([
+                    'success' => false,
+                    'message' => (string) ($stored['message'] ?? 'Unable to upload image.'),
+                ]);
             }
-            $imagePath = '';
+            $newlyStoredPaths[] = (string) $stored['path'];
+        }
+
+        $finalPaths = array_values(array_merge($retainedPaths, $newlyStoredPaths));
+
+        // Delete any existing images that were removed during edit
+        foreach ($existingPaths as $oldPath) {
+            if (! in_array($oldPath, $finalPaths, true)) {
+                $this->deleteStoredImage($oldPath);
+            }
         }
 
         $this->newsModel->update($id, [
             'title' => $title,
             'content' => $content,
             'link_url' => $linkUrl !== '' ? $linkUrl : null,
-            'image_path' => $imagePath !== '' ? $imagePath : null,
+            'image_path' => $finalPaths[0] ?? null,
+            'image_paths' => $finalPaths !== [] ? json_encode($finalPaths, JSON_UNESCAPED_SLASHES) : null,
         ]);
 
         $updated = $this->newsModel->find($id);
@@ -284,16 +224,7 @@ class NewsController extends BaseController
         return $this->response->setJSON([
             'success' => true,
             'message' => 'News post updated successfully.',
-            'data' => [
-                'id' => (int) ($updated['id'] ?? $id),
-                'title' => (string) ($updated['title'] ?? ''),
-                'content' => (string) ($updated['content'] ?? ''),
-                'link_url' => (string) ($updated['link_url'] ?? ''),
-                'image_url' => $this->storage->resolvePublicUrl($updated['image_path'] ?? null),
-                'author' => (string) ($updated['author_name'] ?? 'Staff Office'),
-                'author_role' => (string) ($updated['author_role'] ?? 'staff'),
-                'created_at' => (string) ($updated['created_at'] ?? ''),
-            ],
+            'data' => $this->formatNewsItem(is_array($updated) ? $updated : $post),
         ]);
     }
 
@@ -314,16 +245,8 @@ class NewsController extends BaseController
             ]);
         }
 
-        if (! empty($post['image_path'])) {
-            $storedPath = (string) $post['image_path'];
-            if ($this->storage->isSupabaseReference($storedPath)) {
-                $this->storage->deleteReference($storedPath);
-            } else {
-                $imageFile = ROOTPATH . 'public/' . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $storedPath);
-                if (is_file($imageFile)) {
-                    @unlink($imageFile);
-                }
-            }
+        foreach (NewsModel::extractImagePaths($post) as $storedPath) {
+            $this->deleteStoredImage($storedPath);
         }
 
         $this->newsModel->delete($id);
@@ -332,6 +255,146 @@ class NewsController extends BaseController
             'success' => true,
             'message' => 'News post deleted successfully.',
         ]);
+    }
+
+    /**
+     * Format a news_posts row with both legacy `image_url` and multi-image `image_urls` / `image_paths`.
+     *
+     * @return array<string, mixed>
+     */
+    private function formatNewsItem(array $item): array
+    {
+        $paths = NewsModel::extractImagePaths($item);
+        $urls = [];
+        $validPaths = [];
+
+        foreach ($paths as $p) {
+            $resolved = $this->storage->resolvePublicUrl($p);
+            if (is_string($resolved) && $resolved !== '') {
+                $urls[] = $resolved;
+                $validPaths[] = $p;
+            }
+        }
+
+        return [
+            'id' => (int) ($item['id'] ?? 0),
+            'title' => (string) ($item['title'] ?? ''),
+            'content' => (string) ($item['content'] ?? ''),
+            'link_url' => (string) ($item['link_url'] ?? ''),
+            'image_url' => $urls[0] ?? null,
+            'image_urls' => $urls,
+            'image_paths' => $validPaths,
+            'author' => (string) ($item['author_name'] ?? 'Staff Office'),
+            'author_role' => (string) ($item['author_role'] ?? 'Staff'),
+            'created_at' => (string) ($item['created_at'] ?? ''),
+        ];
+    }
+
+    /**
+     * Collect all uploaded image files from `images[]` (preferred) or legacy `image`.
+     *
+     * @return array<int, UploadedFile>
+     */
+    private function collectUploadedImages(): array
+    {
+        $collected = [];
+        $allFiles = $this->request->getFiles();
+
+        $multi = $allFiles['images'] ?? null;
+        if (is_array($multi)) {
+            foreach ($multi as $file) {
+                if ($file instanceof UploadedFile && $file->getError() !== UPLOAD_ERR_NO_FILE) {
+                    $collected[] = $file;
+                }
+            }
+        } elseif ($multi instanceof UploadedFile && $multi->getError() !== UPLOAD_ERR_NO_FILE) {
+            $collected[] = $multi;
+        }
+
+        if ($collected === []) {
+            $single = $this->request->getFile('image');
+            if ($single instanceof UploadedFile && $single->getError() !== UPLOAD_ERR_NO_FILE) {
+                $collected[] = $single;
+            }
+        }
+
+        return $collected;
+    }
+
+    /**
+     * Validate and persist one uploaded news image to Supabase Storage (or local fallback).
+     *
+     * @return array{ok: bool, path?: string, status?: int, message?: string}
+     */
+    private function storeUploadedImage(UploadedFile $image): array
+    {
+        if (! $image->isValid()) {
+            return [
+                'ok' => false,
+                'status' => 422,
+                'message' => 'Image upload failed: ' . $image->getErrorString(),
+            ];
+        }
+
+        $allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        if (! in_array($image->getMimeType(), $allowedMimeTypes, true)) {
+            return [
+                'ok' => false,
+                'status' => 422,
+                'message' => 'Only JPG, PNG, WEBP, and GIF images are allowed.',
+            ];
+        }
+
+        $newName = $image->getRandomName();
+        if ($this->storage->isConfigured()) {
+            $uploadedRef = $this->storage->uploadUploadedFile($image, 'news/' . $newName);
+            if ($uploadedRef === null) {
+                return [
+                    'ok' => false,
+                    'status' => 500,
+                    'message' => 'Unable to upload image to Supabase Storage. Please check storage settings and try again.',
+                ];
+            }
+            return ['ok' => true, 'path' => $uploadedRef];
+        }
+
+        $uploadDirectory = ROOTPATH . 'public/uploads/news';
+        if (! is_dir($uploadDirectory) && ! @mkdir($uploadDirectory, 0775, true)) {
+            log_message('error', 'News image upload failed: unable to create directory {dir}', ['dir' => $uploadDirectory]);
+            return [
+                'ok' => false,
+                'status' => 500,
+                'message' => 'Server upload folder is not writable. Please contact the administrator.',
+            ];
+        }
+
+        try {
+            $image->move($uploadDirectory, $newName);
+            return ['ok' => true, 'path' => 'uploads/news/' . $newName];
+        } catch (\Throwable $e) {
+            log_message('error', 'News image move failed: {msg}', ['msg' => $e->getMessage()]);
+            return [
+                'ok' => false,
+                'status' => 500,
+                'message' => 'Unable to save the uploaded image. Please try again.',
+            ];
+        }
+    }
+
+    private function deleteStoredImage(string $storedPath): void
+    {
+        $clean = trim($storedPath);
+        if ($clean === '') {
+            return;
+        }
+        if ($this->storage->isSupabaseReference($clean)) {
+            $this->storage->deleteReference($clean);
+        } else {
+            $imageFile = ROOTPATH . 'public/' . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $clean);
+            if (is_file($imageFile)) {
+                @unlink($imageFile);
+            }
+        }
     }
 
     private function isStaffAuthorized(): bool

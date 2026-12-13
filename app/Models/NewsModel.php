@@ -15,6 +15,7 @@ class NewsModel extends Model
         'content',
         'link_url',
         'image_path',
+        'image_paths',
         'author_name',
         'author_role',
     ];
@@ -34,12 +35,45 @@ class NewsModel extends Model
                 'content',
                 'link_url',
                 'image_path',
+                'image_paths',
                 'author_name',
                 'author_role',
                 'created_at',
             ])
             ->orderBy('created_at', 'DESC')
             ->findAll();
+    }
+
+    /**
+     * Extract ordered list of stored image paths from a news_posts row
+     * (supports both multi-image JSON `image_paths` and legacy single `image_path`).
+     *
+     * @return array<int, string>
+     */
+    public static function extractImagePaths(array $item): array
+    {
+        $paths = [];
+        $rawJson = trim((string) ($item['image_paths'] ?? ''));
+        if ($rawJson !== '') {
+            $decoded = json_decode($rawJson, true);
+            if (is_array($decoded)) {
+                foreach ($decoded as $p) {
+                    $clean = trim((string) $p);
+                    if ($clean !== '' && ! in_array($clean, $paths, true)) {
+                        $paths[] = $clean;
+                    }
+                }
+            }
+        }
+
+        if ($paths === []) {
+            $legacy = trim((string) ($item['image_path'] ?? ''));
+            if ($legacy !== '') {
+                $paths[] = $legacy;
+            }
+        }
+
+        return $paths;
     }
 
     private function ensureTable(): void
@@ -52,6 +86,9 @@ class NewsModel extends Model
             if (! in_array('link_url', $fields, true)) {
                 $db->query("ALTER TABLE {$quotedTable} ADD COLUMN IF NOT EXISTS \"link_url\" text DEFAULT NULL");
             }
+            if (! in_array('image_paths', $fields, true)) {
+                $db->query("ALTER TABLE {$quotedTable} ADD COLUMN IF NOT EXISTS \"image_paths\" text DEFAULT NULL");
+            }
             return;
         }
 
@@ -61,6 +98,7 @@ class NewsModel extends Model
             content text NOT NULL,
             link_url text DEFAULT NULL,
             image_path text DEFAULT NULL,
+            image_paths text DEFAULT NULL,
             author_name text NOT NULL,
             author_role text DEFAULT NULL,
             created_at timestamptz NOT NULL DEFAULT CURRENT_TIMESTAMP

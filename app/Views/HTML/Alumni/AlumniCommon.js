@@ -1574,12 +1574,21 @@ function openAlumniNewsDetailModal(postId) {
                 ${metaLines}
             </div>
 
-            ${post.image_url ? `
-                <div class="alumni-news-modal-cover" onclick="window.openFeedLightbox && window.openFeedLightbox('${escapeHtml(post.image_url)}', '${escapeHtml(post.title || '')}')">
-                    <img src="${escapeHtml(post.image_url)}" alt="${escapeHtml(post.title || 'News image')}">
-                    <span class="news-media-zoom-hint" aria-hidden="true"><i class="fas fa-expand"></i></span>
-                </div>
-            ` : ''}
+            ${(() => {
+                const modalImgs = window.NewsPhotoGallery
+                    ? window.NewsPhotoGallery.getPostImages(post)
+                    : (post.image_url ? [post.image_url] : []);
+                if (!modalImgs.length) return '';
+                if (window.NewsPhotoGallery) {
+                    return `<div class="alumni-news-modal-gallery">${window.NewsPhotoGallery.renderGrid(modalImgs, post.title || 'News image')}</div>`;
+                }
+                return `
+                    <div class="alumni-news-modal-cover" onclick="window.openFeedLightbox && window.openFeedLightbox('${escapeHtml(modalImgs[0])}', '${escapeHtml(post.title || '')}')">
+                        <img src="${escapeHtml(modalImgs[0])}" alt="${escapeHtml(post.title || 'News image')}">
+                        <span class="news-media-zoom-hint" aria-hidden="true"><i class="fas fa-expand"></i></span>
+                    </div>
+                `;
+            })()}
 
             <div class="alumni-news-modal-content-block">
                 <div class="alumni-news-modal-section-label">Post Details</div>
@@ -1674,14 +1683,18 @@ function renderNewsCards(targetId, newsItems, limit = null) {
         const initials = getNewsAuthorInitials(authorName);
         const bodyText = String(item.content || item.description || item.title || 'New campus update available.').trim();
         const isLong = bodyText.length > 260;
-        const hasMedia = Boolean(item.image_url);
+        const galleryImages = window.NewsPhotoGallery
+            ? window.NewsPhotoGallery.getPostImages(item)
+            : (item.image_url ? [item.image_url] : []);
+        const hasMedia = galleryImages.length > 0;
+        const isMultiMedia = galleryImages.length > 1;
         const relTime = window.TimeAgo
             ? window.TimeAgo.render(item.created_at || '', { prefix: 'Posted ' })
             : escapeHtml(formatTimeAgo(item.created_at || ''));
         const exactTime = formatDateTime(item.created_at || '');
 
         return `
-        <article class="news-article-card ${hasMedia ? 'has-media' : 'no-media'}" id="post-${item.id}" role="button" tabindex="0"
+        <article class="news-article-card ${hasMedia && !isMultiMedia ? 'has-media' : 'no-media'}" id="post-${item.id}" role="button" tabindex="0"
                  onclick="openAlumniNewsDetailModal(${item.id})"
                  onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAlumniNewsDetailModal(${item.id});}">
             <!-- Header: Author Name + Role/Time (Left) & Category Badge (Right; icon-only on mobile) -->
@@ -1712,16 +1725,18 @@ function renderNewsCards(targetId, newsItems, limit = null) {
                 </div>
             </header>
 
-            <!-- Main Content Grid (Side-by-side on Desktop, Caption-then-Image on Mobile) -->
+            <!-- Main Content Grid -->
             <div class="news-article-main">
                 <div class="news-article-content">
                     <h2 class="news-article-title">${escapeHtml(item.title || 'Update')}</h2>
                     <p class="news-article-copy ${isLong ? 'is-clamped' : ''}" id="news-copy-${item.id}">${escapeHtml(bodyText)}</p>
 
-                    ${hasMedia ? `
+                    ${isMultiMedia && window.NewsPhotoGallery ? window.NewsPhotoGallery.renderGrid(galleryImages, item.title || 'News image') : ''}
+
+                    ${hasMedia && !isMultiMedia ? `
                         <div class="news-article-media news-article-media--mobile">
-                            <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title || 'News image')}" loading="lazy"
-                                 onclick="event.stopPropagation(); window.openFeedLightbox && window.openFeedLightbox('${escapeHtml(item.image_url)}', '${escapeHtml(item.title || '')}')">
+                            <img src="${escapeHtml(galleryImages[0])}" alt="${escapeHtml(item.title || 'News image')}" loading="lazy"
+                                 onclick="event.stopPropagation(); window.NewsPhotoGallery ? window.NewsPhotoGallery.open(['${escapeHtml(galleryImages[0])}'], 0, '${escapeHtml(item.title || '')}') : (window.openFeedLightbox && window.openFeedLightbox('${escapeHtml(galleryImages[0])}', '${escapeHtml(item.title || '')}'))">
                             <span class="news-media-zoom-hint" aria-hidden="true"><i class="fas fa-expand"></i></span>
                         </div>
                     ` : ''}
@@ -1736,10 +1751,10 @@ function renderNewsCards(targetId, newsItems, limit = null) {
                     ` : ''}
                 </div>
 
-                ${hasMedia ? `
+                ${hasMedia && !isMultiMedia ? `
                     <div class="news-article-media news-article-media--desktop">
-                        <img src="${escapeHtml(item.image_url)}" alt="${escapeHtml(item.title || 'News image')}" loading="lazy"
-                             onclick="event.stopPropagation(); window.openFeedLightbox && window.openFeedLightbox('${escapeHtml(item.image_url)}', '${escapeHtml(item.title || '')}')">
+                        <img src="${escapeHtml(galleryImages[0])}" alt="${escapeHtml(item.title || 'News image')}" loading="lazy"
+                             onclick="event.stopPropagation(); window.NewsPhotoGallery ? window.NewsPhotoGallery.open(['${escapeHtml(galleryImages[0])}'], 0, '${escapeHtml(item.title || '')}') : (window.openFeedLightbox && window.openFeedLightbox('${escapeHtml(galleryImages[0])}', '${escapeHtml(item.title || '')}'))">
                         <span class="news-media-zoom-hint" aria-hidden="true"><i class="fas fa-expand"></i></span>
                     </div>
                 ` : ''}

@@ -114,6 +114,11 @@ class AlumniController extends BaseController
         }
 
         $newsItems = array_map(function (array $item) use ($defaultCampus): array {
+            $storedPaths = \App\Models\NewsModel::extractImagePaths($item);
+            $imageUrls = array_values(array_filter(array_map(
+                fn (string $p): ?string => $this->storage->resolvePublicUrl($p),
+                $storedPaths
+            )));
             return [
                 'id' => (int) ($item['id'] ?? 0),
                 'title' => (string) ($item['title'] ?? 'Update'),
@@ -124,7 +129,8 @@ class AlumniController extends BaseController
                 'author' => (string) ($item['author_name'] ?? 'Staff Office'),
                 'author_role' => (string) ($item['author_role'] ?? 'staff'),
                 'campus' => (string) ($item['campus_name'] ?? $defaultCampus),
-                'image_url' => $this->storage->resolvePublicUrl($item['image_path'] ?? null),
+                'image_url' => $imageUrls[0] ?? null,
+                'image_urls' => $imageUrls,
                 'category' => 'campus news',
             ];
         }, $this->newsModel->getAllPublished());

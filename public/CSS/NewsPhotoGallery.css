@@ -1,0 +1,509 @@
+/* ==========================================================================
+   Facebook-Style Multi-Photo Collage & 1-by-1 Lightbox Carousel
+   Shared between Head Admin News & Alumni News Feed
+   ========================================================================== */
+
+.fb-collage {
+    display: grid;
+    gap: 4px;
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #0f172a;
+    margin-top: 10px;
+    user-select: none;
+}
+
+.fb-collage-tile {
+    position: relative;
+    overflow: hidden;
+    cursor: pointer;
+    background: #e2e8f0;
+    border: none;
+    padding: 0;
+    margin: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.fb-collage-tile img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.25s ease, filter 0.2s ease;
+}
+
+.fb-collage-tile:hover img {
+    transform: scale(1.03);
+    filter: brightness(0.95);
+}
+
+/* 1 Photo */
+.fb-collage--1 {
+    grid-template-columns: 1fr;
+}
+
+.fb-collage--1 .fb-collage-tile {
+    max-height: 420px;
+    aspect-ratio: 16 / 10;
+}
+
+/* 2 Photos */
+.fb-collage--2 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.fb-collage--2 .fb-collage-tile {
+    height: 260px;
+}
+
+/* 3 Photos (1 large top + 2 bottom) */
+.fb-collage--3 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.fb-collage--3 .fb-collage-tile:first-child {
+    grid-column: span 2;
+    height: 230px;
+}
+
+.fb-collage--3 .fb-collage-tile:nth-child(n+2) {
+    height: 170px;
+}
+
+/* 4 Photos (2x2 grid) */
+.fb-collage--4 {
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.fb-collage--4 .fb-collage-tile {
+    height: 190px;
+}
+
+/* 5+ Photos (Facebook 2-over-3 mosaic) */
+.fb-collage--5 {
+    grid-template-columns: repeat(6, 1fr);
+}
+
+.fb-collage--5 .fb-collage-tile:nth-child(1),
+.fb-collage--5 .fb-collage-tile:nth-child(2) {
+    grid-column: span 3;
+    height: 205px;
+}
+
+.fb-collage--5 .fb-collage-tile:nth-child(3),
+.fb-collage--5 .fb-collage-tile:nth-child(4),
+.fb-collage--5 .fb-collage-tile:nth-child(5) {
+    grid-column: span 2;
+    height: 145px;
+}
+
+/* Compact variant for smaller card slots (e.g., side media in Alumni feed) */
+.fb-collage.is-compact.fb-collage--1 .fb-collage-tile { max-height: 280px; }
+.fb-collage.is-compact.fb-collage--2 .fb-collage-tile { height: 210px; }
+.fb-collage.is-compact.fb-collage--3 .fb-collage-tile:first-child { height: 175px; }
+.fb-collage.is-compact.fb-collage--3 .fb-collage-tile:nth-child(n+2) { height: 125px; }
+.fb-collage.is-compact.fb-collage--4 .fb-collage-tile { height: 145px; }
+.fb-collage.is-compact.fb-collage--5 .fb-collage-tile:nth-child(1),
+.fb-collage.is-compact.fb-collage--5 .fb-collage-tile:nth-child(2) { height: 155px; }
+.fb-collage.is-compact.fb-collage--5 .fb-collage-tile:nth-child(3),
+.fb-collage.is-compact.fb-collage--5 .fb-collage-tile:nth-child(4),
+.fb-collage.is-compact.fb-collage--5 .fb-collage-tile:nth-child(5) { height: 112px; }
+
+/* "+N" Overlay on the 5th tile when > 5 photos */
+.fb-collage-more {
+    position: absolute;
+    inset: 0;
+    background: rgba(11, 23, 42, 0.62);
+    backdrop-filter: blur(2px);
+    color: #ffffff;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    font-weight: 800;
+    font-size: 28px;
+    letter-spacing: -0.02em;
+    pointer-events: none;
+    transition: background-color 0.2s ease;
+}
+
+.fb-collage-more small {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+    opacity: 0.9;
+}
+
+.fb-collage-tile:hover .fb-collage-more {
+    background: rgba(11, 23, 42, 0.74);
+}
+
+/* ==========================================================================
+   Head Admin Multi-Image Composer Preview Grid
+   ========================================================================== */
+.news-multi-upload-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+
+.news-photo-counter {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #1e4a76;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.news-photo-counter.is-full {
+    color: #b45309;
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+
+.news-upload-picker-btn {
+    width: 100%;
+    padding: 12px 14px;
+    border: 2px dashed #cbd5e1;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #334155;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+}
+
+.news-upload-picker-btn:hover {
+    border-color: #1e4a76;
+    background: #eff6ff;
+    color: #0b1f3a;
+}
+
+.news-upload-picker-btn i {
+    color: #1e4a76;
+    font-size: 15px;
+}
+
+.news-multi-preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+    max-height: 220px;
+    overflow-y: auto;
+    padding: 4px 2px;
+}
+
+.news-multi-preview-grid[hidden] {
+    display: none !important;
+}
+
+.news-preview-thumb {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 9px;
+    overflow: hidden;
+    border: 1.5px solid #cbd5e1;
+    background: #f1f5f9;
+}
+
+.news-preview-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+.news-preview-thumb-idx {
+    position: absolute;
+    left: 4px;
+    bottom: 4px;
+    background: rgba(11, 23, 42, 0.72);
+    color: #ffffff;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 999px;
+    line-height: 1.3;
+}
+
+.news-preview-remove-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: none;
+    background: rgba(15, 23, 42, 0.8);
+    color: #ffffff;
+    font-size: 12px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: background-color 0.14s ease, transform 0.14s ease;
+}
+
+.news-preview-remove-btn:hover {
+    background: #dc2626;
+    transform: scale(1.08);
+}
+
+.news-upload-clear-all {
+    margin-top: 8px;
+    border: none;
+    background: none;
+    color: #dc2626;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.news-upload-clear-all:hover {
+    text-decoration: underline;
+}
+
+.news-upload-clear-all[hidden] {
+    display: none !important;
+}
+
+/* ==========================================================================
+   Full-Screen 1-by-1 Lightbox Carousel (with Side Back & Next Buttons)
+   ========================================================================== */
+.fb-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 3600;
+    background: rgba(5, 10, 20, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    flex-direction: column;
+    color: #ffffff;
+    animation: fbLbFadeIn 0.18s ease;
+}
+
+.fb-lightbox[hidden] {
+    display: none !important;
+}
+
+@keyframes fbLbFadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.fb-lb-topbar {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 22px;
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0) 100%);
+}
+
+.fb-lb-title-group {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.fb-lb-counter {
+    flex-shrink: 0;
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #fcd34d;
+    background: rgba(255, 255, 255, 0.12);
+    border: 1px solid rgba(252, 211, 77, 0.32);
+    padding: 4px 11px;
+    border-radius: 999px;
+    font-variant-numeric: tabular-nums;
+}
+
+.fb-lb-title {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #f8fafc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.fb-lb-close {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.12);
+    color: #ffffff;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    transition: background-color 0.16s ease, transform 0.16s ease;
+}
+
+.fb-lb-close:hover {
+    background: rgba(255, 255, 255, 0.24);
+    transform: scale(1.05);
+}
+
+.fb-lb-stage {
+    flex: 1 1 auto;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px 76px;
+}
+
+.fb-lb-image {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    border-radius: 10px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+/* Left (Back) & Right (Next) Side Buttons */
+.fb-lb-nav {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(15, 23, 42, 0.72);
+    color: #ffffff;
+    font-size: 20px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 3;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+    transition: background-color 0.16s ease, transform 0.16s ease, border-color 0.16s ease;
+}
+
+.fb-lb-nav:hover {
+    background: rgba(245, 158, 11, 0.92);
+    border-color: #fcd34d;
+    color: #0b1f3a;
+    transform: translateY(-50%) scale(1.06);
+}
+
+.fb-lb-nav.is-prev {
+    left: 18px;
+}
+
+.fb-lb-nav.is-next {
+    right: 18px;
+}
+
+.fb-lb-nav[hidden] {
+    display: none !important;
+}
+
+/* Bottom Thumbnail Strip */
+.fb-lb-thumbs {
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 12px 20px 18px;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: thin;
+}
+
+.fb-lb-thumbs[hidden] {
+    display: none !important;
+}
+
+.fb-lb-thumb {
+    width: 52px;
+    height: 52px;
+    border-radius: 8px;
+    overflow: hidden;
+    border: 2px solid transparent;
+    padding: 0;
+    background: #1e293b;
+    cursor: pointer;
+    flex-shrink: 0;
+    opacity: 0.55;
+    transition: opacity 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+}
+
+.fb-lb-thumb:hover {
+    opacity: 0.9;
+}
+
+.fb-lb-thumb.is-active {
+    opacity: 1;
+    border-color: #f59e0b;
+    transform: translateY(-2px);
+}
+
+.fb-lb-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+@media (max-width: 640px) {
+    .fb-lb-stage {
+        padding: 8px 14px;
+    }
+
+    .fb-lb-nav {
+        width: 42px;
+        height: 42px;
+        font-size: 16px;
+        background: rgba(15, 23, 42, 0.8);
+    }
+
+    .fb-lb-nav.is-prev { left: 10px; }
+    .fb-lb-nav.is-next { right: 10px; }
+
+    .fb-collage--2 .fb-collage-tile { height: 180px; }
+    .fb-collage--3 .fb-collage-tile:first-child { height: 185px; }
+    .fb-collage--3 .fb-collage-tile:nth-child(n+2) { height: 130px; }
+    .fb-collage--4 .fb-collage-tile { height: 145px; }
+    .fb-collage--5 .fb-collage-tile:nth-child(1),
+    .fb-collage--5 .fb-collage-tile:nth-child(2) { height: 150px; }
+    .fb-collage--5 .fb-collage-tile:nth-child(3),
+    .fb-collage--5 .fb-collage-tile:nth-child(4),
+    .fb-collage--5 .fb-collage-tile:nth-child(5) { height: 105px; }
+}

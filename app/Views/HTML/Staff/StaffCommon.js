@@ -2744,7 +2744,17 @@ function renderStaffNewsList() {
         return;
     }
 
-    container.innerHTML = newsPosts.map((post, index) => `
+    container.innerHTML = newsPosts.map((post, index) => {
+        const galleryImages = window.NewsPhotoGallery
+            ? window.NewsPhotoGallery.getPostImages(post)
+            : (post.image_url ? [post.image_url] : []);
+        const galleryHtml = galleryImages.length > 0
+            ? (window.NewsPhotoGallery
+                ? window.NewsPhotoGallery.renderGrid(galleryImages, post.title || 'News image')
+                : `<img class="staff-news-card-image" src="${escapeHtml(galleryImages[0])}" alt="${escapeHtml(post.title || 'News image')}">`)
+            : '';
+
+        return `
         <article class="staff-news-card ${index === 0 ? '' : 'is-collapsed'}" data-news-id="${Number(post.id || 0)}">
             <div class="staff-news-card-header">
                 <div class="staff-news-header-main">
@@ -2769,10 +2779,91 @@ function renderStaffNewsList() {
             <div class="staff-news-card-content">
                 <div class="staff-news-card-copy">${escapeHtml(post.content || '')}</div>
                 ${post.link_url ? `<a class="staff-news-card-link" href="${escapeHtml(post.link_url)}" target="_blank" rel="noopener noreferrer"><i class="fas fa-link"></i><span>Open attached link</span></a>` : ''}
-                ${post.image_url ? `<img class="staff-news-card-image" src="${escapeHtml(post.image_url)}" alt="${escapeHtml(post.title || 'News image')}">` : ''}
+                ${galleryHtml}
             </div>
         </article>
+        `;
+    }).join('');
+}
+
+const MAX_NEWS_PHOTOS = 10;
+let newsSelectedNewFiles = [];
+let newsRetainedExistingPhotos = [];
+
+function clearNewsComposerPhotoState() {
+    newsSelectedNewFiles.forEach((item) => {
+        if (item.objectUrl) {
+            try { URL.revokeObjectURL(item.objectUrl); } catch (_) {}
+        }
+    });
+    newsSelectedNewFiles = [];
+    newsRetainedExistingPhotos = [];
+    renderNewsComposerPhotoPreviews();
+}
+
+function renderNewsComposerPhotoPreviews() {
+    const preview = document.getElementById('staffNewsImagePreview');
+    const counter = document.getElementById('staffNewsPhotoCounter');
+    const clearBtn = document.getElementById('staffNewsClearPhotosBtn');
+    const addBtn = document.getElementById('staffNewsAddPhotosBtn');
+    const removeImage = document.getElementById('staffNewsRemoveImage');
+
+    const total = newsRetainedExistingPhotos.length + newsSelectedNewFiles.length;
+
+    if (counter) {
+        counter.textContent = `${total} / ${MAX_NEWS_PHOTOS} photo${total === 1 ? '' : 's'}`;
+        counter.classList.toggle('is-full', total >= MAX_NEWS_PHOTOS);
+    }
+    if (clearBtn) {
+        clearBtn.hidden = total === 0;
+    }
+    if (addBtn) {
+        const remaining = Math.max(0, MAX_NEWS_PHOTOS - total);
+        addBtn.disabled = remaining === 0;
+        addBtn.innerHTML = remaining === 0
+            ? '<i class="fas fa-check-circle" aria-hidden="true"></i><span>Maximum 10 pictures reached</span>'
+            : `<i class="fas fa-images" aria-hidden="true"></i><span>${total > 0 ? `Add More Pictures (${remaining} left)` : 'Add Pictures (up to 10)'}</span>`;
+    }
+    if (removeImage) {
+        removeImage.checked = Boolean(editingNewsId && total === 0);
+    }
+
+    if (!preview) return;
+    if (total === 0) {
+        preview.hidden = true;
+        preview.innerHTML = '';
+        return;
+    }
+
+    preview.hidden = false;
+    const allItems = [
+        ...newsRetainedExistingPhotos.map((item, idx) => ({ type: 'existing', idx, url: item.url })),
+        ...newsSelectedNewFiles.map((item, idx) => ({ type: 'new', idx, url: item.objectUrl })),
+    ];
+
+    preview.innerHTML = allItems.map((item, displayIdx) => `
+        <div class="news-preview-thumb">
+            <img src="${escapeHtml(item.url)}" alt="Selected photo ${displayIdx + 1}">
+            <span class="news-preview-thumb-idx">${displayIdx + 1}</span>
+            <button type="button" class="news-preview-remove-btn" data-photo-type="${item.type}" data-photo-idx="${item.idx}" aria-label="Remove photo ${displayIdx + 1}" title="Remove photo">&times;</button>
+        </div>
     `).join('');
+
+    preview.querySelectorAll('.news-preview-remove-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const type = btn.dataset.photoType;
+            const idx = Number(btn.dataset.photoIdx);
+            if (type === 'existing') {
+                newsRetainedExistingPhotos.splice(idx, 1);
+            } else if (type === 'new') {
+                const [removed] = newsSelectedNewFiles.splice(idx, 1);
+                if (removed?.objectUrl) {
+                    try { URL.revokeObjectURL(removed.objectUrl); } catch (_) {}
+                }
+            }
+            renderNewsComposerPhotoPreviews();
+        });
+    });
 }
 
 function resetNewsForm() {
@@ -2780,7 +2871,6 @@ function resetNewsForm() {
     const idInput = document.getElementById('staffNewsId');
     const submitLabel = document.getElementById('staffNewsSubmitLabel');
     const cancelButton = document.getElementById('staffNewsCancelEdit');
-    const preview = document.getElementById('staffNewsImagePreview');
     const removeImage = document.getElementById('staffNewsRemoveImage');
 
     editingNewsId = null;
@@ -2788,11 +2878,8 @@ function resetNewsForm() {
     if (idInput) idInput.value = '';
     if (submitLabel) submitLabel.textContent = 'Post News';
     if (cancelButton) cancelButton.hidden = true;
-    if (preview) {
-        preview.hidden = true;
-        preview.innerHTML = '';
-    }
     if (removeImage) removeImage.checked = false;
+    clearNewsComposerPhotoState();
 }
 
 function startEditNewsPost(newsId) {
@@ -2805,7 +2892,6 @@ function startEditNewsPost(newsId) {
     const content = document.getElementById('staffNewsContent');
     const submitLabel = document.getElementById('staffNewsSubmitLabel');
     const cancelButton = document.getElementById('staffNewsCancelEdit');
-    const preview = document.getElementById('staffNewsImagePreview');
     const removeImage = document.getElementById('staffNewsRemoveImage');
     const imageInput = document.getElementById('staffNewsImage');
 
@@ -2819,15 +2905,16 @@ function startEditNewsPost(newsId) {
     if (removeImage) removeImage.checked = false;
     if (imageInput) imageInput.value = '';
 
-    if (preview) {
-        if (post.image_url) {
-            preview.hidden = false;
-            preview.innerHTML = `<img src="${escapeHtml(post.image_url)}" alt="Current news image">`;
-        } else {
-            preview.hidden = true;
-            preview.innerHTML = '';
-        }
-    }
+    clearNewsComposerPhotoState();
+    const urls = Array.isArray(post.image_urls) && post.image_urls.length > 0
+        ? post.image_urls
+        : (post.image_url ? [post.image_url] : []);
+    const paths = Array.isArray(post.image_paths) ? post.image_paths : [];
+    newsRetainedExistingPhotos = urls.map((url, idx) => ({
+        url,
+        path: paths[idx] || '',
+    }));
+    renderNewsComposerPhotoPreviews();
 
     const composerCard = document.querySelector('.news-composer-card');
     if (composerCard) {
@@ -2843,25 +2930,58 @@ function toggleNewsCard(newsId) {
 
 function setupNewsImagePreview() {
     const fileInput = document.getElementById('staffNewsImage');
-    const preview = document.getElementById('staffNewsImagePreview');
-    if (!fileInput || !preview || fileInput.dataset.bound === 'true') return;
+    const clearBtn = document.getElementById('staffNewsClearPhotosBtn');
+    if (!fileInput || fileInput.dataset.bound === 'true') return;
 
     fileInput.dataset.bound = 'true';
     fileInput.addEventListener('change', () => {
-        const [file] = fileInput.files || [];
-        if (!file) {
-            preview.hidden = true;
-            preview.innerHTML = '';
+        const picked = Array.from(fileInput.files || []);
+        fileInput.value = '';
+        if (picked.length === 0) return;
+
+        const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+        const currentTotal = newsRetainedExistingPhotos.length + newsSelectedNewFiles.length;
+        const remainingSlots = MAX_NEWS_PHOTOS - currentTotal;
+
+        if (remainingSlots <= 0) {
+            alert(`You can attach a maximum of ${MAX_NEWS_PHOTOS} pictures per post.`);
             return;
         }
 
-        const reader = new FileReader();
-        reader.onload = () => {
-            preview.hidden = false;
-            preview.innerHTML = `<img src="${reader.result}" alt="Selected news image preview">`;
-        };
-        reader.readAsDataURL(file);
+        const validFiles = [];
+        let skippedInvalid = 0;
+        picked.forEach((f) => {
+            if (allowedTypes.includes(f.type)) {
+                validFiles.push(f);
+            } else {
+                skippedInvalid++;
+            }
+        });
+
+        const toAdd = validFiles.slice(0, remainingSlots);
+        const skippedOverflow = validFiles.length - toAdd.length;
+
+        toAdd.forEach((file) => {
+            newsSelectedNewFiles.push({
+                file,
+                objectUrl: URL.createObjectURL(file),
+            });
+        });
+
+        renderNewsComposerPhotoPreviews();
+
+        if (skippedOverflow > 0) {
+            alert(`Maximum of ${MAX_NEWS_PHOTOS} pictures per post. Added ${toAdd.length} picture(s) and skipped ${skippedOverflow} extra.`);
+        } else if (skippedInvalid > 0) {
+            alert('Only JPG, PNG, WEBP, and GIF images are allowed.');
+        }
     });
+
+    clearBtn?.addEventListener('click', () => {
+        clearNewsComposerPhotoState();
+    });
+
+    renderNewsComposerPhotoPreviews();
 }
 
 function setupNewsForm() {
@@ -2898,6 +3018,14 @@ function setupNewsForm() {
         }
         const titleValue = title.value.trim();
         const isEditing = idInput.value.trim() !== '';
+        const totalAttachedPhotos = newsRetainedExistingPhotos.length + newsSelectedNewFiles.length;
+
+        if (totalAttachedPhotos > MAX_NEWS_PHOTOS) {
+            alert(`You can attach at most ${MAX_NEWS_PHOTOS} pictures per post.`);
+            form.dataset.submitting = 'false';
+            if (submitBtn) submitBtn.disabled = false;
+            return;
+        }
 
         const ac = await ensureStaffActionConfirm();
         if (ac) {
@@ -2921,10 +3049,16 @@ function setupNewsForm() {
         formData.append('title', titleValue);
         formData.append('link_url', link.value.trim());
         formData.append('content', content.value.trim());
-        formData.append('remove_image', removeImage.checked ? '1' : '0');
-        if (image.files && image.files[0]) {
-            formData.append('image', image.files[0]);
+        formData.append('remove_image', (isEditing && totalAttachedPhotos === 0) ? '1' : '0');
+
+        if (isEditing) {
+            const retainedPaths = newsRetainedExistingPhotos.map((item) => item.path).filter(Boolean);
+            formData.append('retained_images', JSON.stringify(retainedPaths));
         }
+
+        newsSelectedNewFiles.forEach((item) => {
+            formData.append('images[]', item.file);
+        });
 
         try {
             const response = await fetch(isEditing ? getUpdateNewsUrl(idInput.value.trim()) : getCreateNewsUrl(), {
