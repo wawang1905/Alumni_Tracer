@@ -246,12 +246,6 @@ html.sidebar-preload .main-content {
     font-weight: 500;
 }
 
-/* Hide Reports module from Head Admin sidebar without removing it */
-.menu-item[data-page="reports"],
-.menu-item[onclick*="Reports.html"] {
-    display: none !important;
-}
-
 .menu-item:hover {
     background: rgba(255, 255, 255, 0.06);
     color: #ffffff;

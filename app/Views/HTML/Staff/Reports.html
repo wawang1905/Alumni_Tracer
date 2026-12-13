@@ -9,6 +9,979 @@
     <link rel="stylesheet" href="StaffCommon.css">
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="../JS/LineChartTheme.js"></script>
+    <style>
+        /* ==========================================================================
+           Head Admin Reports Hub — USTP Navy & Gold Executive Design
+           ========================================================================== */
+        #reportsHub {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            padding-bottom: 32px;
+        }
+
+        /* Hero Banner */
+        .rh-hero {
+            background: linear-gradient(135deg, #0b1f3a 0%, #163761 62%, #1d4a7f 100%);
+            border-radius: 16px;
+            padding: 22px 26px;
+            color: #ffffff;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            box-shadow: 0 12px 28px rgba(11, 31, 58, 0.16);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .rh-hero::after {
+            content: '';
+            position: absolute;
+            right: -40px;
+            top: -50px;
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(245, 158, 11, 0.22) 0%, rgba(245, 158, 11, 0) 70%);
+            pointer-events: none;
+        }
+
+        .rh-hero-copy {
+            position: relative;
+            z-index: 1;
+            max-width: 660px;
+        }
+
+        .rh-hero-eyebrow {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.7px;
+            text-transform: uppercase;
+            color: #fcd34d;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(252, 211, 77, 0.3);
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-bottom: 8px;
+        }
+
+        .rh-hero h1 {
+            margin: 0 0 6px;
+            font-size: 22px;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.02em;
+        }
+
+        .rh-hero p {
+            margin: 0;
+            font-size: 13.5px;
+            color: rgba(255, 255, 255, 0.84);
+            line-height: 1.45;
+        }
+
+        .rh-hero-actions {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .rh-btn {
+            height: 40px;
+            padding: 0 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.16s ease;
+        }
+
+        .rh-btn-gold {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: #0b1f3a;
+            box-shadow: 0 6px 16px rgba(245, 158, 11, 0.3);
+        }
+
+        .rh-btn-gold:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.05);
+        }
+
+        .rh-btn-ghost {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.24);
+        }
+
+        .rh-btn-ghost:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Filter & Search Bar */
+        .rh-filter-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 16px 18px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .rh-filter-top-row {
+            display: grid;
+            grid-template-columns: minmax(220px, 1.5fr) minmax(200px, 1.2fr) minmax(150px, 0.9fr) minmax(150px, 0.9fr) auto;
+            gap: 10px;
+            align-items: end;
+        }
+
+        .rh-filter-bottom-row {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(140px, 1fr)) auto;
+            gap: 10px;
+            align-items: end;
+        }
+
+        .rh-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .rh-field label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.45px;
+            color: #64748b;
+        }
+
+        .rh-input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .rh-input-wrap i {
+            position: absolute;
+            left: 11px;
+            color: #94a3b8;
+            font-size: 13px;
+            pointer-events: none;
+        }
+
+        .rh-input,
+        .rh-select {
+            width: 100%;
+            height: 38px;
+            padding: 0 11px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 9px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 13px;
+            font-family: inherit;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .rh-input-wrap .rh-input {
+            padding-left: 34px;
+        }
+
+        .rh-input:focus,
+        .rh-select:focus {
+            outline: none;
+            border-color: #1e4a76;
+            box-shadow: 0 0 0 3px rgba(30, 74, 118, 0.12);
+        }
+
+        .rh-clear-btn {
+            height: 38px;
+            padding: 0 14px;
+            border-radius: 9px;
+            border: 1.5px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+
+        .rh-clear-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+            border-color: #cbd5e1;
+        }
+
+        .rh-active-chips {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .rh-active-chips:empty {
+            display: none;
+        }
+
+        .rh-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e3a8a;
+            font-size: 11.5px;
+            font-weight: 600;
+        }
+
+        .rh-chip button {
+            border: none;
+            background: none;
+            color: #1e3a8a;
+            cursor: pointer;
+            padding: 0;
+            font-size: 12px;
+            line-height: 1;
+        }
+
+        /* Executive KPI Strip */
+        .rh-kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .rh-kpi-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .rh-kpi-card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: #1e4a76;
+        }
+
+        .rh-kpi-card.is-emerald::before { background: #10b981; }
+        .rh-kpi-card.is-blue::before { background: #2563eb; }
+        .rh-kpi-card.is-amber::before { background: #f59e0b; }
+        .rh-kpi-card.is-slate::before { background: #64748b; }
+
+        .rh-kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .rh-kpi-label {
+            font-size: 11.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.45px;
+            color: #64748b;
+        }
+
+        .rh-kpi-icon {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: #f1f5f9;
+            color: #1e4a76;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .rh-kpi-card.is-emerald .rh-kpi-icon { background: #ecfdf5; color: #059669; }
+        .rh-kpi-card.is-blue .rh-kpi-icon { background: #eff6ff; color: #2563eb; }
+        .rh-kpi-card.is-amber .rh-kpi-icon { background: #fffbeb; color: #d97706; }
+        .rh-kpi-card.is-slate .rh-kpi-icon { background: #f1f5f9; color: #475569; }
+
+        .rh-kpi-val {
+            font-size: 26px;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+        }
+
+        .rh-kpi-sub {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        /* 3-Report Segmented Switcher */
+        .rh-tabs-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 8px 10px;
+        }
+
+        .rh-tabs {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 11px;
+        }
+
+        .rh-tab-btn {
+            border: none;
+            background: transparent;
+            color: #475569;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 9px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.16s ease;
+        }
+
+        .rh-tab-btn:hover {
+            color: #0f172a;
+        }
+
+        .rh-tab-btn.is-active {
+            background: #0b1f3a;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(11, 31, 58, 0.18);
+        }
+
+        .rh-tab-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.08);
+            color: inherit;
+        }
+
+        .rh-tab-btn.is-active .rh-tab-badge {
+            background: rgba(252, 211, 77, 0.22);
+            color: #fcd34d;
+        }
+
+        .rh-tab-meta {
+            font-size: 12.5px;
+            color: #64748b;
+            padding-right: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .rh-tab-panel {
+            display: none;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .rh-tab-panel.is-active {
+            display: flex;
+        }
+
+        /* Section Cards & Tables */
+        .rh-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+            overflow: hidden;
+        }
+
+        .rh-card-head {
+            padding: 15px 20px;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: #fafcff;
+        }
+
+        .rh-card-head h3 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .rh-card-head h3 i {
+            color: #1e4a76;
+        }
+
+        .rh-card-sub {
+            margin: 2px 0 0;
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .rh-card-body {
+            padding: 18px 20px;
+        }
+
+        .rh-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .rh-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .rh-table-scroll {
+            width: 100%;
+            overflow-x: auto;
+            max-height: 460px;
+            overflow-y: auto;
+        }
+
+        .rh-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .rh-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #f8fafc;
+            color: #475569;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.45px;
+            padding: 11px 14px;
+            text-align: left;
+            border-bottom: 1.5px solid #e2e8f0;
+            white-space: nowrap;
+        }
+
+        .rh-table tbody td {
+            padding: 11px 14px;
+            border-bottom: 1px solid #f1f5f9;
+            color: #1e293b;
+            vertical-align: middle;
+        }
+
+        .rh-table tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        .rh-table tbody tr.is-clickable {
+            cursor: pointer;
+        }
+
+        .rh-table tbody tr.is-clickable:hover {
+            background: #eff6ff;
+        }
+
+        .rh-num {
+            text-align: right !important;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Progress Bar inside Tables */
+        .rh-rate-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 110px;
+        }
+
+        .rh-rate-track {
+            flex: 1;
+            height: 7px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .rh-rate-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #10b981, #059669);
+        }
+
+        .rh-rate-fill.is-blue {
+            background: linear-gradient(90deg, #2563eb, #1e4a76);
+        }
+
+        .rh-rate-txt {
+            font-size: 12px;
+            font-weight: 700;
+            color: #0f172a;
+            min-width: 42px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Status Pills */
+        .rh-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .rh-pill.is-employed { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .rh-pill.is-unemployed { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+        .rh-pill.is-not-tracked { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+        .rh-pill.is-abbr { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+
+        /* Pagination Footer */
+        .rh-pagination {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 18px;
+            border-top: 1px solid #f1f5f9;
+            background: #fafcff;
+            font-size: 12.5px;
+            color: #64748b;
+        }
+
+        .rh-page-btns {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .rh-page-btn {
+            height: 32px;
+            min-width: 32px;
+            padding: 0 10px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .rh-page-btn:hover:not(:disabled) {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+
+        .rh-page-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        /* Graphs Tab */
+        .rh-chart-canvas-wrap {
+            position: relative;
+            height: 260px;
+            width: 100%;
+        }
+
+        .rh-cat-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .rh-cat-pill {
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 6px 13px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .rh-cat-pill:hover {
+            border-color: #1e4a76;
+            color: #1e4a76;
+        }
+
+        .rh-cat-pill.is-active {
+            background: #0b1f3a;
+            border-color: #0b1f3a;
+            color: #ffffff;
+        }
+
+        .rh-q-charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .rh-q-chart-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+        }
+
+        .rh-q-chart-head {
+            padding: 14px 18px;
+            border-bottom: 1px solid #f1f5f9;
+            background: #fafcff;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .rh-q-cat-tag {
+            display: inline-block;
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #1e4a76;
+            background: #eff6ff;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-bottom: 5px;
+        }
+
+        .rh-q-title {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.35;
+        }
+
+        .rh-q-chart-body {
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .rh-q-canvas-box {
+            position: relative;
+            height: 220px;
+        }
+
+        .rh-choice-breakdown {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 180px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .rh-choice-row {
+            display: grid;
+            grid-template-columns: 10px minmax(0, 1fr) auto;
+            gap: 8px;
+            align-items: center;
+            font-size: 12.5px;
+        }
+
+        .rh-choice-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 3px;
+        }
+
+        .rh-choice-label {
+            color: #334155;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .rh-choice-val {
+            font-weight: 700;
+            color: #0f172a;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+
+        .rh-college-breakdown-toggle {
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .rh-college-breakdown-toggle:hover {
+            background: #f1f5f9;
+        }
+
+        /* Raw Data Sub-Switcher */
+        .rh-sub-switch {
+            display: inline-flex;
+            background: #f1f5f9;
+            padding: 3px;
+            border-radius: 9px;
+            gap: 4px;
+        }
+
+        .rh-sub-btn {
+            border: none;
+            background: transparent;
+            color: #475569;
+            font-size: 12.5px;
+            font-weight: 700;
+            padding: 6px 13px;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        .rh-sub-btn.is-active {
+            background: #ffffff;
+            color: #0b1f3a;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+        }
+
+        /* Empty & Loading States */
+        .rh-empty {
+            padding: 40px 20px;
+            text-align: center;
+            color: #64748b;
+        }
+
+        .rh-empty i {
+            font-size: 36px;
+            color: #cbd5e1;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        /* Right-Side Response Inspector Drawer */
+        .rh-drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 2400;
+            background: rgba(11, 31, 58, 0.55);
+            backdrop-filter: blur(4px);
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .rh-drawer-backdrop[hidden] {
+            display: none !important;
+        }
+
+        .rh-drawer {
+            width: min(540px, 95vw);
+            height: 100vh;
+            background: #ffffff;
+            box-shadow: -16px 0 40px rgba(2, 6, 23, 0.25);
+            display: flex;
+            flex-direction: column;
+            animation: rhSlideIn 0.2s ease;
+        }
+
+        @keyframes rhSlideIn {
+            from { transform: translateX(30px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .rh-drawer-head {
+            padding: 20px 22px;
+            background: linear-gradient(135deg, #0b1f3a 0%, #1e4a76 100%);
+            color: #ffffff;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .rh-drawer-head h3 {
+            margin: 0 0 4px;
+            font-size: 17px;
+            font-weight: 800;
+            color: #ffffff;
+        }
+
+        .rh-drawer-head p {
+            margin: 0;
+            font-size: 12.5px;
+            color: rgba(255, 255, 255, 0.85);
+        }
+
+        .rh-drawer-close {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .rh-drawer-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px 22px 26px;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .rh-drawer-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px;
+        }
+
+        .rh-drawer-meta-item span {
+            display: block;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: #64748b;
+        }
+
+        .rh-drawer-meta-item strong {
+            font-size: 13px;
+            color: #0f172a;
+            word-break: break-word;
+        }
+
+        .rh-drawer-qa-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .rh-drawer-qa-cat {
+            padding: 10px 14px;
+            background: #f1f5f9;
+            font-size: 12px;
+            font-weight: 800;
+            color: #1e4a76;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .rh-drawer-qa-item {
+            padding: 11px 14px;
+            border-top: 1px solid #f1f5f9;
+        }
+
+        .rh-drawer-qa-q {
+            font-size: 12.5px;
+            font-weight: 600;
+            color: #475569;
+            margin-bottom: 4px;
+        }
+
+        .rh-drawer-qa-a {
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        @media (max-width: 1200px) {
+            .rh-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .rh-filter-top-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .rh-filter-bottom-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .rh-grid-3 { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 900px) {
+            .rh-grid-2,
+            .rh-q-charts-grid { grid-template-columns: 1fr; }
+            .rh-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 600px) {
+            .rh-kpi-grid,
+            .rh-filter-top-row,
+            .rh-filter-bottom-row { grid-template-columns: 1fr; }
+        }
+    </style>
     <!-- Sidebar state pre-applied before paint to prevent transition flash -->
     <script>
         (function() {
@@ -91,77 +1064,447 @@
                 </div>
             </div>
 
-            <!-- Reports Page -->
-            <div id="reportsPage">
+            <!-- Reports Hub Page -->
+            <div id="reportsHub">
+                <!-- Executive Hero -->
+                <section class="rh-hero">
+                    <div class="rh-hero-copy">
+                        <div class="rh-hero-eyebrow">
+                            <i class="fas fa-chart-line" aria-hidden="true"></i>
+                            <span id="rhActiveSurveyBadge">Live Institutional Reports</span>
+                        </div>
+                        <h1>Alumni Tracer, Graphs &amp; Raw Data Reports</h1>
+                        <p>Inspect live employment status, program tracking, interactive survey charts, and raw respondent records directly in your workspace — no export required.</p>
+                    </div>
+                    <div class="rh-hero-actions">
+                        <button type="button" class="rh-btn rh-btn-ghost" id="rhRefreshBtn" onclick="refreshReportsHub()">
+                            <i class="fas fa-rotate" aria-hidden="true"></i>
+                            <span>Refresh</span>
+                        </button>
+                        <button type="button" class="rh-btn rh-btn-gold" onclick="openExportFromReportsHub()">
+                            <i class="fas fa-file-export" aria-hidden="true"></i>
+                            <span>Export Report</span>
+                        </button>
+                    </div>
+                </section>
 
-                <!-- Quick Stats Row -->
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <div class="stat-info">
-                            <h3 id="totalAlumni">-</h3>
-                            <p>Total Alumni</p>
+                <!-- Unified Filter & Search Bar -->
+                <section class="rh-filter-card" aria-label="Report filters">
+                    <div class="rh-filter-top-row">
+                        <div class="rh-field">
+                            <label for="rhSearchInput">Search Alumni / Employer / ID</label>
+                            <div class="rh-input-wrap">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <input type="search" id="rhSearchInput" class="rh-input" placeholder="Search name, alumni ID, email, college, course…" autocomplete="off">
+                            </div>
                         </div>
-                        <div class="stat-icon"><i class="fas fa-users"></i></div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-info">
-                            <h3 id="totalBatches">-</h3>
-                            <p>Graduation Batches</p>
-                        </div>
-                        <div class="stat-icon"><i class="fas fa-layer-group"></i></div>
-                    </div>
-                    <div class="stat-card">
-                        <div class="stat-info">
-                            <h3 id="activeSurveys">-</h3>
-                            <p>Active Surveys</p>
-                        </div>
-                        <div class="stat-icon"><i class="fas fa-poll"></i></div>
-                    </div>
-                </div>
-
-                <!-- Survey Analytics Section -->
-                <div class="section-card">
-                    <div class="section-header" style="margin-bottom: 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;">
-                        <h3><i class="fas fa-chart-bar"></i> Survey Response Analytics</h3>
-                        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
-                            <select id="reportSurveySelector" class="form-select" style="min-width: 220px; max-width: 340px;" onchange="onReportSurveyChange()">
-                                <option value="">Select a survey...</option>
+                        <div class="rh-field">
+                            <label for="rhSurveySelect">Tracer Survey</label>
+                            <select id="rhSurveySelect" class="rh-select">
+                                <option value="">Loading surveys…</option>
                             </select>
-                            <button type="button" class="btn-primary" onclick="openReportWizardModal(document.getElementById('reportSurveySelector')?.value || null)" style="display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border-radius: 9px; font-weight: 600; cursor: pointer;">
-                                <i class="fas fa-file-export" aria-hidden="true"></i>
-                                <span>Generate Report</span>
-                            </button>
+                        </div>
+                        <div class="rh-field">
+                            <label for="rhCollegeSelect">College</label>
+                            <select id="rhCollegeSelect" class="rh-select">
+                                <option value="">All Colleges</option>
+                            </select>
+                        </div>
+                        <div class="rh-field">
+                            <label for="rhCourseSelect">Department / Course</label>
+                            <select id="rhCourseSelect" class="rh-select">
+                                <option value="">All Courses</option>
+                            </select>
+                        </div>
+                        <button type="button" class="rh-clear-btn" onclick="resetReportsHubFilters()" title="Reset all filters">
+                            <i class="fas fa-filter-circle-xmark" aria-hidden="true"></i>
+                            <span>Clear</span>
+                        </button>
+                    </div>
+
+                    <div class="rh-filter-bottom-row">
+                        <div class="rh-field">
+                            <label for="rhBatchSelect">Graduation Batch</label>
+                            <select id="rhBatchSelect" class="rh-select">
+                                <option value="">All Batches</option>
+                            </select>
+                        </div>
+                        <div class="rh-field">
+                            <label for="rhEmploymentSelect">Employment Status</label>
+                            <select id="rhEmploymentSelect" class="rh-select">
+                                <option value="all">All Statuses</option>
+                                <option value="Employed">Employed</option>
+                                <option value="Unemployed">Unemployed</option>
+                                <option value="Not Tracked">Not Tracked</option>
+                            </select>
+                        </div>
+                        <div class="rh-field">
+                            <label for="rhDateFrom">Response From</label>
+                            <input type="date" id="rhDateFrom" class="rh-input">
+                        </div>
+                        <div class="rh-field">
+                            <label for="rhDateTo">Response To</label>
+                            <input type="date" id="rhDateTo" class="rh-input">
+                        </div>
+                        <div style="font-size: 12px; color: #64748b; text-align: right; padding-bottom: 8px; white-space: nowrap;" id="rhLastUpdatedLabel">
+                            Live data
                         </div>
                     </div>
-                    <div id="surveyBatchStatsContainer">
-                        <div class="chart-empty-state">
-                            <i class="fas fa-chart-bar" style="font-size: 48px; margin-bottom: 16px; opacity: 0.5;"></i>
-                            <p>Select a survey above to view batch-separated response analytics</p>
+
+                    <div class="rh-active-chips" id="rhActiveChips"></div>
+                </section>
+
+                <!-- Executive KPI Strip -->
+                <section class="rh-kpi-grid" aria-label="Executive metrics">
+                    <div class="rh-kpi-card">
+                        <div class="rh-kpi-top">
+                            <span class="rh-kpi-label">Total Alumni</span>
+                            <span class="rh-kpi-icon"><i class="fas fa-users"></i></span>
                         </div>
+                        <div class="rh-kpi-val" id="rhKpiTotalAlumni">—</div>
+                        <div class="rh-kpi-sub" id="rhKpiScopeSub">Across all colleges &amp; batches</div>
+                    </div>
+                    <div class="rh-kpi-card is-blue">
+                        <div class="rh-kpi-top">
+                            <span class="rh-kpi-label">Tracked Alumni</span>
+                            <span class="rh-kpi-icon"><i class="fas fa-clipboard-check"></i></span>
+                        </div>
+                        <div class="rh-kpi-val" id="rhKpiTracked">—</div>
+                        <div class="rh-kpi-sub" id="rhKpiTrackingRate">0.0% tracking rate</div>
+                    </div>
+                    <div class="rh-kpi-card is-emerald">
+                        <div class="rh-kpi-top">
+                            <span class="rh-kpi-label">Employed</span>
+                            <span class="rh-kpi-icon"><i class="fas fa-briefcase"></i></span>
+                        </div>
+                        <div class="rh-kpi-val" id="rhKpiEmployed">—</div>
+                        <div class="rh-kpi-sub" id="rhKpiEmploymentRate">0.0% employment rate</div>
+                    </div>
+                    <div class="rh-kpi-card is-amber">
+                        <div class="rh-kpi-top">
+                            <span class="rh-kpi-label">Unemployed</span>
+                            <span class="rh-kpi-icon"><i class="fas fa-user-clock"></i></span>
+                        </div>
+                        <div class="rh-kpi-val" id="rhKpiUnemployed">—</div>
+                        <div class="rh-kpi-sub" id="rhKpiUnemployedShare">0.0% of tracked</div>
+                    </div>
+                    <div class="rh-kpi-card is-slate">
+                        <div class="rh-kpi-top">
+                            <span class="rh-kpi-label">Not Tracked</span>
+                            <span class="rh-kpi-icon"><i class="fas fa-user-slash"></i></span>
+                        </div>
+                        <div class="rh-kpi-val" id="rhKpiNotTracked">—</div>
+                        <div class="rh-kpi-sub" id="rhKpiResponsesCount">0 survey responses</div>
+                    </div>
+                </section>
+
+                <!-- 3-Report Segmented Switcher -->
+                <div class="rh-tabs-bar">
+                    <div class="rh-tabs" role="tablist" aria-label="Report Views">
+                        <button type="button" class="rh-tab-btn is-active" data-report-tab="tracer" role="tab" aria-selected="true" onclick="switchReportsTab('tracer')">
+                            <i class="fas fa-user-graduate" aria-hidden="true"></i>
+                            <span>Alumni Tracer Report</span>
+                            <span class="rh-tab-badge" id="rhBadgeTracer">0</span>
+                        </button>
+                        <button type="button" class="rh-tab-btn" data-report-tab="graphs" role="tab" aria-selected="false" onclick="switchReportsTab('graphs')">
+                            <i class="fas fa-chart-column" aria-hidden="true"></i>
+                            <span>Graphs &amp; Visuals</span>
+                            <span class="rh-tab-badge" id="rhBadgeGraphs">0</span>
+                        </button>
+                        <button type="button" class="rh-tab-btn" data-report-tab="raw" role="tab" aria-selected="false" onclick="switchReportsTab('raw')">
+                            <i class="fas fa-table-list" aria-hidden="true"></i>
+                            <span>Raw Data &amp; Counts</span>
+                            <span class="rh-tab-badge" id="rhBadgeRaw">0</span>
+                        </button>
+                    </div>
+                    <div class="rh-tab-meta" id="rhTabContextNote">
+                        <i class="fas fa-circle-info" aria-hidden="true"></i>
+                        <span>All filters apply live across all 3 reports</span>
                     </div>
                 </div>
 
-                <div class="section-card">
-                    <div class="section-header" style="margin-bottom: 20px;">
-                        <h3><i class="fas fa-chart-pie"></i> Survey Question Analytics</h3>
-                    </div>
-                    <div id="surveyQuestionMeanContainer">
-                        <div class="chart-empty-state">
-                            <i class="fas fa-chart-pie" style="font-size: 48px; margin-bottom: 16px; opacity: 0.5;"></i>
-                            <p>Select a survey above to view categories, questions, and answer pie charts</p>
+                <!-- ===========================================================
+                     TAB 1: ALUMNI TRACER REPORT
+                     =========================================================== -->
+                <section id="rhPanelTracer" class="rh-tab-panel is-active" role="tabpanel">
+                    <div class="rh-grid-2">
+                        <!-- College Summary Table -->
+                        <div class="rh-card">
+                            <div class="rh-card-head">
+                                <div>
+                                    <h3><i class="fas fa-building-columns"></i> Employment by College</h3>
+                                    <p class="rh-card-sub">Click a college row to filter all 3 reports by that college</p>
+                                </div>
+                            </div>
+                            <div class="rh-table-scroll">
+                                <table class="rh-table">
+                                    <thead>
+                                        <tr>
+                                            <th>College</th>
+                                            <th class="rh-num">Alumni</th>
+                                            <th class="rh-num">Emp</th>
+                                            <th class="rh-num">Unemp</th>
+                                            <th class="rh-num">NT</th>
+                                            <th>Employment Rate</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="rhCollegeSummaryBody">
+                                        <tr><td colspan="6" class="rh-empty">Loading college summary…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Batch Summary Table -->
+                        <div class="rh-card">
+                            <div class="rh-card-head">
+                                <div>
+                                    <h3><i class="fas fa-layer-group"></i> Graduation Batch Performance</h3>
+                                    <p class="rh-card-sub">Click a batch row to filter by graduation year</p>
+                                </div>
+                            </div>
+                            <div class="rh-table-scroll">
+                                <table class="rh-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Batch</th>
+                                            <th class="rh-num">Alumni</th>
+                                            <th class="rh-num">Tracked</th>
+                                            <th class="rh-num">Emp</th>
+                                            <th>Tracking Rate</th>
+                                            <th>Emp. Rate</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="rhBatchSummaryBody">
+                                        <tr><td colspan="6" class="rh-empty">Loading batch performance…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
-                </div>
 
-                <!-- Year Distribution Section -->
-                <div class="section-card">
-                    <div class="section-header">
-                        <h3><i class="fas fa-chart-pie"></i> Graduation Year Distribution</h3>
+                    <!-- Program / Course Breakdown Table -->
+                    <div class="rh-card">
+                        <div class="rh-card-head">
+                            <div>
+                                <h3><i class="fas fa-graduation-cap"></i> Program / Department Tracer Summary</h3>
+                                <p class="rh-card-sub">Employment &amp; tracking breakdown per degree program (click a program to filter)</p>
+                            </div>
+                            <span class="rh-pill is-abbr" id="rhProgramsCountPill">0 Programs</span>
+                        </div>
+                        <div class="rh-table-scroll">
+                            <table class="rh-table">
+                                <thead>
+                                    <tr>
+                                        <th>Program / Course</th>
+                                        <th>College</th>
+                                        <th class="rh-num">Total</th>
+                                        <th class="rh-num">Employed</th>
+                                        <th class="rh-num">Unemployed</th>
+                                        <th class="rh-num">Not Tracked</th>
+                                        <th>Tracking Rate</th>
+                                        <th>Employment Rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rhProgramSummaryBody">
+                                    <tr><td colspan="8" class="rh-empty">Loading program summary…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
-                    <div id="yearDistribution" class="chart-shell"></div>
-                </div>
+
+                    <!-- Full Alumni Tracer Roster -->
+                    <div class="rh-card">
+                        <div class="rh-card-head">
+                            <div>
+                                <h3><i class="fas fa-address-book"></i> Detailed Alumni Tracer Roster</h3>
+                                <p class="rh-card-sub">Graduate-level employment status, employer / company, and supporting document</p>
+                            </div>
+                            <span class="rh-pill is-not-tracked" id="rhRosterCountPill">0 Graduates</span>
+                        </div>
+                        <div class="rh-table-scroll">
+                            <table class="rh-table">
+                                <thead>
+                                    <tr>
+                                        <th>Graduate Name</th>
+                                        <th>Alumni ID</th>
+                                        <th>Batch</th>
+                                        <th>Program</th>
+                                        <th>Status</th>
+                                        <th>Employment / Company</th>
+                                        <th>Supporting Doc</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rhRosterTableBody">
+                                    <tr><td colspan="7" class="rh-empty">Loading alumni roster…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="rh-pagination" id="rhRosterPagination"></div>
+                    </div>
+                </section>
+
+                <!-- ===========================================================
+                     TAB 2: GRAPHS & VISUAL ANALYTICS
+                     =========================================================== -->
+                <section id="rhPanelGraphs" class="rh-tab-panel" role="tabpanel">
+                    <!-- Institutional Overview Charts -->
+                    <div class="rh-grid-3">
+                        <div class="rh-card">
+                            <div class="rh-card-head">
+                                <div>
+                                    <h3><i class="fas fa-chart-pie"></i> Employment Breakdown</h3>
+                                    <p class="rh-card-sub">Employed vs. Unemployed vs. Not Tracked</p>
+                                </div>
+                            </div>
+                            <div class="rh-card-body">
+                                <div class="rh-chart-canvas-wrap">
+                                    <canvas id="rhChartEmployment"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="rh-card">
+                            <div class="rh-card-head">
+                                <div>
+                                    <h3><i class="fas fa-chart-bar"></i> Batch Tracking &amp; Employment</h3>
+                                    <p class="rh-card-sub">Alumni distribution across graduation years</p>
+                                </div>
+                            </div>
+                            <div class="rh-card-body">
+                                <div class="rh-chart-canvas-wrap">
+                                    <canvas id="rhChartBatches"></canvas>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="rh-card">
+                            <div class="rh-card-head">
+                                <div>
+                                    <h3><i class="fas fa-building-columns"></i> Employment Rate by College</h3>
+                                    <p class="rh-card-sub">Percentage of tracked alumni employed</p>
+                                </div>
+                            </div>
+                            <div class="rh-card-body">
+                                <div class="rh-chart-canvas-wrap">
+                                    <canvas id="rhChartColleges"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Survey Question Charts Controls -->
+                    <div class="rh-card">
+                        <div class="rh-card-head">
+                            <div>
+                                <h3><i class="fas fa-square-poll-vertical"></i> Survey Question Visual Charts</h3>
+                                <p class="rh-card-sub">Filter by survey section or search questions to inspect answer distributions and college breakdowns</p>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                <div class="rh-input-wrap" style="width: 220px;">
+                                    <i class="fas fa-search"></i>
+                                    <input type="search" id="rhGraphQuestionSearch" class="rh-input" placeholder="Filter questions…" oninput="renderGraphsTab()" autocomplete="off">
+                                </div>
+                                <div class="rh-sub-switch" aria-label="Chart Type">
+                                    <button type="button" class="rh-sub-btn is-active" data-chart-mode="bar" onclick="setGlobalQuestionChartMode('bar')"><i class="fas fa-chart-bar"></i> Bar</button>
+                                    <button type="button" class="rh-sub-btn" data-chart-mode="doughnut" onclick="setGlobalQuestionChartMode('doughnut')"><i class="fas fa-chart-pie"></i> Pie</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="rh-card-body" style="padding-bottom: 12px;">
+                            <div class="rh-cat-pills" id="rhGraphCategoryPills"></div>
+                        </div>
+                    </div>
+
+                    <div class="rh-q-charts-grid" id="rhQuestionChartsGrid">
+                        <div class="rh-empty" style="grid-column: 1 / -1;">
+                            <i class="fas fa-chart-column"></i>
+                            <p>Loading survey question charts…</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ===========================================================
+                     TAB 3: RAW DATA & COUNTS
+                     =========================================================== -->
+                <section id="rhPanelRaw" class="rh-tab-panel" role="tabpanel">
+                    <div class="rh-card">
+                        <div class="rh-card-head">
+                            <div>
+                                <h3><i class="fas fa-database"></i> Raw Survey Data &amp; Answer Counts</h3>
+                                <p class="rh-card-sub">Switch between individual respondent records (click any row for full answers) and the exact raw count tallies</p>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                <select id="rhRawCategoryFilter" class="rh-select" style="width: 210px;" onchange="renderRawDataTab()">
+                                    <option value="">All Question Sections</option>
+                                </select>
+                                <div class="rh-sub-switch" role="tablist">
+                                    <button type="button" class="rh-sub-btn is-active" data-raw-mode="responses" onclick="switchRawDataMode('responses')">Individual Responses</button>
+                                    <button type="button" class="rh-sub-btn" data-raw-mode="counts" onclick="switchRawDataMode('counts')">Raw Count Tallies</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Sub-view A: Individual Responses -->
+                        <div id="rhRawResponsesView">
+                            <div class="rh-table-scroll">
+                                <table class="rh-table">
+                                    <thead id="rhRawResponsesHead">
+                                        <tr>
+                                            <th>Respondent</th>
+                                            <th>Alumni ID</th>
+                                            <th>Batch</th>
+                                            <th>College</th>
+                                            <th>Course</th>
+                                            <th>Submitted</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="rhRawResponsesBody">
+                                        <tr><td colspan="6" class="rh-empty">Loading individual responses…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="rh-pagination" id="rhRawPagination"></div>
+                        </div>
+
+                        <!-- Sub-view B: Raw Count Tallies -->
+                        <div id="rhRawCountsView" hidden>
+                            <div class="rh-table-scroll" style="max-height: 620px;">
+                                <table class="rh-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Section</th>
+                                            <th>Question</th>
+                                            <th>Answer / Choice</th>
+                                            <th class="rh-num">Count</th>
+                                            <th class="rh-num">Share</th>
+                                            <th>College Breakdown</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="rhRawCountsBody">
+                                        <tr><td colspan="6" class="rh-empty">Loading raw counts…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </div>
         </div>
+    </div>
+
+    <!-- Right-Side Response Inspector Drawer -->
+    <div id="rhResponseDrawer" class="rh-drawer-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="rhDrawerTitle" onclick="if (event.target === this) closeResponseInspectorDrawer()">
+        <aside class="rh-drawer">
+            <div class="rh-drawer-head">
+                <div>
+                    <h3 id="rhDrawerTitle">Respondent Details</h3>
+                    <p id="rhDrawerSub">—</p>
+                </div>
+                <button type="button" class="rh-drawer-close" onclick="closeResponseInspectorDrawer()" aria-label="Close inspector">&times;</button>
+            </div>
+            <div class="rh-drawer-body" id="rhDrawerBody"></div>
+        </aside>
     </div>
 
     <!-- 5-Step Report Wizard Modal -->
@@ -501,5 +1844,940 @@
     </div>
 
     <script src="StaffCommon.js"></script>
+    <script>
+        /* ==========================================================================
+           Head Admin Live Reports Hub Controller
+           Powers all 3 reports (Alumni Tracer, Graphs, Raw Data & Counts) live!
+           ========================================================================== */
+        (function initReportsHub() {
+            const state = {
+                activeTab: 'tracer',
+                rawMode: 'responses',
+                questionChartMode: 'bar',
+                selectedGraphCategory: 'all',
+                rosterPage: 1,
+                rawPage: 1,
+                pageSize: 20,
+                data: null,
+                allCourses: [],
+                charts: {
+                    employment: null,
+                    batches: null,
+                    colleges: null,
+                    questions: [],
+                },
+                searchDebounce: null,
+                requestSeq: 0,
+            };
+
+            function esc(val) {
+                return String(val ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
+            }
+
+            function fmtNum(n) {
+                return Number(n || 0).toLocaleString();
+            }
+
+            function fmtPct(n) {
+                return Number(n || 0).toFixed(1) + '%';
+            }
+
+            function fmtDate(raw) {
+                if (!raw) return '—';
+                const d = new Date(String(raw).replace(' ', 'T'));
+                if (Number.isNaN(d.getTime())) return String(raw);
+                return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
+            }
+
+            function destroyChart(ref) {
+                if (ref && typeof ref.destroy === 'function') {
+                    ref.destroy();
+                }
+            }
+
+            function getLiveReportEndpoint() {
+                if (typeof resolveStaffAppUrl === 'function') {
+                    return resolveStaffAppUrl('reports/live-data');
+                }
+                return new URL('../reports/live-data', window.location.href).toString();
+            }
+
+            function getCurrentFilters() {
+                return {
+                    survey_id: Number(document.getElementById('rhSurveySelect')?.value || 0) || 0,
+                    graduation_year: document.getElementById('rhBatchSelect')?.value || '',
+                    college: document.getElementById('rhCollegeSelect')?.value || '',
+                    course: document.getElementById('rhCourseSelect')?.value || '',
+                    employment_status: document.getElementById('rhEmploymentSelect')?.value || 'all',
+                    date_from: document.getElementById('rhDateFrom')?.value || '',
+                    date_to: document.getElementById('rhDateTo')?.value || '',
+                    search_query: (document.getElementById('rhSearchInput')?.value || '').trim(),
+                };
+            }
+
+            function populateFilterSelects(payload) {
+                const surveySel = document.getElementById('rhSurveySelect');
+                const collegeSel = document.getElementById('rhCollegeSelect');
+                const batchSel = document.getElementById('rhBatchSelect');
+                const rawCatSel = document.getElementById('rhRawCategoryFilter');
+
+                const surveys = payload.surveys || [];
+                const activeSurveyId = payload.selected_survey ? String(payload.selected_survey.id) : '';
+                if (surveySel) {
+                    const prev = surveySel.value || activeSurveyId;
+                    surveySel.innerHTML = surveys.length
+                        ? surveys.map(s => `<option value="${s.id}">${esc(s.title)} (${fmtNum(s.response_count)} responses)</option>`).join('')
+                        : '<option value="">No surveys available</option>';
+                    if (activeSurveyId && Array.from(surveySel.options).some(o => o.value === activeSurveyId)) {
+                        surveySel.value = activeSurveyId;
+                    } else if (prev && Array.from(surveySel.options).some(o => o.value === prev)) {
+                        surveySel.value = prev;
+                    }
+                }
+
+                const opts = payload.filter_options || {};
+                state.allCourses = opts.courses || [];
+
+                if (collegeSel) {
+                    const prevCol = collegeSel.value;
+                    collegeSel.innerHTML = '<option value="">All Colleges</option>' +
+                        (opts.colleges || []).map(c => `<option value="${esc(c.name)}">${esc(c.abbr)} — ${esc(c.name)}</option>`).join('');
+                    if (prevCol && Array.from(collegeSel.options).some(o => o.value === prevCol)) {
+                        collegeSel.value = prevCol;
+                    }
+                }
+
+                syncCourseFilterOptions();
+
+                if (batchSel) {
+                    const prevBatch = batchSel.value;
+                    batchSel.innerHTML = '<option value="">All Batches</option>' +
+                        (opts.batches || []).map(b => `<option value="${esc(b)}">Batch ${esc(b)}</option>`).join('');
+                    if (prevBatch && Array.from(batchSel.options).some(o => o.value === prevBatch)) {
+                        batchSel.value = prevBatch;
+                    }
+                }
+
+                if (rawCatSel) {
+                    const prevCat = rawCatSel.value;
+                    rawCatSel.innerHTML = '<option value="">All Question Sections</option>' +
+                        (opts.categories || []).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+                    if (prevCat && Array.from(rawCatSel.options).some(o => o.value === prevCat)) {
+                        rawCatSel.value = prevCat;
+                    }
+                }
+            }
+
+            function syncCourseFilterOptions() {
+                const collegeVal = document.getElementById('rhCollegeSelect')?.value || '';
+                const courseSel = document.getElementById('rhCourseSelect');
+                if (!courseSel) return;
+                const prevCourse = courseSel.value;
+                const filtered = collegeVal
+                    ? state.allCourses.filter(c => c.college === collegeVal)
+                    : state.allCourses;
+                courseSel.innerHTML = '<option value="">All Courses</option>' +
+                    filtered.map(c => `<option value="${esc(c.name)}">${esc(c.abbr)} — ${esc(c.name)}</option>`).join('');
+                if (prevCourse && Array.from(courseSel.options).some(o => o.value === prevCourse)) {
+                    courseSel.value = prevCourse;
+                } else {
+                    courseSel.value = '';
+                }
+            }
+
+            function renderActiveFilterChips() {
+                const box = document.getElementById('rhActiveChips');
+                if (!box) return;
+                const f = getCurrentFilters();
+                const chips = [];
+                if (f.search_query) chips.push({ key: 'search', label: `Search: "${f.search_query}"` });
+                if (f.college) chips.push({ key: 'college', label: `College: ${f.college}` });
+                if (f.course) chips.push({ key: 'course', label: `Course: ${f.course}` });
+                if (f.graduation_year) chips.push({ key: 'batch', label: `Batch: ${f.graduation_year}` });
+                if (f.employment_status && f.employment_status !== 'all') chips.push({ key: 'employment', label: `Status: ${f.employment_status}` });
+                if (f.date_from) chips.push({ key: 'dateFrom', label: `From: ${f.date_from}` });
+                if (f.date_to) chips.push({ key: 'dateTo', label: `To: ${f.date_to}` });
+
+                box.innerHTML = chips.map(ch => `
+                    <span class="rh-chip">
+                        <span>${esc(ch.label)}</span>
+                        <button type="button" onclick="clearSingleReportFilter('${ch.key}')" aria-label="Remove filter">&times;</button>
+                    </span>
+                `).join('');
+            }
+
+            function renderKpis(payload) {
+                const s = payload.summary || {};
+                const survey = payload.selected_survey;
+                document.getElementById('rhActiveSurveyBadge').textContent = survey
+                    ? `Active Survey: ${survey.title}`
+                    : 'Institutional Alumni Reports';
+
+                document.getElementById('rhKpiTotalAlumni').textContent = fmtNum(s.total_alumni);
+                document.getElementById('rhKpiScopeSub').textContent = `${fmtNum(s.colleges_count)} colleges · ${fmtNum(s.programs_count)} programs`;
+
+                document.getElementById('rhKpiTracked').textContent = fmtNum(s.tracked_count);
+                document.getElementById('rhKpiTrackingRate').textContent = `${fmtPct(s.tracking_rate)} tracking rate`;
+
+                document.getElementById('rhKpiEmployed').textContent = fmtNum(s.employed_count);
+                document.getElementById('rhKpiEmploymentRate').textContent = `${fmtPct(s.employment_rate)} employment rate`;
+
+                const unempShare = s.tracked_count > 0 ? ((s.unemployed_count / s.tracked_count) * 100) : 0;
+                document.getElementById('rhKpiUnemployed').textContent = fmtNum(s.unemployed_count);
+                document.getElementById('rhKpiUnemployedShare').textContent = `${fmtPct(unempShare)} of tracked`;
+
+                document.getElementById('rhKpiNotTracked').textContent = fmtNum(s.not_tracked_count);
+                document.getElementById('rhKpiResponsesCount').textContent = `${fmtNum(s.response_count)} survey responses`;
+
+                // Tab count badges
+                const qCount = (payload.raw_data?.questions || []).length;
+                document.getElementById('rhBadgeTracer').textContent = fmtNum(s.total_alumni);
+                document.getElementById('rhBadgeGraphs').textContent = fmtNum(qCount);
+                document.getElementById('rhBadgeRaw').textContent = fmtNum(s.response_count);
+
+                const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const lbl = document.getElementById('rhLastUpdatedLabel');
+                if (lbl) lbl.textContent = `Updated ${stamp}`;
+            }
+
+            function renderTracerTab() {
+                if (!state.data) return;
+                const tracer = state.data.alumni_tracer || {};
+                const colleges = tracer.college_summary || [];
+                const batches = tracer.batch_summary || [];
+                const programs = tracer.program_groups || [];
+                const roster = tracer.roster || [];
+
+                // 1. College Summary
+                const colBody = document.getElementById('rhCollegeSummaryBody');
+                if (colBody) {
+                    if (!colleges.length) {
+                        colBody.innerHTML = '<tr><td colspan="6" class="rh-empty"><i class="fas fa-building-columns"></i>No college records match the active filters.</td></tr>';
+                    } else {
+                        colBody.innerHTML = colleges.map(c => `
+                            <tr class="is-clickable" onclick="quickFilterByCollege('${esc(c.college).replace(/'/g, "\\'")}')">
+                                <td><strong>${esc(c.collegeAbbr)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(c.college)}</div></td>
+                                <td class="rh-num"><strong>${fmtNum(c.total)}</strong></td>
+                                <td class="rh-num" style="color:#047857;font-weight:700;">${fmtNum(c.employed)}</td>
+                                <td class="rh-num" style="color:#b91c1c;">${fmtNum(c.unemployed)}</td>
+                                <td class="rh-num" style="color:#64748b;">${fmtNum(c.notTracked)}</td>
+                                <td>
+                                    <div class="rh-rate-cell">
+                                        <div class="rh-rate-track"><div class="rh-rate-fill" style="width:${Math.min(100, c.employmentRate)}%"></div></div>
+                                        <span class="rh-rate-txt">${fmtPct(c.employmentRate)}</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+
+                // 2. Batch Summary
+                const batchBody = document.getElementById('rhBatchSummaryBody');
+                if (batchBody) {
+                    if (!batches.length) {
+                        batchBody.innerHTML = '<tr><td colspan="6" class="rh-empty"><i class="fas fa-layer-group"></i>No graduation batch records found.</td></tr>';
+                    } else {
+                        batchBody.innerHTML = batches.map(b => `
+                            <tr class="is-clickable" onclick="quickFilterByBatch('${esc(b.batch).replace(/'/g, "\\'")}')">
+                                <td><span class="rh-pill is-abbr">Batch ${esc(b.batch)}</span></td>
+                                <td class="rh-num"><strong>${fmtNum(b.total)}</strong></td>
+                                <td class="rh-num">${fmtNum(b.tracked)}</td>
+                                <td class="rh-num" style="color:#047857;font-weight:700;">${fmtNum(b.employed)}</td>
+                                <td>
+                                    <div class="rh-rate-cell">
+                                        <div class="rh-rate-track"><div class="rh-rate-fill is-blue" style="width:${Math.min(100, b.trackingRate)}%"></div></div>
+                                        <span class="rh-rate-txt">${fmtPct(b.trackingRate)}</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="rh-rate-cell">
+                                        <div class="rh-rate-track"><div class="rh-rate-fill" style="width:${Math.min(100, b.employmentRate)}%"></div></div>
+                                        <span class="rh-rate-txt">${fmtPct(b.employmentRate)}</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+
+                // 3. Program Summary
+                const progPill = document.getElementById('rhProgramsCountPill');
+                if (progPill) progPill.textContent = `${fmtNum(programs.length)} Programs`;
+
+                const progBody = document.getElementById('rhProgramSummaryBody');
+                if (progBody) {
+                    if (!programs.length) {
+                        progBody.innerHTML = '<tr><td colspan="8" class="rh-empty"><i class="fas fa-graduation-cap"></i>No programs match the selected filters.</td></tr>';
+                    } else {
+                        progBody.innerHTML = programs.map(p => `
+                            <tr class="is-clickable" onclick="quickFilterByCourse('${esc(p.programName).replace(/'/g, "\\'")}', '${esc(p.college).replace(/'/g, "\\'")}')">
+                                <td><strong>${esc(p.programAbbr)}</strong> — ${esc(p.programName)}</td>
+                                <td><span class="rh-pill is-not-tracked">${esc(p.collegeAbbr || p.college || '—')}</span></td>
+                                <td class="rh-num"><strong>${fmtNum(p.total)}</strong></td>
+                                <td class="rh-num" style="color:#047857;font-weight:700;">${fmtNum(p.employedCount)}</td>
+                                <td class="rh-num" style="color:#b91c1c;">${fmtNum(p.unemployedCount)}</td>
+                                <td class="rh-num" style="color:#64748b;">${fmtNum(p.notTrackedCount)}</td>
+                                <td>
+                                    <div class="rh-rate-cell">
+                                        <div class="rh-rate-track"><div class="rh-rate-fill is-blue" style="width:${Math.min(100, p.trackingRate)}%"></div></div>
+                                        <span class="rh-rate-txt">${fmtPct(p.trackingRate)}</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="rh-rate-cell">
+                                        <div class="rh-rate-track"><div class="rh-rate-fill" style="width:${Math.min(100, p.employmentRate)}%"></div></div>
+                                        <span class="rh-rate-txt">${fmtPct(p.employmentRate)}</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+
+                // 4. Paginated Alumni Roster (20 per page)
+                const rosterPill = document.getElementById('rhRosterCountPill');
+                if (rosterPill) rosterPill.textContent = `${fmtNum(roster.length)} Graduates`;
+
+                const totalPages = Math.max(1, Math.ceil(roster.length / state.pageSize));
+                state.rosterPage = Math.min(Math.max(1, state.rosterPage), totalPages);
+                const start = (state.rosterPage - 1) * state.pageSize;
+                const slice = roster.slice(start, start + state.pageSize);
+
+                const rosterBody = document.getElementById('rhRosterTableBody');
+                if (rosterBody) {
+                    if (!slice.length) {
+                        rosterBody.innerHTML = '<tr><td colspan="7" class="rh-empty"><i class="fas fa-users-slash"></i>No alumni records match the current filters.</td></tr>';
+                    } else {
+                        rosterBody.innerHTML = slice.map(g => {
+                            const statusCls = g.status === 'Employed'
+                                ? 'is-employed'
+                                : (g.status === 'Unemployed' ? 'is-unemployed' : 'is-not-tracked');
+                            return `
+                                <tr>
+                                    <td><strong>${esc(g.name)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(g.email || '—')}</div></td>
+                                    <td><code style="font-size:12px;">${esc(g.alumniId || '—')}</code></td>
+                                    <td>${esc(g.batch || '—')}</td>
+                                    <td><strong>${esc(g.programAbbr)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(g.collegeAbbr)}</div></td>
+                                    <td><span class="rh-pill ${statusCls}">${esc(g.status)}</span></td>
+                                    <td>${esc(g.employment || '—')}</td>
+                                    <td>${g.supportingDoc ? `<span class="rh-pill is-abbr"><i class="fas fa-paperclip"></i> ${esc(g.supportingDoc)}</span>` : '<span style="color:#94a3b8;">—</span>'}</td>
+                                </tr>
+                            `;
+                        }).join('');
+                    }
+                }
+
+                renderPagination('rhRosterPagination', roster.length, state.rosterPage, totalPages, (nextPage) => {
+                    state.rosterPage = nextPage;
+                    renderTracerTab();
+                });
+            }
+
+            function renderGraphsTab() {
+                if (!state.data || typeof Chart === 'undefined') return;
+                const summary = state.data.summary || {};
+                const tracer = state.data.alumni_tracer || {};
+                const categories = state.data.graphs?.categories || [];
+
+                // 1. Employment Status Doughnut
+                destroyChart(state.charts.employment);
+                const empCanvas = document.getElementById('rhChartEmployment');
+                if (empCanvas) {
+                    state.charts.employment = new Chart(empCanvas.getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Employed', 'Unemployed', 'Not Tracked'],
+                            datasets: [{
+                                data: [summary.employed_count || 0, summary.unemployed_count || 0, summary.not_tracked_count || 0],
+                                backgroundColor: ['#10b981', '#ef4444', '#94a3b8'],
+                                borderWidth: 2,
+                                borderColor: '#ffffff',
+                            }],
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '64%',
+                            plugins: {
+                                legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, font: { size: 12, weight: '600' } } },
+                            },
+                        },
+                    });
+                }
+
+                // 2. Graduation Batches Stacked Bar
+                destroyChart(state.charts.batches);
+                const batchCanvas = document.getElementById('rhChartBatches');
+                const batches = [...(tracer.batch_summary || [])].slice(0, 10).reverse();
+                if (batchCanvas) {
+                    state.charts.batches = new Chart(batchCanvas.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: batches.map(b => b.batch),
+                            datasets: [
+                                { label: 'Employed', data: batches.map(b => b.employed), backgroundColor: '#10b981', borderRadius: 4 },
+                                { label: 'Unemployed', data: batches.map(b => b.unemployed), backgroundColor: '#ef4444', borderRadius: 4 },
+                                { label: 'Not Tracked', data: batches.map(b => b.notTracked), backgroundColor: '#cbd5e1', borderRadius: 4 },
+                            ],
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                x: { stacked: true, grid: { display: false } },
+                                y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } },
+                            },
+                            plugins: {
+                                legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12, font: { size: 11 } } },
+                            },
+                        },
+                    });
+                }
+
+                // 3. Employment Rate by College Horizontal Bar
+                destroyChart(state.charts.colleges);
+                const colCanvas = document.getElementById('rhChartColleges');
+                const colleges = (tracer.college_summary || []).slice(0, 10);
+                if (colCanvas) {
+                    state.charts.colleges = new Chart(colCanvas.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: colleges.map(c => c.collegeAbbr),
+                            datasets: [{
+                                label: 'Employment Rate (%)',
+                                data: colleges.map(c => c.employmentRate),
+                                backgroundColor: '#1e4a76',
+                                borderRadius: 6,
+                            }],
+                        },
+                        options: {
+                            indexAxis: 'y',
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                x: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } },
+                                y: { grid: { display: false } },
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: { label: ctx => `${ctx.parsed.x}% employed` } },
+                            },
+                        },
+                    });
+                }
+
+                // 4. Category Pills
+                const pillBox = document.getElementById('rhGraphCategoryPills');
+                if (pillBox) {
+                    const pillItems = [{ id: 'all', name: `All Sections (${categories.reduce((a, c) => a + (c.questions || []).length, 0)})` }]
+                        .concat(categories.map(c => ({ id: String(c.id), name: `${c.name} (${(c.questions || []).length})` })));
+                    if (!pillItems.some(p => p.id === state.selectedGraphCategory)) {
+                        state.selectedGraphCategory = 'all';
+                    }
+                    pillBox.innerHTML = pillItems.map(p => `
+                        <button type="button" class="rh-cat-pill ${state.selectedGraphCategory === p.id ? 'is-active' : ''}" onclick="selectGraphCategory('${esc(p.id)}')">
+                            ${esc(p.name)}
+                        </button>
+                    `).join('');
+                }
+
+                // 5. Question Charts Grid
+                state.charts.questions.forEach(destroyChart);
+                state.charts.questions = [];
+
+                const qSearch = (document.getElementById('rhGraphQuestionSearch')?.value || '').trim().toLowerCase();
+                const grid = document.getElementById('rhQuestionChartsGrid');
+                if (!grid) return;
+
+                const flatQuestions = [];
+                categories.forEach(cat => {
+                    if (state.selectedGraphCategory !== 'all' && String(cat.id) !== state.selectedGraphCategory) return;
+                    (cat.questions || []).forEach(q => {
+                        if (qSearch && !`${q.text} ${cat.name}`.toLowerCase().includes(qSearch)) return;
+                        flatQuestions.push({ catName: cat.name, q });
+                    });
+                });
+
+                if (!flatQuestions.length) {
+                    grid.innerHTML = '<div class="rh-empty" style="grid-column:1 / -1;"><i class="fas fa-chart-column"></i><p>No survey questions match the current filter.</p></div>';
+                    return;
+                }
+
+                grid.innerHTML = flatQuestions.map(({ catName, q }, idx) => {
+                    const choices = q.choices || [];
+                    const totalResp = q.total_responses || choices.reduce((s, c) => s + Number(c.count || 0), 0);
+                    const hasColleges = choices.some(c => c.colleges && Object.keys(c.colleges).length > 0);
+                    return `
+                        <article class="rh-q-chart-card">
+                            <div class="rh-q-chart-head">
+                                <div>
+                                    <span class="rh-q-cat-tag">${esc(catName)}</span>
+                                    <h4 class="rh-q-title">${esc(q.text)}</h4>
+                                </div>
+                                <span class="rh-pill is-abbr">${fmtNum(totalResp)} ans</span>
+                            </div>
+                            <div class="rh-q-chart-body">
+                                ${choices.length ? `
+                                    <div class="rh-q-canvas-box">
+                                        <canvas id="rhQCanvas_${idx}"></canvas>
+                                    </div>
+                                    <div class="rh-choice-breakdown">
+                                        ${choices.map(c => `
+                                            <div class="rh-choice-row">
+                                                <span class="rh-choice-dot" style="background:${esc(c.color || '#1e4a76')};"></span>
+                                                <span class="rh-choice-label" title="${esc(c.choice)}">${esc(c.choice)}</span>
+                                                <span class="rh-choice-val">${fmtNum(c.count)} (${fmtPct(c.percentage)})</span>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                    ${hasColleges ? `
+                                        <button type="button" class="rh-college-breakdown-toggle" onclick="const el=this.nextElementSibling; el.hidden=!el.hidden;">
+                                            <span><i class="fas fa-building-columns"></i> View College Breakdown</span>
+                                            <i class="fas fa-chevron-down"></i>
+                                        </button>
+                                        <div hidden style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:8px;">
+                                            <table class="rh-table" style="font-size:12px;">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Choice</th>
+                                                        <th>By College</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    ${choices.map(c => {
+                                                        const colParts = Object.values(c.colleges || {})
+                                                            .filter(ci => Number(ci.count || 0) > 0)
+                                                            .map(ci => `${esc(ci.abbr)}: <strong>${fmtNum(ci.count)}</strong> (${fmtPct(ci.percentage)})`);
+                                                        return `<tr><td>${esc(c.choice)}</td><td>${colParts.length ? colParts.join(' &middot; ') : '<span style="color:#94a3b8;">No responses</span>'}</td></tr>`;
+                                                    }).join('')}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    ` : ''}
+                                ` : '<div class="rh-empty" style="padding:24px 10px;"><p>No answers recorded yet for this question.</p></div>'}
+                            </div>
+                        </article>
+                    `;
+                }).join('');
+
+                // Render Chart.js instances
+                flatQuestions.forEach(({ q }, idx) => {
+                    const choices = q.choices || [];
+                    if (!choices.length) return;
+                    const canvas = document.getElementById(`rhQCanvas_${idx}`);
+                    if (!canvas) return;
+                    const labels = choices.map(c => c.choice.length > 26 ? c.choice.slice(0, 24) + '…' : c.choice);
+                    const counts = choices.map(c => Number(c.count || 0));
+                    const colors = choices.map(c => c.color || '#1e4a76');
+                    const isPie = state.questionChartMode === 'doughnut';
+
+                    const ch = new Chart(canvas.getContext('2d'), {
+                        type: isPie ? 'doughnut' : 'bar',
+                        data: {
+                            labels,
+                            datasets: [{
+                                label: 'Responses',
+                                data: counts,
+                                backgroundColor: colors,
+                                borderRadius: isPie ? 0 : 6,
+                                borderWidth: isPie ? 2 : 0,
+                                borderColor: '#ffffff',
+                            }],
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: isPie ? '58%' : undefined,
+                            scales: isPie ? undefined : {
+                                x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                                y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } } },
+                            },
+                            plugins: {
+                                legend: { display: isPie, position: 'right', labels: { boxWidth: 10, font: { size: 11 } } },
+                            },
+                        },
+                    });
+                    state.charts.questions.push(ch);
+                });
+            }
+
+            function renderRawDataTab() {
+                if (!state.data) return;
+                const selectedCatId = document.getElementById('rhRawCategoryFilter')?.value || '';
+                const allQuestions = state.data.raw_data?.questions || [];
+                const questions = selectedCatId
+                    ? allQuestions.filter(q => String(q.categoryId) === selectedCatId)
+                    : allQuestions;
+                const responses = state.data.raw_data?.responses || [];
+                const categories = state.data.graphs?.categories || [];
+
+                const respView = document.getElementById('rhRawResponsesView');
+                const countsView = document.getElementById('rhRawCountsView');
+                if (respView) respView.hidden = state.rawMode !== 'responses';
+                if (countsView) countsView.hidden = state.rawMode !== 'counts';
+
+                // Sub-view A: Individual Responses (20 per page)
+                const previewQuestions = questions.slice(0, 4);
+                const headEl = document.getElementById('rhRawResponsesHead');
+                const bodyEl = document.getElementById('rhRawResponsesBody');
+
+                if (headEl) {
+                    headEl.innerHTML = `
+                        <tr>
+                            <th>Respondent</th>
+                            <th>Alumni ID</th>
+                            <th>Batch</th>
+                            <th>College / Course</th>
+                            <th>Submitted</th>
+                            ${previewQuestions.map(q => `<th title="${esc(q.text)}">${esc(q.text.length > 28 ? q.text.slice(0, 26) + '…' : q.text)}</th>`).join('')}
+                        </tr>
+                    `;
+                }
+
+                const totalPages = Math.max(1, Math.ceil(responses.length / state.pageSize));
+                state.rawPage = Math.min(Math.max(1, state.rawPage), totalPages);
+                const start = (state.rawPage - 1) * state.pageSize;
+                const slice = responses.slice(start, start + state.pageSize);
+                const colSpan = 5 + previewQuestions.length;
+
+                if (bodyEl) {
+                    if (!slice.length) {
+                        bodyEl.innerHTML = `<tr><td colspan="${colSpan}" class="rh-empty"><i class="fas fa-inbox"></i>No individual survey responses match the active filters.</td></tr>`;
+                    } else {
+                        bodyEl.innerHTML = slice.map((r, i) => {
+                            const globalIdx = start + i;
+                            const ans = r.answers || {};
+                            return `
+                                <tr class="is-clickable" onclick="openResponseInspectorDrawer(${globalIdx})" title="Click to view full response">
+                                    <td><strong>${esc(r.name || 'Unnamed')}</strong><div style="font-size:11.5px;color:#64748b;">${esc(r.email || '—')}</div></td>
+                                    <td><code style="font-size:12px;">${esc(r.alumniId || '—')}</code></td>
+                                    <td>${esc(r.graduationYear || r.graduation_year || '—')}</td>
+                                    <td><strong>${esc(r.college_abbr || r.college || '—')}</strong><div style="font-size:11.5px;color:#64748b;">${esc(r.dept_abbr || r.course || '—')}</div></td>
+                                    <td style="white-space:nowrap;">${esc(fmtDate(r.submittedAt || r.submitted_at))}</td>
+                                    ${previewQuestions.map(q => {
+                                        const val = String(ans[q.id] ?? '—');
+                                        return `<td title="${esc(val)}">${esc(val.length > 34 ? val.slice(0, 32) + '…' : val)}</td>`;
+                                    }).join('')}
+                                </tr>
+                            `;
+                        }).join('');
+                    }
+                }
+
+                renderPagination('rhRawPagination', responses.length, state.rawPage, totalPages, (nextPage) => {
+                    state.rawPage = nextPage;
+                    renderRawDataTab();
+                });
+
+                // Sub-view B: Raw Count Tallies
+                const countsBody = document.getElementById('rhRawCountsBody');
+                if (countsBody) {
+                    const rows = [];
+                    categories.forEach(cat => {
+                        if (selectedCatId && String(cat.id) !== selectedCatId) return;
+                        (cat.questions || []).forEach(q => {
+                            const choices = q.choices || [];
+                            if (!choices.length) {
+                                rows.push(`
+                                    <tr>
+                                        <td><span class="rh-q-cat-tag">${esc(cat.name)}</span></td>
+                                        <td><strong>${esc(q.text)}</strong></td>
+                                        <td style="color:#94a3b8;">No responses</td>
+                                        <td class="rh-num">0</td>
+                                        <td class="rh-num">0.0%</td>
+                                        <td style="color:#94a3b8;">—</td>
+                                    </tr>
+                                `);
+                                return;
+                            }
+                            choices.forEach((c, cIdx) => {
+                                const colBreakdown = Object.values(c.colleges || {})
+                                    .filter(ci => Number(ci.count || 0) > 0)
+                                    .map(ci => `${esc(ci.abbr)}: <strong>${fmtNum(ci.count)}</strong>`)
+                                    .join(' &middot; ');
+                                rows.push(`
+                                    <tr>
+                                        <td>${cIdx === 0 ? `<span class="rh-q-cat-tag">${esc(cat.name)}</span>` : ''}</td>
+                                        <td>${cIdx === 0 ? `<strong>${esc(q.text)}</strong>` : ''}</td>
+                                        <td>${esc(c.choice)}</td>
+                                        <td class="rh-num"><strong>${fmtNum(c.count)}</strong></td>
+                                        <td class="rh-num">${fmtPct(c.percentage)}</td>
+                                        <td style="font-size:12px;color:#475569;">${colBreakdown || '<span style="color:#94a3b8;">—</span>'}</td>
+                                    </tr>
+                                `);
+                            });
+                        });
+                    });
+
+                    countsBody.innerHTML = rows.length
+                        ? rows.join('')
+                        : '<tr><td colspan="6" class="rh-empty"><i class="fas fa-calculator"></i>No raw tally data available.</td></tr>';
+                }
+            }
+
+            function renderPagination(containerId, totalItems, currentPage, totalPages, onPageChange) {
+                const el = document.getElementById(containerId);
+                if (!el) return;
+                if (totalItems === 0) {
+                    el.innerHTML = '<span>Showing 0 records</span><div></div>';
+                    return;
+                }
+                const from = (currentPage - 1) * state.pageSize + 1;
+                const to = Math.min(totalItems, currentPage * state.pageSize);
+                el.innerHTML = `
+                    <span>Showing <strong>${fmtNum(from)}–${fmtNum(to)}</strong> of <strong>${fmtNum(totalItems)}</strong> records</span>
+                    <div class="rh-page-btns">
+                        <button type="button" class="rh-page-btn" data-dir="prev" ${currentPage <= 1 ? 'disabled' : ''}>Prev</button>
+                        <span style="padding:0 6px;font-weight:700;color:#0f172a;">Page ${currentPage} / ${totalPages}</span>
+                        <button type="button" class="rh-page-btn" data-dir="next" ${currentPage >= totalPages ? 'disabled' : ''}>Next</button>
+                    </div>
+                `;
+                el.querySelector('[data-dir="prev"]')?.addEventListener('click', () => onPageChange(Math.max(1, currentPage - 1)));
+                el.querySelector('[data-dir="next"]')?.addEventListener('click', () => onPageChange(Math.min(totalPages, currentPage + 1)));
+            }
+
+            async function loadLiveReportsData() {
+                const seq = ++state.requestSeq;
+                const refreshBtn = document.getElementById('rhRefreshBtn');
+                if (refreshBtn) {
+                    refreshBtn.disabled = true;
+                    refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Loading…</span>';
+                }
+
+                renderActiveFilterChips();
+
+                try {
+                    const filters = getCurrentFilters();
+                    const res = await fetch(getLiveReportEndpoint(), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                        credentials: 'include',
+                        body: JSON.stringify({
+                            survey_id: filters.survey_id,
+                            employment_status: filters.employment_status,
+                            filters,
+                        }),
+                    });
+
+                    const payload = await res.json().catch(() => ({}));
+                    if (seq !== state.requestSeq) return;
+                    if (!res.ok || !payload.success) {
+                        throw new Error(payload.message || 'Unable to load reports data.');
+                    }
+
+                    state.data = payload;
+                    state.rosterPage = 1;
+                    state.rawPage = 1;
+
+                    populateFilterSelects(payload);
+                    renderActiveFilterChips();
+                    renderKpis(payload);
+                    renderTracerTab();
+                    if (state.activeTab === 'graphs') {
+                        renderGraphsTab();
+                    }
+                    renderRawDataTab();
+                } catch (err) {
+                    console.error('Reports Hub load error:', err);
+                    const msg = esc(err?.message || 'Unable to load report data right now.');
+                    const colBody = document.getElementById('rhCollegeSummaryBody');
+                    if (colBody) colBody.innerHTML = `<tr><td colspan="6" class="rh-empty">${msg}</td></tr>`;
+                } finally {
+                    if (refreshBtn && seq === state.requestSeq) {
+                        refreshBtn.disabled = false;
+                        refreshBtn.innerHTML = '<i class="fas fa-rotate"></i><span>Refresh</span>';
+                    }
+                }
+            }
+
+            // Global UI handlers
+            window.refreshReportsHub = () => loadLiveReportsData();
+
+            window.switchReportsTab = (tab) => {
+                state.activeTab = tab;
+                document.querySelectorAll('.rh-tab-btn').forEach(btn => {
+                    const active = btn.dataset.reportTab === tab;
+                    btn.classList.toggle('is-active', active);
+                    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                document.getElementById('rhPanelTracer')?.classList.toggle('is-active', tab === 'tracer');
+                document.getElementById('rhPanelGraphs')?.classList.toggle('is-active', tab === 'graphs');
+                document.getElementById('rhPanelRaw')?.classList.toggle('is-active', tab === 'raw');
+
+                if (tab === 'graphs') {
+                    setTimeout(() => renderGraphsTab(), 20);
+                } else if (tab === 'raw') {
+                    renderRawDataTab();
+                }
+            };
+
+            window.switchRawDataMode = (mode) => {
+                state.rawMode = mode;
+                document.querySelectorAll('[data-raw-mode]').forEach(btn => {
+                    btn.classList.toggle('is-active', btn.dataset.rawMode === mode);
+                });
+                renderRawDataTab();
+            };
+
+            window.setGlobalQuestionChartMode = (mode) => {
+                state.questionChartMode = mode;
+                document.querySelectorAll('[data-chart-mode]').forEach(btn => {
+                    btn.classList.toggle('is-active', btn.dataset.chartMode === mode);
+                });
+                renderGraphsTab();
+            };
+
+            window.selectGraphCategory = (catId) => {
+                state.selectedGraphCategory = catId;
+                renderGraphsTab();
+            };
+
+            window.renderGraphsTab = renderGraphsTab;
+            window.renderRawDataTab = renderRawDataTab;
+
+            window.quickFilterByCollege = (collegeName) => {
+                const sel = document.getElementById('rhCollegeSelect');
+                if (!sel) return;
+                sel.value = sel.value === collegeName ? '' : collegeName;
+                syncCourseFilterOptions();
+                loadLiveReportsData();
+            };
+
+            window.quickFilterByBatch = (batch) => {
+                const sel = document.getElementById('rhBatchSelect');
+                if (!sel) return;
+                sel.value = sel.value === batch ? '' : batch;
+                loadLiveReportsData();
+            };
+
+            window.quickFilterByCourse = (courseName, collegeName) => {
+                const colSel = document.getElementById('rhCollegeSelect');
+                const courseSel = document.getElementById('rhCourseSelect');
+                if (colSel && collegeName) {
+                    colSel.value = collegeName;
+                    syncCourseFilterOptions();
+                }
+                if (courseSel) {
+                    courseSel.value = courseSel.value === courseName ? '' : courseName;
+                }
+                loadLiveReportsData();
+            };
+
+            window.clearSingleReportFilter = (key) => {
+                if (key === 'search') document.getElementById('rhSearchInput').value = '';
+                if (key === 'college') {
+                    document.getElementById('rhCollegeSelect').value = '';
+                    syncCourseFilterOptions();
+                }
+                if (key === 'course') document.getElementById('rhCourseSelect').value = '';
+                if (key === 'batch') document.getElementById('rhBatchSelect').value = '';
+                if (key === 'employment') document.getElementById('rhEmploymentSelect').value = 'all';
+                if (key === 'dateFrom') document.getElementById('rhDateFrom').value = '';
+                if (key === 'dateTo') document.getElementById('rhDateTo').value = '';
+                loadLiveReportsData();
+            };
+
+            window.resetReportsHubFilters = () => {
+                document.getElementById('rhSearchInput').value = '';
+                document.getElementById('rhCollegeSelect').value = '';
+                syncCourseFilterOptions();
+                document.getElementById('rhCourseSelect').value = '';
+                document.getElementById('rhBatchSelect').value = '';
+                document.getElementById('rhEmploymentSelect').value = 'all';
+                document.getElementById('rhDateFrom').value = '';
+                document.getElementById('rhDateTo').value = '';
+                loadLiveReportsData();
+            };
+
+            window.openExportFromReportsHub = () => {
+                const surveyId = document.getElementById('rhSurveySelect')?.value || null;
+                if (typeof openReportWizardModal === 'function') {
+                    openReportWizardModal(surveyId);
+                }
+            };
+
+            window.openResponseInspectorDrawer = (index) => {
+                const responses = state.data?.raw_data?.responses || [];
+                const questions = state.data?.raw_data?.questions || [];
+                const r = responses[index];
+                if (!r) return;
+
+                document.getElementById('rhDrawerTitle').textContent = r.name || 'Respondent';
+                document.getElementById('rhDrawerSub').textContent = `${r.alumniId || 'No Alumni ID'} · Submitted ${fmtDate(r.submittedAt || r.submitted_at)}`;
+
+                // Group questions by category
+                const grouped = new Map();
+                questions.forEach(q => {
+                    const cat = q.categoryName || 'General';
+                    if (!grouped.has(cat)) grouped.set(cat, []);
+                    grouped.get(cat).push(q);
+                });
+
+                const ans = r.answers || {};
+                let qaHtml = '';
+                grouped.forEach((qs, catName) => {
+                    qaHtml += `
+                        <div class="rh-drawer-qa-card">
+                            <div class="rh-drawer-qa-cat">${esc(catName)}</div>
+                            ${qs.map(q => `
+                                <div class="rh-drawer-qa-item">
+                                    <div class="rh-drawer-qa-q">${esc(q.text)}</div>
+                                    <div class="rh-drawer-qa-a">${esc(ans[q.id] ?? '—')}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                });
+
+                document.getElementById('rhDrawerBody').innerHTML = `
+                    <div class="rh-drawer-meta-grid">
+                        <div class="rh-drawer-meta-item"><span>Email</span><strong>${esc(r.email || '—')}</strong></div>
+                        <div class="rh-drawer-meta-item"><span>Batch Year</span><strong>${esc(r.graduationYear || r.graduation_year || '—')}</strong></div>
+                        <div class="rh-drawer-meta-item"><span>College</span><strong>${esc(r.college_name || r.college || '—')}</strong></div>
+                        <div class="rh-drawer-meta-item"><span>Course</span><strong>${esc(r.course || '—')}</strong></div>
+                    </div>
+                    ${qaHtml || '<div class="rh-empty">No answers recorded.</div>'}
+                `;
+
+                document.getElementById('rhResponseDrawer').hidden = false;
+            };
+
+            window.closeResponseInspectorDrawer = () => {
+                const el = document.getElementById('rhResponseDrawer');
+                if (el) el.hidden = true;
+            };
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') closeResponseInspectorDrawer();
+            });
+
+            // Wire filter listeners
+            document.addEventListener('DOMContentLoaded', () => {
+                document.getElementById('rhSurveySelect')?.addEventListener('change', () => {
+                    state.selectedGraphCategory = 'all';
+                    loadLiveReportsData();
+                });
+                document.getElementById('rhCollegeSelect')?.addEventListener('change', () => {
+                    syncCourseFilterOptions();
+                    loadLiveReportsData();
+                });
+                ['rhCourseSelect', 'rhBatchSelect', 'rhEmploymentSelect', 'rhDateFrom', 'rhDateTo'].forEach(id => {
+                    document.getElementById(id)?.addEventListener('change', loadLiveReportsData);
+                });
+                document.getElementById('rhSearchInput')?.addEventListener('input', () => {
+                    clearTimeout(state.searchDebounce);
+                    state.searchDebounce = setTimeout(loadLiveReportsData, 280);
+                });
+
+                loadLiveReportsData();
+            });
+        })();
+    </script>
 </body>
 </html>

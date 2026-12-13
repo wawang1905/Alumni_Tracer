@@ -72,6 +72,8 @@ $routes->group('', ['filter' => 'role:staff,coordinator'], static function (Rout
 
     $routes->post('reports/generate', 'StaffController::generate');
     $routes->post('reports/preview-count', 'StaffController::previewCount');
+    $routes->post('reports/live-data', 'StaffController::liveReportData');
+    $routes->get('reports/live-data', 'StaffController::liveReportData');
 
     $routes->get('staff/payments-data', 'StaffController::getPaymentsData');
     $routes->post('staff/payments/create', 'StaffController::createPayment');

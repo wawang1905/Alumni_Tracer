@@ -184,6 +184,397 @@ class StaffController extends BaseController
         }
     }
 
+    /**
+     * Unified live data endpoint for the Head Admin Reports Hub.
+     * Returns all 3 live report datasets (Alumni Tracer, Graphs, Raw Data & Numbers)
+     * plus cascading filter options, without requiring file export.
+     */
+    public function liveReportData(): ResponseInterface
+    {
+        if (! $this->isReportAuthorized()) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Unauthorized.',
+            ]);
+        }
+
+        try {
+            $raw = $this->request->getJSON(true);
+            if (! is_array($raw) || empty($raw)) {
+                $raw = array_merge($this->request->getGet() ?? [], $this->request->getPost() ?? []);
+            }
+
+            $db = \Config\Database::connect();
+            $scopeService = new \App\Services\AssignmentScopeService();
+            $userScope = $scopeService->resolveCurrentUserScope();
+
+            if ($userScope !== null && (($userScope['valid'] ?? false) !== true || (int) ($userScope['campus_id'] ?? 0) <= 0)) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => (string) ($userScope['message'] ?? 'Forbidden.'),
+                ]);
+            }
+
+            // 1. Load campus-scoped surveys list with response counts
+            $surveyBuilder = $db->table('surveys s')
+                ->select('s.id, s.title, s.description, s.status, s.created_at, s.campus_id')
+                ->orderBy('s.created_at', 'DESC')
+                ->orderBy('s.id', 'DESC');
+            if ($userScope !== null) {
+                $surveyBuilder->where('s.campus_id', (int) $userScope['campus_id']);
+            }
+            $surveyRows = $surveyBuilder->get()->getResultArray();
+
+            $surveyIds = array_values(array_filter(array_map(static fn (array $s): int => (int) ($s['id'] ?? 0), $surveyRows)));
+            $respCountBySurvey = [];
+            if (! empty($surveyIds)) {
+                $rcRows = $db->table('responses')
+                    ->select('survey_id, COUNT(*) as cnt')
+                    ->whereIn('survey_id', $surveyIds)
+                    ->groupBy('survey_id')
+                    ->get()
+                    ->getResultArray();
+                foreach ($rcRows as $rc) {
+                    $respCountBySurvey[(int) ($rc['survey_id'] ?? 0)] = (int) ($rc['cnt'] ?? 0);
+                }
+            }
+
+            $surveysList = [];
+            foreach ($surveyRows as $sr) {
+                $sid = (int) ($sr['id'] ?? 0);
+                $surveysList[] = [
+                    'id'             => $sid,
+                    'title'          => (string) ($sr['title'] ?? ('Survey #' . $sid)),
+                    'status'         => (string) ($sr['status'] ?? ''),
+                    'created_at'     => (string) ($sr['created_at'] ?? ''),
+                    'response_count' => $respCountBySurvey[$sid] ?? 0,
+                ];
+            }
+
+            // Resolve requested or default survey (prefer most recent survey with responses, else latest survey)
+            $requestedSurveyId = (int) ($raw['survey_id'] ?? $raw['surveyId'] ?? 0);
+            $selectedSurvey = null;
+            if ($requestedSurveyId > 0) {
+                foreach ($surveysList as $sItem) {
+                    if ((int) $sItem['id'] === $requestedSurveyId) {
+                        $selectedSurvey = $sItem;
+                        break;
+                    }
+                }
+                if ($selectedSurvey === null) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'Selected survey was not found or is outside your campus scope.',
+                    ]);
+                }
+            } elseif (! empty($surveysList)) {
+                foreach ($surveysList as $sItem) {
+                    if ($sItem['response_count'] > 0) {
+                        $selectedSurvey = $sItem;
+                        break;
+                    }
+                }
+                if ($selectedSurvey === null) {
+                    $selectedSurvey = $surveysList[0];
+                }
+            }
+
+            $surveyId = $selectedSurvey ? (int) $selectedSurvey['id'] : 0;
+
+            // 2. Build cascading filter options (colleges, courses, graduation years) within user scope
+            $alOptBuilder = $db->table('alumni a')
+                ->select('a."GraduationYear", c."College_Name", c."Abbreviation" as college_abbr, d."Department_Name", d."Abbreviation" as dept_abbr')
+                ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
+                ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left');
+            if ($userScope !== null) {
+                $scopeService->applyAlumniScope($alOptBuilder, $userScope, 'a', 'c', 'd');
+            }
+            $alOptRows = $alOptBuilder->get()->getResultArray();
+
+            $collegesMap = [];
+            $coursesMap = [];
+            $batchesMap = [];
+            foreach ($alOptRows as $row) {
+                $cName = trim((string) ($row['College_Name'] ?? ''));
+                $cAbbr = trim((string) ($row['college_abbr'] ?? ''));
+                $dName = trim((string) ($row['Department_Name'] ?? ''));
+                $dAbbr = trim((string) ($row['dept_abbr'] ?? ''));
+                $yr = trim((string) ($row['GraduationYear'] ?? ''));
+
+                if ($cName !== '') {
+                    $collegesMap[$cName] = ['name' => $cName, 'abbr' => $cAbbr !== '' ? $cAbbr : $cName];
+                }
+                if ($dName !== '') {
+                    $coursesMap[$dName] = [
+                        'name'    => $dName,
+                        'abbr'    => $dAbbr !== '' ? $dAbbr : $dName,
+                        'college' => $cName,
+                    ];
+                }
+                if ($yr !== '') {
+                    $batchesMap[$yr] = $yr;
+                }
+            }
+            ksort($collegesMap);
+            ksort($coursesMap);
+            krsort($batchesMap);
+
+            // 3. Parse filters
+            $filters = is_array($raw['filters'] ?? null) ? $raw['filters'] : [
+                'graduation_year' => (string) ($raw['graduation_year'] ?? ''),
+                'college'         => (string) ($raw['college'] ?? ''),
+                'course'          => (string) ($raw['course'] ?? ''),
+                'date_from'       => (string) ($raw['date_from'] ?? ''),
+                'date_to'         => (string) ($raw['date_to'] ?? ''),
+                'search_query'    => (string) ($raw['search_query'] ?? ''),
+            ];
+            $filters = $this->applyCoordinatorReportScope($filters);
+            $employmentFilter = trim((string) ($raw['employment_status'] ?? ($filters['employment_status'] ?? 'all')));
+
+            // 4. Load survey questions & categories (excluding image-type questions)
+            $categoriesMap = [];
+            $selectedQuestions = [];
+            if ($surveyId > 0) {
+                $questionRows = $db->table('questions q')
+                    ->select('q.id, q.category_id, q.question_text, q.question_type, q.rating_min, q.rating_max, q.rating_min_label, q.rating_max_label, cat.category_name, cat.order_number as cat_order, cat.description as cat_desc')
+                    ->join('categories cat', 'cat.id = q.category_id', 'inner')
+                    ->where('cat.survey_id', $surveyId)
+                    ->where('q.question_type !=', 'image')
+                    ->orderBy('cat.order_number', 'ASC')
+                    ->orderBy('q.id', 'ASC')
+                    ->get()
+                    ->getResultArray();
+
+                foreach ($questionRows as $row) {
+                    if (strtolower(trim((string) ($row['question_type'] ?? ''))) === 'image') {
+                        continue;
+                    }
+                    $catId = (int) ($row['category_id'] ?? 0);
+                    $catName = trim((string) ($row['category_name'] ?? 'General Information'));
+                    if ($catName === '') {
+                        $catName = 'General Information';
+                    }
+                    if (! isset($categoriesMap[$catId])) {
+                        $categoriesMap[$catId] = [
+                            'id'          => $catId,
+                            'name'        => $catName,
+                            'description' => (string) ($row['cat_desc'] ?? ''),
+                            'questions'   => [],
+                        ];
+                    }
+                    $qItem = [
+                        'id'               => (int) $row['id'],
+                        'categoryId'       => $catId,
+                        'categoryName'     => $catName,
+                        'text'             => (string) ($row['question_text'] ?? ''),
+                        'type'             => (string) ($row['question_type'] ?? 'text'),
+                        'rating_min'       => isset($row['rating_min']) ? (int) $row['rating_min'] : null,
+                        'rating_max'       => isset($row['rating_max']) ? (int) $row['rating_max'] : null,
+                        'rating_min_label' => (string) ($row['rating_min_label'] ?? ''),
+                        'rating_max_label' => (string) ($row['rating_max_label'] ?? ''),
+                    ];
+                    $categoriesMap[$catId]['questions'][] = $qItem;
+                    $selectedQuestions[] = $qItem;
+                }
+            }
+            $selectedCategories = array_values($categoriesMap);
+
+            // 5. Compute matching responses, program groups (Alumni Tracer), and category choice statistics (Graphs + Raw Numbers)
+            $matchingResponses = $surveyId > 0
+                ? $this->getMatchingSurveyResponses($surveyId, $filters, array_column($selectedQuestions, 'id'))
+                : [];
+            $programGroups = $this->getAlumniProgramGroups($filters, $surveyId, $matchingResponses, true);
+
+            // Apply optional employment_status filter to tracer graduate rows & recompute summaries cleanly
+            $empNorm = strtolower($employmentFilter);
+            $filteredProgramGroups = [];
+            $collegeSummaryMap = [];
+            $batchSummaryMap = [];
+            $tracerRoster = [];
+
+            $totalAlumni = 0;
+            $employedTotal = 0;
+            $unemployedTotal = 0;
+            $notTrackedTotal = 0;
+
+            foreach ($programGroups as $grp) {
+                $grads = is_array($grp['graduates'] ?? null) ? $grp['graduates'] : [];
+                $keptGrads = [];
+                $pEmp = 0;
+                $pUnemp = 0;
+                $pNt = 0;
+
+                foreach ($grads as $g) {
+                    $st = (string) ($g['status'] ?? 'Not Tracked');
+                    if ($empNorm !== '' && $empNorm !== 'all' && strtolower($st) !== $empNorm) {
+                        continue;
+                    }
+                    $keptGrads[] = $g;
+                    $totalAlumni++;
+                    if ($st === 'Employed') {
+                        $pEmp++;
+                        $employedTotal++;
+                    } elseif ($st === 'Unemployed') {
+                        $pUnemp++;
+                        $unemployedTotal++;
+                    } else {
+                        $pNt++;
+                        $notTrackedTotal++;
+                    }
+
+                    $gCollege = trim((string) ($g['college'] ?? ($grp['college'] ?? ''))) ?: 'Unassigned College';
+                    $gCollegeAbbr = trim((string) ($g['collegeAbbr'] ?? ($grp['collegeAbbr'] ?? ''))) ?: $gCollege;
+                    if (! isset($collegeSummaryMap[$gCollege])) {
+                        $collegeSummaryMap[$gCollege] = [
+                            'college'     => $gCollege,
+                            'collegeAbbr' => $gCollegeAbbr,
+                            'total'       => 0,
+                            'employed'    => 0,
+                            'unemployed'  => 0,
+                            'notTracked'  => 0,
+                        ];
+                    }
+                    $collegeSummaryMap[$gCollege]['total']++;
+                    if ($st === 'Employed') {
+                        $collegeSummaryMap[$gCollege]['employed']++;
+                    } elseif ($st === 'Unemployed') {
+                        $collegeSummaryMap[$gCollege]['unemployed']++;
+                    } else {
+                        $collegeSummaryMap[$gCollege]['notTracked']++;
+                    }
+
+                    $gBatch = trim((string) ($g['batch'] ?? '')) ?: 'Unknown';
+                    if (! isset($batchSummaryMap[$gBatch])) {
+                        $batchSummaryMap[$gBatch] = [
+                            'batch'      => $gBatch,
+                            'total'      => 0,
+                            'employed'   => 0,
+                            'unemployed' => 0,
+                            'notTracked' => 0,
+                        ];
+                    }
+                    $batchSummaryMap[$gBatch]['total']++;
+                    if ($st === 'Employed') {
+                        $batchSummaryMap[$gBatch]['employed']++;
+                    } elseif ($st === 'Unemployed') {
+                        $batchSummaryMap[$gBatch]['unemployed']++;
+                    } else {
+                        $batchSummaryMap[$gBatch]['notTracked']++;
+                    }
+
+                    $tracerRoster[] = [
+                        'name'          => (string) ($g['name'] ?? ''),
+                        'alumniId'      => (string) ($g['alumniId'] ?? ''),
+                        'email'         => (string) ($g['email'] ?? ''),
+                        'batch'         => $gBatch,
+                        'college'       => $gCollege,
+                        'collegeAbbr'   => $gCollegeAbbr,
+                        'programName'   => (string) ($grp['programName'] ?? ''),
+                        'programAbbr'   => (string) ($grp['programAbbr'] ?? ''),
+                        'status'        => $st,
+                        'employment'    => (string) ($g['employment'] ?? ''),
+                        'supportingDoc' => (string) ($g['supportingDoc'] ?? ''),
+                    ];
+                }
+
+                if (empty($keptGrads)) {
+                    continue;
+                }
+
+                $pTotal = count($keptGrads);
+                $pTracked = $pEmp + $pUnemp;
+                $filteredProgramGroups[] = [
+                    'programName'     => (string) ($grp['programName'] ?? ''),
+                    'programAbbr'     => (string) ($grp['programAbbr'] ?? ''),
+                    'college'         => (string) ($grp['college'] ?? ''),
+                    'collegeAbbr'     => (string) ($grp['collegeAbbr'] ?? ''),
+                    'total'           => $pTotal,
+                    'trackedCount'    => $pTracked,
+                    'employedCount'   => $pEmp,
+                    'unemployedCount' => $pUnemp,
+                    'notTrackedCount' => $pNt,
+                    'trackingRate'    => $pTotal > 0 ? round(($pTracked / $pTotal) * 100, 1) : 0.0,
+                    'employmentRate'  => $pTracked > 0 ? round(($pEmp / $pTracked) * 100, 1) : 0.0,
+                ];
+            }
+
+            // Finalize college and batch summary rates
+            $collegeSummary = [];
+            foreach ($collegeSummaryMap as $cItem) {
+                $tracked = $cItem['employed'] + $cItem['unemployed'];
+                $cItem['tracked'] = $tracked;
+                $cItem['trackingRate'] = $cItem['total'] > 0 ? round(($tracked / $cItem['total']) * 100, 1) : 0.0;
+                $cItem['employmentRate'] = $tracked > 0 ? round(($cItem['employed'] / $tracked) * 100, 1) : 0.0;
+                $collegeSummary[] = $cItem;
+            }
+            usort($collegeSummary, static fn (array $a, array $b): int => $b['total'] <=> $a['total']);
+
+            $batchSummary = [];
+            foreach ($batchSummaryMap as $bItem) {
+                $tracked = $bItem['employed'] + $bItem['unemployed'];
+                $bItem['tracked'] = $tracked;
+                $bItem['trackingRate'] = $bItem['total'] > 0 ? round(($tracked / $bItem['total']) * 100, 1) : 0.0;
+                $bItem['employmentRate'] = $tracked > 0 ? round(($bItem['employed'] / $tracked) * 100, 1) : 0.0;
+                $batchSummary[] = $bItem;
+            }
+            usort($batchSummary, static fn (array $a, array $b): int => strcmp($b['batch'], $a['batch']));
+
+            // Build category question choice stats for Graphs & Raw Numbers
+            $categoriesWithStats = ($surveyId > 0 && ! empty($selectedCategories))
+                ? $this->buildCategoryQuestionChoiceStatistics($db, $selectedCategories, $selectedQuestions, $matchingResponses)
+                : [];
+
+            $trackedTotal = $employedTotal + $unemployedTotal;
+
+            return $this->response->setJSON([
+                'success'         => true,
+                'surveys'         => $surveysList,
+                'selected_survey' => $selectedSurvey,
+                'filter_options'  => [
+                    'colleges'   => array_values($collegesMap),
+                    'courses'    => array_values($coursesMap),
+                    'batches'    => array_values($batchesMap),
+                    'categories' => array_map(static fn (array $c): array => [
+                        'id'   => (int) ($c['id'] ?? 0),
+                        'name' => (string) ($c['name'] ?? ''),
+                    ], $selectedCategories),
+                ],
+                'summary' => [
+                    'total_alumni'      => $totalAlumni,
+                    'tracked_count'     => $trackedTotal,
+                    'employed_count'    => $employedTotal,
+                    'unemployed_count'  => $unemployedTotal,
+                    'not_tracked_count' => $notTrackedTotal,
+                    'tracking_rate'     => $totalAlumni > 0 ? round(($trackedTotal / $totalAlumni) * 100, 1) : 0.0,
+                    'employment_rate'   => $trackedTotal > 0 ? round(($employedTotal / $trackedTotal) * 100, 1) : 0.0,
+                    'response_count'    => count($matchingResponses),
+                    'programs_count'    => count($filteredProgramGroups),
+                    'colleges_count'    => count($collegeSummary),
+                    'batches_count'     => count($batchSummary),
+                ],
+                'alumni_tracer' => [
+                    'program_groups'  => $filteredProgramGroups,
+                    'college_summary' => $collegeSummary,
+                    'batch_summary'   => $batchSummary,
+                    'roster'          => $tracerRoster,
+                ],
+                'graphs' => [
+                    'categories' => $categoriesWithStats,
+                ],
+                'raw_data' => [
+                    'questions' => $selectedQuestions,
+                    'responses' => $matchingResponses,
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'StaffController::liveReportData failed: {msg}', ['msg' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Unable to load live report data right now. Please try again later.',
+            ]);
+        }
+    }
+
     public function generate(): ResponseInterface
     {
         if (! $this->isReportAuthorized()) {
@@ -3914,7 +4305,9 @@ class StaffController extends BaseController
                 $groupsByProgram[$programName] = [
                     'programName' => $programName,
                     'programAbbr' => $programAbbr,
-                    'graduates' => [],
+                    'college'     => $college !== '' ? $college : 'Unassigned College',
+                    'collegeAbbr' => $collegeAbbr !== '' ? $collegeAbbr : ($college !== '' ? $college : 'N/A'),
+                    'graduates'   => [],
                     'total' => 0,
                     'employedCount' => 0,
                     'unemployedCount' => 0,
@@ -3933,6 +4326,11 @@ class StaffController extends BaseController
             $gradStatus = $matchedInfo['status'] ?? 'Not Tracked';
             $groupsByProgram[$programName]['graduates'][] = [
                 'name' => $formattedName,
+                'alumniId' => $alumniRecordId,
+                'email' => $email,
+                'batch' => $gradYear,
+                'college' => $college !== '' ? $college : 'Unassigned College',
+                'collegeAbbr' => $collegeAbbr !== '' ? $collegeAbbr : ($college !== '' ? $college : 'N/A'),
                 'status' => $gradStatus,
                 'employment' => $matchedInfo['employment'] ?? '',
                 'supportingDoc' => $matchedInfo['supportingDoc'] ?? '',
