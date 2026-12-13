@@ -3034,32 +3034,21 @@ XML;
             $fields['emergency_contact_name'] = preg_replace('/\s+/', ' ', $rawEmName) ?? $rawEmName;
         }
 
-        // 4. Emergency Contact Number (PH 09XXXXXXXXX, +639XXXXXXXXX, or valid international +E.164, max 16 chars)
+        // 4. Emergency Contact Number (strictly 11-digit numeric PH mobile format: 09XXXXXXXXX)
         $hasEmContact = array_key_exists('emergency_contact', $input);
         $rawEmContact = $hasEmContact
             ? trim((string) ($input['emergency_contact'] ?? ''))
             : trim((string) ($existing['emergency_contact'] ?? ''));
 
         if ($requireAll || $hasEmContact) {
-            $cleanedPhone = preg_replace('/[\s\-().]+/', '', $rawEmContact) ?? '';
-            if (strlen($cleanedPhone) > 16) {
+            if (! preg_match('/^09\d{9}$/', $rawEmContact)) {
                 return [
                     'valid'   => false,
-                    'message' => 'Emergency Contact Number must be 16 characters or fewer.',
-                ];
-            }
-            $isValidPhLocal = (bool) preg_match('/^09\d{9}$/', $cleanedPhone);
-            $isValidPhIntl = (bool) preg_match('/^\+?639\d{9}$/', $cleanedPhone);
-            $isValidIntl = (bool) preg_match('/^\+[1-9]\d{7,14}$/', $cleanedPhone);
-
-            if (! $isValidPhLocal && ! $isValidPhIntl && ! $isValidIntl) {
-                return [
-                    'valid'   => false,
-                    'message' => 'Please enter a valid Emergency Contact Number (e.g., 09171234567, +639171234567, or a valid international number).',
+                    'message' => 'Emergency Contact Number must be exactly 11 digits starting with 09 (numbers only, e.g., 09171234567).',
                 ];
             }
 
-            $fields['emergency_contact'] = $cleanedPhone;
+            $fields['emergency_contact'] = $rawEmContact;
         }
 
         return [

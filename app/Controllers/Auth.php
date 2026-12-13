@@ -270,7 +270,6 @@ class Auth extends BaseController
                     || ! $validDob
                     || $emContact === ''
                     || $emName === ''
-                    || ! $hasProfilePicture
                 );
 
                 $alumniPersonalInfo = [
