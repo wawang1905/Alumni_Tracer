@@ -1077,7 +1077,7 @@
                         <p>Inspect live employment status, program tracking, interactive survey charts, and raw respondent records directly in your workspace — no export required.</p>
                     </div>
                     <div class="rh-hero-actions">
-                        <button type="button" class="rh-btn rh-btn-ghost" id="rhRefreshBtn" onclick="refreshReportsHub()">
+                        <button type="button" class="rh-btn rh-btn-ghost" id="rhRefreshBtn">
                             <i class="fas fa-rotate" aria-hidden="true"></i>
                             <span>Refresh</span>
                         </button>
@@ -2040,9 +2040,19 @@
                 document.getElementById('rhBadgeGraphs').textContent = fmtNum(qCount);
                 document.getElementById('rhBadgeRaw').textContent = fmtNum(s.response_count);
 
-                const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
                 const lbl = document.getElementById('rhLastUpdatedLabel');
-                if (lbl) lbl.textContent = `Updated ${stamp}`;
+                if (lbl) {
+                    lbl.style.color = '#047857';
+                    lbl.style.fontWeight = '600';
+                    lbl.textContent = `Updated ${stamp}`;
+                    setTimeout(() => {
+                        if (lbl.textContent === `Updated ${stamp}`) {
+                            lbl.style.color = '#64748b';
+                            lbl.style.fontWeight = '400';
+                        }
+                    }, 1200);
+                }
             }
 
             function renderTracerTab() {
@@ -2542,21 +2552,35 @@
                 el.querySelector('[data-dir="next"]')?.addEventListener('click', () => onPageChange(Math.min(totalPages, currentPage + 1)));
             }
 
-            async function loadLiveReportsData() {
+            async function loadLiveReportsData(isManualRefresh = false) {
                 const seq = ++state.requestSeq;
+                const startedAt = Date.now();
                 const refreshBtn = document.getElementById('rhRefreshBtn');
+                const lbl = document.getElementById('rhLastUpdatedLabel');
                 if (refreshBtn) {
                     refreshBtn.disabled = true;
-                    refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i><span>Loading…</span>';
+                    refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing…</span>';
+                }
+                if (lbl) {
+                    lbl.style.color = '#1e4a76';
+                    lbl.style.fontWeight = '600';
+                    lbl.textContent = 'Refreshing…';
                 }
 
                 renderActiveFilterChips();
 
                 try {
                     const filters = getCurrentFilters();
-                    const res = await fetch(getLiveReportEndpoint(), {
+                    const endpointUrl = new URL(getLiveReportEndpoint());
+                    endpointUrl.searchParams.set('_t', String(Date.now()));
+                    const res = await fetch(endpointUrl.toString(), {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'Cache-Control': 'no-cache',
+                        },
+                        cache: 'no-store',
                         credentials: 'include',
                         body: JSON.stringify({
                             survey_id: filters.survey_id,
@@ -2569,6 +2593,13 @@
                     if (seq !== state.requestSeq) return;
                     if (!res.ok || !payload.success) {
                         throw new Error(payload.message || 'Unable to load reports data.');
+                    }
+
+                    if (isManualRefresh) {
+                        const elapsed = Date.now() - startedAt;
+                        if (elapsed < 280) {
+                            await new Promise((resolve) => setTimeout(resolve, 280 - elapsed));
+                        }
                     }
 
                     state.data = payload;
@@ -2588,16 +2619,21 @@
                     const msg = esc(err?.message || 'Unable to load report data right now.');
                     const colBody = document.getElementById('rhCollegeSummaryBody');
                     if (colBody) colBody.innerHTML = `<tr><td colspan="6" class="rh-empty">${msg}</td></tr>`;
+                    if (lbl && seq === state.requestSeq) {
+                        lbl.style.color = '#dc2626';
+                        lbl.style.fontWeight = '600';
+                        lbl.textContent = 'Refresh failed';
+                    }
                 } finally {
                     if (refreshBtn && seq === state.requestSeq) {
                         refreshBtn.disabled = false;
-                        refreshBtn.innerHTML = '<i class="fas fa-rotate"></i><span>Refresh</span>';
+                        refreshBtn.innerHTML = '<i class="fas fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
                     }
                 }
             }
 
             // Global UI handlers
-            window.refreshReportsHub = () => loadLiveReportsData();
+            window.refreshReportsHub = () => loadLiveReportsData(true);
 
             window.switchReportsTab = (tab) => {
                 state.activeTab = tab;
@@ -2757,26 +2793,33 @@
                 if (e.key === 'Escape') closeResponseInspectorDrawer();
             });
 
-            // Wire filter listeners
-            document.addEventListener('DOMContentLoaded', () => {
+            // Wire filter & button listeners
+            function bootstrapReportsHub() {
+                document.getElementById('rhRefreshBtn')?.addEventListener('click', () => loadLiveReportsData(true));
                 document.getElementById('rhSurveySelect')?.addEventListener('change', () => {
                     state.selectedGraphCategory = 'all';
-                    loadLiveReportsData();
+                    loadLiveReportsData(false);
                 });
                 document.getElementById('rhCollegeSelect')?.addEventListener('change', () => {
                     syncCourseFilterOptions();
-                    loadLiveReportsData();
+                    loadLiveReportsData(false);
                 });
                 ['rhCourseSelect', 'rhBatchSelect', 'rhEmploymentSelect', 'rhDateFrom', 'rhDateTo'].forEach(id => {
-                    document.getElementById(id)?.addEventListener('change', loadLiveReportsData);
+                    document.getElementById(id)?.addEventListener('change', () => loadLiveReportsData(false));
                 });
                 document.getElementById('rhSearchInput')?.addEventListener('input', () => {
                     clearTimeout(state.searchDebounce);
-                    state.searchDebounce = setTimeout(loadLiveReportsData, 280);
+                    state.searchDebounce = setTimeout(() => loadLiveReportsData(false), 280);
                 });
 
-                loadLiveReportsData();
-            });
+                loadLiveReportsData(false);
+            }
+
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', bootstrapReportsHub);
+            } else {
+                bootstrapReportsHub();
+            }
         })();
     </script>
 </body>

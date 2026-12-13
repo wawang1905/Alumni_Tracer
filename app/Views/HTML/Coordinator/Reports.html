@@ -10,6 +10,961 @@
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
     <link rel="stylesheet" href="CoordinatorCommon.css?v=20261206b">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="../JS/LineChartTheme.js"></script>
+    <style>
+        /* ==========================================================================
+           Coordinator Live Reports Hub — USTP Navy & Gold College-Scoped Design
+           ========================================================================== */
+        .cr-hub {
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            padding: 20px 24px 36px;
+        }
+
+        /* Hero Banner */
+        .cr-hero {
+            background: linear-gradient(135deg, #0b1f3a 0%, #163761 62%, #1d4a7f 100%);
+            border-radius: 16px;
+            padding: 22px 26px;
+            color: #ffffff;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            box-shadow: 0 12px 28px rgba(11, 31, 58, 0.16);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cr-hero::after {
+            content: '';
+            position: absolute;
+            right: -40px;
+            top: -50px;
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(245, 158, 11, 0.24) 0%, rgba(245, 158, 11, 0) 70%);
+            pointer-events: none;
+        }
+
+        .cr-hero-copy {
+            position: relative;
+            z-index: 1;
+            max-width: 680px;
+        }
+
+        .cr-hero-badges {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .cr-hero-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.55px;
+            text-transform: uppercase;
+            color: #fcd34d;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(252, 211, 77, 0.3);
+            padding: 4px 10px;
+            border-radius: 999px;
+        }
+
+        .cr-hero-pill.is-scope {
+            color: #e0f2fe;
+            border-color: rgba(224, 242, 254, 0.28);
+        }
+
+        .cr-hero h1 {
+            margin: 0 0 6px;
+            font-size: 22px;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.02em;
+        }
+
+        .cr-hero p {
+            margin: 0;
+            font-size: 13.5px;
+            color: rgba(255, 255, 255, 0.86);
+            line-height: 1.45;
+        }
+
+        .cr-hero-actions {
+            position: relative;
+            z-index: 1;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .cr-btn {
+            height: 40px;
+            padding: 0 16px;
+            border-radius: 10px;
+            font-size: 13px;
+            font-weight: 700;
+            font-family: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            border: 1px solid transparent;
+            transition: all 0.16s ease;
+        }
+
+        .cr-btn-gold {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: #0b1f3a;
+            box-shadow: 0 6px 16px rgba(245, 158, 11, 0.3);
+        }
+
+        .cr-btn-gold:hover {
+            transform: translateY(-1px);
+            filter: brightness(1.05);
+        }
+
+        .cr-btn-ghost {
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.24);
+        }
+
+        .cr-btn-ghost:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        /* Filter & Search Bar */
+        .cr-filter-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 16px 18px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .cr-filter-top-row {
+            display: grid;
+            grid-template-columns: minmax(220px, 1.5fr) minmax(200px, 1.25fr) minmax(170px, 1fr) minmax(140px, 0.85fr) auto;
+            gap: 10px;
+            align-items: end;
+        }
+
+        .cr-filter-bottom-row {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(140px, 1fr)) auto;
+            gap: 10px;
+            align-items: end;
+        }
+
+        .cr-f-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+        }
+
+        .cr-f-field label {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.45px;
+            color: #64748b;
+        }
+
+        .cr-input-wrap {
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .cr-input-wrap i {
+            position: absolute;
+            left: 11px;
+            color: #94a3b8;
+            font-size: 13px;
+            pointer-events: none;
+        }
+
+        .cr-input,
+        .cr-select {
+            width: 100%;
+            height: 38px;
+            padding: 0 11px;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 9px;
+            background: #ffffff;
+            color: #0f172a;
+            font-size: 13px;
+            font-family: inherit;
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .cr-input-wrap .cr-input {
+            padding-left: 34px;
+        }
+
+        .cr-input:focus,
+        .cr-select:focus {
+            outline: none;
+            border-color: #1e4a76;
+            box-shadow: 0 0 0 3px rgba(30, 74, 118, 0.12);
+        }
+
+        .cr-clear-btn {
+            height: 38px;
+            padding: 0 14px;
+            border-radius: 9px;
+            border: 1.5px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
+            font-size: 12.5px;
+            font-weight: 600;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+
+        .cr-clear-btn:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+            border-color: #cbd5e1;
+        }
+
+        .cr-active-chips {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .cr-active-chips:empty {
+            display: none;
+        }
+
+        .cr-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            border-radius: 999px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e3a8a;
+            font-size: 11.5px;
+            font-weight: 600;
+        }
+
+        .cr-chip button {
+            border: none;
+            background: none;
+            color: #1e3a8a;
+            cursor: pointer;
+            padding: 0;
+            font-size: 12px;
+            line-height: 1;
+        }
+
+        /* Executive KPI Strip */
+        .cr-kpi-grid-5 {
+            display: grid;
+            grid-template-columns: repeat(5, minmax(0, 1fr));
+            gap: 14px;
+        }
+
+        .cr-kpi-tile {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .cr-kpi-tile::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 3px;
+            background: #1e4a76;
+        }
+
+        .cr-kpi-tile.is-emerald::before { background: #10b981; }
+        .cr-kpi-tile.is-blue::before { background: #2563eb; }
+        .cr-kpi-tile.is-amber::before { background: #f59e0b; }
+        .cr-kpi-tile.is-slate::before { background: #64748b; }
+
+        .cr-kpi-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .cr-kpi-lbl {
+            font-size: 11.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.45px;
+            color: #64748b;
+        }
+
+        .cr-kpi-ico {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: #f1f5f9;
+            color: #1e4a76;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+        }
+
+        .cr-kpi-tile.is-emerald .cr-kpi-ico { background: #ecfdf5; color: #059669; }
+        .cr-kpi-tile.is-blue .cr-kpi-ico { background: #eff6ff; color: #2563eb; }
+        .cr-kpi-tile.is-amber .cr-kpi-ico { background: #fffbeb; color: #d97706; }
+        .cr-kpi-tile.is-slate .cr-kpi-ico { background: #f1f5f9; color: #475569; }
+
+        .cr-kpi-val {
+            font-size: 26px;
+            font-weight: 800;
+            color: #0f172a;
+            line-height: 1.1;
+            letter-spacing: -0.02em;
+        }
+
+        .cr-kpi-hint {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        /* 3-Report Segmented Switcher */
+        .cr-tabs-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 8px 10px;
+        }
+
+        .cr-tabs {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            background: #f1f5f9;
+            padding: 4px;
+            border-radius: 11px;
+        }
+
+        .cr-tab-btn {
+            border: none;
+            background: transparent;
+            color: #475569;
+            font-family: inherit;
+            font-size: 13px;
+            font-weight: 700;
+            padding: 9px 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.16s ease;
+        }
+
+        .cr-tab-btn:hover { color: #0f172a; }
+
+        .cr-tab-btn.is-active {
+            background: #0b1f3a;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(11, 31, 58, 0.18);
+        }
+
+        .cr-tab-badge {
+            font-size: 11px;
+            font-weight: 700;
+            padding: 2px 7px;
+            border-radius: 999px;
+            background: rgba(15, 23, 42, 0.08);
+            color: inherit;
+        }
+
+        .cr-tab-btn.is-active .cr-tab-badge {
+            background: rgba(252, 211, 77, 0.22);
+            color: #fcd34d;
+        }
+
+        .cr-tab-meta {
+            font-size: 12.5px;
+            color: #64748b;
+            padding-right: 8px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .cr-tab-panel {
+            display: none;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .cr-tab-panel.is-active {
+            display: flex;
+        }
+
+        /* Section Cards & Tables */
+        .cr-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+            overflow: hidden;
+        }
+
+        .cr-card-head {
+            padding: 15px 20px;
+            border-bottom: 1px solid #f1f5f9;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            background: #fafcff;
+        }
+
+        .cr-card-head h3 {
+            margin: 0;
+            font-size: 15px;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 9px;
+        }
+
+        .cr-card-head h3 i { color: #1e4a76; }
+
+        .cr-card-sub {
+            margin: 2px 0 0;
+            font-size: 12px;
+            color: #64748b;
+        }
+
+        .cr-card-body { padding: 18px 20px; }
+
+        .cr-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .cr-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 16px;
+        }
+
+        .cr-table-scroll {
+            width: 100%;
+            overflow-x: auto;
+            max-height: 460px;
+            overflow-y: auto;
+        }
+
+        .cr-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .cr-table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 2;
+            background: #f8fafc;
+            color: #475569;
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.45px;
+            padding: 11px 14px;
+            text-align: left;
+            border-bottom: 1.5px solid #e2e8f0;
+            white-space: nowrap;
+        }
+
+        .cr-table tbody td {
+            padding: 11px 14px;
+            border-bottom: 1px solid #f1f5f9;
+            color: #1e293b;
+            vertical-align: middle;
+        }
+
+        .cr-table tbody tr:hover { background: #f8fafc; }
+        .cr-table tbody tr.is-clickable { cursor: pointer; }
+        .cr-table tbody tr.is-clickable:hover { background: #eff6ff; }
+        .cr-num { text-align: right !important; font-variant-numeric: tabular-nums; }
+
+        /* Rate Bars */
+        .cr-rate-cell {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 110px;
+        }
+
+        .cr-rate-track {
+            flex: 1;
+            height: 7px;
+            background: #e2e8f0;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .cr-rate-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #10b981, #059669);
+        }
+
+        .cr-rate-fill.is-blue {
+            background: linear-gradient(90deg, #2563eb, #1e4a76);
+        }
+
+        .cr-rate-txt {
+            font-size: 12px;
+            font-weight: 700;
+            color: #0f172a;
+            min-width: 42px;
+            text-align: right;
+            font-variant-numeric: tabular-nums;
+        }
+
+        /* Status Pills */
+        .cr-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11.5px;
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .cr-pill.is-employed { background: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; }
+        .cr-pill.is-unemployed { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+        .cr-pill.is-not-tracked { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+        .cr-pill.is-abbr { background: #eff6ff; color: #1e40af; border: 1px solid #bfdbfe; }
+        .cr-pill.is-warning { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
+
+        /* Pagination */
+        .cr-pagination {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 12px 18px;
+            border-top: 1px solid #f1f5f9;
+            background: #fafcff;
+            font-size: 12.5px;
+            color: #64748b;
+        }
+
+        .cr-page-btns { display: inline-flex; align-items: center; gap: 6px; }
+
+        .cr-page-btn {
+            height: 32px;
+            min-width: 32px;
+            padding: 0 10px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1e293b;
+            font-size: 12.5px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .cr-page-btn:hover:not(:disabled) { background: #f1f5f9; border-color: #94a3b8; }
+        .cr-page-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+        /* Graphs Tab */
+        .cr-chart-canvas-wrap { position: relative; height: 260px; width: 100%; }
+
+        .cr-cat-pills { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+        .cr-cat-pill {
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-family: inherit;
+            font-size: 12px;
+            font-weight: 700;
+            padding: 6px 13px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .cr-cat-pill:hover { border-color: #1e4a76; color: #1e4a76; }
+        .cr-cat-pill.is-active { background: #0b1f3a; border-color: #0b1f3a; color: #ffffff; }
+
+        .cr-q-charts-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 18px;
+        }
+
+        .cr-q-chart-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+        }
+
+        .cr-q-chart-head {
+            padding: 14px 18px;
+            border-bottom: 1px solid #f1f5f9;
+            background: #fafcff;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .cr-q-cat-tag {
+            display: inline-block;
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #1e4a76;
+            background: #eff6ff;
+            padding: 2px 8px;
+            border-radius: 999px;
+            margin-bottom: 5px;
+        }
+
+        .cr-q-title {
+            margin: 0;
+            font-size: 14px;
+            font-weight: 700;
+            color: #0f172a;
+            line-height: 1.35;
+        }
+
+        .cr-q-chart-body {
+            padding: 16px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .cr-q-canvas-box { position: relative; height: 220px; }
+
+        .cr-choice-breakdown {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            max-height: 180px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .cr-choice-row {
+            display: grid;
+            grid-template-columns: 10px minmax(0, 1fr) auto;
+            gap: 8px;
+            align-items: center;
+            font-size: 12.5px;
+        }
+
+        .cr-choice-dot { width: 10px; height: 10px; border-radius: 3px; }
+        .cr-choice-label { color: #334155; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .cr-choice-val { font-weight: 700; color: #0f172a; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+        .cr-dept-toggle {
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #334155;
+            font-size: 12px;
+            font-weight: 600;
+            padding: 6px 10px;
+            border-radius: 8px;
+            cursor: pointer;
+            width: 100%;
+            text-align: left;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .cr-dept-toggle:hover { background: #f1f5f9; }
+
+        .cr-sub-switch {
+            display: inline-flex;
+            background: #f1f5f9;
+            padding: 3px;
+            border-radius: 9px;
+            gap: 4px;
+        }
+
+        .cr-sub-btn {
+            border: none;
+            background: transparent;
+            color: #475569;
+            font-family: inherit;
+            font-size: 12.5px;
+            font-weight: 700;
+            padding: 6px 13px;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        .cr-sub-btn.is-active {
+            background: #ffffff;
+            color: #0b1f3a;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+        }
+
+        .cr-empty {
+            padding: 40px 20px;
+            text-align: center;
+            color: #64748b;
+        }
+
+        .cr-empty i {
+            font-size: 36px;
+            color: #cbd5e1;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        /* Right-Side Response Inspector Drawer */
+        .cr-drawer-backdrop {
+            position: fixed;
+            inset: 0;
+            z-index: 2400;
+            background: rgba(11, 31, 58, 0.55);
+            backdrop-filter: blur(4px);
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .cr-drawer-backdrop[hidden] { display: none !important; }
+
+        .cr-drawer {
+            width: min(540px, 95vw);
+            height: 100vh;
+            background: #ffffff;
+            box-shadow: -16px 0 40px rgba(2, 6, 23, 0.25);
+            display: flex;
+            flex-direction: column;
+            animation: crSlideIn 0.2s ease;
+        }
+
+        @keyframes crSlideIn {
+            from { transform: translateX(30px); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .cr-drawer-head {
+            padding: 20px 22px;
+            background: linear-gradient(135deg, #0b1f3a 0%, #1e4a76 100%);
+            color: #ffffff;
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .cr-drawer-head h3 { margin: 0 0 4px; font-size: 17px; font-weight: 800; color: #ffffff; }
+        .cr-drawer-head p { margin: 0; font-size: 12.5px; color: rgba(255, 255, 255, 0.85); }
+
+        .cr-drawer-close {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            background: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .cr-drawer-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 18px 22px 26px;
+            background: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .cr-drawer-foot {
+            padding: 14px 22px;
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+        }
+
+        .cr-drawer-meta-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 14px;
+        }
+
+        .cr-drawer-meta-item span { display: block; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; }
+        .cr-drawer-meta-item strong { font-size: 13px; color: #0f172a; word-break: break-word; }
+
+        .cr-drawer-qa-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .cr-drawer-qa-cat {
+            padding: 10px 14px;
+            background: #f1f5f9;
+            font-size: 12px;
+            font-weight: 800;
+            color: #1e4a76;
+            text-transform: uppercase;
+            letter-spacing: 0.4px;
+        }
+
+        .cr-drawer-qa-item { padding: 11px 14px; border-top: 1px solid #f1f5f9; }
+        .cr-drawer-qa-q { font-size: 12.5px; font-weight: 600; color: #475569; margin-bottom: 4px; }
+        .cr-drawer-qa-a { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+
+        /* Export Modal */
+        .cr-export-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 2500;
+            background: rgba(11, 31, 58, 0.62);
+            backdrop-filter: blur(5px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .cr-export-modal[hidden] { display: none !important; }
+
+        .cr-export-dialog {
+            width: min(640px, 96vw);
+            max-height: 92vh;
+            background: #ffffff;
+            border-radius: 16px;
+            border: 1px solid #dbe4f0;
+            box-shadow: 0 24px 60px rgba(2, 6, 23, 0.35);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .cr-export-head {
+            padding: 18px 22px;
+            background: linear-gradient(135deg, #0b1f3a 0%, #1e4a76 100%);
+            color: #ffffff;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .cr-export-head h3 { margin: 0; font-size: 17px; font-weight: 800; }
+        .cr-export-head p { margin: 3px 0 0; font-size: 12.5px; color: rgba(255, 255, 255, 0.85); }
+
+        .cr-export-body {
+            padding: 20px 22px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            background: #f8fafc;
+        }
+
+        .cr-export-foot {
+            padding: 14px 22px;
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        @media (max-width: 1200px) {
+            .cr-kpi-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+            .cr-filter-top-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .cr-filter-bottom-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .cr-grid-3 { grid-template-columns: 1fr; }
+        }
+
+        @media (max-width: 900px) {
+            .cr-hub { padding: 14px; }
+            .cr-grid-2,
+            .cr-q-charts-grid { grid-template-columns: 1fr; }
+            .cr-kpi-grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+
+        @media (max-width: 600px) {
+            .cr-kpi-grid-5,
+            .cr-filter-top-row,
+            .cr-filter-bottom-row { grid-template-columns: 1fr; }
+        }
+    </style>
     <script>
         (function() {
             document.documentElement.classList.add('coordinator-sidebar-preload');
@@ -65,272 +1020,1270 @@
                 </div>
             </header>
 
-            <div class="cr-page-wrap">
-                <!-- Live College KPI Strip -->
-                <section class="cr-kpi-strip" aria-label="College report metrics">
-                    <article class="cr-kpi-card">
-                        <span class="cr-kpi-icon is-navy"><i class="fas fa-user-graduate"></i></span>
-                        <div class="cr-kpi-copy">
-                            <small>College Alumni</small>
-                            <strong id="rptTotalAlumni">—</strong>
-                            <span class="cr-kpi-sub">Total graduates in college</span>
-                        </div>
-                    </article>
-                    <article class="cr-kpi-card">
-                        <span class="cr-kpi-icon is-green"><i class="fas fa-briefcase"></i></span>
-                        <div class="cr-kpi-copy">
-                            <small>Employment Rate</small>
-                            <strong id="rptEmploymentRate">—</strong>
-                            <span class="cr-kpi-sub" id="rptEmployedSub">0 employed</span>
-                        </div>
-                    </article>
-                    <article class="cr-kpi-card">
-                        <span class="cr-kpi-icon is-gold"><i class="fas fa-clipboard-check"></i></span>
-                        <div class="cr-kpi-copy">
-                            <small>Survey Responses</small>
-                            <strong id="rptSurveyResponses">—</strong>
-                            <span class="cr-kpi-sub" id="rptResponseRateSub">0% response rate</span>
-                        </div>
-                    </article>
-                    <article class="cr-kpi-card">
-                        <span class="cr-kpi-icon is-rose"><i class="fas fa-user-clock"></i></span>
-                        <div class="cr-kpi-copy">
-                            <small>Not Tracked</small>
-                            <strong id="rptNotTracked">—</strong>
-                            <span class="cr-kpi-sub">No survey response yet</span>
-                        </div>
-                    </article>
-                </section>
-
-                <!-- 2-Column Executive Reports Workspace -->
-                <div class="cr-workspace-grid">
-                    <!-- Main Left: Report Builder -->
-                    <section class="cr-builder-card">
-                        <div class="cr-builder-head">
-                            <div class="cr-builder-title-wrap">
-                                <span class="cr-builder-icon"><i class="fas fa-file-export" aria-hidden="true"></i></span>
-                                <div>
-                                    <h3 id="reportScopeHeading">Report Builder</h3>
-                                    <p>Configure survey, filters, report type, and export format.</p>
-                                </div>
-                            </div>
-                            <span class="cr-preview-pill">
-                                <i class="fas fa-users" aria-hidden="true"></i>
-                                <strong id="coordPreviewCount">0</strong> matching alumni
+            <div class="cr-hub">
+                <!-- College-Scoped Executive Hero -->
+                <section class="cr-hero">
+                    <div class="cr-hero-copy">
+                        <div class="cr-hero-badges">
+                            <span class="cr-hero-pill is-scope">
+                                <i class="fas fa-lock" aria-hidden="true"></i>
+                                <span id="crScopeBadge">Assigned College Scope</span>
+                            </span>
+                            <span class="cr-hero-pill">
+                                <i class="fas fa-chart-line" aria-hidden="true"></i>
+                                <span id="crActiveSurveyBadge">Live College Reports</span>
                             </span>
                         </div>
+                        <h1>College Alumni Tracer, Graphs &amp; Raw Data</h1>
+                        <p>View live employment rates, department and batch tracking, interactive survey charts, and raw respondent records for your college — no export required.</p>
+                    </div>
+                    <div class="cr-hero-actions">
+                        <button type="button" class="cr-btn cr-btn-ghost" id="crRefreshBtn">
+                            <i class="fas fa-rotate" aria-hidden="true"></i>
+                            <span>Refresh</span>
+                        </button>
+                        <button type="button" class="cr-btn cr-btn-gold" onclick="openCoordExportModal()">
+                            <i class="fas fa-file-export" aria-hidden="true"></i>
+                            <span>Export Report</span>
+                        </button>
+                    </div>
+                </section>
 
-                        <div class="cr-section">
-                            <div class="cr-section-label"><span>1</span> Survey &amp; Filters</div>
-                            <div class="cr-form-grid">
-                                <label class="cr-field cr-field--full">
-                                    <span>Select Survey</span>
-                                    <select id="coordReportSurvey">
-                                        <option value="">Loading surveys…</option>
-                                    </select>
-                                </label>
+                <!-- Unified Filter & Search Bar (Locked to Coordinator's College) -->
+                <section class="cr-filter-card" aria-label="College report filters">
+                    <div class="cr-filter-top-row">
+                        <div class="cr-f-field">
+                            <label for="crSearchInput">Search Alumni / Employer / ID</label>
+                            <div class="cr-input-wrap">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <input type="search" id="crSearchInput" class="cr-input" placeholder="Search name, alumni ID, email, department…" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="cr-f-field">
+                            <label for="crSurveySelect">Tracer Survey</label>
+                            <select id="crSurveySelect" class="cr-select">
+                                <option value="">Loading surveys…</option>
+                            </select>
+                        </div>
+                        <div class="cr-f-field">
+                            <label for="crDeptSelect">Department / Course</label>
+                            <select id="crDeptSelect" class="cr-select">
+                                <option value="">All Departments in College</option>
+                            </select>
+                        </div>
+                        <div class="cr-f-field">
+                            <label for="crBatchSelect">Graduation Batch</label>
+                            <select id="crBatchSelect" class="cr-select">
+                                <option value="">All Batches</option>
+                            </select>
+                        </div>
+                        <button type="button" class="cr-clear-btn" onclick="resetCoordReportFilters()" title="Reset all filters">
+                            <i class="fas fa-filter-circle-xmark" aria-hidden="true"></i>
+                            <span>Clear</span>
+                        </button>
+                    </div>
 
-                                <label class="cr-field">
-                                    <span>Department</span>
-                                    <select id="coordFilterDept">
-                                        <option value="">All Departments in College</option>
-                                    </select>
-                                </label>
+                    <div class="cr-filter-bottom-row">
+                        <div class="cr-f-field">
+                            <label for="crEmploymentSelect">Employment Status</label>
+                            <select id="crEmploymentSelect" class="cr-select">
+                                <option value="all">All Employment Statuses</option>
+                                <option value="Employed">Employed</option>
+                                <option value="Unemployed">Unemployed</option>
+                                <option value="Not Tracked">Not Tracked</option>
+                            </select>
+                        </div>
+                        <div class="cr-f-field">
+                            <label for="crReviewSelect">Review Status</label>
+                            <select id="crReviewSelect" class="cr-select">
+                                <option value="all">All Review Statuses</option>
+                                <option value="reviewed">Reviewed</option>
+                                <option value="pending">Pending</option>
+                                <option value="needs_revision">Needs Revision</option>
+                            </select>
+                        </div>
+                        <div class="cr-f-field">
+                            <label for="crDateFrom">Submitted From</label>
+                            <input type="date" id="crDateFrom" class="cr-input">
+                        </div>
+                        <div class="cr-f-field">
+                            <label for="crDateTo">Submitted To</label>
+                            <input type="date" id="crDateTo" class="cr-input">
+                        </div>
+                        <div style="font-size: 12px; color: #64748b; text-align: right; padding-bottom: 8px; white-space: nowrap;" id="crLastUpdatedLabel">
+                            Live college data
+                        </div>
+                    </div>
 
-                                <label class="cr-field">
-                                    <span>Graduation Batch</span>
-                                    <select id="coordFilterYear">
-                                        <option value="">All graduation batches</option>
-                                    </select>
-                                </label>
+                    <div class="cr-active-chips" id="crActiveChips"></div>
+                </section>
 
-                                <label class="cr-field">
-                                    <span>Review Status</span>
-                                    <select id="coordFilterReview">
-                                        <option value="all">All review statuses</option>
-                                        <option value="reviewed">Reviewed</option>
-                                        <option value="pending">Pending</option>
-                                        <option value="needs_revision">Needs Revision</option>
-                                    </select>
-                                </label>
+                <!-- 5-Card College KPI Strip -->
+                <section class="cr-kpi-grid-5" aria-label="College report metrics">
+                    <div class="cr-kpi-tile">
+                        <div class="cr-kpi-top">
+                            <span class="cr-kpi-lbl">College Alumni</span>
+                            <span class="cr-kpi-ico"><i class="fas fa-user-graduate"></i></span>
+                        </div>
+                        <div class="cr-kpi-val" id="crKpiTotalAlumni">—</div>
+                        <div class="cr-kpi-hint" id="crKpiScopeSub">Across departments &amp; batches</div>
+                    </div>
+                    <div class="cr-kpi-tile is-blue">
+                        <div class="cr-kpi-top">
+                            <span class="cr-kpi-lbl">Tracked Alumni</span>
+                            <span class="cr-kpi-ico"><i class="fas fa-clipboard-check"></i></span>
+                        </div>
+                        <div class="cr-kpi-val" id="crKpiTracked">—</div>
+                        <div class="cr-kpi-hint" id="crKpiTrackingRate">0.0% tracking rate</div>
+                    </div>
+                    <div class="cr-kpi-tile is-emerald">
+                        <div class="cr-kpi-top">
+                            <span class="cr-kpi-lbl">Employed</span>
+                            <span class="cr-kpi-ico"><i class="fas fa-briefcase"></i></span>
+                        </div>
+                        <div class="cr-kpi-val" id="crKpiEmployed">—</div>
+                        <div class="cr-kpi-hint" id="crKpiEmploymentRate">0.0% employment rate</div>
+                    </div>
+                    <div class="cr-kpi-tile is-amber">
+                        <div class="cr-kpi-top">
+                            <span class="cr-kpi-lbl">Unemployed</span>
+                            <span class="cr-kpi-ico"><i class="fas fa-user-clock"></i></span>
+                        </div>
+                        <div class="cr-kpi-val" id="crKpiUnemployed">—</div>
+                        <div class="cr-kpi-hint" id="crKpiUnemployedShare">0.0% of tracked</div>
+                    </div>
+                    <div class="cr-kpi-tile is-slate">
+                        <div class="cr-kpi-top">
+                            <span class="cr-kpi-lbl">Not Tracked</span>
+                            <span class="cr-kpi-ico"><i class="fas fa-user-slash"></i></span>
+                        </div>
+                        <div class="cr-kpi-val" id="crKpiNotTracked">—</div>
+                        <div class="cr-kpi-hint" id="crKpiResponsesCount">0 survey responses</div>
+                    </div>
+                </section>
 
-                                <div class="cr-field">
-                                    <span>Submitted Date Range (Optional)</span>
-                                    <div class="cr-date-pair">
-                                        <input type="date" id="coordFilterDateFrom" aria-label="Submitted from">
-                                        <span class="cr-date-sep">to</span>
-                                        <input type="date" id="coordFilterDateTo" aria-label="Submitted to">
-                                    </div>
+                <!-- 3-Report Segmented Switcher -->
+                <div class="cr-tabs-bar">
+                    <div class="cr-tabs" role="tablist" aria-label="Coordinator Report Views">
+                        <button type="button" class="cr-tab-btn is-active" data-cr-tab="tracer" role="tab" aria-selected="true" onclick="switchCoordReportsTab('tracer')">
+                            <i class="fas fa-user-graduate" aria-hidden="true"></i>
+                            <span>Alumni Tracer Report</span>
+                            <span class="cr-tab-badge" id="crBadgeTracer">0</span>
+                        </button>
+                        <button type="button" class="cr-tab-btn" data-cr-tab="graphs" role="tab" aria-selected="false" onclick="switchCoordReportsTab('graphs')">
+                            <i class="fas fa-chart-column" aria-hidden="true"></i>
+                            <span>Graphs &amp; Visuals</span>
+                            <span class="cr-tab-badge" id="crBadgeGraphs">0</span>
+                        </button>
+                        <button type="button" class="cr-tab-btn" data-cr-tab="raw" role="tab" aria-selected="false" onclick="switchCoordReportsTab('raw')">
+                            <i class="fas fa-table-list" aria-hidden="true"></i>
+                            <span>Raw Data &amp; Counts</span>
+                            <span class="cr-tab-badge" id="crBadgeRaw">0</span>
+                        </button>
+                    </div>
+                    <div class="cr-tab-meta">
+                        <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                        <span>Strictly scoped to your assigned college</span>
+                    </div>
+                </div>
+
+                <!-- ===========================================================
+                     TAB 1: ALUMNI TRACER REPORT (COLLEGE-SCOPED)
+                     =========================================================== -->
+                <section id="crPanelTracer" class="cr-tab-panel is-active" role="tabpanel">
+                    <div class="cr-grid-2">
+                        <!-- Department / Course Summary -->
+                        <div class="cr-card">
+                            <div class="cr-card-head">
+                                <div>
+                                    <h3><i class="fas fa-graduation-cap"></i> Employment by Department / Course</h3>
+                                    <p class="cr-card-sub">Click a department row to filter all 3 reports</p>
+                                </div>
+                                <span class="cr-pill is-abbr" id="crProgramsCountPill">0 Programs</span>
+                            </div>
+                            <div class="cr-table-scroll">
+                                <table class="cr-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Department / Program</th>
+                                            <th class="cr-num">Alumni</th>
+                                            <th class="cr-num">Emp</th>
+                                            <th class="cr-num">Unemp</th>
+                                            <th class="cr-num">NT</th>
+                                            <th>Emp. Rate</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="crDeptSummaryBody">
+                                        <tr><td colspan="6" class="cr-empty">Loading department breakdown…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <!-- Graduation Batch Performance -->
+                        <div class="cr-card">
+                            <div class="cr-card-head">
+                                <div>
+                                    <h3><i class="fas fa-layer-group"></i> Graduation Batch Performance</h3>
+                                    <p class="cr-card-sub">Click a batch row to filter by graduation year</p>
+                                </div>
+                            </div>
+                            <div class="cr-table-scroll">
+                                <table class="cr-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Batch</th>
+                                            <th class="cr-num">Alumni</th>
+                                            <th class="cr-num">Tracked</th>
+                                            <th class="cr-num">Emp</th>
+                                            <th>Tracking Rate</th>
+                                            <th>Emp. Rate</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="crBatchSummaryBody">
+                                        <tr><td colspan="6" class="cr-empty">Loading batch performance…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Detailed College Alumni Tracer Roster -->
+                    <div class="cr-card">
+                        <div class="cr-card-head">
+                            <div>
+                                <h3><i class="fas fa-address-book"></i> Detailed College Alumni Tracer Roster</h3>
+                                <p class="cr-card-sub">Graduate-level employment status, employer / company, and supporting document</p>
+                            </div>
+                            <span class="cr-pill is-not-tracked" id="crRosterCountPill">0 Graduates</span>
+                        </div>
+                        <div class="cr-table-scroll">
+                            <table class="cr-table">
+                                <thead>
+                                    <tr>
+                                        <th>Graduate Name</th>
+                                        <th>Alumni ID</th>
+                                        <th>Batch</th>
+                                        <th>Department / Course</th>
+                                        <th>Status</th>
+                                        <th>Employment / Company</th>
+                                        <th>Supporting Doc</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="crRosterTableBody">
+                                    <tr><td colspan="7" class="cr-empty">Loading alumni roster…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="cr-pagination" id="crRosterPagination"></div>
+                    </div>
+                </section>
+
+                <!-- ===========================================================
+                     TAB 2: GRAPHS & VISUAL ANALYTICS (COLLEGE-SCOPED)
+                     =========================================================== -->
+                <section id="crPanelGraphs" class="cr-tab-panel" role="tabpanel">
+                    <div class="cr-grid-3">
+                        <div class="cr-card">
+                            <div class="cr-card-head">
+                                <div>
+                                    <h3><i class="fas fa-chart-pie"></i> Employment Breakdown</h3>
+                                    <p class="cr-card-sub">Employed vs. Unemployed vs. Not Tracked</p>
+                                </div>
+                            </div>
+                            <div class="cr-card-body">
+                                <div class="cr-chart-canvas-wrap">
+                                    <canvas id="crChartEmployment"></canvas>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="cr-section">
-                            <div class="cr-section-label"><span>2</span> Report Type</div>
-                            <div class="cr-type-grid" id="coordReportTypeGrid">
-                                <label class="cr-type-card is-selected" data-type="alumni_tracer">
-                                    <input type="radio" name="coordReportType" value="alumni_tracer" checked>
-                                    <span class="cr-type-icon is-navy"><i class="fas fa-table-list"></i></span>
-                                    <strong>Alumni Tracer</strong>
-                                    <small>Graduate roster with E / UE / NT counts &amp; Grand Total %.</small>
-                                </label>
-                                <label class="cr-type-card" data-type="graphs">
-                                    <input type="radio" name="coordReportType" value="graphs">
-                                    <span class="cr-type-icon is-green"><i class="fas fa-chart-pie"></i></span>
-                                    <strong>Visual Graphs</strong>
-                                    <small>Distribution charts &amp; college-wide visual breakdown.</small>
-                                </label>
-                                <label class="cr-type-card" data-type="raw_numbers">
-                                    <input type="radio" name="coordReportType" value="raw_numbers">
-                                    <span class="cr-type-icon is-gold"><i class="fas fa-hashtag"></i></span>
-                                    <strong>Raw Numbers</strong>
-                                    <small>Question-by-question choice counts &amp; frequencies.</small>
-                                </label>
+                        <div class="cr-card">
+                            <div class="cr-card-head">
+                                <div>
+                                    <h3><i class="fas fa-chart-bar"></i> Batch Tracking &amp; Employment</h3>
+                                    <p class="cr-card-sub">Alumni distribution across graduation years</p>
+                                </div>
+                            </div>
+                            <div class="cr-card-body">
+                                <div class="cr-chart-canvas-wrap">
+                                    <canvas id="crChartBatches"></canvas>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="cr-section">
-                            <div class="cr-section-label"><span>3</span> Export Format</div>
-                            <div class="cr-format-row" id="coordFormatRow">
-                                <label class="cr-format-pill is-selected" data-format="pdf">
-                                    <input type="radio" name="coordReportFormat" value="pdf" checked>
-                                    <i class="fas fa-file-pdf"></i>
-                                    <span>PDF Document</span>
-                                </label>
-                                <label class="cr-format-pill" data-format="docx">
-                                    <input type="radio" name="coordReportFormat" value="docx">
-                                    <i class="fas fa-file-word"></i>
-                                    <span>Word (DOCX)</span>
-                                </label>
-                                <label class="cr-format-pill" data-format="xlsx">
-                                    <input type="radio" name="coordReportFormat" value="xlsx">
-                                    <i class="fas fa-file-excel"></i>
-                                    <span>Excel (XLSX)</span>
-                                </label>
+                        <div class="cr-card">
+                            <div class="cr-card-head">
+                                <div>
+                                    <h3><i class="fas fa-network-wired"></i> Employment Rate by Department</h3>
+                                    <p class="cr-card-sub">Percentage of tracked alumni employed per program</p>
+                                </div>
+                            </div>
+                            <div class="cr-card-body">
+                                <div class="cr-chart-canvas-wrap">
+                                    <canvas id="crChartDepartments"></canvas>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="cr-card">
+                        <div class="cr-card-head">
+                            <div>
+                                <h3><i class="fas fa-square-poll-vertical"></i> Survey Question Visual Charts</h3>
+                                <p class="cr-card-sub">Filter by survey section or search questions to inspect college answer distributions and department breakdowns</p>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                <div class="cr-input-wrap" style="width: 220px;">
+                                    <i class="fas fa-search"></i>
+                                    <input type="search" id="crGraphQuestionSearch" class="cr-input" placeholder="Filter questions…" oninput="renderCoordGraphsTab()" autocomplete="off">
+                                </div>
+                                <div class="cr-sub-switch" aria-label="Chart Type">
+                                    <button type="button" class="cr-sub-btn is-active" data-cr-chart-mode="bar" onclick="setCoordQuestionChartMode('bar')"><i class="fas fa-chart-bar"></i> Bar</button>
+                                    <button type="button" class="cr-sub-btn" data-cr-chart-mode="doughnut" onclick="setCoordQuestionChartMode('doughnut')"><i class="fas fa-chart-pie"></i> Pie</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="cr-card-body" style="padding-bottom: 12px;">
+                            <div class="cr-cat-pills" id="crGraphCategoryPills"></div>
+                        </div>
+                    </div>
+
+                    <div class="cr-q-charts-grid" id="crQuestionChartsGrid">
+                        <div class="cr-empty" style="grid-column: 1 / -1;">
+                            <i class="fas fa-chart-column"></i>
+                            <p>Loading survey question charts…</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ===========================================================
+                     TAB 3: RAW DATA & COUNTS (COLLEGE-SCOPED)
+                     =========================================================== -->
+                <section id="crPanelRaw" class="cr-tab-panel" role="tabpanel">
+                    <div class="cr-card">
+                        <div class="cr-card-head">
+                            <div>
+                                <h3><i class="fas fa-database"></i> Raw Survey Data &amp; Answer Counts</h3>
+                                <p class="cr-card-sub">Click any individual response row to inspect all answers, or switch to Raw Count Tallies</p>
+                            </div>
+                            <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                                <select id="crRawCategoryFilter" class="cr-select" style="width: 210px;" onchange="renderCoordRawTab()">
+                                    <option value="">All Question Sections</option>
+                                </select>
+                                <div class="cr-sub-switch" role="tablist">
+                                    <button type="button" class="cr-sub-btn is-active" data-cr-raw-mode="responses" onclick="switchCoordRawMode('responses')">Individual Responses</button>
+                                    <button type="button" class="cr-sub-btn" data-cr-raw-mode="counts" onclick="switchCoordRawMode('counts')">Raw Count Tallies</button>
+                                </div>
                             </div>
                         </div>
 
-                        <div class="cr-builder-foot">
-                            <span id="coordReportStatus" class="cr-status-msg">Ready to generate your college report.</span>
-                            <button type="button" id="coordGenerateReportBtn" class="cr-generate-btn">
-                                <i class="fas fa-download" aria-hidden="true"></i>
-                                <span>Generate &amp; Download</span>
-                            </button>
+                        <!-- Sub-view A: Individual Responses -->
+                        <div id="crRawResponsesView">
+                            <div class="cr-table-scroll">
+                                <table class="cr-table">
+                                    <thead id="crRawResponsesHead">
+                                        <tr>
+                                            <th>Respondent</th>
+                                            <th>Alumni ID</th>
+                                            <th>Batch</th>
+                                            <th>Department</th>
+                                            <th>Review</th>
+                                            <th>Submitted</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="crRawResponsesBody">
+                                        <tr><td colspan="6" class="cr-empty">Loading individual responses…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="cr-pagination" id="crRawPagination"></div>
                         </div>
-                    </section>
-                </div>
+
+                        <!-- Sub-view B: Raw Count Tallies -->
+                        <div id="crRawCountsView" hidden>
+                            <div class="cr-table-scroll" style="max-height: 620px;">
+                                <table class="cr-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Section</th>
+                                            <th>Question</th>
+                                            <th>Answer / Choice</th>
+                                            <th class="cr-num">Count</th>
+                                            <th class="cr-num">Share</th>
+                                            <th>Department Breakdown</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="crRawCountsBody">
+                                        <tr><td colspan="6" class="cr-empty">Loading raw counts…</td></tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </section>
             </div>
         </main>
+    </div>
+
+    <!-- Right-Side Response Inspector Drawer -->
+    <div id="crResponseDrawer" class="cr-drawer-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="crDrawerTitle" onclick="if (event.target === this) closeCoordResponseDrawer()">
+        <aside class="cr-drawer">
+            <div class="cr-drawer-head">
+                <div>
+                    <h3 id="crDrawerTitle">Respondent Details</h3>
+                    <p id="crDrawerSub">—</p>
+                </div>
+                <button type="button" class="cr-drawer-close" onclick="closeCoordResponseDrawer()" aria-label="Close inspector">&times;</button>
+            </div>
+            <div class="cr-drawer-body" id="crDrawerBody"></div>
+            <div class="cr-drawer-foot">
+                <button type="button" class="cr-clear-btn" onclick="closeCoordResponseDrawer()">Close</button>
+                <a id="crDrawerOpenFullLink" href="SurveyResponses.html" class="cr-btn cr-btn-gold" style="text-decoration:none;height:36px;font-size:12.5px;">
+                    <i class="fas fa-up-right-from-square" aria-hidden="true"></i>
+                    <span>Review Response Details</span>
+                </a>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Coordinator Export Report Modal (Uses Active Filters) -->
+    <div id="crExportModal" class="cr-export-modal" hidden role="dialog" aria-modal="true" aria-labelledby="crExportModalTitle" onclick="if (event.target === this) closeCoordExportModal()">
+        <div class="cr-export-dialog">
+            <div class="cr-export-head">
+                <div>
+                    <h3 id="crExportModalTitle"><i class="fas fa-file-export"></i> Export College Report</h3>
+                    <p id="crExportScopeSub">Applies your currently selected survey &amp; filters</p>
+                </div>
+                <button type="button" class="cr-drawer-close" onclick="closeCoordExportModal()" aria-label="Close export modal">&times;</button>
+            </div>
+            <div class="cr-export-body">
+                <div>
+                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>1</span> Choose Report Style</div>
+                    <div class="cr-type-grid" id="coordReportTypeGrid">
+                        <label class="cr-type-card is-selected" data-type="alumni_tracer">
+                            <input type="radio" name="coordReportType" value="alumni_tracer" checked>
+                            <span class="cr-type-icon is-navy"><i class="fas fa-table-list"></i></span>
+                            <strong>Alumni Tracer</strong>
+                            <small>Graduate roster with E / UE / NT counts &amp; Grand Total %.</small>
+                        </label>
+                        <label class="cr-type-card" data-type="graphs">
+                            <input type="radio" name="coordReportType" value="graphs">
+                            <span class="cr-type-icon is-green"><i class="fas fa-chart-pie"></i></span>
+                            <strong>Visual Graphs</strong>
+                            <small>Distribution charts &amp; department visual breakdown.</small>
+                        </label>
+                        <label class="cr-type-card" data-type="raw_numbers">
+                            <input type="radio" name="coordReportType" value="raw_numbers">
+                            <span class="cr-type-icon is-gold"><i class="fas fa-hashtag"></i></span>
+                            <strong>Raw Numbers</strong>
+                            <small>Question-by-question choice counts &amp; frequencies.</small>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>2</span> Choose File Format</div>
+                    <div class="cr-format-row" id="coordFormatRow">
+                        <label class="cr-format-pill is-selected" data-format="pdf">
+                            <input type="radio" name="coordReportFormat" value="pdf" checked>
+                            <i class="fas fa-file-pdf"></i>
+                            <span>PDF Document</span>
+                        </label>
+                        <label class="cr-format-pill" data-format="docx">
+                            <input type="radio" name="coordReportFormat" value="docx">
+                            <i class="fas fa-file-word"></i>
+                            <span>Word (DOCX)</span>
+                        </label>
+                        <label class="cr-format-pill" data-format="xlsx">
+                            <input type="radio" name="coordReportFormat" value="xlsx">
+                            <i class="fas fa-file-excel"></i>
+                            <span>Excel (XLSX)</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="cr-export-foot">
+                <span id="coordReportStatus" class="cr-status-msg">Ready to export your college report.</span>
+                <div style="display:flex;gap:8px;">
+                    <button type="button" class="cr-clear-btn" onclick="closeCoordExportModal()">Cancel</button>
+                    <button type="button" id="coordGenerateReportBtn" class="cr-generate-btn">
+                        <i class="fas fa-download" aria-hidden="true"></i>
+                        <span>Generate &amp; Download</span>
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <script src="CoordinatorCommon.js?v=20261206a"></script>
     <script src="../JS/EventDateTimePicker.js?v=20261205b"></script>
     <script>
-        (function() {
+        /* ==========================================================================
+           Coordinator Live Reports Hub Controller
+           College-scoped Alumni Tracer, Graphs & Visuals, Raw Data & Counts + Export
+           ========================================================================== */
+        (function initCoordinatorReportsHub() {
             const state = {
-                campus: '',
-                college: '',
-                role: 'College Coordinator',
-                surveys: [],
+                activeTab: 'tracer',
+                rawMode: 'responses',
+                questionChartMode: 'bar',
+                selectedGraphCategory: 'all',
+                rosterPage: 1,
+                rawPage: 1,
+                pageSize: 20,
+                data: null,
+                scope: { college_name: '', college_abbr: '', campus_name: '' },
+                charts: {
+                    employment: null,
+                    batches: null,
+                    departments: null,
+                    questions: [],
+                },
+                searchDebounce: null,
+                requestSeq: 0,
                 isGenerating: false,
             };
 
-            const els = {
-                surveySelect: document.getElementById('coordReportSurvey'),
-                deptSelect: document.getElementById('coordFilterDept'),
-                yearSelect: document.getElementById('coordFilterYear'),
-                reviewSelect: document.getElementById('coordFilterReview'),
-                dateFrom: document.getElementById('coordFilterDateFrom'),
-                dateTo: document.getElementById('coordFilterDateTo'),
-                previewCount: document.getElementById('coordPreviewCount'),
-                statusText: document.getElementById('coordReportStatus'),
-                generateBtn: document.getElementById('coordGenerateReportBtn'),
-                roleBadge: document.getElementById('reportRoleBadge'),
-                collegeBadge: document.getElementById('reportCollegeBadge'),
-                campusLine: document.getElementById('reportCampusLine'),
-                deptBadge: document.getElementById('reportDeptBadge'),
-            };
-
-            function setStatus(msg, type = '') {
-                if (!els.statusText) return;
-                els.statusText.textContent = msg;
-                els.statusText.className = 'cr-status-msg' + (type ? ' is-' + type : '');
+            function esc(val) {
+                return String(val ?? '')
+                    .replace(/&/g, '&amp;')
+                    .replace(/</g, '&lt;')
+                    .replace(/>/g, '&gt;')
+                    .replace(/"/g, '&quot;')
+                    .replace(/'/g, '&#39;');
             }
 
-            function getSelectedReportType() {
-                const checked = document.querySelector('input[name="coordReportType"]:checked');
-                return checked ? checked.value : 'alumni_tracer';
+            function fmtNum(n) { return Number(n || 0).toLocaleString(); }
+            function fmtPct(n) { return Number(n || 0).toFixed(1) + '%'; }
+
+            function fmtDate(raw) {
+                if (!raw) return '—';
+                const d = new Date(String(raw).replace(' ', 'T'));
+                if (Number.isNaN(d.getTime())) return String(raw);
+                return d.toLocaleDateString('en-PH', { year: 'numeric', month: 'short', day: 'numeric' });
             }
 
-            function getSelectedFormat() {
-                const checked = document.querySelector('input[name="coordReportFormat"]:checked');
-                return checked ? checked.value : 'pdf';
+            function formatReviewPill(status) {
+                const s = String(status || 'pending').toLowerCase();
+                if (s === 'reviewed') return '<span class="cr-pill is-employed">Reviewed</span>';
+                if (s === 'needs_revision') return '<span class="cr-pill is-unemployed">Needs Revision</span>';
+                return '<span class="cr-pill is-warning">Pending</span>';
             }
 
-            function buildFiltersPayload() {
-                const filters = {};
-                if (state.college) filters.college = state.college;
-                if (els.deptSelect && els.deptSelect.value) {
-                    filters.department = els.deptSelect.value;
-                }
-                if (els.yearSelect && els.yearSelect.value) {
-                    filters.graduation_year = els.yearSelect.value;
-                }
-                if (els.reviewSelect && els.reviewSelect.value && els.reviewSelect.value !== 'all') {
-                    filters.review_status = els.reviewSelect.value;
-                }
-                if (els.dateFrom && els.dateFrom.value) {
-                    filters.date_from = els.dateFrom.value;
-                }
-                if (els.dateTo && els.dateTo.value) {
-                    filters.date_to = els.dateTo.value;
-                }
-                return filters;
+            function destroyChart(ref) {
+                if (ref && typeof ref.destroy === 'function') ref.destroy();
             }
 
-            async function updatePreviewCount() {
-                const surveyId = Number(els.surveySelect ? els.surveySelect.value : 0);
-                if (!surveyId) {
-                    if (els.previewCount) els.previewCount.textContent = '0';
+            function getCurrentFilters() {
+                return {
+                    survey_id: Number(document.getElementById('crSurveySelect')?.value || 0) || 0,
+                    course: document.getElementById('crDeptSelect')?.value || '',
+                    department: document.getElementById('crDeptSelect')?.value || '',
+                    graduation_year: document.getElementById('crBatchSelect')?.value || '',
+                    employment_status: document.getElementById('crEmploymentSelect')?.value || 'all',
+                    review_status: document.getElementById('crReviewSelect')?.value || 'all',
+                    date_from: document.getElementById('crDateFrom')?.value || '',
+                    date_to: document.getElementById('crDateTo')?.value || '',
+                    search_query: (document.getElementById('crSearchInput')?.value || '').trim(),
+                };
+            }
+
+            function populateFilterSelects(payload) {
+                const surveySel = document.getElementById('crSurveySelect');
+                const deptSel = document.getElementById('crDeptSelect');
+                const batchSel = document.getElementById('crBatchSelect');
+                const rawCatSel = document.getElementById('crRawCategoryFilter');
+
+                const surveys = payload.surveys || [];
+                const activeSurveyId = payload.selected_survey ? String(payload.selected_survey.id) : '';
+                if (surveySel) {
+                    const prev = surveySel.value || activeSurveyId;
+                    surveySel.innerHTML = surveys.length
+                        ? surveys.map(s => `<option value="${s.id}">${esc(s.title)} (${fmtNum(s.response_count)} in college)</option>`).join('')
+                        : '<option value="">No surveys available</option>';
+                    if (activeSurveyId && Array.from(surveySel.options).some(o => o.value === activeSurveyId)) {
+                        surveySel.value = activeSurveyId;
+                    } else if (prev && Array.from(surveySel.options).some(o => o.value === prev)) {
+                        surveySel.value = prev;
+                    }
+                }
+
+                const opts = payload.filter_options || {};
+                if (deptSel) {
+                    const prevDept = deptSel.value;
+                    deptSel.innerHTML = '<option value="">All Departments in College</option>' +
+                        (opts.courses || []).map(c => `<option value="${esc(c.name)}">${esc(c.abbr)} — ${esc(c.name)}</option>`).join('');
+                    if (prevDept && Array.from(deptSel.options).some(o => o.value === prevDept)) {
+                        deptSel.value = prevDept;
+                    }
+                }
+
+                if (batchSel) {
+                    const prevBatch = batchSel.value;
+                    batchSel.innerHTML = '<option value="">All Batches</option>' +
+                        (opts.batches || []).map(b => `<option value="${esc(b)}">Batch ${esc(b)}</option>`).join('');
+                    if (prevBatch && Array.from(batchSel.options).some(o => o.value === prevBatch)) {
+                        batchSel.value = prevBatch;
+                    }
+                }
+
+                if (rawCatSel) {
+                    const prevCat = rawCatSel.value;
+                    rawCatSel.innerHTML = '<option value="">All Question Sections</option>' +
+                        (opts.categories || []).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+                    if (prevCat && Array.from(rawCatSel.options).some(o => o.value === prevCat)) {
+                        rawCatSel.value = prevCat;
+                    }
+                }
+            }
+
+            function renderActiveChips() {
+                const box = document.getElementById('crActiveChips');
+                if (!box) return;
+                const f = getCurrentFilters();
+                const chips = [];
+                if (f.search_query) chips.push({ key: 'search', label: `Search: "${f.search_query}"` });
+                if (f.course) chips.push({ key: 'dept', label: `Dept: ${f.course}` });
+                if (f.graduation_year) chips.push({ key: 'batch', label: `Batch: ${f.graduation_year}` });
+                if (f.employment_status && f.employment_status !== 'all') chips.push({ key: 'employment', label: `Employment: ${f.employment_status}` });
+                if (f.review_status && f.review_status !== 'all') chips.push({ key: 'review', label: `Review: ${f.review_status.replace('_', ' ')}` });
+                if (f.date_from) chips.push({ key: 'dateFrom', label: `From: ${f.date_from}` });
+                if (f.date_to) chips.push({ key: 'dateTo', label: `To: ${f.date_to}` });
+
+                box.innerHTML = chips.map(ch => `
+                    <span class="cr-chip">
+                        <span>${esc(ch.label)}</span>
+                        <button type="button" onclick="clearSingleCoordFilter('${ch.key}')" aria-label="Remove filter">&times;</button>
+                    </span>
+                `).join('');
+            }
+
+            function renderKpis(payload) {
+                const s = payload.summary || {};
+                const scope = payload.scope || {};
+                state.scope = scope;
+
+                const collegeLabel = scope.college_name || scope.college_abbr || 'Assigned College';
+                const campusPart = scope.campus_name ? `${scope.campus_name} · ` : '';
+                const scopeEl = document.getElementById('crScopeBadge');
+                if (scopeEl) scopeEl.textContent = `${campusPart}${collegeLabel}`;
+
+                const survey = payload.selected_survey;
+                const survEl = document.getElementById('crActiveSurveyBadge');
+                if (survEl) survEl.textContent = survey ? `Survey: ${survey.title}` : 'Live College Reports';
+
+                document.getElementById('crKpiTotalAlumni').textContent = fmtNum(s.total_alumni);
+                document.getElementById('crKpiScopeSub').textContent = `${fmtNum(s.programs_count)} department${s.programs_count === 1 ? '' : 's'} · ${fmtNum(s.batches_count)} batch${s.batches_count === 1 ? '' : 'es'}`;
+
+                document.getElementById('crKpiTracked').textContent = fmtNum(s.tracked_count);
+                document.getElementById('crKpiTrackingRate').textContent = `${fmtPct(s.tracking_rate)} tracking rate`;
+
+                document.getElementById('crKpiEmployed').textContent = fmtNum(s.employed_count);
+                document.getElementById('crKpiEmploymentRate').textContent = `${fmtPct(s.employment_rate)} employment rate`;
+
+                const unempShare = s.tracked_count > 0 ? ((s.unemployed_count / s.tracked_count) * 100) : 0;
+                document.getElementById('crKpiUnemployed').textContent = fmtNum(s.unemployed_count);
+                document.getElementById('crKpiUnemployedShare').textContent = `${fmtPct(unempShare)} of tracked`;
+
+                document.getElementById('crKpiNotTracked').textContent = fmtNum(s.not_tracked_count);
+                document.getElementById('crKpiResponsesCount').textContent = `${fmtNum(s.response_count)} survey responses`;
+
+                const qCount = (payload.raw_data?.questions || []).length;
+                document.getElementById('crBadgeTracer').textContent = fmtNum(s.total_alumni);
+                document.getElementById('crBadgeGraphs').textContent = fmtNum(qCount);
+                document.getElementById('crBadgeRaw').textContent = fmtNum(s.response_count);
+
+                const stamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                const lbl = document.getElementById('crLastUpdatedLabel');
+                if (lbl) {
+                    lbl.style.color = '#047857';
+                    lbl.style.fontWeight = '600';
+                    lbl.textContent = `Updated ${stamp}`;
+                    setTimeout(() => {
+                        if (lbl.textContent === `Updated ${stamp}`) {
+                            lbl.style.color = '#64748b';
+                            lbl.style.fontWeight = '400';
+                        }
+                    }, 1200);
+                }
+            }
+
+            function renderTracerTab() {
+                if (!state.data) return;
+                const tracer = state.data.alumni_tracer || {};
+                const programs = tracer.program_groups || [];
+                const batches = tracer.batch_summary || [];
+                const roster = tracer.roster || [];
+
+                // 1. Department / Program Summary
+                const progPill = document.getElementById('crProgramsCountPill');
+                if (progPill) progPill.textContent = `${fmtNum(programs.length)} Program${programs.length === 1 ? '' : 's'}`;
+
+                const deptBody = document.getElementById('crDeptSummaryBody');
+                if (deptBody) {
+                    if (!programs.length) {
+                        deptBody.innerHTML = '<tr><td colspan="6" class="cr-empty"><i class="fas fa-graduation-cap"></i>No department records match the active filters.</td></tr>';
+                    } else {
+                        deptBody.innerHTML = programs.map(p => `
+                            <tr class="is-clickable" onclick="quickFilterCoordDept('${esc(p.programName).replace(/'/g, "\\'")}')">
+                                <td><strong>${esc(p.programAbbr)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(p.programName)}</div></td>
+                                <td class="cr-num"><strong>${fmtNum(p.total)}</strong></td>
+                                <td class="cr-num" style="color:#047857;font-weight:700;">${fmtNum(p.employedCount)}</td>
+                                <td class="cr-num" style="color:#b91c1c;">${fmtNum(p.unemployedCount)}</td>
+                                <td class="cr-num" style="color:#64748b;">${fmtNum(p.notTrackedCount)}</td>
+                                <td>
+                                    <div class="cr-rate-cell">
+                                        <div class="cr-rate-track"><div class="cr-rate-fill" style="width:${Math.min(100, p.employmentRate)}%"></div></div>
+                                        <span class="cr-rate-txt">${fmtPct(p.employmentRate)}</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+
+                // 2. Graduation Batch Performance
+                const batchBody = document.getElementById('crBatchSummaryBody');
+                if (batchBody) {
+                    if (!batches.length) {
+                        batchBody.innerHTML = '<tr><td colspan="6" class="cr-empty"><i class="fas fa-layer-group"></i>No graduation batch records found.</td></tr>';
+                    } else {
+                        batchBody.innerHTML = batches.map(b => `
+                            <tr class="is-clickable" onclick="quickFilterCoordBatch('${esc(b.batch).replace(/'/g, "\\'")}')">
+                                <td><span class="cr-pill is-abbr">Batch ${esc(b.batch)}</span></td>
+                                <td class="cr-num"><strong>${fmtNum(b.total)}</strong></td>
+                                <td class="cr-num">${fmtNum(b.tracked)}</td>
+                                <td class="cr-num" style="color:#047857;font-weight:700;">${fmtNum(b.employed)}</td>
+                                <td>
+                                    <div class="cr-rate-cell">
+                                        <div class="cr-rate-track"><div class="cr-rate-fill is-blue" style="width:${Math.min(100, b.trackingRate)}%"></div></div>
+                                        <span class="cr-rate-txt">${fmtPct(b.trackingRate)}</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <div class="cr-rate-cell">
+                                        <div class="cr-rate-track"><div class="cr-rate-fill" style="width:${Math.min(100, b.employmentRate)}%"></div></div>
+                                        <span class="cr-rate-txt">${fmtPct(b.employmentRate)}</span>
+                                    </div>
+                                </td>
+                            </tr>
+                        `).join('');
+                    }
+                }
+
+                // 3. Detailed College Alumni Roster (20 per page)
+                const rosterPill = document.getElementById('crRosterCountPill');
+                if (rosterPill) rosterPill.textContent = `${fmtNum(roster.length)} Graduates`;
+
+                const totalPages = Math.max(1, Math.ceil(roster.length / state.pageSize));
+                state.rosterPage = Math.min(Math.max(1, state.rosterPage), totalPages);
+                const start = (state.rosterPage - 1) * state.pageSize;
+                const slice = roster.slice(start, start + state.pageSize);
+
+                const rosterBody = document.getElementById('crRosterTableBody');
+                if (rosterBody) {
+                    if (!slice.length) {
+                        rosterBody.innerHTML = '<tr><td colspan="7" class="cr-empty"><i class="fas fa-users-slash"></i>No alumni records match the current filters.</td></tr>';
+                    } else {
+                        rosterBody.innerHTML = slice.map(g => {
+                            const statusCls = g.status === 'Employed'
+                                ? 'is-employed'
+                                : (g.status === 'Unemployed' ? 'is-unemployed' : 'is-not-tracked');
+                            return `
+                                <tr>
+                                    <td><strong>${esc(g.name)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(g.email || '—')}</div></td>
+                                    <td><code style="font-size:12px;">${esc(g.alumniId || '—')}</code></td>
+                                    <td>${esc(g.batch || '—')}</td>
+                                    <td><strong>${esc(g.programAbbr)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(g.programName)}</div></td>
+                                    <td><span class="cr-pill ${statusCls}">${esc(g.status)}</span></td>
+                                    <td>${esc(g.employment || '—')}</td>
+                                    <td>${g.supportingDoc ? `<span class="cr-pill is-abbr"><i class="fas fa-paperclip"></i> ${esc(g.supportingDoc)}</span>` : '<span style="color:#94a3b8;">—</span>'}</td>
+                                </tr>
+                            `;
+                        }).join('');
+                    }
+                }
+
+                renderPagination('crRosterPagination', roster.length, state.rosterPage, totalPages, (p) => {
+                    state.rosterPage = p;
+                    renderTracerTab();
+                });
+            }
+
+            function renderCoordGraphsTab() {
+                if (!state.data || typeof Chart === 'undefined') return;
+                const summary = state.data.summary || {};
+                const tracer = state.data.alumni_tracer || {};
+                const categories = state.data.graphs?.categories || [];
+
+                // 1. Employment Breakdown Doughnut
+                destroyChart(state.charts.employment);
+                const empCanvas = document.getElementById('crChartEmployment');
+                if (empCanvas) {
+                    state.charts.employment = new Chart(empCanvas.getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: ['Employed', 'Unemployed', 'Not Tracked'],
+                            datasets: [{
+                                data: [summary.employed_count || 0, summary.unemployed_count || 0, summary.not_tracked_count || 0],
+                                backgroundColor: ['#10b981', '#ef4444', '#94a3b8'],
+                                borderWidth: 2,
+                                borderColor: '#ffffff',
+                            }],
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: '64%',
+                            plugins: {
+                                legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, font: { size: 12, weight: '600' } } },
+                            },
+                        },
+                    });
+                }
+
+                // 2. Batch Stacked Bar
+                destroyChart(state.charts.batches);
+                const batchCanvas = document.getElementById('crChartBatches');
+                const batches = [...(tracer.batch_summary || [])].slice(0, 10).reverse();
+                if (batchCanvas) {
+                    state.charts.batches = new Chart(batchCanvas.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: batches.map(b => b.batch),
+                            datasets: [
+                                { label: 'Employed', data: batches.map(b => b.employed), backgroundColor: '#10b981', borderRadius: 4 },
+                                { label: 'Unemployed', data: batches.map(b => b.unemployed), backgroundColor: '#ef4444', borderRadius: 4 },
+                                { label: 'Not Tracked', data: batches.map(b => b.notTracked), backgroundColor: '#cbd5e1', borderRadius: 4 },
+                            ],
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                x: { stacked: true, grid: { display: false } },
+                                y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } },
+                            },
+                            plugins: {
+                                legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12, font: { size: 11 } } },
+                            },
+                        },
+                    });
+                }
+
+                // 3. Employment Rate by Department Horizontal Bar
+                destroyChart(state.charts.departments);
+                const deptCanvas = document.getElementById('crChartDepartments');
+                const depts = (tracer.program_groups || []).slice(0, 10);
+                if (deptCanvas) {
+                    state.charts.departments = new Chart(deptCanvas.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: depts.map(d => d.programAbbr),
+                            datasets: [{
+                                label: 'Employment Rate (%)',
+                                data: depts.map(d => d.employmentRate),
+                                backgroundColor: '#1e4a76',
+                                borderRadius: 6,
+                            }],
+                        },
+                        options: {
+                            indexAxis: 'y',
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: {
+                                x: { beginAtZero: true, max: 100, ticks: { callback: v => v + '%' } },
+                                y: { grid: { display: false } },
+                            },
+                            plugins: {
+                                legend: { display: false },
+                                tooltip: { callbacks: { label: ctx => `${ctx.parsed.x}% employed` } },
+                            },
+                        },
+                    });
+                }
+
+                // 4. Category Pills
+                const pillBox = document.getElementById('crGraphCategoryPills');
+                if (pillBox) {
+                    const pillItems = [{ id: 'all', name: `All Sections (${categories.reduce((a, c) => a + (c.questions || []).length, 0)})` }]
+                        .concat(categories.map(c => ({ id: String(c.id), name: `${c.name} (${(c.questions || []).length})` })));
+                    if (!pillItems.some(p => p.id === state.selectedGraphCategory)) {
+                        state.selectedGraphCategory = 'all';
+                    }
+                    pillBox.innerHTML = pillItems.map(p => `
+                        <button type="button" class="cr-cat-pill ${state.selectedGraphCategory === p.id ? 'is-active' : ''}" onclick="selectCoordGraphCategory('${esc(p.id)}')">
+                            ${esc(p.name)}
+                        </button>
+                    `).join('');
+                }
+
+                // 5. Question Charts Grid
+                state.charts.questions.forEach(destroyChart);
+                state.charts.questions = [];
+
+                const qSearch = (document.getElementById('crGraphQuestionSearch')?.value || '').trim().toLowerCase();
+                const grid = document.getElementById('crQuestionChartsGrid');
+                if (!grid) return;
+
+                const flatQuestions = [];
+                categories.forEach(cat => {
+                    if (state.selectedGraphCategory !== 'all' && String(cat.id) !== state.selectedGraphCategory) return;
+                    (cat.questions || []).forEach(q => {
+                        if (qSearch && !`${q.text} ${cat.name}`.toLowerCase().includes(qSearch)) return;
+                        flatQuestions.push({ catName: cat.name, q });
+                    });
+                });
+
+                if (!flatQuestions.length) {
+                    grid.innerHTML = '<div class="cr-empty" style="grid-column:1 / -1;"><i class="fas fa-chart-column"></i><p>No survey questions match the current filter.</p></div>';
                     return;
                 }
 
+                grid.innerHTML = flatQuestions.map(({ catName, q }, idx) => {
+                    const choices = q.choices || q.choiceStats || [];
+                    const totalResp = q.total_responses ?? q.totalResponses ?? choices.reduce((s, c) => s + Number(c.count || 0), 0);
+                    const hasDepts = choices.some(c => Array.isArray(c.departments) && c.departments.length > 0);
+                    return `
+                        <article class="cr-q-chart-card">
+                            <div class="cr-q-chart-head">
+                                <div>
+                                    <span class="cr-q-cat-tag">${esc(catName)}</span>
+                                    <h4 class="cr-q-title">${esc(q.text)}</h4>
+                                </div>
+                                <span class="cr-pill is-abbr">${fmtNum(totalResp)} ans</span>
+                            </div>
+                            <div class="cr-q-chart-body">
+                                ${choices.length ? `
+                                    <div class="cr-q-canvas-box">
+                                        <canvas id="crQCanvas_${idx}"></canvas>
+                                    </div>
+                                    <div class="cr-choice-breakdown">
+                                        ${choices.map(c => `
+                                            <div class="cr-choice-row">
+                                                <span class="cr-choice-dot" style="background:${esc(c.color || '#1e4a76')};"></span>
+                                                <span class="cr-choice-label" title="${esc(c.choice)}">${esc(c.choice)}</span>
+                                                <span class="cr-choice-val">${fmtNum(c.count)} (${fmtPct(c.percentage)})</span>
+                                            </div>
+                                        `).join('')}
+                                    </div>
+                                    ${hasDepts ? `
+                                        <button type="button" class="cr-dept-toggle" onclick="const el=this.nextElementSibling; el.hidden=!el.hidden;">
+                                            <span><i class="fas fa-network-wired"></i> View Department Breakdown</span>
+                                            <i class="fas fa-chevron-down"></i>
+                                        </button>
+                                        <div hidden style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:8px;">
+                                            <table class="cr-table" style="font-size:12px;">
+                                                <thead>
+                                                    <tr>
+                                                        <th>Choice</th>
+                                                        <th>By Department</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    ${choices.map(c => {
+                                                        const dParts = (c.departments || [])
+                                                            .filter(di => Number(di.count || 0) > 0)
+                                                            .map(di => `${esc(di.abbr)}: <strong>${fmtNum(di.count)}</strong> (${fmtPct(di.percentage)})`);
+                                                        return `<tr><td>${esc(c.choice)}</td><td>${dParts.length ? dParts.join(' &middot; ') : '<span style="color:#94a3b8;">No responses</span>'}</td></tr>`;
+                                                    }).join('')}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                    ` : ''}
+                                ` : '<div class="cr-empty" style="padding:24px 10px;"><p>No answers recorded yet for this question.</p></div>'}
+                            </div>
+                        </article>
+                    `;
+                }).join('');
+
+                flatQuestions.forEach(({ q }, idx) => {
+                    const choices = q.choices || q.choiceStats || [];
+                    if (!choices.length) return;
+                    const canvas = document.getElementById(`crQCanvas_${idx}`);
+                    if (!canvas) return;
+                    const labels = choices.map(c => c.choice.length > 26 ? c.choice.slice(0, 24) + '…' : c.choice);
+                    const counts = choices.map(c => Number(c.count || 0));
+                    const colors = choices.map(c => c.color || '#1e4a76');
+                    const isPie = state.questionChartMode === 'doughnut';
+
+                    const ch = new Chart(canvas.getContext('2d'), {
+                        type: isPie ? 'doughnut' : 'bar',
+                        data: {
+                            labels,
+                            datasets: [{
+                                label: 'Responses',
+                                data: counts,
+                                backgroundColor: colors,
+                                borderRadius: isPie ? 0 : 6,
+                                borderWidth: isPie ? 2 : 0,
+                                borderColor: '#ffffff',
+                            }],
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            cutout: isPie ? '58%' : undefined,
+                            scales: isPie ? undefined : {
+                                x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                                y: { beginAtZero: true, ticks: { precision: 0, font: { size: 11 } } },
+                            },
+                            plugins: {
+                                legend: { display: isPie, position: 'right', labels: { boxWidth: 10, font: { size: 11 } } },
+                            },
+                        },
+                    });
+                    state.charts.questions.push(ch);
+                });
+            }
+
+            function renderCoordRawTab() {
+                if (!state.data) return;
+                const selectedCatId = document.getElementById('crRawCategoryFilter')?.value || '';
+                const allQuestions = state.data.raw_data?.questions || [];
+                const questions = selectedCatId
+                    ? allQuestions.filter(q => String(q.categoryId) === selectedCatId)
+                    : allQuestions;
+                const responses = state.data.raw_data?.responses || [];
+                const categories = state.data.graphs?.categories || [];
+
+                const respView = document.getElementById('crRawResponsesView');
+                const countsView = document.getElementById('crRawCountsView');
+                if (respView) respView.hidden = state.rawMode !== 'responses';
+                if (countsView) countsView.hidden = state.rawMode !== 'counts';
+
+                // Sub-view A: Individual Responses (20 per page)
+                const previewQuestions = questions.slice(0, 3);
+                const headEl = document.getElementById('crRawResponsesHead');
+                const bodyEl = document.getElementById('crRawResponsesBody');
+
+                if (headEl) {
+                    headEl.innerHTML = `
+                        <tr>
+                            <th>Respondent</th>
+                            <th>Alumni ID</th>
+                            <th>Batch</th>
+                            <th>Department</th>
+                            <th>Review</th>
+                            <th>Submitted</th>
+                            ${previewQuestions.map(q => `<th title="${esc(q.text)}">${esc(q.text.length > 26 ? q.text.slice(0, 24) + '…' : q.text)}</th>`).join('')}
+                        </tr>
+                    `;
+                }
+
+                const totalPages = Math.max(1, Math.ceil(responses.length / state.pageSize));
+                state.rawPage = Math.min(Math.max(1, state.rawPage), totalPages);
+                const start = (state.rawPage - 1) * state.pageSize;
+                const slice = responses.slice(start, start + state.pageSize);
+                const colSpan = 6 + previewQuestions.length;
+
+                if (bodyEl) {
+                    if (!slice.length) {
+                        bodyEl.innerHTML = `<tr><td colspan="${colSpan}" class="cr-empty"><i class="fas fa-inbox"></i>No individual survey responses match the active filters.</td></tr>`;
+                    } else {
+                        bodyEl.innerHTML = slice.map((r, i) => {
+                            const globalIdx = start + i;
+                            const ans = r.answers || {};
+                            return `
+                                <tr class="is-clickable" onclick="openCoordResponseDrawer(${globalIdx})" title="Click to inspect full response">
+                                    <td><strong>${esc(r.name || 'Unnamed')}</strong><div style="font-size:11.5px;color:#64748b;">${esc(r.email || '—')}</div></td>
+                                    <td><code style="font-size:12px;">${esc(r.alumniId || '—')}</code></td>
+                                    <td>${esc(r.graduationYear || r.graduation_year || '—')}</td>
+                                    <td><strong>${esc(r.dept_abbr || r.course || '—')}</strong></td>
+                                    <td>${formatReviewPill(r.reviewStatus)}</td>
+                                    <td style="white-space:nowrap;">${esc(fmtDate(r.submittedAt || r.submitted_at))}</td>
+                                    ${previewQuestions.map(q => {
+                                        const val = String(ans[q.id] ?? '—');
+                                        return `<td title="${esc(val)}">${esc(val.length > 32 ? val.slice(0, 30) + '…' : val)}</td>`;
+                                    }).join('')}
+                                </tr>
+                            `;
+                        }).join('');
+                    }
+                }
+
+                renderPagination('crRawPagination', responses.length, state.rawPage, totalPages, (p) => {
+                    state.rawPage = p;
+                    renderCoordRawTab();
+                });
+
+                // Sub-view B: Raw Count Tallies (Department Breakdown)
+                const countsBody = document.getElementById('crRawCountsBody');
+                if (countsBody) {
+                    const rows = [];
+                    categories.forEach(cat => {
+                        if (selectedCatId && String(cat.id) !== selectedCatId) return;
+                        (cat.questions || []).forEach(q => {
+                            const choices = q.choices || q.choiceStats || [];
+                            if (!choices.length) {
+                                rows.push(`
+                                    <tr>
+                                        <td><span class="cr-q-cat-tag">${esc(cat.name)}</span></td>
+                                        <td><strong>${esc(q.text)}</strong></td>
+                                        <td style="color:#94a3b8;">No responses</td>
+                                        <td class="cr-num">0</td>
+                                        <td class="cr-num">0.0%</td>
+                                        <td style="color:#94a3b8;">—</td>
+                                    </tr>
+                                `);
+                                return;
+                            }
+                            choices.forEach((c, cIdx) => {
+                                const deptBreakdown = (c.departments || [])
+                                    .filter(di => Number(di.count || 0) > 0)
+                                    .map(di => `${esc(di.abbr)}: <strong>${fmtNum(di.count)}</strong>`)
+                                    .join(' &middot; ');
+                                rows.push(`
+                                    <tr>
+                                        <td>${cIdx === 0 ? `<span class="cr-q-cat-tag">${esc(cat.name)}</span>` : ''}</td>
+                                        <td>${cIdx === 0 ? `<strong>${esc(q.text)}</strong>` : ''}</td>
+                                        <td>${esc(c.choice)}</td>
+                                        <td class="cr-num"><strong>${fmtNum(c.count)}</strong></td>
+                                        <td class="cr-num">${fmtPct(c.percentage)}</td>
+                                        <td style="font-size:12px;color:#475569;">${deptBreakdown || '<span style="color:#94a3b8;">—</span>'}</td>
+                                    </tr>
+                                `);
+                            });
+                        });
+                    });
+
+                    countsBody.innerHTML = rows.length
+                        ? rows.join('')
+                        : '<tr><td colspan="6" class="cr-empty"><i class="fas fa-calculator"></i>No raw tally data available.</td></tr>';
+                }
+            }
+
+            function renderPagination(containerId, totalItems, currentPage, totalPages, onPageChange) {
+                const el = document.getElementById(containerId);
+                if (!el) return;
+                if (totalItems === 0) {
+                    el.innerHTML = '<span>Showing 0 records</span><div></div>';
+                    return;
+                }
+                const from = (currentPage - 1) * state.pageSize + 1;
+                const to = Math.min(totalItems, currentPage * state.pageSize);
+                el.innerHTML = `
+                    <span>Showing <strong>${fmtNum(from)}–${fmtNum(to)}</strong> of <strong>${fmtNum(totalItems)}</strong> records</span>
+                    <div class="cr-page-btns">
+                        <button type="button" class="cr-page-btn" data-dir="prev" ${currentPage <= 1 ? 'disabled' : ''}>Prev</button>
+                        <span style="padding:0 6px;font-weight:700;color:#0f172a;">Page ${currentPage} / ${totalPages}</span>
+                        <button type="button" class="cr-page-btn" data-dir="next" ${currentPage >= totalPages ? 'disabled' : ''}>Next</button>
+                    </div>
+                `;
+                el.querySelector('[data-dir="prev"]')?.addEventListener('click', () => onPageChange(Math.max(1, currentPage - 1)));
+                el.querySelector('[data-dir="next"]')?.addEventListener('click', () => onPageChange(Math.min(totalPages, currentPage + 1)));
+            }
+
+            async function loadLiveCoordReports(isManualRefresh = false) {
+                const seq = ++state.requestSeq;
+                const startedAt = Date.now();
+                const refreshBtn = document.getElementById('crRefreshBtn');
+                const lbl = document.getElementById('crLastUpdatedLabel');
+                if (refreshBtn) {
+                    refreshBtn.disabled = true;
+                    refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing…</span>';
+                }
+                if (lbl) {
+                    lbl.style.color = '#1e4a76';
+                    lbl.style.fontWeight = '600';
+                    lbl.textContent = 'Refreshing…';
+                }
+
+                renderActiveChips();
+
                 try {
-                    const res = await fetch('../reports/preview-count', {
+                    const filters = getCurrentFilters();
+                    const endpointUrl = new URL('../reports/live-data', window.location.href);
+                    endpointUrl.searchParams.set('_t', String(Date.now()));
+                    const res = await fetch(endpointUrl.toString(), {
                         method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
+                        headers: {
+                            'Content-Type': 'application/json',
+                            Accept: 'application/json',
+                            'Cache-Control': 'no-cache',
+                        },
+                        cache: 'no-store',
                         credentials: 'include',
                         body: JSON.stringify({
-                            survey_id: surveyId,
-                            filters: buildFiltersPayload(),
+                            survey_id: filters.survey_id,
+                            employment_status: filters.employment_status,
+                            filters,
                         }),
                     });
-                    if (res.ok) {
-                        const data = await res.json();
-                        if (els.previewCount) {
-                            els.previewCount.textContent = Number(data.count || 0).toLocaleString();
+
+                    const payload = await res.json().catch(() => ({}));
+                    if (seq !== state.requestSeq) return;
+                    if (!res.ok || !payload.success) {
+                        throw new Error(payload.message || 'Unable to load college report data.');
+                    }
+
+                    if (isManualRefresh) {
+                        const elapsed = Date.now() - startedAt;
+                        if (elapsed < 280) {
+                            await new Promise((resolve) => setTimeout(resolve, 280 - elapsed));
                         }
                     }
-                } catch (_) {}
+
+                    state.data = payload;
+                    state.rosterPage = 1;
+                    state.rawPage = 1;
+
+                    populateFilterSelects(payload);
+                    renderActiveChips();
+                    renderKpis(payload);
+                    renderTracerTab();
+                    if (state.activeTab === 'graphs') {
+                        renderCoordGraphsTab();
+                    }
+                    renderCoordRawTab();
+                } catch (err) {
+                    console.error('Coordinator Reports Hub load error:', err);
+                    const msg = esc(err?.message || 'Unable to load college report data right now.');
+                    const deptBody = document.getElementById('crDeptSummaryBody');
+                    if (deptBody) deptBody.innerHTML = `<tr><td colspan="6" class="cr-empty">${msg}</td></tr>`;
+                    if (lbl && seq === state.requestSeq) {
+                        lbl.style.color = '#dc2626';
+                        lbl.style.fontWeight = '600';
+                        lbl.textContent = 'Refresh failed';
+                    }
+                } finally {
+                    if (refreshBtn && seq === state.requestSeq) {
+                        refreshBtn.disabled = false;
+                        refreshBtn.innerHTML = '<i class="fas fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+                    }
+                }
             }
 
-            async function triggerReportDownload(reportType, format) {
-                if (state.isGenerating) return;
+            // Export Modal Logic (Synced with active Coordinator tab & filters)
+            function setExportStatus(msg, type = '') {
+                const el = document.getElementById('coordReportStatus');
+                if (!el) return;
+                el.textContent = msg;
+                el.className = 'cr-status-msg' + (type ? ' is-' + type : '');
+            }
 
-                const surveyId = Number(els.surveySelect ? els.surveySelect.value : 0);
+            async function triggerCoordReportDownload() {
+                if (state.isGenerating) return;
+                const surveyId = Number(document.getElementById('crSurveySelect')?.value || 0);
                 if (!surveyId) {
-                    setStatus('Please select a survey first.', 'error');
+                    setExportStatus('Please select a survey first.', 'error');
                     return;
                 }
 
+                const reportType = document.querySelector('input[name="coordReportType"]:checked')?.value || 'alumni_tracer';
+                const format = document.querySelector('input[name="coordReportFormat"]:checked')?.value || 'pdf';
+                const btn = document.getElementById('coordGenerateReportBtn');
+
                 state.isGenerating = true;
-                if (els.generateBtn) {
-                    els.generateBtn.disabled = true;
-                    els.generateBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Generating…</span>';
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Generating…</span>';
                 }
-                setStatus('Generating college-scoped report. Please wait…');
+                setExportStatus('Generating college-scoped report. Please wait…');
 
                 try {
+                    const filters = getCurrentFilters();
                     const response = await fetch('../reports/generate', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -338,8 +2291,8 @@
                         body: JSON.stringify({
                             survey_id: surveyId,
                             report_type: reportType,
-                            format: format,
-                            filters: buildFiltersPayload(),
+                            format,
+                            filters,
                         }),
                     });
 
@@ -356,7 +2309,7 @@
                     const disposition = response.headers.get('Content-Disposition') || '';
                     const match = disposition.match(/filename="?([^"]+)"?/i);
                     const ext = format === 'xlsx' ? 'xlsx' : (format === 'docx' ? 'docx' : 'pdf');
-                    const collegeSlug = (state.college || 'College').replace(/[^a-zA-Z0-9]+/g, '_');
+                    const collegeSlug = (state.scope.college_abbr || state.scope.college_name || 'College').replace(/[^a-zA-Z0-9]+/g, '_');
                     const filename = match ? match[1] : `${collegeSlug}_${reportType}_report.${ext}`;
 
                     const downloadUrl = window.URL.createObjectURL(blob);
@@ -368,149 +2321,239 @@
                     a.remove();
                     window.URL.revokeObjectURL(downloadUrl);
 
-                    setStatus(`Report downloaded: ${filename}`, 'success');
+                    setExportStatus(`Report downloaded: ${filename}`, 'success');
                 } catch (err) {
-                    setStatus(err.message || 'Failed to generate report.', 'error');
+                    setExportStatus(err.message || 'Failed to generate report.', 'error');
                 } finally {
                     state.isGenerating = false;
-                    if (els.generateBtn) {
-                        els.generateBtn.disabled = false;
-                        els.generateBtn.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i><span>Generate &amp; Download</span>';
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i><span>Generate &amp; Download</span>';
                     }
                 }
             }
 
-            async function loadCoordinatorReportContext() {
+            // Global Handlers
+            window.refreshCoordReportsHub = () => loadLiveCoordReports(true);
+
+            window.switchCoordReportsTab = (tab) => {
+                state.activeTab = tab;
+                document.querySelectorAll('.cr-tab-btn').forEach(btn => {
+                    const active = btn.dataset.crTab === tab;
+                    btn.classList.toggle('is-active', active);
+                    btn.setAttribute('aria-selected', active ? 'true' : 'false');
+                });
+                document.getElementById('crPanelTracer')?.classList.toggle('is-active', tab === 'tracer');
+                document.getElementById('crPanelGraphs')?.classList.toggle('is-active', tab === 'graphs');
+                document.getElementById('crPanelRaw')?.classList.toggle('is-active', tab === 'raw');
+
+                if (tab === 'graphs') {
+                    setTimeout(() => renderCoordGraphsTab(), 20);
+                } else if (tab === 'raw') {
+                    renderCoordRawTab();
+                }
+            };
+
+            window.switchCoordRawMode = (mode) => {
+                state.rawMode = mode;
+                document.querySelectorAll('[data-cr-raw-mode]').forEach(btn => {
+                    btn.classList.toggle('is-active', btn.dataset.crRawMode === mode);
+                });
+                renderCoordRawTab();
+            };
+
+            window.setCoordQuestionChartMode = (mode) => {
+                state.questionChartMode = mode;
+                document.querySelectorAll('[data-cr-chart-mode]').forEach(btn => {
+                    btn.classList.toggle('is-active', btn.dataset.crChartMode === mode);
+                });
+                renderCoordGraphsTab();
+            };
+
+            window.selectCoordGraphCategory = (catId) => {
+                state.selectedGraphCategory = catId;
+                renderCoordGraphsTab();
+            };
+
+            window.renderCoordGraphsTab = renderCoordGraphsTab;
+            window.renderCoordRawTab = renderCoordRawTab;
+
+            window.quickFilterCoordDept = (deptName) => {
+                const sel = document.getElementById('crDeptSelect');
+                if (!sel) return;
+                sel.value = sel.value === deptName ? '' : deptName;
+                loadLiveCoordReports();
+            };
+
+            window.quickFilterCoordBatch = (batch) => {
+                const sel = document.getElementById('crBatchSelect');
+                if (!sel) return;
+                sel.value = sel.value === batch ? '' : batch;
+                loadLiveCoordReports();
+            };
+
+            window.clearSingleCoordFilter = (key) => {
+                if (key === 'search') document.getElementById('crSearchInput').value = '';
+                if (key === 'dept') document.getElementById('crDeptSelect').value = '';
+                if (key === 'batch') document.getElementById('crBatchSelect').value = '';
+                if (key === 'employment') document.getElementById('crEmploymentSelect').value = 'all';
+                if (key === 'review') document.getElementById('crReviewSelect').value = 'all';
+                if (key === 'dateFrom') document.getElementById('crDateFrom').value = '';
+                if (key === 'dateTo') document.getElementById('crDateTo').value = '';
+                loadLiveCoordReports();
+            };
+
+            window.resetCoordReportFilters = () => {
+                document.getElementById('crSearchInput').value = '';
+                document.getElementById('crDeptSelect').value = '';
+                document.getElementById('crBatchSelect').value = '';
+                document.getElementById('crEmploymentSelect').value = 'all';
+                document.getElementById('crReviewSelect').value = 'all';
+                document.getElementById('crDateFrom').value = '';
+                document.getElementById('crDateTo').value = '';
+                loadLiveCoordReports();
+            };
+
+            window.openCoordExportModal = () => {
+                const mapType = state.activeTab === 'graphs'
+                    ? 'graphs'
+                    : (state.activeTab === 'raw' ? 'raw_numbers' : 'alumni_tracer');
+                document.querySelectorAll('#coordReportTypeGrid .cr-type-card').forEach(c => {
+                    const isMatch = c.dataset.type === mapType;
+                    c.classList.toggle('is-selected', isMatch);
+                    const r = c.querySelector('input[type="radio"]');
+                    if (r) r.checked = isMatch;
+                });
+                const sub = document.getElementById('crExportScopeSub');
+                if (sub) {
+                    const col = state.scope.college_name || 'Your Assigned College';
+                    const cnt = state.data?.summary?.total_alumni ?? 0;
+                    sub.textContent = `${col} · ${fmtNum(cnt)} matching alumni under current filters`;
+                }
+                setExportStatus('Ready to export your college report.');
+                document.getElementById('crExportModal').hidden = false;
+            };
+
+            window.closeCoordExportModal = () => {
+                document.getElementById('crExportModal').hidden = true;
+            };
+
+            window.openCoordResponseDrawer = (index) => {
+                const responses = state.data?.raw_data?.responses || [];
+                const questions = state.data?.raw_data?.questions || [];
+                const r = responses[index];
+                if (!r) return;
+
+                document.getElementById('crDrawerTitle').textContent = r.name || 'Respondent';
+                document.getElementById('crDrawerSub').textContent = `${r.alumniId || 'No Alumni ID'} · Submitted ${fmtDate(r.submittedAt || r.submitted_at)}`;
+
+                const openLink = document.getElementById('crDrawerOpenFullLink');
+                if (openLink) {
+                    const surveyId = state.data?.selected_survey?.id || '';
+                    openLink.href = r.id
+                        ? `SurveyResponseDetails.html?responseId=${encodeURIComponent(r.id)}${surveyId ? `&surveyId=${encodeURIComponent(surveyId)}` : ''}`
+                        : 'SurveyResponses.html';
+                }
+
+                const grouped = new Map();
+                questions.forEach(q => {
+                    const cat = q.categoryName || 'General';
+                    if (!grouped.has(cat)) grouped.set(cat, []);
+                    grouped.get(cat).push(q);
+                });
+
+                const ans = r.answers || {};
+                let qaHtml = '';
+                grouped.forEach((qs, catName) => {
+                    qaHtml += `
+                        <div class="cr-drawer-qa-card">
+                            <div class="cr-drawer-qa-cat">${esc(catName)}</div>
+                            ${qs.map(q => `
+                                <div class="cr-drawer-qa-item">
+                                    <div class="cr-drawer-qa-q">${esc(q.text)}</div>
+                                    <div class="cr-drawer-qa-a">${esc(ans[q.id] ?? '—')}</div>
+                                </div>
+                            `).join('')}
+                        </div>
+                    `;
+                });
+
+                document.getElementById('crDrawerBody').innerHTML = `
+                    <div class="cr-drawer-meta-grid">
+                        <div class="cr-drawer-meta-item"><span>Email</span><strong>${esc(r.email || '—')}</strong></div>
+                        <div class="cr-drawer-meta-item"><span>Batch Year</span><strong>${esc(r.graduationYear || r.graduation_year || '—')}</strong></div>
+                        <div class="cr-drawer-meta-item"><span>Department</span><strong>${esc(r.course || r.dept_abbr || '—')}</strong></div>
+                        <div class="cr-drawer-meta-item"><span>Review Status</span><strong>${formatReviewPill(r.reviewStatus)}</strong></div>
+                    </div>
+                    ${qaHtml || '<div class="cr-empty">No answers recorded.</div>'}
+                `;
+
+                document.getElementById('crResponseDrawer').hidden = false;
+            };
+
+            window.closeCoordResponseDrawer = () => {
+                document.getElementById('crResponseDrawer').hidden = true;
+            };
+
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    closeCoordResponseDrawer();
+                    closeCoordExportModal();
+                }
+            });
+
+            function bootstrapCoordReportsHub() {
+                document.getElementById('crRefreshBtn')?.addEventListener('click', () => loadLiveCoordReports(true));
+
+                const dateFromEl = document.getElementById('crDateFrom');
+                const dateToEl = document.getElementById('crDateTo');
                 if (window.EventDateTimePicker) {
-                    window.EventDateTimePicker.enhanceDateInput(els.dateFrom, { placeholder: 'Start date' });
-                    window.EventDateTimePicker.enhanceDateInput(els.dateTo, { placeholder: 'End date' });
+                    window.EventDateTimePicker.enhanceDateInput(dateFromEl, { placeholder: 'Start date' });
+                    window.EventDateTimePicker.enhanceDateInput(dateToEl, { placeholder: 'End date' });
                 }
 
-                try {
-                    const [sessionRes, dashRes, surveysRes] = await Promise.all([
-                        fetch('../coordinator/session', { credentials: 'include', cache: 'no-store' }),
-                        fetch('../coordinator/dashboard-data', { credentials: 'include', cache: 'no-store' }),
-                        fetch('../surveys/list', { credentials: 'include', cache: 'no-store' }),
-                    ]);
+                document.getElementById('crSurveySelect')?.addEventListener('change', () => {
+                    state.selectedGraphCategory = 'all';
+                    loadLiveCoordReports(false);
+                });
 
-                    if (sessionRes.ok) {
-                        const sData = await sessionRes.json();
-                        state.campus = sData.campus || '';
-                        state.college = sData.college || '';
-                        state.role = sData.role === 'head_admin' ? 'Head Admin' : 'College Coordinator';
+                ['crDeptSelect', 'crBatchSelect', 'crEmploymentSelect', 'crReviewSelect', 'crDateFrom', 'crDateTo'].forEach(id => {
+                    document.getElementById(id)?.addEventListener('change', () => loadLiveCoordReports(false));
+                });
 
-                        if (els.roleBadge) els.roleBadge.textContent = state.role;
-                        if (els.collegeBadge) els.collegeBadge.textContent = state.college || 'Assigned College';
-                        if (els.campusLine) els.campusLine.textContent = state.campus ? `${state.campus} Campus` : 'USTP Campus';
+                document.getElementById('crSearchInput')?.addEventListener('input', () => {
+                    clearTimeout(state.searchDebounce);
+                    state.searchDebounce = setTimeout(() => loadLiveCoordReports(false), 280);
+                });
 
-                        const depts = Array.isArray(sData.departments) ? sData.departments : [];
-                        if (els.deptBadge) {
-                            els.deptBadge.textContent = depts.length > 0 ? `${depts.length} Department${depts.length === 1 ? '' : 's'}` : 'All Departments';
-                        }
-                        if (els.deptSelect && depts.length > 0) {
-                            els.deptSelect.innerHTML = '<option value="">All Departments in College</option>' +
-                                depts.map(d => {
-                                    const name = String(d.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
-                                    return `<option value="${name}">${name}</option>`;
-                                }).join('');
-                        }
+                document.querySelectorAll('#coordReportTypeGrid .cr-type-card').forEach(card => {
+                    card.addEventListener('click', () => {
+                        document.querySelectorAll('#coordReportTypeGrid .cr-type-card').forEach(c => c.classList.remove('is-selected'));
+                        card.classList.add('is-selected');
+                        const radio = card.querySelector('input[type="radio"]');
+                        if (radio) radio.checked = true;
+                    });
+                });
 
-                        const batches = Array.isArray(sData.batches) ? sData.batches : [];
-                        if (els.yearSelect && batches.length > 0) {
-                            els.yearSelect.innerHTML = '<option value="">All graduation batches</option>' +
-                                batches.map(y => `<option value="${y}">Batch ${y}</option>`).join('');
-                        }
-                    }
+                document.querySelectorAll('#coordFormatRow .cr-format-pill').forEach(pill => {
+                    pill.addEventListener('click', () => {
+                        document.querySelectorAll('#coordFormatRow .cr-format-pill').forEach(p => p.classList.remove('is-selected'));
+                        pill.classList.add('is-selected');
+                        const radio = pill.querySelector('input[type="radio"]');
+                        if (radio) radio.checked = true;
+                    });
+                });
 
-                    if (dashRes.ok) {
-                        const dData = await dashRes.json();
-                        const kpis = dData.kpis || {};
-                        const totalAlumni = Number(kpis.totalAlumni || 0);
-                        const employed = Number(kpis.employedCount || 0);
-                        const notTracked = Number(kpis.notTrackedCount || 0);
-                        const responses = Number(kpis.totalResponses || 0);
-                        const empRate = totalAlumni > 0 ? ((employed / totalAlumni) * 100).toFixed(1) + '%' : '0.0%';
-                        const respRate = totalAlumni > 0 ? ((responses / totalAlumni) * 100).toFixed(1) + '%' : '0.0%';
+                document.getElementById('coordGenerateReportBtn')?.addEventListener('click', triggerCoordReportDownload);
 
-                        const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
-                        setTxt('rptTotalAlumni', totalAlumni.toLocaleString());
-                        setTxt('rptEmploymentRate', empRate);
-                        setTxt('rptEmployedSub', `${employed.toLocaleString()} employed`);
-                        setTxt('rptSurveyResponses', responses.toLocaleString());
-                        setTxt('rptResponseRateSub', `${respRate} response rate`);
-                        setTxt('rptNotTracked', notTracked.toLocaleString());
-
-                        if (els.yearSelect && els.yearSelect.options.length <= 1) {
-                            const years = Array.isArray(dData.yearlyGraduates)
-                                ? dData.yearlyGraduates.map(y => String(y.year || '')).filter(Boolean).sort((a, b) => b.localeCompare(a))
-                                : [];
-                            if (years.length > 0) {
-                                els.yearSelect.innerHTML = '<option value="">All graduation batches</option>' +
-                                    years.map(y => `<option value="${y}">Batch ${y}</option>`).join('');
-                            }
-                        }
-                    }
-
-                    if (surveysRes.ok) {
-                        const svData = await surveysRes.json();
-                        const list = Array.isArray(svData.data) ? svData.data : (Array.isArray(svData.surveys) ? svData.surveys : []);
-                        state.surveys = list;
-                        if (els.surveySelect) {
-                            if (list.length === 0) {
-                                els.surveySelect.innerHTML = '<option value="">No surveys available</option>';
-                            } else {
-                                els.surveySelect.innerHTML = list.map(s => {
-                                    const title = String(s.title || `Survey #${s.id}`).replace(/</g, '&lt;');
-                                    const status = s.status ? ` (${s.status})` : '';
-                                    return `<option value="${s.id}">${title}${status}</option>`;
-                                }).join('');
-                            }
-                        }
-                    }
-
-                    await updatePreviewCount();
-                } catch (_) {
-                    setStatus('Unable to load college report data. Please refresh the page.', 'error');
-                }
+                loadLiveCoordReports(false);
             }
 
-            document.querySelectorAll('#coordReportTypeGrid .cr-type-card').forEach(card => {
-                card.addEventListener('click', () => {
-                    document.querySelectorAll('#coordReportTypeGrid .cr-type-card').forEach(c => c.classList.remove('is-selected'));
-                    card.classList.add('is-selected');
-                    const radio = card.querySelector('input[type="radio"]');
-                    if (radio) radio.checked = true;
-                });
-            });
-
-            document.querySelectorAll('#coordFormatRow .cr-format-pill').forEach(pill => {
-                pill.addEventListener('click', () => {
-                    document.querySelectorAll('#coordFormatRow .cr-format-pill').forEach(p => p.classList.remove('is-selected'));
-                    pill.classList.add('is-selected');
-                    const radio = pill.querySelector('input[type="radio"]');
-                    if (radio) radio.checked = true;
-                });
-            });
-
-            [els.surveySelect, els.deptSelect, els.yearSelect, els.reviewSelect, els.dateFrom, els.dateTo].forEach(input => {
-                if (input) input.addEventListener('change', updatePreviewCount);
-            });
-
-            if (els.generateBtn) {
-                els.generateBtn.addEventListener('click', () => {
-                    triggerReportDownload(getSelectedReportType(), getSelectedFormat());
-                });
+            if (document.readyState === 'loading') {
+                document.addEventListener('DOMContentLoaded', bootstrapCoordReportsHub);
+            } else {
+                bootstrapCoordReportsHub();
             }
-
-            document.querySelectorAll('.coord-quick-btn').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const type = btn.getAttribute('data-quick-type') || 'alumni_tracer';
-                    const format = btn.getAttribute('data-quick-format') || 'pdf';
-                    triggerReportDownload(type, format);
-                });
-            });
-
-            document.addEventListener('DOMContentLoaded', loadCoordinatorReportContext);
         })();
     </script>
 </body>

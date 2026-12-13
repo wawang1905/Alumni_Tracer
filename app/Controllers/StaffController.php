@@ -215,7 +215,10 @@ class StaffController extends BaseController
                 ]);
             }
 
-            // 1. Load campus-scoped surveys list with response counts
+            // 1. Load campus-scoped surveys list with role-scoped response counts
+            $coordScope = $this->resolveCoordinatorReportScope();
+            $isCoordinator = ($coordScope !== null);
+
             $surveyBuilder = $db->table('surveys s')
                 ->select('s.id, s.title, s.description, s.status, s.created_at, s.campus_id')
                 ->orderBy('s.created_at', 'DESC')
@@ -225,17 +228,82 @@ class StaffController extends BaseController
             }
             $surveyRows = $surveyBuilder->get()->getResultArray();
 
+            // Preload scoped alumni (also builds cascading filter options)
+            $alOptBuilder = $db->table('alumni a')
+                ->select('a."Email", a.alumni_id, a."GraduationYear", c."College_Name", c."Abbreviation" as college_abbr, d."Department_Name", d."Abbreviation" as dept_abbr')
+                ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
+                ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left');
+            if ($userScope !== null) {
+                $scopeService->applyAlumniScope($alOptBuilder, $userScope, 'a', 'c', 'd');
+            }
+            $alOptRows = $alOptBuilder->get()->getResultArray();
+
+            $scopedEmailSet = [];
+            $scopedAccountSet = [];
+            $collegesMap = [];
+            $coursesMap = [];
+            $batchesMap = [];
+            foreach ($alOptRows as $row) {
+                $emKey = strtolower(trim((string) ($row['Email'] ?? '')));
+                if ($emKey !== '') {
+                    $scopedEmailSet[$emKey] = true;
+                }
+                $accKey = strtolower(trim((string) ($row['alumni_id'] ?? '')));
+                if ($accKey !== '') {
+                    $scopedAccountSet[$accKey] = true;
+                }
+
+                $cName = trim((string) ($row['College_Name'] ?? ''));
+                $cAbbr = trim((string) ($row['college_abbr'] ?? ''));
+                $dName = trim((string) ($row['Department_Name'] ?? ''));
+                $dAbbr = trim((string) ($row['dept_abbr'] ?? ''));
+                $yr = trim((string) ($row['GraduationYear'] ?? ''));
+
+                if ($cName !== '') {
+                    $collegesMap[$cName] = ['name' => $cName, 'abbr' => $cAbbr !== '' ? $cAbbr : $cName];
+                }
+                if ($dName !== '') {
+                    $coursesMap[$dName] = [
+                        'name'    => $dName,
+                        'abbr'    => $dAbbr !== '' ? $dAbbr : $dName,
+                        'college' => $cName,
+                    ];
+                }
+                if ($yr !== '') {
+                    $batchesMap[$yr] = $yr;
+                }
+            }
+            ksort($collegesMap);
+            ksort($coursesMap);
+            krsort($batchesMap);
+
             $surveyIds = array_values(array_filter(array_map(static fn (array $s): int => (int) ($s['id'] ?? 0), $surveyRows)));
             $respCountBySurvey = [];
             if (! empty($surveyIds)) {
-                $rcRows = $db->table('responses')
-                    ->select('survey_id, COUNT(*) as cnt')
-                    ->whereIn('survey_id', $surveyIds)
-                    ->groupBy('survey_id')
-                    ->get()
-                    ->getResultArray();
-                foreach ($rcRows as $rc) {
-                    $respCountBySurvey[(int) ($rc['survey_id'] ?? 0)] = (int) ($rc['cnt'] ?? 0);
+                if ($isCoordinator) {
+                    $rcRows = $db->table('responses')
+                        ->select('survey_id, user_email, user_id')
+                        ->whereIn('survey_id', $surveyIds)
+                        ->get()
+                        ->getResultArray();
+                    foreach ($rcRows as $rc) {
+                        $em = strtolower(trim((string) ($rc['user_email'] ?? '')));
+                        $uid = strtolower(trim((string) ($rc['user_id'] ?? '')));
+                        if (($em !== '' && isset($scopedEmailSet[$em])) || ($uid !== '' && isset($scopedAccountSet[$uid]))) {
+                            $sidKey = (int) ($rc['survey_id'] ?? 0);
+                            $respCountBySurvey[$sidKey] = ($respCountBySurvey[$sidKey] ?? 0) + 1;
+                        }
+                    }
+                } else {
+                    $rcRows = $db->table('responses')
+                        ->select('survey_id, COUNT(*) as cnt')
+                        ->whereIn('survey_id', $surveyIds)
+                        ->groupBy('survey_id')
+                        ->get()
+                        ->getResultArray();
+                    foreach ($rcRows as $rc) {
+                        $respCountBySurvey[(int) ($rc['survey_id'] ?? 0)] = (int) ($rc['cnt'] ?? 0);
+                    }
                 }
             }
 
@@ -281,49 +349,12 @@ class StaffController extends BaseController
 
             $surveyId = $selectedSurvey ? (int) $selectedSurvey['id'] : 0;
 
-            // 2. Build cascading filter options (colleges, courses, graduation years) within user scope
-            $alOptBuilder = $db->table('alumni a')
-                ->select('a."GraduationYear", c."College_Name", c."Abbreviation" as college_abbr, d."Department_Name", d."Abbreviation" as dept_abbr')
-                ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
-                ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left');
-            if ($userScope !== null) {
-                $scopeService->applyAlumniScope($alOptBuilder, $userScope, 'a', 'c', 'd');
-            }
-            $alOptRows = $alOptBuilder->get()->getResultArray();
-
-            $collegesMap = [];
-            $coursesMap = [];
-            $batchesMap = [];
-            foreach ($alOptRows as $row) {
-                $cName = trim((string) ($row['College_Name'] ?? ''));
-                $cAbbr = trim((string) ($row['college_abbr'] ?? ''));
-                $dName = trim((string) ($row['Department_Name'] ?? ''));
-                $dAbbr = trim((string) ($row['dept_abbr'] ?? ''));
-                $yr = trim((string) ($row['GraduationYear'] ?? ''));
-
-                if ($cName !== '') {
-                    $collegesMap[$cName] = ['name' => $cName, 'abbr' => $cAbbr !== '' ? $cAbbr : $cName];
-                }
-                if ($dName !== '') {
-                    $coursesMap[$dName] = [
-                        'name'    => $dName,
-                        'abbr'    => $dAbbr !== '' ? $dAbbr : $dName,
-                        'college' => $cName,
-                    ];
-                }
-                if ($yr !== '') {
-                    $batchesMap[$yr] = $yr;
-                }
-            }
-            ksort($collegesMap);
-            ksort($coursesMap);
-            krsort($batchesMap);
-
             // 3. Parse filters
             $filters = is_array($raw['filters'] ?? null) ? $raw['filters'] : [
                 'graduation_year' => (string) ($raw['graduation_year'] ?? ''),
                 'college'         => (string) ($raw['college'] ?? ''),
-                'course'          => (string) ($raw['course'] ?? ''),
+                'course'          => (string) ($raw['course'] ?? ($raw['department'] ?? '')),
+                'review_status'   => (string) ($raw['review_status'] ?? 'all'),
                 'date_from'       => (string) ($raw['date_from'] ?? ''),
                 'date_to'         => (string) ($raw['date_to'] ?? ''),
                 'search_query'    => (string) ($raw['search_query'] ?? ''),
@@ -524,10 +555,71 @@ class StaffController extends BaseController
                 ? $this->buildCategoryQuestionChoiceStatistics($db, $selectedCategories, $selectedQuestions, $matchingResponses)
                 : [];
 
+            // Normalize choiceStats/totalResponses aliases + attach per-choice department breakdown
+            foreach ($categoriesWithStats as &$catStat) {
+                if (! isset($catStat['questions']) || ! is_array($catStat['questions'])) {
+                    continue;
+                }
+                foreach ($catStat['questions'] as &$qStat) {
+                    $choiceStats = is_array($qStat['choiceStats'] ?? null) ? $qStat['choiceStats'] : [];
+                    $collegeMatrix = is_array($qStat['collegeMatrix'] ?? null) ? $qStat['collegeMatrix'] : [];
+
+                    // Collect per-choice department counts (filtered to coordinator's college when applicable)
+                    $deptCountsByChoice = [];
+                    foreach ($collegeMatrix as $colMat) {
+                        if ($isCoordinator && ! empty($coordScope['college_id']) && (int) ($colMat['id'] ?? 0) !== (int) $coordScope['college_id']) {
+                            continue;
+                        }
+                        foreach (($colMat['departments'] ?? []) as $dMat) {
+                            $dAbbr = (string) ($dMat['abbr'] ?? ($dMat['name'] ?? 'DEPT'));
+                            $dName = (string) ($dMat['name'] ?? $dAbbr);
+                            foreach (($dMat['items'] ?? []) as $di) {
+                                $lbl = (string) ($di['label'] ?? '');
+                                $cnt = (int) ($di['count'] ?? 0);
+                                if ($lbl !== '' && $cnt > 0) {
+                                    $deptCountsByChoice[$lbl][$dAbbr] = [
+                                        'abbr'  => $dAbbr,
+                                        'name'  => $dName,
+                                        'count' => ($deptCountsByChoice[$lbl][$dAbbr]['count'] ?? 0) + $cnt,
+                                    ];
+                                }
+                            }
+                        }
+                    }
+
+                    foreach ($choiceStats as &$cStat) {
+                        $cLbl = (string) ($cStat['choice'] ?? '');
+                        $cTotal = max(1, (int) ($cStat['count'] ?? 0));
+                        $deptList = array_values($deptCountsByChoice[$cLbl] ?? []);
+                        foreach ($deptList as &$dl) {
+                            $dl['percentage'] = round(($dl['count'] / $cTotal) * 100, 1);
+                        }
+                        unset($dl);
+                        $cStat['departments'] = $deptList;
+                    }
+                    unset($cStat);
+
+                    $qStat['choices'] = $choiceStats;
+                    $qStat['choiceStats'] = $choiceStats;
+                    $qStat['total_responses'] = (int) ($qStat['totalResponses'] ?? 0);
+                }
+                unset($qStat);
+            }
+            unset($catStat);
+
             $trackedTotal = $employedTotal + $unemployedTotal;
+
+            $scopeMeta = [
+                'is_coordinator' => $isCoordinator,
+                'campus_name'    => (string) ($userScope['campus_name'] ?? ''),
+                'college_id'     => $isCoordinator ? (int) ($coordScope['college_id'] ?? 0) : 0,
+                'college_name'   => $isCoordinator ? (string) ($coordScope['college'] ?? '') : '',
+                'college_abbr'   => $isCoordinator ? (string) ($userScope['college_abbr'] ?? ($coordScope['college'] ?? '')) : '',
+            ];
 
             return $this->response->setJSON([
                 'success'         => true,
+                'scope'           => $scopeMeta,
                 'surveys'         => $surveysList,
                 'selected_survey' => $selectedSurvey,
                 'filter_options'  => [
