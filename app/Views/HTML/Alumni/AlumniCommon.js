@@ -747,7 +747,7 @@ async function uploadSelectedAlumniIdPhoto() {
     const uploadBtn = document.getElementById('myAlumniIdUploadBtn');
     if (uploadBtn) {
         uploadBtn.disabled = true;
-        uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Checking &amp; Uploading…';
+        uploadBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i> Auto-Centering &amp; Uploading…';
     }
     setAlumniIdPromptFeedback('');
 

@@ -3346,28 +3346,59 @@ XML;
 
         $alumniDbId = (int) ($alumniData['id'] ?? 0);
 
-        $storedName   = $file->getRandomName();
-        $originalName = $file->getClientName();
-        $mimeType     = $file->getMimeType();
-        $fileSize     = $file->getSize();
+        // Auto-detect person's face and center/crop into standard Alumni ID portrait framing (600x625)
+        $centeredPhoto = $validator->autoCenterIdPhoto($file, $photoCheck['face_box'] ?? null, 600, 625);
 
-        if ($this->storage->isConfigured()) {
-            // Upload into the dedicated AlumniCardPicture folder inside the same Supabase bucket
-            $uploadedRef = $this->storage->uploadUploadedFile($file, 'AlumniCardPicture/' . $storedName);
-            if ($uploadedRef === null) {
-                return $this->response->setStatusCode(500)->setJSON([
-                    'success' => false,
-                    'message' => 'Unable to upload Alumni ID photo to Supabase Storage. Please try again.',
-                ]);
+        $originalName = $file->getClientName();
+        if (is_array($centeredPhoto) && ! empty($centeredPhoto['bytes'])) {
+            $storedName = pathinfo($file->getRandomName(), PATHINFO_FILENAME) . '.' . $centeredPhoto['ext'];
+            $mimeType   = $centeredPhoto['mime'];
+            $fileSize   = (int) $centeredPhoto['size'];
+
+            if ($this->storage->isConfigured()) {
+                $uploadedRef = $this->storage->uploadBinary(
+                    $centeredPhoto['bytes'],
+                    'AlumniCardPicture/' . $storedName,
+                    $mimeType
+                );
+                if ($uploadedRef === null) {
+                    return $this->response->setStatusCode(500)->setJSON([
+                        'success' => false,
+                        'message' => 'Unable to upload Alumni ID photo to Supabase Storage. Please try again.',
+                    ]);
+                }
+                $storedPath = $uploadedRef;
+            } else {
+                $uploadDir = WRITEPATH . 'uploads' . DIRECTORY_SEPARATOR . 'AlumniCardPicture';
+                if (! is_dir($uploadDir)) {
+                    mkdir($uploadDir, 0750, true);
+                }
+                file_put_contents($uploadDir . DIRECTORY_SEPARATOR . $storedName, $centeredPhoto['bytes']);
+                $storedPath = 'uploads/AlumniCardPicture/' . $storedName;
             }
-            $storedPath = $uploadedRef;
         } else {
-            $uploadDir = WRITEPATH . 'uploads' . DIRECTORY_SEPARATOR . 'AlumniCardPicture';
-            if (! is_dir($uploadDir)) {
-                mkdir($uploadDir, 0750, true);
+            $storedName = $file->getRandomName();
+            $mimeType   = $file->getMimeType();
+            $fileSize   = $file->getSize();
+
+            if ($this->storage->isConfigured()) {
+                // Upload into the dedicated AlumniCardPicture folder inside the same Supabase bucket
+                $uploadedRef = $this->storage->uploadUploadedFile($file, 'AlumniCardPicture/' . $storedName);
+                if ($uploadedRef === null) {
+                    return $this->response->setStatusCode(500)->setJSON([
+                        'success' => false,
+                        'message' => 'Unable to upload Alumni ID photo to Supabase Storage. Please try again.',
+                    ]);
+                }
+                $storedPath = $uploadedRef;
+            } else {
+                $uploadDir = WRITEPATH . 'uploads' . DIRECTORY_SEPARATOR . 'AlumniCardPicture';
+                if (! is_dir($uploadDir)) {
+                    mkdir($uploadDir, 0750, true);
+                }
+                $file->move($uploadDir, $storedName);
+                $storedPath = 'uploads/AlumniCardPicture/' . $storedName;
             }
-            $file->move($uploadDir, $storedName);
-            $storedPath = 'uploads/AlumniCardPicture/' . $storedName;
         }
 
         // Delete ONLY previous Alumni ID card photo (never touches regular profile_picture)

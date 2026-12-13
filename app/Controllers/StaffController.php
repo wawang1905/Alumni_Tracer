@@ -7629,9 +7629,30 @@ class StaffController extends BaseController
                 ]);
             }
 
-            // Dual-column saving: save both payment_purpose_id and its matching code in payment_type
+            // If "Other" is selected, require and persist the custom purpose + its amount
+            // so it automatically appears in the purpose dropdown for future payments.
+            if (strtolower(trim((string) ($purpose['code'] ?? ''))) === 'other') {
+                $customPurposeName = trim((string) ($input['custom_purpose_name'] ?? ''));
+                if ($customPurposeName === '') {
+                    return $this->response->setStatusCode(400)->setJSON([
+                        'success' => false,
+                        'message' => 'Please enter the payment purpose when "Other" is selected.',
+                    ]);
+                }
+
+                $savedCustomPurpose = $purposeModel->findOrCreateCustomPurpose($customPurposeName, $amount);
+                if (! is_array($savedCustomPurpose) || empty($savedCustomPurpose['id'])) {
+                    return $this->response->setStatusCode(500)->setJSON([
+                        'success' => false,
+                        'message' => 'Unable to save the new payment purpose. Please try again.',
+                    ]);
+                }
+                $purpose = $savedCustomPurpose;
+            }
+
+            // Dual-column saving: save both payment_purpose_id and a valid payment_type enum code
             $paymentPurposeId = (int) $purpose['id'];
-            $paymentType = (string) $purpose['code'];
+            $paymentType = $purposeModel->resolvePaymentTypeEnum((string) $purpose['code']);
 
             // Prevent duplicate Alumni ID payment for an alumnus who has already paid
             $purposeNameLower = strtolower(trim((string) ($purpose['name'] ?? '')));
@@ -7836,6 +7857,7 @@ class StaffController extends BaseController
                 'success' => true,
                 'message' => $successMsg,
                 'payment' => $createdPayment,
+                'purposes' => $purposeModel->getActivePurposes(),
                 'generated_alumni_id' => $generatedAlumniId,
             ]);
         } catch (\Throwable $e) {
@@ -7916,7 +7938,7 @@ class StaffController extends BaseController
                 }
 
                 $updateData['payment_purpose_id'] = (int) $purpose['id'];
-                $updateData['payment_type'] = (string) $purpose['code'];
+                $updateData['payment_type'] = $purposeModel->resolvePaymentTypeEnum((string) $purpose['code']);
             }
 
             if (isset($input['payer_name']) && trim((string) $input['payer_name']) !== '') {
@@ -8094,7 +8116,7 @@ class StaffController extends BaseController
                 }
 
                 $updateData['payment_purpose_id'] = (int) $purpose['id'];
-                $updateData['payment_type'] = (string) $purpose['code'];
+                $updateData['payment_type'] = $purposeModel->resolvePaymentTypeEnum((string) $purpose['code']);
             }
 
             if ($notes !== '') {

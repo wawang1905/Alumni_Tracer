@@ -1485,6 +1485,12 @@
                         </div>
                     </div>
 
+                    <div class="form-group" id="modalCustomPurposeGroup" style="display: none;">
+                        <label for="modalCustomPurposeName">Specify Purpose <span style="color:#dc2626;">*</span></label>
+                        <input type="text" id="modalCustomPurposeName" class="form-control-custom" maxlength="100" placeholder="e.g. Homecoming Shirt, Seminar Fee">
+                        <small style="display:block;margin-top:4px;font-size:11.5px;color:#64748b;">This purpose and its amount will be saved automatically for future payments.</small>
+                    </div>
+
                     <div class="form-row">
                         <div class="form-group">
                             <label for="modalAmount">Amount (PHP ₱) *</label>
@@ -2348,12 +2354,34 @@
 
         function handlePaymentTypeChange(val) {
             const amtInput = document.getElementById('modalAmount');
+            const customGroup = document.getElementById('modalCustomPurposeGroup');
+            const customInput = document.getElementById('modalCustomPurposeName');
             if (!amtInput) return;
+
             const purpose = purposesList.find(p => String(p.id) === String(val) || p.code === String(val));
-            const code = purpose ? purpose.code : String(val);
-            if (code === 'alumni_id') amtInput.value = '250.00';
-            else if (code === 'membership') amtInput.value = '1500.00';
-            else if (code === 'document_cert') amtInput.value = '350.00';
+            const code = String(purpose ? purpose.code : val || '').toLowerCase();
+            const isOther = code === 'other';
+
+            if (customGroup && customInput) {
+                customGroup.style.display = isOther ? '' : 'none';
+                customInput.required = isOther;
+                if (!isOther) {
+                    customInput.value = '';
+                } else {
+                    setTimeout(() => customInput.focus(), 20);
+                }
+            }
+
+            if (isOther) {
+                amtInput.value = '';
+            } else if (purpose && purpose.default_amount !== null && purpose.default_amount !== undefined && String(purpose.default_amount).trim() !== '') {
+                amtInput.value = Number(purpose.default_amount).toFixed(2);
+            } else if (code === 'alumni_id') {
+                amtInput.value = '250.00';
+            } else {
+                amtInput.value = '';
+            }
+
             refreshAlumniIdDuplicateBanner();
         }
 
@@ -2507,6 +2535,20 @@
 
             const matchedPurpose = purposesList.find(p => Number(p.id) === selectedPurposeId);
             const purposeCode = matchedPurpose ? matchedPurpose.code : 'alumni_id';
+            const isOtherSelected = String(purposeCode || '').toLowerCase() === 'other';
+            const customPurposeNameVal = isOtherSelected
+                ? (document.getElementById('modalCustomPurposeName')?.value || '').trim()
+                : '';
+
+            if (isOtherSelected && !customPurposeNameVal) {
+                reportPaymentClientError('create_payment', 'Please specify the payment purpose.', 'low', 'application_error');
+                alert('Please specify the payment purpose.');
+                document.getElementById('modalCustomPurposeName')?.focus();
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+                return;
+            }
+
             const isAlumniIdSelected = String(purposeCode || '').toLowerCase() === 'alumni_id'
                 || String(matchedPurpose?.name || '').toLowerCase().includes('alumni id');
 
@@ -2554,6 +2596,7 @@
                 college_id: document.getElementById('modalCollegeId').value,
                 payment_purpose_id: selectedPurposeId,
                 payment_type: purposeCode,
+                custom_purpose_name: customPurposeNameVal,
                 amount: parseFloat(document.getElementById('modalAmount').value) || 0,
                 payment_method: selectedMethod,
                 transaction_ref: document.getElementById('modalTransactionRef').value.trim(),
@@ -2586,6 +2629,10 @@
 
                 const res = await response.json();
                 if (res.success) {
+                    if (Array.isArray(res.purposes) && res.purposes.length > 0) {
+                        purposesList = res.purposes;
+                        populatePurposeDropdowns(purposesList);
+                    }
                     closeRecordPaymentModal();
                     fetchPaymentsData();
                     if (res.generated_alumni_id) {
