@@ -1060,7 +1060,7 @@
                             </div>
                         </div>
                         <div class="cr-f-field">
-                            <label for="crSurveySelect">Tracer Survey</label>
+                            <label for="crSurveySelect">Select Survey to View</label>
                             <select id="crSurveySelect" class="cr-select">
                                 <option value="">Loading surveys…</option>
                             </select>
@@ -1459,7 +1459,17 @@
             </div>
             <div class="cr-export-body">
                 <div>
-                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>1</span> Choose Report Style</div>
+                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>1</span> Select Survey to Export</div>
+                    <div style="display: flex; flex-direction: column; gap: 6px;">
+                        <select id="crExportSurveySelect" class="cr-select" aria-label="Select survey to export">
+                            <option value="">Loading surveys…</option>
+                        </select>
+                        <small id="crExportSurveyHint" style="font-size: 12px; color: #64748b;">Choose any survey in your campus to export its college-scoped report.</small>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>2</span> Choose Report Style</div>
                     <div class="cr-type-grid" id="coordReportTypeGrid">
                         <label class="cr-type-card is-selected" data-type="alumni_tracer">
                             <input type="radio" name="coordReportType" value="alumni_tracer" checked>
@@ -1483,7 +1493,7 @@
                 </div>
 
                 <div>
-                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>2</span> Choose File Format</div>
+                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>3</span> Choose File Format</div>
                     <div class="cr-format-row" id="coordFormatRow">
                         <label class="cr-format-pill is-selected" data-format="pdf">
                             <input type="radio" name="coordReportFormat" value="pdf" checked>
@@ -1591,21 +1601,37 @@
 
             function populateFilterSelects(payload) {
                 const surveySel = document.getElementById('crSurveySelect');
+                const exportSurveySel = document.getElementById('crExportSurveySelect');
                 const deptSel = document.getElementById('crDeptSelect');
                 const batchSel = document.getElementById('crBatchSelect');
                 const rawCatSel = document.getElementById('crRawCategoryFilter');
 
                 const surveys = payload.surveys || [];
                 const activeSurveyId = payload.selected_survey ? String(payload.selected_survey.id) : '';
+                const surveyOptionsHtml = surveys.length
+                    ? surveys.map(s => {
+                        const statusTag = s.status ? ` [${String(s.status).toUpperCase()}]` : '';
+                        return `<option value="${s.id}">${esc(s.title)}${esc(statusTag)} — ${fmtNum(s.response_count)} in college</option>`;
+                    }).join('')
+                    : '<option value="">No surveys available</option>';
+
                 if (surveySel) {
                     const prev = surveySel.value || activeSurveyId;
-                    surveySel.innerHTML = surveys.length
-                        ? surveys.map(s => `<option value="${s.id}">${esc(s.title)} (${fmtNum(s.response_count)} in college)</option>`).join('')
-                        : '<option value="">No surveys available</option>';
+                    surveySel.innerHTML = surveyOptionsHtml;
                     if (activeSurveyId && Array.from(surveySel.options).some(o => o.value === activeSurveyId)) {
                         surveySel.value = activeSurveyId;
                     } else if (prev && Array.from(surveySel.options).some(o => o.value === prev)) {
                         surveySel.value = prev;
+                    }
+                }
+
+                if (exportSurveySel) {
+                    const prevExp = exportSurveySel.value;
+                    exportSurveySel.innerHTML = surveyOptionsHtml;
+                    if (prevExp && Array.from(exportSurveySel.options).some(o => o.value === prevExp)) {
+                        exportSurveySel.value = prevExp;
+                    } else if (activeSurveyId && Array.from(exportSurveySel.options).some(o => o.value === activeSurveyId)) {
+                        exportSurveySel.value = activeSurveyId;
                     }
                 }
 
@@ -2263,9 +2289,47 @@
                 el.className = 'cr-status-msg' + (type ? ' is-' + type : '');
             }
 
+            async function updateCoordExportSurveyPreview() {
+                const exportSurveySel = document.getElementById('crExportSurveySelect');
+                const sub = document.getElementById('crExportScopeSub');
+                const hint = document.getElementById('crExportSurveyHint');
+                const surveyId = Number(exportSurveySel?.value || document.getElementById('crSurveySelect')?.value || 0);
+                const col = state.scope.college_name || 'Your Assigned College';
+
+                const matchedSurvey = (state.data?.surveys || []).find(s => Number(s.id) === surveyId);
+                if (hint && matchedSurvey) {
+                    hint.textContent = `Selected survey has ${fmtNum(matchedSurvey.response_count)} college response${matchedSurvey.response_count === 1 ? '' : 's'}. Active department, batch, review, and date filters will apply.`;
+                }
+                if (!surveyId || !sub) return;
+
+                sub.textContent = `${col} · Checking matching alumni…`;
+                try {
+                    const filters = getCurrentFilters();
+                    const res = await fetch('../reports/preview-count', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+                        cache: 'no-store',
+                        credentials: 'include',
+                        body: JSON.stringify({ survey_id: surveyId, filters }),
+                    });
+                    if (res.ok) {
+                        const d = await res.json().catch(() => ({}));
+                        sub.textContent = `${col} · ${fmtNum(d.count || 0)} matching alumni under current filters`;
+                    } else {
+                        sub.textContent = `${col} · Ready to export`;
+                    }
+                } catch (_) {
+                    sub.textContent = `${col} · Ready to export`;
+                }
+            }
+
             async function triggerCoordReportDownload() {
                 if (state.isGenerating) return;
-                const surveyId = Number(document.getElementById('crSurveySelect')?.value || 0);
+                const surveyId = Number(
+                    document.getElementById('crExportSurveySelect')?.value
+                    || document.getElementById('crSurveySelect')?.value
+                    || 0
+                );
                 if (!surveyId) {
                     setExportStatus('Please select a survey first.', 'error');
                     return;
@@ -2284,6 +2348,7 @@
 
                 try {
                     const filters = getCurrentFilters();
+                    filters.survey_id = surveyId;
                     const response = await fetch('../reports/generate', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -2424,14 +2489,16 @@
                     const r = c.querySelector('input[type="radio"]');
                     if (r) r.checked = isMatch;
                 });
-                const sub = document.getElementById('crExportScopeSub');
-                if (sub) {
-                    const col = state.scope.college_name || 'Your Assigned College';
-                    const cnt = state.data?.summary?.total_alumni ?? 0;
-                    sub.textContent = `${col} · ${fmtNum(cnt)} matching alumni under current filters`;
+
+                const exportSurveySel = document.getElementById('crExportSurveySelect');
+                const currentSurveyVal = document.getElementById('crSurveySelect')?.value || '';
+                if (exportSurveySel && currentSurveyVal && Array.from(exportSurveySel.options).some(o => o.value === currentSurveyVal)) {
+                    exportSurveySel.value = currentSurveyVal;
                 }
+
                 setExportStatus('Ready to export your college report.');
                 document.getElementById('crExportModal').hidden = false;
+                updateCoordExportSurveyPreview();
             };
 
             window.closeCoordExportModal = () => {
@@ -2544,6 +2611,7 @@
                     });
                 });
 
+                document.getElementById('crExportSurveySelect')?.addEventListener('change', updateCoordExportSurveyPreview);
                 document.getElementById('coordGenerateReportBtn')?.addEventListener('click', triggerCoordReportDownload);
 
                 loadLiveCoordReports(false);
