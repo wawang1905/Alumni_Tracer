@@ -11,7 +11,7 @@
     const NAV_GROUPS = [
         { label: 'Overview', pages: ['dashboard'] },
         { label: 'Academic & Directory', pages: ['alumni', 'coordinators', 'colleges', 'departments'] },
-        { label: 'Operations', pages: ['events', 'news', 'surveys', 'payments'] },
+        { label: 'Operations', pages: ['events', 'news', 'surveys', 'payments', 'reports'] },
         { label: 'System', pages: ['settings'] },
     ];
 
@@ -25,6 +25,7 @@
         { title: 'News', desc: 'Publish news and updates to alumni feed', icon: 'fa-newspaper', href: 'News.html', keywords: 'posts articles announcements' },
         { title: 'Surveys', desc: 'Build tracer surveys, cycles & reports', icon: 'fa-file-alt', href: 'Surveys.html', keywords: 'questionnaire tracer responses reports' },
         { title: 'Payments', desc: 'Verify alumni transactions & receipts', icon: 'fa-receipt', href: 'Payments.html', keywords: 'fees billing verification' },
+        { title: 'Reports', desc: 'Analytics, survey reports & exports', icon: 'fa-chart-line', href: 'Reports.html', keywords: 'analytics charts export wizard summary pdf excel' },
         { title: 'Settings', desc: 'Configure system preferences', icon: 'fa-cog', href: 'Settings.html', keywords: 'preferences config' },
     ];
 

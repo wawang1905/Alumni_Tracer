@@ -353,15 +353,27 @@ function initStaffSidebarCollapse() {
             }
         }
 
-        // Hide Reports module from Head Admin sidebar
-        Array.from(sidebarMenu.querySelectorAll('.menu-item')).forEach(item => {
-            if (
-                item.getAttribute('data-page') === 'reports' ||
-                (item.getAttribute('onclick') && item.getAttribute('onclick').includes('Reports.html'))
-            ) {
-                item.style.display = 'none';
+        // If reports is missing from a Head Admin page, insert it after payments (or surveys)
+        if (!sidebarMenu.querySelector('[data-page="reports"]')) {
+            const allItems = Array.from(sidebarMenu.querySelectorAll('.menu-item'));
+            const anchorItem = allItems.find(item => item.getAttribute('data-page') === 'payments')
+                || allItems.find(item => item.getAttribute('data-page') === 'surveys');
+
+            const reportsItem = document.createElement('div');
+            reportsItem.className = 'menu-item';
+            reportsItem.setAttribute('data-page', 'reports');
+            reportsItem.onclick = () => { window.location.href = 'Reports.html'; };
+            reportsItem.innerHTML = `
+                <i class="fas fa-chart-line"></i>
+                <span>Reports</span>
+            `;
+
+            if (anchorItem) {
+                anchorItem.insertAdjacentElement('afterend', reportsItem);
+            } else {
+                sidebarMenu.appendChild(reportsItem);
             }
-        });
+        }
 
         // Sync active state based on current page URL
         const currentPath = window.location.pathname.toLowerCase();
@@ -377,6 +389,7 @@ function initStaffSidebarCollapse() {
                 (currentPath.includes('news.html') && page === 'news') ||
                 (currentPath.includes('surveys.html') && page === 'surveys') ||
                 (currentPath.includes('payments.html') && page === 'payments') ||
+                (currentPath.includes('reports.html') && page === 'reports') ||
                 (currentPath.includes('settings.html') && page === 'settings')
             );
             if (isActive) {
