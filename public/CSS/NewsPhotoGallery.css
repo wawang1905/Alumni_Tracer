@@ -7,30 +7,44 @@
     display: grid;
     gap: 4px;
     width: 100%;
+    max-width: 100%;
     border-radius: 12px;
     overflow: hidden;
     background: #0f172a;
-    margin-top: 10px;
+    margin-top: 12px;
     user-select: none;
+    box-sizing: border-box;
+    border: 1px solid #e2e8f0;
 }
 
 .fb-collage-tile {
-    position: relative;
-    overflow: hidden;
+    position: relative !important;
+    overflow: hidden !important;
     cursor: pointer;
-    background: #e2e8f0;
-    border: none;
-    padding: 0;
-    margin: 0;
-    display: block;
-    width: 100%;
-    height: 100%;
+    background: #0f172a !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    line-height: 0 !important;
+    appearance: none;
 }
 
 .fb-collage-tile img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+    position: absolute;
+    inset: 0;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: none !important;
+    max-height: none !important;
+    object-fit: cover !important;
+    object-position: center 22% !important;
     display: block;
     transition: transform 0.25s ease, filter 0.2s ease;
 }
@@ -40,77 +54,84 @@
     filter: brightness(0.95);
 }
 
-/* 1 Photo */
+/* 1 Photo — preserve natural proportions (zero squeezing on portrait or landscape) */
 .fb-collage--1 {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    background: #0b1220;
 }
 
 .fb-collage--1 .fb-collage-tile {
-    max-height: 420px;
-    aspect-ratio: 16 / 10;
+    aspect-ratio: auto !important;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    background: #0b1220 !important;
 }
 
-/* 2 Photos */
+.fb-collage--1 .fb-collage-tile img {
+    position: static;
+    width: 100% !important;
+    height: auto !important;
+    max-width: 100% !important;
+    max-height: 460px !important;
+    object-fit: contain !important;
+    object-position: center !important;
+}
+
+/* 2 Photos — balanced side-by-side squares */
 .fb-collage--2 {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .fb-collage--2 .fb-collage-tile {
-    height: 260px;
+    aspect-ratio: 1 / 1;
 }
 
-/* 3 Photos (1 large top + 2 bottom) */
+/* 3 Photos — Facebook 1 wide hero on top + 2 balanced tiles below */
 .fb-collage--3 {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .fb-collage--3 .fb-collage-tile:first-child {
     grid-column: span 2;
-    height: 230px;
+    aspect-ratio: 16 / 9;
 }
 
 .fb-collage--3 .fb-collage-tile:nth-child(n+2) {
-    height: 170px;
+    aspect-ratio: 4 / 3;
 }
 
-/* 4 Photos (2x2 grid) */
+/* 4 Photos — clean 2x2 gallery */
 .fb-collage--4 {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .fb-collage--4 .fb-collage-tile {
-    height: 190px;
+    aspect-ratio: 4 / 3;
 }
 
-/* 5+ Photos (Facebook 2-over-3 mosaic) */
+/* 5+ Photos — Facebook 2-over-3 mosaic with locked proportional tiles */
 .fb-collage--5 {
-    grid-template-columns: repeat(6, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
 .fb-collage--5 .fb-collage-tile:nth-child(1),
 .fb-collage--5 .fb-collage-tile:nth-child(2) {
     grid-column: span 3;
-    height: 205px;
+    aspect-ratio: 4 / 3;
 }
 
 .fb-collage--5 .fb-collage-tile:nth-child(3),
 .fb-collage--5 .fb-collage-tile:nth-child(4),
 .fb-collage--5 .fb-collage-tile:nth-child(5) {
     grid-column: span 2;
-    height: 145px;
+    aspect-ratio: 1 / 1;
 }
 
-/* Compact variant for smaller card slots (e.g., side media in Alumni feed) */
-.fb-collage.is-compact.fb-collage--1 .fb-collage-tile { max-height: 280px; }
-.fb-collage.is-compact.fb-collage--2 .fb-collage-tile { height: 210px; }
-.fb-collage.is-compact.fb-collage--3 .fb-collage-tile:first-child { height: 175px; }
-.fb-collage.is-compact.fb-collage--3 .fb-collage-tile:nth-child(n+2) { height: 125px; }
-.fb-collage.is-compact.fb-collage--4 .fb-collage-tile { height: 145px; }
-.fb-collage.is-compact.fb-collage--5 .fb-collage-tile:nth-child(1),
-.fb-collage.is-compact.fb-collage--5 .fb-collage-tile:nth-child(2) { height: 155px; }
-.fb-collage.is-compact.fb-collage--5 .fb-collage-tile:nth-child(3),
-.fb-collage.is-compact.fb-collage--5 .fb-collage-tile:nth-child(4),
-.fb-collage.is-compact.fb-collage--5 .fb-collage-tile:nth-child(5) { height: 112px; }
+/* Modal gallery cap so modal stays comfortable to view */
+.alumni-news-modal-gallery .fb-collage--1 .fb-collage-tile img {
+    max-height: 380px !important;
+}
 
 /* "+N" Overlay on the 5th tile when > 5 photos */
 .fb-collage-more {
@@ -125,10 +146,12 @@
     justify-content: center;
     gap: 2px;
     font-weight: 800;
-    font-size: 28px;
+    font-size: clamp(20px, 4vw, 28px);
+    line-height: 1.1;
     letter-spacing: -0.02em;
     pointer-events: none;
     transition: background-color 0.2s ease;
+    z-index: 2;
 }
 
 .fb-collage-more small {
@@ -497,13 +520,22 @@
     .fb-lb-nav.is-prev { left: 10px; }
     .fb-lb-nav.is-next { right: 10px; }
 
-    .fb-collage--2 .fb-collage-tile { height: 180px; }
-    .fb-collage--3 .fb-collage-tile:first-child { height: 185px; }
-    .fb-collage--3 .fb-collage-tile:nth-child(n+2) { height: 130px; }
-    .fb-collage--4 .fb-collage-tile { height: 145px; }
+    .fb-collage {
+        gap: 3px;
+        border-radius: 10px;
+    }
+
+    .fb-collage--1 .fb-collage-tile img {
+        max-height: 360px !important;
+    }
+
+    .fb-collage--2 .fb-collage-tile { aspect-ratio: 1 / 1; }
+    .fb-collage--3 .fb-collage-tile:first-child { aspect-ratio: 16 / 10; }
+    .fb-collage--3 .fb-collage-tile:nth-child(n+2) { aspect-ratio: 1 / 1; }
+    .fb-collage--4 .fb-collage-tile { aspect-ratio: 1 / 1; }
     .fb-collage--5 .fb-collage-tile:nth-child(1),
-    .fb-collage--5 .fb-collage-tile:nth-child(2) { height: 150px; }
+    .fb-collage--5 .fb-collage-tile:nth-child(2) { aspect-ratio: 4 / 3; }
     .fb-collage--5 .fb-collage-tile:nth-child(3),
     .fb-collage--5 .fb-collage-tile:nth-child(4),
-    .fb-collage--5 .fb-collage-tile:nth-child(5) { height: 105px; }
+    .fb-collage--5 .fb-collage-tile:nth-child(5) { aspect-ratio: 1 / 1; }
 }
