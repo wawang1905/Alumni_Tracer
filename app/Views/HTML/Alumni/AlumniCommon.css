@@ -9710,3 +9710,212 @@ select.minimal-input:disabled {
         grid-template-columns: 1fr;
     }
 }
+
+/* ==========================================================================
+   Alumni Dashboard / News Page — Server-Side Lazy Loading States (Main.html only)
+   ========================================================================== */
+.alumni-news-page .news-lazy-status {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.alumni-news-page .news-lazy-status:empty {
+    display: none;
+    margin-top: 0;
+}
+
+.alumni-news-page .news-lazy-sentinel {
+    width: 100%;
+    height: 1px;
+    pointer-events: none;
+}
+
+.alumni-news-page .news-lazy-loading-bar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    align-self: center;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* Skeleton Placeholder Matching .news-article-card Layout */
+@keyframes newsLazyShimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+}
+
+.alumni-news-page .news-lazy-skeleton-card {
+    pointer-events: none;
+    cursor: default;
+    padding: 0;
+}
+
+.alumni-news-page .news-lazy-sk-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px 22px 12px;
+    border-bottom: 1px solid #f1f5f9;
+}
+
+.alumni-news-page .news-lazy-sk-avatar,
+.alumni-news-page .news-lazy-sk-line,
+.alumni-news-page .news-lazy-sk-pill,
+.alumni-news-page .news-lazy-sk-media {
+    display: block;
+    background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+    background-size: 200% 100%;
+    animation: newsLazyShimmer 1.4s ease-in-out infinite;
+}
+
+.alumni-news-page .news-lazy-sk-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    flex-shrink: 0;
+}
+
+.alumni-news-page .news-lazy-sk-meta {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+}
+
+.alumni-news-page .news-lazy-sk-pill {
+    width: 92px;
+    height: 24px;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
+
+.alumni-news-page .news-lazy-sk-body {
+    padding: 18px 22px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.alumni-news-page .news-lazy-sk-line {
+    height: 12px;
+    border-radius: 6px;
+}
+
+.alumni-news-page .news-lazy-sk-line.is-lg { height: 18px; }
+.alumni-news-page .news-lazy-sk-line.is-sm { height: 10px; }
+.alumni-news-page .news-lazy-sk-line.is-w25 { width: 25%; }
+.alumni-news-page .news-lazy-sk-line.is-w40 { width: 40%; }
+.alumni-news-page .news-lazy-sk-line.is-w70 { width: 70%; }
+.alumni-news-page .news-lazy-sk-line.is-w85 { width: 85%; }
+.alumni-news-page .news-lazy-sk-line.is-w100 { width: 100%; }
+
+.alumni-news-page .news-lazy-sk-media {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    max-height: 240px;
+    border-radius: 12px;
+    margin-top: 6px;
+}
+
+/* End-of-Feed Divider */
+.alumni-news-page .news-lazy-end {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 6px 20px;
+    color: #64748b;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.alumni-news-page .news-lazy-end-line {
+    flex: 1;
+    height: 1px;
+    background: #e2e8f0;
+}
+
+.alumni-news-page .news-lazy-end-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.alumni-news-page .news-lazy-end-label i {
+    color: #10b981;
+}
+
+/* Friendly Error + Retry Card */
+.alumni-news-page .news-lazy-error {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+    border-radius: 12px;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.alumni-news-page .news-lazy-error-copy {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+}
+
+.alumni-news-page .news-lazy-retry-btn {
+    border: none;
+    border-radius: 9px;
+    background: #b91c1c;
+    color: #ffffff;
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 700;
+    padding: 8px 15px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 0.15s ease;
+}
+
+.alumni-news-page .news-lazy-retry-btn:hover {
+    background: #991b1b;
+}
+
+@media (max-width: 640px) {
+    .alumni-news-page .news-lazy-sk-head {
+        padding: 13px 14px 10px;
+    }
+
+    .alumni-news-page .news-lazy-sk-body {
+        padding: 14px;
+    }
+
+    .alumni-news-page .news-lazy-end-label {
+        white-space: normal;
+        text-align: center;
+    }
+
+    .alumni-news-page .news-lazy-error {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .alumni-news-page .news-lazy-retry-btn {
+        justify-content: center;
+    }
+}

@@ -1648,52 +1648,24 @@ function toggleNewsPostExpand(postId, btn) {
 }
 window.toggleNewsPostExpand = toggleNewsPostExpand;
 
-function renderNewsCards(targetId, newsItems, limit = null) {
-    const container = document.getElementById(targetId);
-    if (!container) return;
+function buildNewsArticleCardHtml(item) {
+    const cat = getPostCategory(item);
+    const authorName = String(item.author || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
+    const roleMeta = formatNewsAuthorRole(item.author_role);
+    const initials = getNewsAuthorInitials(authorName);
+    const bodyText = String(item.content || item.description || item.title || 'New campus update available.').trim();
+    const isLong = bodyText.length > 260;
+    const galleryImages = window.NewsPhotoGallery
+        ? window.NewsPhotoGallery.getPostImages(item)
+        : (item.image_url ? [item.image_url] : []);
+    const hasMedia = galleryImages.length > 0;
+    const relTime = window.TimeAgo
+        ? window.TimeAgo.render(item.created_at || '', { prefix: 'Posted ' })
+        : escapeHtml(formatTimeAgo(item.created_at || ''));
+    const exactTime = formatDateTime(item.created_at || '');
 
-    const list = limit ? newsItems.slice(0, limit) : newsItems;
-
-    if (allFeedPosts.length === 0) {
-        container.innerHTML = `
-            <div class="news-empty-card">
-                <div class="news-empty-icon"><i class="fas fa-newspaper" aria-hidden="true"></i></div>
-                <h3>No news posts published yet</h3>
-                <p>Official campus notices and alumni updates will appear here once published.</p>
-            </div>
-        `;
-        return;
-    }
-
-    if (list.length === 0) {
-        container.innerHTML = `
-            <div class="news-empty-card">
-                <div class="news-empty-icon is-warn"><i class="fas fa-bullhorn" aria-hidden="true"></i></div>
-                <h3>No posts match your filter</h3>
-                <p>Try selecting "All Posts" to view all published campus news and announcements.</p>
-            </div>
-        `;
-        return;
-    }
-
-    container.innerHTML = list.map((item) => {
-        const cat = getPostCategory(item);
-        const authorName = String(item.author || 'USTP Alumni Office').trim() || 'USTP Alumni Office';
-        const roleMeta = formatNewsAuthorRole(item.author_role);
-        const initials = getNewsAuthorInitials(authorName);
-        const bodyText = String(item.content || item.description || item.title || 'New campus update available.').trim();
-        const isLong = bodyText.length > 260;
-        const galleryImages = window.NewsPhotoGallery
-            ? window.NewsPhotoGallery.getPostImages(item)
-            : (item.image_url ? [item.image_url] : []);
-        const hasMedia = galleryImages.length > 0;
-        const relTime = window.TimeAgo
-            ? window.TimeAgo.render(item.created_at || '', { prefix: 'Posted ' })
-            : escapeHtml(formatTimeAgo(item.created_at || ''));
-        const exactTime = formatDateTime(item.created_at || '');
-
-        return `
-        <article class="news-article-card no-media" id="post-${item.id}" role="button" tabindex="0"
+    return `
+        <article class="news-article-card no-media" id="post-${item.id}" data-news-id="${Number(item.id || 0)}" role="button" tabindex="0"
                  onclick="openAlumniNewsDetailModal(${item.id})"
                  onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openAlumniNewsDetailModal(${item.id});}">
             <!-- Header: Author Name + Role/Time (Left) & Category Badge (Right; icon-only on mobile) -->
@@ -1744,28 +1716,319 @@ function renderNewsCards(targetId, newsItems, limit = null) {
             </div>
         </article>
         `;
-    }).join('');
+}
+
+function renderNewsCards(targetId, newsItems, limit = null) {
+    const container = document.getElementById(targetId);
+    if (!container) return;
+
+    const list = limit ? newsItems.slice(0, limit) : newsItems;
+
+    if (allFeedPosts.length === 0) {
+        container.innerHTML = `
+            <div class="news-empty-card">
+                <div class="news-empty-icon"><i class="fas fa-newspaper" aria-hidden="true"></i></div>
+                <h3>No news posts published yet</h3>
+                <p>Official campus notices and alumni updates will appear here once published.</p>
+            </div>
+        `;
+        return;
+    }
+
+    if (list.length === 0) {
+        container.innerHTML = `
+            <div class="news-empty-card">
+                <div class="news-empty-icon is-warn"><i class="fas fa-bullhorn" aria-hidden="true"></i></div>
+                <h3>No posts match your filter</h3>
+                <p>Try selecting "All Posts" to view all published campus news and announcements.</p>
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = list.map((item) => buildNewsArticleCardHtml(item)).join('');
 }
 
 /* ==========================================================================
-   News Feed Interactive Controls & Category Filtering
+   News Feed Interactive Controls, Category Filtering & Server-Side Lazy Loading
+   (Exclusively for Alumni Dashboard / News Page: Main.html)
    ========================================================================== */
 
 let allFeedPosts = [];
 let activeFeedCategory = 'all';
 let feedSearchQuery = '';
 
-function initNewsFeed(serverNews) {
-    allFeedPosts = Array.isArray(serverNews) ? serverNews : [];
+const alumniNewsLazyState = {
+    pageSize: 5,
+    nextCursor: null,
+    hasMore: false,
+    totalCount: null,
+    isLoading: false,
+    hasError: false,
+    loadedIds: new Set(),
+    observer: null,
+};
+
+function isAlumniNewsLazyPage() {
+    return Boolean(
+        document.body
+        && document.body.classList.contains('alumni-news-page')
+        && document.getElementById('alumniNewsGrid')
+    );
+}
+
+async function fetchAlumniNewsPage({ limit = 5, cursor = null } = {}) {
+    const url = new URL(getNewsUrl(), window.location.href);
+    url.searchParams.set('limit', String(limit));
+    if (cursor && cursor.created_at && cursor.id) {
+        url.searchParams.set('cursor_created_at', String(cursor.created_at));
+        url.searchParams.set('cursor_id', String(cursor.id));
+    }
+    const result = await fetchJson(url.toString());
+    return {
+        news: Array.isArray(result.news) ? result.news : [],
+        pagination: result.pagination || {
+            limit,
+            has_more: false,
+            next_cursor: null,
+            total_count: Array.isArray(result.news) ? result.news.length : 0,
+        },
+    };
+}
+
+function doesFeedPostMatchActiveFilters(post) {
+    if (activeFeedCategory && activeFeedCategory !== 'all') {
+        const cat = getPostCategory(post);
+        if (cat.slug !== activeFeedCategory) return false;
+    }
+    if (feedSearchQuery) {
+        const title = (post.title || '').toLowerCase();
+        const content = (post.content || post.description || '').toLowerCase();
+        const author = (post.author || '').toLowerCase();
+        if (!title.includes(feedSearchQuery) && !content.includes(feedSearchQuery) && !author.includes(feedSearchQuery)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+function buildNewsSkeletonPlaceholders(count = 2) {
+    return Array.from({ length: count }).map(() => `
+        <article class="news-article-card news-lazy-skeleton-card" aria-hidden="true">
+            <div class="news-lazy-sk-head">
+                <span class="news-lazy-sk-avatar"></span>
+                <div class="news-lazy-sk-meta">
+                    <span class="news-lazy-sk-line is-w40"></span>
+                    <span class="news-lazy-sk-line is-w25 is-sm"></span>
+                </div>
+                <span class="news-lazy-sk-pill"></span>
+            </div>
+            <div class="news-lazy-sk-body">
+                <span class="news-lazy-sk-line is-w70 is-lg"></span>
+                <span class="news-lazy-sk-line is-w100"></span>
+                <span class="news-lazy-sk-line is-w85"></span>
+                <div class="news-lazy-sk-media"></div>
+            </div>
+        </article>
+    `).join('');
+}
+
+function renderAlumniNewsLazyStatus() {
+    const statusEl = document.getElementById('alumniNewsLazyStatus');
+    if (!statusEl) return;
+
+    if (alumniNewsLazyState.isLoading) {
+        statusEl.innerHTML = `
+            <div class="news-lazy-loading-bar">
+                <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
+                <span>Loading more news posts…</span>
+            </div>
+            ${buildNewsSkeletonPlaceholders(2)}
+        `;
+        return;
+    }
+
+    if (alumniNewsLazyState.hasError) {
+        statusEl.innerHTML = `
+            <div class="news-lazy-error" role="alert">
+                <div class="news-lazy-error-copy">
+                    <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                    <span>Unable to load more news posts. Please check your connection and try again.</span>
+                </div>
+                <button type="button" class="news-lazy-retry-btn" onclick="retryLoadMoreAlumniNews()">
+                    <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                    <span>Retry</span>
+                </button>
+            </div>
+        `;
+        return;
+    }
+
+    if (!alumniNewsLazyState.hasMore && allFeedPosts.length > 0) {
+        statusEl.innerHTML = `
+            <div class="news-lazy-end">
+                <span class="news-lazy-end-line"></span>
+                <span class="news-lazy-end-label">
+                    <i class="fas fa-circle-check" aria-hidden="true"></i>
+                    You're all caught up &middot; Showing all ${allFeedPosts.length} news post${allFeedPosts.length === 1 ? '' : 's'}
+                </span>
+                <span class="news-lazy-end-line"></span>
+            </div>
+        `;
+        return;
+    }
+
+    statusEl.innerHTML = '';
+}
+
+function teardownAlumniNewsObserver() {
+    if (alumniNewsLazyState.observer) {
+        alumniNewsLazyState.observer.disconnect();
+        alumniNewsLazyState.observer = null;
+    }
+}
+
+function setupAlumniNewsInfiniteScroll() {
+    if (!isAlumniNewsLazyPage()) return;
+    teardownAlumniNewsObserver();
+
+    const sentinel = document.getElementById('alumniNewsLoadSentinel');
+    if (!sentinel || !alumniNewsLazyState.hasMore) return;
+
+    if (typeof IntersectionObserver !== 'function') {
+        return;
+    }
+
+    alumniNewsLazyState.observer = new IntersectionObserver((entries) => {
+        const isIntersecting = entries.some((entry) => entry.isIntersecting);
+        if (isIntersecting && alumniNewsLazyState.hasMore && !alumniNewsLazyState.isLoading && !alumniNewsLazyState.hasError) {
+            void loadNextAlumniNewsPage();
+        }
+    }, {
+        root: null,
+        rootMargin: '240px 0px',
+        threshold: 0.01,
+    });
+
+    alumniNewsLazyState.observer.observe(sentinel);
+}
+
+async function loadNextAlumniNewsPage() {
+    if (!isAlumniNewsLazyPage()) return;
+    if (alumniNewsLazyState.isLoading || !alumniNewsLazyState.hasMore || !alumniNewsLazyState.nextCursor) {
+        return;
+    }
+
+    alumniNewsLazyState.isLoading = true;
+    alumniNewsLazyState.hasError = false;
+    renderAlumniNewsLazyStatus();
+
+    try {
+        const { news: incoming, pagination } = await fetchAlumniNewsPage({
+            limit: alumniNewsLazyState.pageSize,
+            cursor: alumniNewsLazyState.nextCursor,
+        });
+
+        const freshPosts = [];
+        incoming.forEach((post) => {
+            const pid = Number(post.id || 0);
+            if (pid > 0 && alumniNewsLazyState.loadedIds.has(pid)) {
+                return;
+            }
+            if (pid > 0) alumniNewsLazyState.loadedIds.add(pid);
+            allFeedPosts.push(post);
+            freshPosts.push(post);
+        });
+
+        alumniNewsLazyState.hasMore = Boolean(pagination?.has_more && pagination?.next_cursor);
+        alumniNewsLazyState.nextCursor = pagination?.next_cursor || null;
+
+        // Append ONLY the newly fetched matching cards directly (preserves existing DOM & scroll position)
+        const container = document.getElementById('alumniNewsGrid');
+        if (container && freshPosts.length > 0) {
+            const matchingFresh = freshPosts.filter(doesFeedPostMatchActiveFilters);
+            if (matchingFresh.length > 0) {
+                const emptyCard = container.querySelector('.news-empty-card');
+                if (emptyCard) {
+                    container.innerHTML = matchingFresh.map((item) => buildNewsArticleCardHtml(item)).join('');
+                } else {
+                    container.insertAdjacentHTML('beforeend', matchingFresh.map((item) => buildNewsArticleCardHtml(item)).join(''));
+                }
+            }
+        }
+
+        const countBadge = document.getElementById('feedCountAll');
+        if (countBadge) {
+            const displayCount = alumniNewsLazyState.totalCount !== null
+                ? Math.max(alumniNewsLazyState.totalCount, allFeedPosts.length)
+                : allFeedPosts.length;
+            countBadge.textContent = String(displayCount);
+        }
+
+        if (!alumniNewsLazyState.hasMore) {
+            teardownAlumniNewsObserver();
+        }
+    } catch (error) {
+        console.error('Failed to lazy-load additional alumni news posts:', error);
+        alumniNewsLazyState.hasError = true;
+    } finally {
+        alumniNewsLazyState.isLoading = false;
+        renderAlumniNewsLazyStatus();
+
+        // If sentinel is still within viewport (e.g. tall display or active category filter), fetch next batch smoothly
+        if (alumniNewsLazyState.hasMore && !alumniNewsLazyState.hasError) {
+            const sentinel = document.getElementById('alumniNewsLoadSentinel');
+            if (sentinel) {
+                const rect = sentinel.getBoundingClientRect();
+                if (rect.top <= window.innerHeight + 240) {
+                    setTimeout(() => void loadNextAlumniNewsPage(), 80);
+                }
+            }
+        }
+    }
+}
+
+window.retryLoadMoreAlumniNews = function retryLoadMoreAlumniNews() {
+    alumniNewsLazyState.hasError = false;
+    void loadNextAlumniNewsPage();
+};
+
+function initNewsFeed(serverNews, pagination = null) {
+    const initial = Array.isArray(serverNews) ? serverNews : [];
+    alumniNewsLazyState.loadedIds = new Set();
+    allFeedPosts = [];
+
+    initial.forEach((post) => {
+        const pid = Number(post.id || 0);
+        if (pid > 0 && alumniNewsLazyState.loadedIds.has(pid)) return;
+        if (pid > 0) alumniNewsLazyState.loadedIds.add(pid);
+        allFeedPosts.push(post);
+    });
+
+    if (pagination && typeof pagination === 'object') {
+        alumniNewsLazyState.hasMore = Boolean(pagination.has_more && pagination.next_cursor);
+        alumniNewsLazyState.nextCursor = pagination.next_cursor || null;
+        alumniNewsLazyState.totalCount = typeof pagination.total_count === 'number'
+            ? pagination.total_count
+            : allFeedPosts.length;
+    } else {
+        alumniNewsLazyState.hasMore = false;
+        alumniNewsLazyState.nextCursor = null;
+        alumniNewsLazyState.totalCount = allFeedPosts.length;
+    }
+    alumniNewsLazyState.isLoading = false;
+    alumniNewsLazyState.hasError = false;
 
     const countBadge = document.getElementById('feedCountAll');
     if (countBadge) {
-        countBadge.textContent = String(allFeedPosts.length);
+        countBadge.textContent = String(alumniNewsLazyState.totalCount ?? allFeedPosts.length);
     }
 
     setupFeedControls();
     setupImageLightbox();
     renderFilteredFeed();
+    renderAlumniNewsLazyStatus();
+    setupAlumniNewsInfiniteScroll();
 }
 
 function setupFeedControls() {
@@ -1832,6 +2095,13 @@ function renderFilteredFeed() {
     renderNewsCards('alumniNewsGrid', filtered);
     if (typeof renderAlumniEventAnnouncements === 'function' && Array.isArray(window.__alumniEventsList)) {
         renderAlumniEventAnnouncements(window.__alumniEventsList, feedSearchQuery || '');
+    }
+
+    if (isAlumniNewsLazyPage() && alumniNewsLazyState.hasMore && !alumniNewsLazyState.isLoading && !alumniNewsLazyState.hasError) {
+        const sentinel = document.getElementById('alumniNewsLoadSentinel');
+        if (sentinel && sentinel.getBoundingClientRect().top <= window.innerHeight + 240) {
+            void loadNextAlumniNewsPage();
+        }
     }
 }
 
@@ -3243,9 +3513,11 @@ async function bootstrapAlumniUi() {
         sk.setElementsLoading(['[data-alumni-user-role]'], true, '64px', '0.85em');
     }
 
+    const isLazyNewsPage = isAlumniNewsLazyPage();
+
     if (sk) {
         const hasEvents = cache && cache.get('events') !== null;
-        const hasNews = cache && cache.get('news') !== null;
+        const hasNews = !isLazyNewsPage && cache && cache.get('news') !== null;
         if (!hasEvents || !hasNews) {
             sk.setStatLoading(['statTotalEvents', 'statUpcomingEvents', 'statNewsCount', 'statSurveyCount'], true, '44px');
             sk.setStatLoading(['nextEventTitle', 'latestUpdateTitle'], true, '160px');
@@ -3255,7 +3527,15 @@ async function bootstrapAlumniUi() {
         if (!hasNews && document.getElementById('mainNewsPreview')) sk.mount('mainNewsPreview', sk.cards(3, { variant: 'generic' }));
         if (document.getElementById('mainSurveyPreview')) sk.mount('mainSurveyPreview', sk.cards(2, { variant: 'survey' }));
         if (!hasEvents && document.getElementById('alumniEventsGrid')) sk.mount('alumniEventsGrid', sk.cards(6, { variant: 'event' }));
-        if (!hasNews && document.getElementById('alumniNewsGrid')) sk.mount('alumniNewsGrid', sk.feedPosts(3));
+        if (document.getElementById('alumniNewsGrid')) {
+            if (isLazyNewsPage) {
+                const gridEl = document.getElementById('alumniNewsGrid');
+                gridEl.setAttribute('aria-busy', 'true');
+                gridEl.innerHTML = buildNewsSkeletonPlaceholders(3);
+            } else if (!hasNews) {
+                sk.mount('alumniNewsGrid', sk.feedPosts(3));
+            }
+        }
         if (document.getElementById('alumniSurveysGrid')) sk.mount('alumniSurveysGrid', sk.cards(4, { variant: 'survey' }));
     }
 
@@ -3268,11 +3548,19 @@ async function bootstrapAlumniUi() {
     let eventsError = null;
     let newsError = null;
     let surveysError = null;
+    let newsPagination = null;
 
     const [events, stats, news, surveys] = await Promise.all([
         loadEventsData().catch((err) => { eventsError = err; return []; }),
         loadEventStatistics().catch(() => ({ total: 0, upcoming: 0, past: 0 })),
-        loadNewsData().catch((err) => { newsError = err; return []; }),
+        isLazyNewsPage
+            ? fetchAlumniNewsPage({ limit: alumniNewsLazyState.pageSize })
+                .then((res) => {
+                    newsPagination = res.pagination;
+                    return res.news;
+                })
+                .catch((err) => { newsError = err; return []; })
+            : loadNewsData().catch((err) => { newsError = err; return []; }),
         loadSurveyState().catch((err) => { surveysError = err; return []; }),
     ]);
 
@@ -3316,17 +3604,33 @@ async function bootstrapAlumniUi() {
         }
     }
 
-    if (newsError && sk) {
-        if (document.getElementById('mainNewsPreview')) {
+    if (newsError) {
+        if (sk && document.getElementById('mainNewsPreview')) {
             sk.showError('mainNewsPreview', { title: 'Unable to load news', message: 'Failed to retrieve latest updates.', onRetry: bootstrapAlumniUi });
         }
         if (document.getElementById('alumniNewsGrid')) {
-            sk.showError('alumniNewsGrid', { title: 'Unable to load news feed', message: 'Failed to retrieve news posts from the server.', onRetry: bootstrapAlumniUi });
+            if (sk) {
+                sk.showError('alumniNewsGrid', { title: 'Unable to load news feed', message: 'Failed to retrieve news posts from the server.', onRetry: bootstrapAlumniUi });
+            } else {
+                const gridEl = document.getElementById('alumniNewsGrid');
+                gridEl.innerHTML = `
+                    <div class="news-lazy-error" role="alert">
+                        <div class="news-lazy-error-copy">
+                            <i class="fas fa-circle-exclamation" aria-hidden="true"></i>
+                            <span>Unable to load the news feed right now. Please try again.</span>
+                        </div>
+                        <button type="button" class="news-lazy-retry-btn" onclick="bootstrapAlumniUi()">
+                            <i class="fas fa-rotate-right" aria-hidden="true"></i>
+                            <span>Retry</span>
+                        </button>
+                    </div>
+                `;
+            }
         }
     } else {
         renderNewsCards('mainNewsPreview', news, 3);
         if (document.getElementById('alumniNewsGrid')) {
-            initNewsFeed(news);
+            initNewsFeed(news, newsPagination);
             initFeedWidgets(user, events, surveys, news);
         } else {
             renderNewsCards('alumniNewsGrid', news);

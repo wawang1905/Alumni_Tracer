@@ -113,7 +113,7 @@ class AlumniController extends BaseController
             log_message('debug', 'AlumniController::news campus lookup skipped: {msg}', ['msg' => $e->getMessage()]);
         }
 
-        $newsItems = array_map(function (array $item) use ($defaultCampus): array {
+        $formatNewsItem = function (array $item) use ($defaultCampus): array {
             $storedPaths = \App\Models\NewsModel::extractImagePaths($item);
             $imageUrls = array_values(array_filter(array_map(
                 fn (string $p): ?string => $this->storage->resolvePublicUrl($p),
@@ -133,7 +133,35 @@ class AlumniController extends BaseController
                 'image_urls' => $imageUrls,
                 'category' => 'campus news',
             ];
-        }, $this->newsModel->getAllPublished());
+        };
+
+        $rawLimit = $this->request->getGet('limit');
+        $cursorCreatedAt = trim((string) ($this->request->getGet('cursor_created_at') ?? ''));
+        $cursorId = (int) ($this->request->getGet('cursor_id') ?? 0);
+
+        if ($rawLimit !== null || $cursorCreatedAt !== '' || $cursorId > 0) {
+            $limit = is_numeric($rawLimit) ? max(1, min(20, (int) $rawLimit)) : 5;
+            $page = $this->newsModel->getPublishedPage(
+                $limit,
+                $cursorCreatedAt !== '' ? $cursorCreatedAt : null,
+                $cursorId > 0 ? $cursorId : null
+            );
+
+            $newsItems = array_map($formatNewsItem, $page['items']);
+
+            return $this->response->setJSON([
+                'success' => true,
+                'news' => $newsItems,
+                'pagination' => [
+                    'limit' => $limit,
+                    'has_more' => (bool) $page['has_more'],
+                    'next_cursor' => $page['next_cursor'],
+                    'total_count' => $page['total_count'],
+                ],
+            ]);
+        }
+
+        $newsItems = array_map($formatNewsItem, $this->newsModel->getAllPublished());
 
         return $this->response->setJSON([
             'success' => true,

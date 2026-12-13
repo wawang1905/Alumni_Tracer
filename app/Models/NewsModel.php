@@ -41,7 +41,68 @@ class NewsModel extends Model
                 'created_at',
             ])
             ->orderBy('created_at', 'DESC')
+            ->orderBy('id', 'DESC')
             ->findAll();
+    }
+
+    /**
+     * Cursor-based server-side pagination for Alumni Dashboard / News feed.
+     * Uses parameterized PostgreSQL tuple comparison (created_at, id) < (cursor_created_at, cursor_id)
+     * backed by idx_news_posts_created_at_id_desc for O(1) keyset paging with zero duplicates.
+     *
+     * @return array{
+     *   items: array<int, array<string, mixed>>,
+     *   has_more: bool,
+     *   next_cursor: array{created_at: string, id: int}|null,
+     *   total_count: int|null
+     * }
+     */
+    public function getPublishedPage(int $limit = 5, ?string $cursorCreatedAt = null, ?int $cursorId = null): array
+    {
+        $limit = max(1, min(20, $limit));
+        $db = Database::connect();
+        $quotedTable = $db->escapeIdentifiers($db->prefixTable($this->table));
+
+        $columns = 'id, title, content, link_url, image_path, image_paths, author_name, author_role, created_at';
+        $hasCursor = $cursorCreatedAt !== null && trim($cursorCreatedAt) !== '' && $cursorId !== null && $cursorId > 0;
+
+        if ($hasCursor) {
+            $sql = "SELECT {$columns}
+                    FROM {$quotedTable}
+                    WHERE (created_at, id) < (?::timestamp, ?::bigint)
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT ?";
+            $rows = $db->query($sql, [trim($cursorCreatedAt), $cursorId, $limit + 1])->getResultArray();
+            $totalCount = null;
+        } else {
+            $sql = "SELECT {$columns}
+                    FROM {$quotedTable}
+                    ORDER BY created_at DESC, id DESC
+                    LIMIT ?";
+            $rows = $db->query($sql, [$limit + 1])->getResultArray();
+            $totalCount = (int) $this->countAllResults();
+        }
+
+        $hasMore = count($rows) > $limit;
+        if ($hasMore) {
+            $rows = array_slice($rows, 0, $limit);
+        }
+
+        $nextCursor = null;
+        if ($hasMore && $rows !== []) {
+            $last = $rows[count($rows) - 1];
+            $nextCursor = [
+                'created_at' => (string) ($last['created_at'] ?? ''),
+                'id'         => (int) ($last['id'] ?? 0),
+            ];
+        }
+
+        return [
+            'items'       => $rows,
+            'has_more'    => $hasMore,
+            'next_cursor' => $nextCursor,
+            'total_count' => $totalCount,
+        ];
     }
 
     /**
