@@ -233,6 +233,8 @@ async function loadCoordinatorSessionProfile() {
 
 let coordinatorSurveys = [];
 let coordinatorResponses = [];
+let coordinatorNonRespondents = [];
+let coordinatorResponseView = 'responded';
 let coordinatorSelectedSurvey = null;
 let coordinatorResponsePage = 1;
 const coordinatorResponsesPerPage = 7;
@@ -327,6 +329,26 @@ async function initializeCoordinatorSurveyResponses() {
     });
     surveySelect?.addEventListener('change', () => void loadCoordinatorSurveyResponses(Number(surveySelect.value)));
 
+    document.querySelectorAll('.sr-view-tab[data-sr-view]').forEach((tabBtn) => {
+        tabBtn.addEventListener('click', () => {
+            switchCoordinatorResponseView(tabBtn.dataset.srView || 'responded');
+        });
+    });
+
+    const bindStatCardSwitch = (cardId, view) => {
+        const card = document.getElementById(cardId);
+        if (!card) return;
+        card.addEventListener('click', () => switchCoordinatorResponseView(view));
+        card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                switchCoordinatorResponseView(view);
+            }
+        });
+    };
+    bindStatCardSwitch('srStatRespondedCard', 'responded');
+    bindStatCardSwitch('srStatNotRespondedCard', 'not_responded');
+
     if (window.SkeletonLoader) {
         window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(8, 6, { avatarCol: 1, badgeCols: [4], actionCol: true }));
     }
@@ -377,10 +399,14 @@ async function loadCoordinatorSurveyResponses(surveyId) {
     coordinatorResponsePage = 1;
 
     try {
-        const result = await fetchCoordinatorJson(`surveys/${encodeURIComponent(surveyId)}/responses`);
+        const [result, nonRespResult] = await Promise.all([
+            fetchCoordinatorJson(`surveys/${encodeURIComponent(surveyId)}/responses`),
+            fetchCoordinatorJson(`coordinator/surveys/${encodeURIComponent(surveyId)}/non-respondents`).catch(() => ({ nonRespondents: [] })),
+        ]);
         coordinatorSelectedSurvey = result.survey || coordinatorSelectedSurvey;
         coordinatorResponses = Array.isArray(result.responses) ? result.responses : [];
-        populateCoordinatorResponseFilterOptions(coordinatorResponses);
+        coordinatorNonRespondents = Array.isArray(nonRespResult?.nonRespondents) ? nonRespResult.nonRespondents : [];
+        populateCoordinatorResponseFilterOptions(coordinatorResponses, coordinatorNonRespondents);
         const url = new URL(window.location.href);
         url.searchParams.set('surveyId', String(surveyId));
         window.history.replaceState({}, '', url);
@@ -389,7 +415,8 @@ async function loadCoordinatorSurveyResponses(surveyId) {
         tbody.classList.add('sk-fade-in');
     } catch (error) {
         coordinatorResponses = [];
-        populateCoordinatorResponseFilterOptions([]);
+        coordinatorNonRespondents = [];
+        populateCoordinatorResponseFilterOptions([], []);
         if (window.SkeletonLoader) {
             window.SkeletonLoader.showError(tbody, {
                 colspan: 8,
@@ -400,18 +427,34 @@ async function loadCoordinatorSurveyResponses(surveyId) {
         } else {
             renderCoordinatorResponseState('Unable to load responses', error.message);
         }
-        updateCoordinatorResponseStats([]);
+        updateCoordinatorResponseStats([], []);
     }
 }
 
-function populateCoordinatorResponseFilterOptions(responses) {
+function switchCoordinatorResponseView(view) {
+    const nextView = view === 'not_responded' ? 'not_responded' : 'responded';
+    coordinatorResponseView = nextView;
+    coordinatorResponsePage = 1;
+
+    document.querySelectorAll('.sr-view-tab[data-sr-view]').forEach((btn) => {
+        const isActive = btn.dataset.srView === nextView;
+        btn.classList.toggle('is-active', isActive);
+        btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
+    });
+
+    renderCoordinatorSurveyResponses();
+}
+window.switchCoordinatorResponseView = switchCoordinatorResponseView;
+
+function populateCoordinatorResponseFilterOptions(responses, nonRespondents = []) {
     const deptSelect = document.getElementById('coordinatorDeptFilter');
     const batchSelect = document.getElementById('coordinatorBatchFilter');
+    const combined = [...(responses || []), ...(nonRespondents || [])];
 
     if (deptSelect) {
         const prevDept = deptSelect.value || 'all';
         const deptSet = new Set();
-        (responses || []).forEach((r) => {
+        combined.forEach((r) => {
             const d = String(r.course || r.department || '').trim();
             if (d) deptSet.add(d);
         });
@@ -424,7 +467,7 @@ function populateCoordinatorResponseFilterOptions(responses) {
     if (batchSelect) {
         const prevBatch = batchSelect.value || 'all';
         const batchSet = new Set();
-        (responses || []).forEach((r) => {
+        combined.forEach((r) => {
             const yr = String(r.graduationYear || '').trim();
             if (yr) batchSet.add(yr);
         });
@@ -451,68 +494,176 @@ function getFilteredCoordinatorResponses() {
     });
 }
 
+function getFilteredCoordinatorNonRespondents() {
+    const query = String(document.getElementById('coordinatorResponseSearch')?.value || '').trim().toLowerCase();
+    const dept = String(document.getElementById('coordinatorDeptFilter')?.value || 'all').trim();
+    const batch = String(document.getElementById('coordinatorBatchFilter')?.value || 'all').trim();
+
+    return coordinatorNonRespondents.filter((al) => {
+        const searchable = [al.firstName, al.lastName, al.fullName, al.email, al.alumniRecordId, al.contactNumber, al.college, al.department, al.departmentAbbr, al.graduationYear]
+            .map((value) => String(value || '').toLowerCase()).join(' ');
+        const alDept = String(al.course || al.department || '').trim();
+        const alBatch = String(al.graduationYear || '').trim();
+        return (!query || searchable.includes(query))
+            && (dept === 'all' || alDept === dept)
+            && (batch === 'all' || alBatch === batch);
+    });
+}
+
 function renderCoordinatorSurveyResponses() {
     const tbody = document.getElementById('responsesTableBody');
+    const thead = document.getElementById('responsesTableHead');
     if (!tbody) return;
-    const filtered = getFilteredCoordinatorResponses();
-    updateCoordinatorResponseStats(filtered);
+
+    const filteredResponded = getFilteredCoordinatorResponses();
+    const filteredNotResponded = getFilteredCoordinatorNonRespondents();
+    updateCoordinatorResponseStats(filteredResponded, filteredNotResponded);
+
+    const tabRespEl = document.getElementById('srTabRespondedCount');
+    const tabNotRespEl = document.getElementById('srTabNotRespondedCount');
+    if (tabRespEl) tabRespEl.textContent = String(filteredResponded.length);
+    if (tabNotRespEl) tabNotRespEl.textContent = String(filteredNotResponded.length);
+
+    const isNotRespondedView = coordinatorResponseView === 'not_responded';
+    const headingEl = document.getElementById('srTableTitleHeading');
+    const iconEl = document.getElementById('srTableTitleIcon');
+    if (headingEl) {
+        headingEl.textContent = isNotRespondedView ? 'Not Responded Alumni' : 'Submitted Responses';
+    }
+    if (iconEl) {
+        iconEl.innerHTML = isNotRespondedView
+            ? '<i class="fas fa-user-clock" aria-hidden="true"></i>'
+            : '<i class="fas fa-clipboard-check" aria-hidden="true"></i>';
+    }
+
+    const activeList = isNotRespondedView ? filteredNotResponded : filteredResponded;
+    const colSpan = isNotRespondedView ? 7 : 8;
+
+    if (thead) {
+        thead.innerHTML = isNotRespondedView
+            ? `
+                <tr>
+                    <th>#</th>
+                    <th>Alumnus</th>
+                    <th>Alumni ID</th>
+                    <th>Department</th>
+                    <th>Batch</th>
+                    <th>Contact</th>
+                    <th>Status</th>
+                </tr>
+            `
+            : `
+                <tr>
+                    <th>#</th>
+                    <th>Respondent</th>
+                    <th>Department</th>
+                    <th>Batch</th>
+                    <th>Status</th>
+                    <th>Submitted At</th>
+                    <th>Completion</th>
+                    <th>Action</th>
+                </tr>
+            `;
+    }
 
     const visibleBadge = document.getElementById('srVisibleBadge');
     if (visibleBadge) {
-        visibleBadge.textContent = `${filtered.length} ${filtered.length === 1 ? 'entry' : 'entries'}`;
+        visibleBadge.textContent = `${activeList.length} ${activeList.length === 1 ? 'entry' : 'entries'}`;
     }
 
-    if (filtered.length === 0) {
-        const hasResponses = coordinatorResponses.length > 0;
-        renderCoordinatorResponseState(
-            hasResponses ? 'No matching responses' : 'No responses yet',
-            hasResponses ? 'Try changing or resetting the filters.' : 'Submitted alumni responses for this survey will appear here.'
-        );
+    if (activeList.length === 0) {
+        if (isNotRespondedView) {
+            const hasAny = coordinatorNonRespondents.length > 0;
+            renderCoordinatorResponseState(
+                hasAny ? 'No matching non-respondents' : 'Everyone has responded!',
+                hasAny
+                    ? 'Try changing or clearing your department, batch, or search filters.'
+                    : 'All alumni in your college have already answered this survey.',
+                colSpan
+            );
+        } else {
+            const hasResponses = coordinatorResponses.length > 0;
+            renderCoordinatorResponseState(
+                hasResponses ? 'No matching responses' : 'No responses yet',
+                hasResponses ? 'Try changing or resetting the filters.' : 'Submitted alumni responses for this survey will appear here.',
+                colSpan
+            );
+        }
         return;
     }
 
-    const totalPages = Math.max(1, Math.ceil(filtered.length / coordinatorResponsesPerPage));
+    const totalPages = Math.max(1, Math.ceil(activeList.length / coordinatorResponsesPerPage));
     coordinatorResponsePage = Math.min(coordinatorResponsePage, totalPages);
     const startIndex = (coordinatorResponsePage - 1) * coordinatorResponsesPerPage;
-    const visible = filtered.slice(startIndex, startIndex + coordinatorResponsesPerPage);
+    const visible = activeList.slice(startIndex, startIndex + coordinatorResponsesPerPage);
 
-    tbody.innerHTML = visible.map((response, index) => {
-        const name = response.alumniName || response.userName || `${response.firstName || ''} ${response.lastName || ''}`.trim() || 'Alumni respondent';
-        const email = response.respondentEmail || 'Email unavailable';
-        const dept = String(response.course || response.department || '').trim() || '—';
-        const batch = String(response.graduationYear || '').trim() || '—';
-        const status = getCoordinatorResponseStatus(response);
-        const rate = getCoordinatorResponseRate(response);
-        const statusClass = status === 'Completed' ? 'completed' : 'progress';
-        return `
-            <tr>
-                <td class="sr-idx-cell">${startIndex + index + 1}</td>
-                <td>
-                    <div class="sr-respondent-cell">
-                        <span class="sr-avatar">${escapeCoordinatorHtml(responseInitials(name) || 'AL')}</span>
-                        <div class="sr-respondent-copy">
-                            <strong>${escapeCoordinatorHtml(name)}</strong>
-                            <small>${escapeCoordinatorHtml(email)}</small>
+    if (isNotRespondedView) {
+        tbody.innerHTML = visible.map((al, index) => {
+            const name = al.fullName || `${al.firstName || ''} ${al.lastName || ''}`.trim() || 'Alumni';
+            const email = al.email || 'Email unavailable';
+            const alumniId = al.alumniRecordId || '—';
+            const dept = String(al.department || al.course || '').trim() || '—';
+            const batch = String(al.graduationYear || '').trim() || '—';
+            const contact = String(al.contactNumber || '').trim() || '—';
+            return `
+                <tr>
+                    <td class="sr-idx-cell">${startIndex + index + 1}</td>
+                    <td>
+                        <div class="sr-respondent-cell">
+                            <span class="sr-avatar is-not-responded">${escapeCoordinatorHtml(responseInitials(name) || 'AL')}</span>
+                            <div class="sr-respondent-copy">
+                                <strong>${escapeCoordinatorHtml(name)}</strong>
+                                <small>${escapeCoordinatorHtml(email)}</small>
+                            </div>
                         </div>
-                    </div>
-                </td>
-                <td><span class="sr-dept-pill">${escapeCoordinatorHtml(dept)}</span></td>
-                <td><span class="sr-batch-text">${escapeCoordinatorHtml(batch)}</span></td>
-                <td><span class="response-badge ${statusClass}">${escapeCoordinatorHtml(status)}</span></td>
-                <td class="sr-date-cell">${escapeCoordinatorHtml(formatCoordinatorDateTime(response.submittedAt))}</td>
-                <td><div class="rate-cell"><span><i style="width:${rate}%"></i></span>${rate}%</div></td>
-                <td><a class="view-btn sr-view-btn" href="SurveyResponseDetails.html?responseId=${Number(response.id)}&surveyId=${Number(coordinatorSelectedSurvey?.id || response.surveyId)}"><i class="far fa-eye"></i> View</a></td>
-            </tr>
-        `;
-    }).join('');
+                    </td>
+                    <td><code style="font-size:12px;">${escapeCoordinatorHtml(alumniId)}</code></td>
+                    <td><span class="sr-dept-pill">${escapeCoordinatorHtml(dept)}</span></td>
+                    <td><span class="sr-batch-text">${escapeCoordinatorHtml(batch)}</span></td>
+                    <td><span class="sr-contact-text">${escapeCoordinatorHtml(contact)}</span></td>
+                    <td><span class="response-badge not-responded">Not Responded</span></td>
+                </tr>
+            `;
+        }).join('');
+    } else {
+        tbody.innerHTML = visible.map((response, index) => {
+            const name = response.alumniName || response.userName || `${response.firstName || ''} ${response.lastName || ''}`.trim() || 'Alumni respondent';
+            const email = response.respondentEmail || 'Email unavailable';
+            const dept = String(response.course || response.department || '').trim() || '—';
+            const batch = String(response.graduationYear || '').trim() || '—';
+            const status = getCoordinatorResponseStatus(response);
+            const rate = getCoordinatorResponseRate(response);
+            const statusClass = status === 'Completed' ? 'completed' : 'progress';
+            return `
+                <tr>
+                    <td class="sr-idx-cell">${startIndex + index + 1}</td>
+                    <td>
+                        <div class="sr-respondent-cell">
+                            <span class="sr-avatar">${escapeCoordinatorHtml(responseInitials(name) || 'AL')}</span>
+                            <div class="sr-respondent-copy">
+                                <strong>${escapeCoordinatorHtml(name)}</strong>
+                                <small>${escapeCoordinatorHtml(email)}</small>
+                            </div>
+                        </div>
+                    </td>
+                    <td><span class="sr-dept-pill">${escapeCoordinatorHtml(dept)}</span></td>
+                    <td><span class="sr-batch-text">${escapeCoordinatorHtml(batch)}</span></td>
+                    <td><span class="response-badge ${statusClass}">${escapeCoordinatorHtml(status)}</span></td>
+                    <td class="sr-date-cell">${escapeCoordinatorHtml(formatCoordinatorDateTime(response.submittedAt))}</td>
+                    <td><div class="rate-cell"><span><i style="width:${rate}%"></i></span>${rate}%</div></td>
+                    <td><a class="view-btn sr-view-btn" href="SurveyResponseDetails.html?responseId=${Number(response.id)}&surveyId=${Number(coordinatorSelectedSurvey?.id || response.surveyId)}"><i class="far fa-eye"></i> View</a></td>
+                </tr>
+            `;
+        }).join('');
+    }
 
-    renderCoordinatorPagination(filtered.length, startIndex, visible.length);
+    renderCoordinatorPagination(activeList.length, startIndex, visible.length);
 }
 
-function renderCoordinatorResponseState(title, message) {
+function renderCoordinatorResponseState(title, message, colSpan = 8) {
     const tbody = document.getElementById('responsesTableBody');
     if (tbody) {
-        tbody.innerHTML = `<tr><td colspan="8" class="coordinator-table-state"><strong>${escapeCoordinatorHtml(title)}</strong><span>${escapeCoordinatorHtml(message)}</span></td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="${colSpan}" class="coordinator-table-state"><strong>${escapeCoordinatorHtml(title)}</strong><span>${escapeCoordinatorHtml(message)}</span></td></tr>`;
     }
     const count = document.getElementById('coordinatorResponseCount');
     if (count) count.textContent = 'Showing 0 entries';
@@ -539,8 +690,10 @@ function renderCoordinatorPagination(total, startIndex, visibleCount) {
     pagination.innerHTML = `<button type="button" data-page="${coordinatorResponsePage - 1}" aria-label="Previous page" title="Previous page" ${coordinatorResponsePage === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left" aria-hidden="true"></i></button>${pageButtons}<button type="button" data-page="${coordinatorResponsePage + 1}" aria-label="Next page" title="Next page" ${coordinatorResponsePage === totalPages ? 'disabled' : ''}><i class="fas fa-chevron-right" aria-hidden="true"></i></button>`;
 }
 
-function updateCoordinatorResponseStats(responses) {
+function updateCoordinatorResponseStats(responses, nonRespondents = []) {
     const total = responses.length;
+    const notResponded = nonRespondents.length;
+    const collegeScopeTotal = total + notResponded;
     const complete = responses.filter((response) => getCoordinatorResponseStatus(response) === 'Completed').length;
     const progress = total - complete;
     const average = total ? Math.round(responses.reduce((sum, response) => sum + getCoordinatorResponseRate(response), 0) / total) : 0;
@@ -551,6 +704,8 @@ function updateCoordinatorResponseStats(responses) {
     setText('completeResponsesRate', `${total ? Math.round((complete / total) * 100) : 0}%`);
     setText('progressResponsesRate', `${total ? Math.round((progress / total) * 100) : 0}%`);
     setText('averageCompletionStat', `${average}%`);
+    setText('notRespondedStat', String(notResponded));
+    setText('notRespondedRate', `${collegeScopeTotal ? Math.round((notResponded / collegeScopeTotal) * 100) : 0}%`);
 }
 
 function resetCoordinatorResponseFilters() {

@@ -582,6 +582,155 @@ class CoordinatorController extends BaseController
         };
     }
 
+    // ── API: Return college-scoped alumni who have NOT responded to a given survey ──
+    public function getSurveyNonRespondents(int $surveyId): ResponseInterface
+    {
+        if (! $this->isCoordinatorAuthorized()) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Unauthorized.',
+            ]);
+        }
+
+        if ($surveyId <= 0) {
+            return $this->response->setStatusCode(400)->setJSON([
+                'success' => false,
+                'message' => 'A valid survey ID is required.',
+            ]);
+        }
+
+        try {
+            $scopeService = new \App\Services\AssignmentScopeService();
+            $verifiedScope = $scopeService->resolveCurrentUserScope();
+            if ($verifiedScope === null || ($verifiedScope['valid'] ?? false) !== true) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => (string) ($verifiedScope['message'] ?? 'Forbidden.'),
+                ]);
+            }
+
+            $db = \Config\Database::connect();
+
+            // Verify survey belongs to coordinator's campus
+            $surveyRow = $db->table('surveys')
+                ->select('id, title, campus_id')
+                ->where('id', $surveyId)
+                ->get(1)
+                ->getRowArray();
+
+            if (! is_array($surveyRow)) {
+                return $this->response->setStatusCode(404)->setJSON([
+                    'success' => false,
+                    'message' => 'Survey not found.',
+                ]);
+            }
+
+            $scopeCampusId = (int) ($verifiedScope['campus_id'] ?? 0);
+            $surveyCampusId = (int) ($surveyRow['campus_id'] ?? 0);
+            if ($scopeCampusId > 0 && $surveyCampusId > 0 && $surveyCampusId !== $scopeCampusId) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'This survey is outside your campus scope.',
+                ]);
+            }
+
+            // 1. Load all alumni strictly scoped to this coordinator's Campus + College
+            $suffixSelect = \App\Models\AlumniModel::hasSuffixColumn() ? 'a.suffix, ' : '';
+            $alumniBuilder = $db->table('alumni a')
+                ->select('a.id, a.alumni_id, a."FirstName", a."LastName", ' . $suffixSelect . 'a."Email", a."Contact_Number", a."GraduationYear", c."College_Name", d."Department_Name", d."Abbreviation" AS dept_abbr')
+                ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
+                ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left');
+
+            $scopeService->applyAlumniScope($alumniBuilder, $verifiedScope, 'a', 'c', 'd');
+
+            $alumniRows = $alumniBuilder
+                ->orderBy('a."GraduationYear"', 'DESC')
+                ->orderBy('d."Department_Name"', 'ASC')
+                ->orderBy('a."LastName"', 'ASC')
+                ->orderBy('a."FirstName"', 'ASC')
+                ->get()
+                ->getResultArray();
+
+            // 2. Load respondent identifiers (email & user_id/alumni_id) for this survey
+            $respRows = $db->table('responses')
+                ->select('user_email, user_id')
+                ->where('survey_id', $surveyId)
+                ->get()
+                ->getResultArray();
+
+            $respondedEmails = [];
+            $respondedIds = [];
+            foreach ($respRows as $rr) {
+                $em = strtolower(trim((string) ($rr['user_email'] ?? '')));
+                if ($em !== '') {
+                    $respondedEmails[$em] = true;
+                }
+                $uid = strtolower(trim((string) ($rr['user_id'] ?? '')));
+                if ($uid !== '') {
+                    $respondedIds[$uid] = true;
+                }
+            }
+
+            // 3. Filter alumni who have NOT responded
+            $nonRespondents = [];
+            $respondedCount = 0;
+
+            foreach ($alumniRows as $al) {
+                $emKey = strtolower(trim((string) ($al['Email'] ?? '')));
+                $accKey = strtolower(trim((string) ($al['alumni_id'] ?? '')));
+
+                $hasResponded = ($emKey !== '' && isset($respondedEmails[$emKey]))
+                    || ($accKey !== '' && isset($respondedIds[$accKey]));
+
+                if ($hasResponded) {
+                    $respondedCount++;
+                    continue;
+                }
+
+                $firstName = trim((string) ($al['FirstName'] ?? ''));
+                $lastName = trim((string) ($al['LastName'] ?? ''));
+                $suffix = trim((string) ($al['suffix'] ?? ''));
+                $fullName = \App\Models\AlumniModel::formatFullName($firstName, $lastName, $suffix)
+                    ?: ($al['Email'] ?? 'Alumni');
+
+                $deptName = trim((string) ($al['Department_Name'] ?? ''));
+                $deptAbbr = trim((string) ($al['dept_abbr'] ?? ''));
+
+                $nonRespondents[] = [
+                    'id'              => (int) ($al['id'] ?? 0),
+                    'alumniRecordId'  => trim((string) ($al['alumni_id'] ?? '')),
+                    'firstName'       => $firstName,
+                    'lastName'        => $lastName,
+                    'fullName'        => $fullName,
+                    'email'           => trim((string) ($al['Email'] ?? '')),
+                    'contactNumber'   => trim((string) ($al['Contact_Number'] ?? '')),
+                    'college'         => trim((string) ($al['College_Name'] ?? '')),
+                    'department'      => $deptName,
+                    'course'          => $deptName,
+                    'departmentAbbr'  => $deptAbbr,
+                    'graduationYear'  => trim((string) ($al['GraduationYear'] ?? '')),
+                ];
+            }
+
+            $totalCollegeAlumni = count($alumniRows);
+
+            return $this->response->setJSON([
+                'success'            => true,
+                'survey_id'          => $surveyId,
+                'totalCollegeAlumni' => $totalCollegeAlumni,
+                'respondedCount'     => $respondedCount,
+                'notRespondedCount'  => count($nonRespondents),
+                'nonRespondents'     => $nonRespondents,
+            ]);
+        } catch (\Throwable $e) {
+            log_message('error', 'CoordinatorController::getSurveyNonRespondents failed: {msg}', ['msg' => $e->getMessage()]);
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Unable to load non-respondent alumni right now.',
+            ]);
+        }
+    }
+
     // ── API: Export styled USTP Excel (.xlsx) report for ONE Batch (includes non-respondents, grouped by College & Department) ──
     public function exportSurveyResponses(): ResponseInterface
     {

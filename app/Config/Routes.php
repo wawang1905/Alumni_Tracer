@@ -185,6 +185,7 @@ $routes->group('', ['filter' => 'role:coordinator'], static function (RouteColle
     $routes->get('coordinator/alumni', 'CoordinatorController::getAlumni');
     $routes->get('coordinator/dashboard-data', 'CoordinatorController::dashboardData');
     $routes->get('coordinator/session', 'CoordinatorController::sessionInfo');
+    $routes->get('coordinator/surveys/(:num)/non-respondents', 'CoordinatorController::getSurveyNonRespondents/$1');
     $routes->post('coordinator/survey-responses/export', 'CoordinatorController::exportSurveyResponses');
     $routes->post('coordinator/dashboard-summary/export', 'CoordinatorController::exportDashboardSummary');
 });
