@@ -534,7 +534,7 @@ function renderOverviewDashboard() {
     const matrixBody = document.getElementById('overviewCampusMatrixBody');
     if (matrixBody) {
         if (developerCampuses.length === 0) {
-            matrixBody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--muted);">No campuses registered yet. Add one in School Info.</td></tr>';
+            matrixBody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: var(--muted); padding: 36px 20px;">No campuses added yet. Open <strong>School Info</strong> to add your first campus.</td></tr>';
         } else {
             matrixBody.innerHTML = developerCampuses.map((campus) => {
                 const headEmail = String(campus.alumniHeadEmail || '').trim();
@@ -775,7 +775,7 @@ function renderAdminTable() {
     }
 
     if (visibleUsers.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--muted); padding: 28px;">No Head Admin accounts found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--muted); padding: 36px 20px;">No Head Admin accounts yet. Click <strong>Add Head Admin</strong> to create one.</td></tr>';
         return;
     }
 
@@ -1478,7 +1478,7 @@ function renderBackups() {
     const tbody = document.getElementById('backupTableBody');
     if (tbody) {
         if (visibleBackups.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--muted); padding: 28px;">No Supabase SQL backups found.</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; color: var(--muted); padding: 36px 20px;">No backup snapshots created yet. Click <strong>Create Backup</strong> above to save your first snapshot.</td></tr>';
         } else {
             tbody.innerHTML = visibleBackups.map((backup) => `
                 <tr>
@@ -1794,7 +1794,7 @@ function renderCampusTable() {
     }
 
     if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--muted); padding: 28px;">No campuses found.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--muted); padding: 36px 20px;">No campuses added yet. Click <strong>Add Campus</strong> to register the first campus.</td></tr>';
         return;
     }
 

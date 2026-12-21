@@ -1871,6 +1871,8 @@ a.survey-respond-btn {
 }
 
 .empty-state {
+    grid-column: 1 / -1;
+    width: 100%;
     padding: 36px 22px;
     text-align: center;
     border: 1px dashed var(--alumni-border);
@@ -7050,6 +7052,8 @@ select.minimal-input:disabled {
 }
 
 .news-empty-card {
+    grid-column: 1 / -1;
+    width: 100%;
     padding: 44px 24px;
     text-align: center;
     background: #ffffff;

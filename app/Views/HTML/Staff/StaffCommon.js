@@ -1145,7 +1145,13 @@ function renderAlumniBatchCards() {
     if (!container) return;
 
     if (!Array.isArray(alumniBatches) || alumniBatches.length === 0) {
-        container.innerHTML = '<div class="alumni-batch-empty">No graduation batches yet. Click "New Batch" to create a batch year, then add or import alumni into it.</div>';
+        container.innerHTML = `
+            <div class="alumni-batch-empty">
+                <i class="fas fa-graduation-cap" aria-hidden="true"></i>
+                <strong>No graduation batches yet</strong>
+                <span>Click <strong>New Batch</strong> to create a batch year, then add or import alumni into it.</span>
+            </div>
+        `;
         return;
     }
 
@@ -1225,7 +1231,7 @@ function renderBatchCollegePage() {
     }
 
     state.innerHTML = members.length === 0
-        ? '<div class="alumni-batch-empty">This batch exists, but it does not have alumni records yet. You can add or import alumni into it.</div>'
+        ? '<div class="alumni-batch-empty"><i class="fas fa-users" aria-hidden="true"></i><strong>No alumni in this batch yet</strong><span>Use the buttons above to add or import alumni records for this graduation year.</span></div>'
         : '';
 
     collegeSection.hidden = members.length === 0;
@@ -1645,7 +1651,7 @@ function renderEvents() {
     if (!eventsContainer) return;
 
     if (eventsData.length === 0) {
-        eventsContainer.innerHTML = '<p style="text-align: center; color: #7f8c8d; padding: 40px;">No events scheduled</p>';
+        eventsContainer.innerHTML = '<div class="event-state-card"><i class="fas fa-calendar-days" aria-hidden="true"></i><h4>No events yet</h4><p>Create your first event to share upcoming campus activities with alumni.</p></div>';
         return;
     }
 
@@ -8046,8 +8052,8 @@ function renderTimeToFirstJobCardState(state, timing = null) {
 
     if (!hasData) {
         valueEl.classList.add('is-loading');
-        valueEl.textContent = 'No data available';
-        if (subtextEl) subtextEl.textContent = 'No valid employment timing responses yet';
+        valueEl.textContent = 'Not yet available';
+        if (subtextEl) subtextEl.textContent = 'Waiting for employment timing survey responses';
         return;
     }
 
@@ -8108,7 +8114,7 @@ function renderCurriculumAlignmentCardState(state, alignment = null) {
 
     if (!hasData) {
         valueEl.textContent = '0%';
-        if (subtextEl) subtextEl.textContent = 'No data available';
+        if (subtextEl) subtextEl.textContent = 'Waiting for survey responses';
         return;
     }
 
@@ -10070,15 +10076,16 @@ async function loadCollegesPage(forceRefresh = false) {
                 });
             } else {
                 tbody.innerHTML = `
-                    <tr><td colspan="5" class="colleges-loading-cell" style="color: #b91c1c;">
+                    <tr><td colspan="6" class="colleges-loading-cell" style="color: #b91c1c;">
                         <i class="fas fa-circle-exclamation"></i>
-                        <span>Failed to load colleges: ${escapeHtml(error.message || 'Network error')}</span>
+                        <strong>Unable to load colleges</strong>
+                        <span>${escapeHtml(error.message || 'Please check your connection and try again.')}</span>
                     </td></tr>
                 `;
             }
         }
         if (statsContainer) {
-            statsContainer.innerHTML = '<div class="colleges-loading-cell">No statistics available</div>';
+            statsContainer.innerHTML = '<div class="colleges-loading-cell">Statistics are not available yet.</div>';
         }
     }
 }
@@ -10091,15 +10098,26 @@ function renderCollegesData(colleges) {
     if (!Array.isArray(colleges) || colleges.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="5" class="colleges-loading-cell">
-                    <i class="fas fa-building-columns"></i>
-                    <span>No colleges found in the database.</span>
+                <td colspan="6" class="colleges-loading-cell">
+                    <i class="fas fa-building-columns" aria-hidden="true"></i>
+                    <strong>No colleges added yet</strong>
+                    <span>Click "Add College" above to create the first college for your campus.</span>
                 </td>
             </tr>
         `;
         if (statsContainer) {
-            statsContainer.innerHTML = '<div class="colleges-loading-cell">No colleges registered yet.</div>';
+            statsContainer.innerHTML = '<div class="colleges-loading-cell">No colleges added yet.</div>';
         }
+        const totalCountEl = document.getElementById('totalCollegesCountStat');
+        const totalCoursesEl = document.getElementById('totalCollegesCoursesStat');
+        const totalAlumniEl = document.getElementById('totalCollegesAlumniStat');
+        const totalActiveEl = document.getElementById('totalCollegesActiveStat');
+        const activePercentBadge = document.getElementById('totalCollegesActivePercentBadge');
+        if (totalCountEl) totalCountEl.textContent = '0';
+        if (totalCoursesEl) totalCoursesEl.textContent = '0';
+        if (totalAlumniEl) totalAlumniEl.textContent = '0';
+        if (totalActiveEl) totalActiveEl.textContent = '0';
+        if (activePercentBadge) activePercentBadge.textContent = '0%';
         const badgeEl = document.getElementById('collegesCountBadge');
         if (badgeEl) badgeEl.textContent = '0 Colleges';
         return;
@@ -10276,9 +10294,10 @@ function setupCollegesSearch() {
                 emptySearchRow = document.createElement('tr');
                 emptySearchRow.id = 'collegeSearchEmptyRow';
                 emptySearchRow.innerHTML = `
-                    <td colspan="5" class="colleges-loading-cell">
-                        <i class="fas fa-magnifying-glass"></i>
-                        <span>No colleges match "${escapeHtml(query)}".</span>
+                    <td colspan="6" class="colleges-loading-cell">
+                        <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+                        <strong>No matching colleges</strong>
+                        <span>No colleges match "${escapeHtml(query)}". Try a different keyword.</span>
                     </td>
                 `;
                 tbody.appendChild(emptySearchRow);
@@ -10541,14 +10560,14 @@ async function loadDepartmentsPage(forceRefresh = false) {
             const tbody = document.getElementById('departmentsTableBody');
             if (tbody && window.SkeletonLoader) {
                 window.SkeletonLoader.showError(tbody, {
-                    colspan: 4,
+                    colspan: 6,
                     title: 'Failed to load departments',
                     message: data.message || 'Could not retrieve departments.',
                     onRetry: loadDepartmentsPage
                 });
             } else if (tbody) {
                 tbody.innerHTML = `
-                    <tr><td colspan="2" style="text-align: center; padding: 25px; color: #dc3545;">Error: ${escapeHtml(data.message || 'Failed to load departments')}</td></tr>
+                    <tr><td colspan="6" class="colleges-loading-cell" style="color: #b91c1c;"><i class="fas fa-circle-exclamation"></i><strong>Unable to load departments</strong><span>${escapeHtml(data.message || 'Please try again.')}</span></td></tr>
                 `;
             }
         }
@@ -10558,14 +10577,14 @@ async function loadDepartmentsPage(forceRefresh = false) {
         const tbody = document.getElementById('departmentsTableBody');
         if (tbody && window.SkeletonLoader) {
             window.SkeletonLoader.showError(tbody, {
-                colspan: 4,
+                colspan: 6,
                 title: 'Failed to load departments',
                 message: error.message || 'Network error while loading departments.',
                 onRetry: loadDepartmentsPage
             });
         } else if (tbody) {
             tbody.innerHTML = `
-                <tr><td colspan="2" style="text-align: center; padding: 25px; color: #dc3545;">Failed to load departments data: ${escapeHtml(error.message)}</td></tr>
+                <tr><td colspan="6" class="colleges-loading-cell" style="color: #b91c1c;"><i class="fas fa-circle-exclamation"></i><strong>Unable to load departments</strong><span>${escapeHtml(error.message || 'Please try again.')}</span></td></tr>
             `;
         }
     }
@@ -10602,9 +10621,10 @@ function renderDepartmentsData(departments) {
     if (!Array.isArray(departments) || departments.length === 0) {
         tbody.innerHTML = `
             <tr>
-                <td colspan="2" class="colleges-loading-cell">
-                    <i class="fas fa-network-wired"></i>
-                    <span>No departments found.</span>
+                <td colspan="6" class="colleges-loading-cell">
+                    <i class="fas fa-network-wired" aria-hidden="true"></i>
+                    <strong>No departments added yet</strong>
+                    <span>Click "Add Department" above to create the first department under a college.</span>
                 </td>
             </tr>
         `;

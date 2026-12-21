@@ -6673,6 +6673,8 @@ body.survey-responses-page .sr-table thead th {
 }
 
 .coord-empty-state {
+    width: 100%;
+    min-height: 220px;
     display: flex;
     flex-direction: column;
     align-items: center;

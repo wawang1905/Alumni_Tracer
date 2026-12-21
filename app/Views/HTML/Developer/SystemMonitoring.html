@@ -613,7 +613,7 @@
                             </span>
                             <div>
                                 <h3>Observability &amp; Audit Command Center</h3>
-                                <p>Track account activity, login security, application errors, API/database health, and Python worker logs.</p>
+                                <p>Track account activity, login security, application errors, and system health logs.</p>
                             </div>
                         </div>
                     </div>
@@ -622,8 +622,7 @@
                         <button class="mon-tab" data-mon-tab="activities" type="button"><i class="fas fa-list-check"></i> Activities</button>
                         <button class="mon-tab" data-mon-tab="login" type="button"><i class="fas fa-right-to-bracket"></i> Logins</button>
                         <button class="mon-tab" data-mon-tab="errors" type="button"><i class="fas fa-bug"></i> App Errors</button>
-                        <button class="mon-tab" data-mon-tab="api_db" type="button"><i class="fas fa-server"></i> API &amp; DB</button>
-                        <button class="mon-tab" data-mon-tab="python" type="button"><i class="fab fa-python"></i> Python Logs</button>
+                        <button class="mon-tab" data-mon-tab="api_db" type="button"><i class="fas fa-server"></i> API &amp; System</button>
                     </div>
                 </div>
 
@@ -810,7 +809,7 @@
                     <div class="mon-pagination" id="actPagination"></div>
                 </div>
 
-                <!-- 4, 5, 6. System Errors / API & DB / Python Section -->
+                <!-- 4, 5. System Errors / API & System Section -->
                 <div id="monPaneErrors" class="mon-workspace-card" style="display:none;">
                     <div class="mon-filter-bar">
                         <label>Search<input type="text" id="errSearch" placeholder="Message, endpoint, correlation ID..."></label>
@@ -827,7 +826,6 @@
                             <option value="database_error">Database Error</option>
                             <option value="api_error">API Error</option>
                             <option value="auth_error">Authentication Error</option>
-                            <option value="python_error">Python Error</option>
                             <option value="file_upload_error">File Upload Error</option>
                             <option value="application_error">Application Error</option>
                         </select></label>
@@ -913,7 +911,7 @@
             document.querySelectorAll('.mon-tab').forEach((btn) => btn.classList.toggle('active', btn.dataset.monTab === tab));
             document.getElementById('monPaneOverview').style.display = tab === 'overview' ? '' : 'none';
             document.getElementById('monPaneActivities').style.display = (tab === 'activities' || tab === 'login') ? '' : 'none';
-            document.getElementById('monPaneErrors').style.display = (tab === 'errors' || tab === 'api_db' || tab === 'python') ? '' : 'none';
+            document.getElementById('monPaneErrors').style.display = (tab === 'errors' || tab === 'api_db') ? '' : 'none';
 
             if (tab === 'overview') loadOverview();
             else if (tab === 'activities' || tab === 'login') { state.actPage = 1; loadActivities(); }
@@ -931,7 +929,7 @@
             state.charts[key] = new Chart(canvas, {
                 type,
                 data: {
-                    labels: labels.length ? labels : ['No data'],
+                    labels: labels.length ? labels : ['No activity yet'],
                     datasets: [{
                         label,
                         data: values.length ? values : [0],
@@ -1075,7 +1073,7 @@
 
         function getErrorParams() {
             return new URLSearchParams({
-                tab: state.tab === 'api_db' ? 'api_db' : (state.tab === 'python' ? 'python' : 'all'),
+                tab: state.tab === 'api_db' ? 'api_db' : 'all',
                 grouped: document.getElementById('errGroupedToggle').checked ? '1' : '0',
                 search: document.getElementById('errSearch').value,
                 severity: document.getElementById('errSeverity').value,
