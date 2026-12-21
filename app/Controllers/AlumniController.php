@@ -69,6 +69,7 @@ class AlumniController extends BaseController
         $js = file_get_contents(APPPATH . 'Views/HTML/Alumni/AlumniCommon.js');
 
         return $this->response
+            ->setHeader('Cache-Control', 'no-cache, must-revalidate')
             ->setContentType('application/javascript')
             ->setBody($csrf . "\n" . $cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
     }

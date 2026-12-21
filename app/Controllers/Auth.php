@@ -811,23 +811,34 @@ class Auth extends BaseController
         $supabaseSession = session('supabase_session');
 
         if (is_array($supabaseSession) && ! empty($supabaseSession['access_token'])) {
-            $this->supabaseAuth->signOut((string) $supabaseSession['access_token']);
+            try {
+                $this->supabaseAuth->signOut((string) $supabaseSession['access_token']);
+            } catch (\Throwable $e) {
+                log_message('warning', 'Auth::logout Supabase signOut skipped: {msg}', ['msg' => $e->getMessage()]);
+            }
         }
 
         if (is_array($user)) {
-            $this->activityModel->logActivity(
-                $user,
-                'User logged out',
-                'auth',
-                ['email' => $user['email'] ?? ''],
-                activity_user_type_for_role($user['role'] ?? ''),
-                (string) $this->request->getIPAddress(),
-                (string) $this->request->getUserAgent()
-            );
+            try {
+                $this->activityModel->logActivity(
+                    $user,
+                    'User logged out',
+                    'auth',
+                    ['email' => $user['email'] ?? ''],
+                    activity_user_type_for_role($user['role'] ?? ''),
+                    (string) $this->request->getIPAddress(),
+                    (string) $this->request->getUserAgent()
+                );
+            } catch (\Throwable $e) {
+                log_message('warning', 'Auth::logout activity logging skipped: {msg}', ['msg' => $e->getMessage()]);
+            }
         }
 
         session()->remove(['auth_user', 'supabase_session']);
         session()->destroy();
+
+        $sessionCookieName = (string) (config('Session')->cookieName ?? 'ci_session');
+        $this->response->deleteCookie($sessionCookieName);
 
         return $this->response->setJSON([
             'success'  => true,

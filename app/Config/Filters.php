@@ -2,6 +2,7 @@
 
 namespace Config;
 
+use App\Filters\CsrfTokenResponseFilter;
 use App\Filters\RoleFilter;
 use App\Filters\SupabaseAuthFilter;
 use CodeIgniter\Config\Filters as BaseFilters;
@@ -38,6 +39,7 @@ class Filters extends BaseFilters
         'performance'   => PerformanceMetrics::class,
         'auth'          => SupabaseAuthFilter::class,
         'role'          => RoleFilter::class,
+        'csrftoken'     => CsrfTokenResponseFilter::class,
     ];
 
     /**
@@ -82,6 +84,7 @@ class Filters extends BaseFilters
         ],
         'after' => [
             // 'honeypot',
+            'csrftoken',
             'secureheaders',
         ],
     ];

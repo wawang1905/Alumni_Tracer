@@ -189,6 +189,53 @@ final class AuthAndSecurityTest extends PostgresFeatureTestCase
         $this->assertSame(0, $this->db->table('news_posts')->countAllResults());
     }
 
+    public function testProtectedPagesExposeCsrfMetaAndLogoutSucceedsWithIt(): void
+    {
+        $campusId = $this->seedCampus('Claveria', 'USTP-C', 'head.logout@ustp.edu.ph');
+        $headId = $this->seedUserAccount([
+            'Email'  => 'head.logout@ustp.edu.ph',
+            'Role'   => 'head_admin',
+            'Campus' => $campusId,
+        ]);
+        $headSession = $this->authSession([
+            'id'     => $headId,
+            'email'  => 'head.logout@ustp.edu.ph',
+            'role'   => 'head_admin',
+            'campus' => (string) $campusId,
+        ]);
+
+        // 1. Protected HTML page must inject <meta name="csrf-token"> and X-CSRF-TOKEN header
+        $_COOKIE = [];
+        Services::resetSingle('security');
+        $pageRes = $this->withSession($headSession)->get('staff/Dashboard.html');
+        $this->assertSame(200, $this->statusOf($pageRes));
+
+        $headerToken = trim($pageRes->response()->getHeaderLine('X-CSRF-TOKEN'));
+        $this->assertNotSame('', $headerToken, 'Protected HTML page must include X-CSRF-TOKEN response header');
+
+        $html = $this->rawBodyOf($pageRes);
+        $this->assertMatchesRegularExpression(
+            '/<meta\s+name="csrf-token"\s+content="' . preg_quote($headerToken, '/') . '">/i',
+            $html,
+            'Protected HTML page must inject matching <meta name="csrf-token">'
+        );
+
+        // 2. POST auth/logout with that exact token + matching cookie succeeds and destroys session
+        $_COOKIE['csrf_cookie_name'] = $headerToken;
+        service('superglobals')->setCookie('csrf_cookie_name', $headerToken);
+        Services::resetSingle('security');
+
+        $logoutRes = $this->withHeaders([
+            'X-CSRF-TOKEN'     => $headerToken,
+            'X-Requested-With' => 'XMLHttpRequest',
+        ])->withSession($headSession)->post('auth/logout');
+
+        $this->assertSame(200, $this->statusOf($logoutRes), $this->rawBodyOf($logoutRes));
+        $logoutJson = $this->jsonOf($logoutRes);
+        $this->assertTrue($logoutJson['success'] ?? false);
+        $this->assertFalse(session()->has('auth_user'), 'Session auth_user must be cleared after logout');
+    }
+
     public function testNewsControllerRejectsJavascriptAndDataUrls(): void
     {
         $campusId = $this->seedCampus('Claveria', 'USTP-C', 'head.news@ustp.edu.ph');

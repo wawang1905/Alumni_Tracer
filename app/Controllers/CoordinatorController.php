@@ -441,6 +441,7 @@ class CoordinatorController extends BaseController
         $js = file_get_contents(APPPATH . 'Views/HTML/Coordinator/CoordinatorCommon.js');
 
         return $this->response
+            ->setHeader('Cache-Control', 'no-cache, must-revalidate')
             ->setHeader('Content-Type', 'application/javascript')
             ->setBody($csrf . "\n" . $cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
     }
