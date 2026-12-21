@@ -24,9 +24,10 @@ class RoleFilter implements FilterInterface
     {
         helper('role');
 
-        // Ensure the user is authenticated first (runs SupabaseAuthFilter check)
+        // Ensure the user is authenticated first while keeping the session writable
+        // until scope sync or assignment revocation completes.
         $authFilter = new SupabaseAuthFilter();
-        $authResponse = $authFilter->before($request, $arguments);
+        $authResponse = $authFilter->authenticate($request, false);
         if ($authResponse instanceof ResponseInterface) {
             return $authResponse;
         }
@@ -62,6 +63,10 @@ class RoleFilter implements FilterInterface
                     'message' => $message,
                 ]);
             }
+        }
+
+        if (strtoupper($request->getMethod()) === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
         }
 
         return null;

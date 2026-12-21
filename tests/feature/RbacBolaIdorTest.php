@@ -239,5 +239,42 @@ final class RbacBolaIdorTest extends PostgresFeatureTestCase
             'status'     => 'verified',
         ], $headAdminSession);
         $this->assertSame(403, $this->statusOf($verifyCrossPayment));
+
+        // 6. Reassigning a NULL-campus alumni account must also be rejected with 403
+        $nullCampusAlumniEmail = 'null.campus.alumni@ustp.edu.ph';
+        $this->seedUserAccount([
+            'First_Name' => 'Null',
+            'Last_Name'  => 'Alumni',
+            'Email'      => $nullCampusAlumniEmail,
+            'Role'       => 'alumni',
+            'Campus'     => null,
+        ]);
+        $reassignNullAlumni = $this->callWithCsrf('POST', 'staff/coordinators/assign', [
+            'email'   => $nullCampusAlumniEmail,
+            'college' => (string) $collegeA,
+        ], $headAdminSession);
+        $this->assertSame(403, $this->statusOf($reassignNullAlumni));
+
+        // 7. StaffDashboard upcomingEvents count must exclude cross-campus events
+        $this->seedEvent($campusA, ['Name' => 'Claveria Campus Event']);
+        $dashRes = $this->withSession($headAdminSession)->get('staff/getDashboardData');
+        $this->assertSame(200, $this->statusOf($dashRes), $this->rawBodyOf($dashRes));
+        $dashJson = $this->jsonOf($dashRes);
+        $this->assertSame(1, (int) ($dashJson['upcomingEvents'] ?? -1), 'Head Admin dashboard upcomingEvents must count only own campus events');
+
+        // 8. GET staff/payments-data must succeed (no GROUP BY crash) and scope stats strictly to Campus A
+        $this->seedPayment($purposeId, [
+            'campus_id'  => $campusA,
+            'college_id' => $collegeA,
+            'amount'     => 250.00,
+            'status'     => 'verified',
+        ]);
+        $payRes = $this->withSession($headAdminSession)->get('staff/payments-data');
+        $this->assertSame(200, $this->statusOf($payRes), $this->rawBodyOf($payRes));
+        $payJson = $this->jsonOf($payRes);
+        $this->assertTrue($payJson['success'] ?? false);
+        $this->assertEquals(250.0, (float) ($payJson['statistics']['total_revenue'] ?? 0));
+        $this->assertSame(1, (int) ($payJson['statistics']['verified_count'] ?? 0));
+        $this->assertSame(0, (int) ($payJson['statistics']['pending_count'] ?? -1), 'Campus B pending payment must not leak into Campus A payment statistics');
     }
 }

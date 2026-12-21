@@ -127,8 +127,11 @@ final class TestSchemaManager
         }
 
         $schema = strtolower(trim((string) ($db->schema ?? '')));
-        if ($schema === '' || $schema === 'public' || preg_match('/^[a-z][a-z0-9_]{0,62}$/', $schema) !== 1) {
-            throw new \RuntimeException('Unsafe PostgreSQL test schema "' . $schema . '".');
+        if (
+            $schema === ''
+            || preg_match('/^(ci4_test|test_)[a-z0-9_]{0,50}$/', $schema) !== 1
+        ) {
+            throw new \RuntimeException('Unsafe PostgreSQL test schema "' . $schema . '". Schema must start with "ci4_test" or "test_".');
         }
     }
 

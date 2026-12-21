@@ -412,9 +412,9 @@ class NewsController extends BaseController
         if ($this->storage->isSupabaseReference($clean)) {
             $this->storage->deleteReference($clean);
         } else {
-            $imageFile = ROOTPATH . 'public/' . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $clean);
-            if (is_file($imageFile)) {
-                @unlink($imageFile);
+            $safePath = $this->storage->resolveSafeLocalPath(ROOTPATH . 'public/uploads/news', preg_replace('#^uploads/news/#i', '', ltrim(str_replace('\\', '/', $clean), '/')) ?? '');
+            if ($safePath !== null && is_file($safePath)) {
+                @unlink($safePath);
             }
         }
     }

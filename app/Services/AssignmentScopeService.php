@@ -305,6 +305,17 @@ class AssignmentScopeService
             ];
         }
 
+        $accountStatus = strtolower(trim((string) ($userRow['status'] ?? 'active')));
+        if (in_array($accountStatus, ['locked', 'inactive', 'suspended', 'disabled'], true)) {
+            return [
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => $role,
+                'code'      => 'account_inactive',
+                'message'   => 'Your account has been locked or deactivated. Please contact an administrator.',
+            ];
+        }
+
         $dbRole = normalize_role((string) ($userRow['Role'] ?? $role));
         if (is_developer_role($dbRole)) {
             return [

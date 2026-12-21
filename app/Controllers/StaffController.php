@@ -1183,8 +1183,27 @@ class StaffController extends BaseController
      */
     private function getCollegeDepartmentHierarchy(\CodeIgniter\Database\BaseConnection $db): array
     {
-        $collegeRows = $db->table('colleges')->orderBy('College_ID', 'ASC')->get()->getResultArray();
-        $deptRows = $db->table('departments')->orderBy('College_ID', 'ASC')->orderBy('Department_ID', 'ASC')->get()->getResultArray();
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        $scopedCampusId = 0;
+        if (($scope['scopeType'] ?? '') === 'denied') {
+            return [];
+        }
+        if (in_array((string) ($scope['scopeType'] ?? ''), ['campus', 'college'], true)) {
+            $scopedCampusId = (int) ($scope['campus_id'] ?? 0);
+            if ($scopedCampusId <= 0) {
+                return [];
+            }
+        }
+
+        $collegeBuilder = $db->table('colleges')->orderBy('College_ID', 'ASC');
+        $deptBuilder = $db->table('departments')->orderBy('College_ID', 'ASC')->orderBy('Department_ID', 'ASC');
+        if ($scopedCampusId > 0) {
+            $collegeBuilder->where('Campus_ID', $scopedCampusId);
+            $deptBuilder->where('Campus_ID', $scopedCampusId);
+        }
+        $collegeRows = $collegeBuilder->get()->getResultArray();
+        $deptRows = $deptBuilder->get()->getResultArray();
 
         $hierarchy = [];
         $collegeIdToKey = [];
@@ -1962,11 +1981,9 @@ class StaffController extends BaseController
                 ->orWhere('d.Abbreviation', $filterCourse)
                 ->groupEnd();
         }
-        if ($filterReviewStatus !== '' && $filterReviewStatus !== 'all') {
-            $alumniBuilder->where('LOWER(a.Status)', $filterReviewStatus);
-        } else {
-            $alumniBuilder->where("LOWER(COALESCE(a.\"Status\"::text, '')) !=", 'inactive');
-        }
+        // Always exclude inactive alumni from current employability denominators;
+        // response review-status filtering is already applied in getMatchingSurveyResponses().
+        $alumniBuilder->where("LOWER(COALESCE(a.\"Status\"::text, '')) !=", 'inactive');
 
         $cohortAlumni = $alumniBuilder->get()->getResultArray();
 
@@ -3096,7 +3113,7 @@ class StaffController extends BaseController
             $pct = (float) ($s['percentage'] ?? ($grandTotal > 0 ? round(($val / $grandTotal) * 100, 1) : 0.0));
             $isTop = $maxVal > 0 && $val === $maxVal;
 
-            $sheet->setCellValue("B{$sRow}", $lbl);
+            $sheet->setCellValueExplicit("B{$sRow}", \App\Services\ExportSanitizer::neutralizeFormula($lbl), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $sheet->setCellValue("C{$sRow}", $val);
             $sheet->setCellValue("D{$sRow}", $pct / 100);
 
@@ -3133,7 +3150,7 @@ class StaffController extends BaseController
             $cPct = (float) ($colData['percentage'] ?? 0.0);
 
             $sheet->mergeCells("A{$row}:D{$row}");
-            $sheet->setCellValue("A{$row}", strtoupper("{$cAbbr} — {$cName}") . '   |   College Total: ' . number_format($cTotal) . ' (' . number_format($cPct, 1) . '%)');
+            $sheet->setCellValueExplicit("A{$row}", \App\Services\ExportSanitizer::neutralizeFormula(strtoupper("{$cAbbr} — {$cName}") . '   |   College Total: ' . number_format($cTotal) . ' (' . number_format($cPct, 1) . '%)'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $sheet->getStyle("A{$row}:D{$row}")->applyFromArray([
                 'font' => ['bold' => true, 'color' => ['rgb' => 'FFFFFF'], 'size' => 9.5],
                 'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyMid]],
@@ -3170,7 +3187,7 @@ class StaffController extends BaseController
                     $items = array_values($dept['items'] ?? []);
 
                     if (empty($items)) {
-                        $sheet->setCellValue("A{$row}", $dTitle);
+                        $sheet->setCellValueExplicit("A{$row}", \App\Services\ExportSanitizer::neutralizeFormula($dTitle), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                         $sheet->setCellValue("B{$row}", 'No recorded responses');
                         $sheet->setCellValue("C{$row}", $dTotal);
                         $sheet->setCellValue("D{$row}", $dPctCol / 100);
@@ -3187,8 +3204,8 @@ class StaffController extends BaseController
                         $itCnt = (int) ($it['count'] ?? 0);
                         $itPct = (float) ($it['percentage'] ?? 0.0);
 
-                        $sheet->setCellValue("A{$row}", $iIdx === 0 ? "{$dTitle} (n={$dTotal})" : '');
-                        $sheet->setCellValue("B{$row}", $itLbl);
+                        $sheet->setCellValueExplicit("A{$row}", \App\Services\ExportSanitizer::neutralizeFormula($iIdx === 0 ? "{$dTitle} (n={$dTotal})" : ''), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                        $sheet->setCellValueExplicit("B{$row}", \App\Services\ExportSanitizer::neutralizeFormula($itLbl), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                         $sheet->setCellValue("C{$row}", $itCnt);
                         $sheet->setCellValue("D{$row}", $itPct / 100);
 
@@ -3255,7 +3272,7 @@ class StaffController extends BaseController
         $sheet->getRowDimension(1)->setRowHeight(28);
 
         $sheet->mergeCells('A2:D2');
-        $sheet->setCellValue('A2', 'SURVEY VISUAL GRAPHS & DISTRIBUTION ANALYSIS — ' . $surveyTitle);
+        $sheet->setCellValueExplicit('A2', \App\Services\ExportSanitizer::neutralizeFormula('SURVEY VISUAL GRAPHS & DISTRIBUTION ANALYSIS — ' . $surveyTitle), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         $sheet->getStyle('A2:D2')->applyFromArray([
             'font' => ['bold' => true, 'size' => 10.5, 'color' => ['rgb' => $gold]],
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyDark]],
@@ -3273,7 +3290,7 @@ class StaffController extends BaseController
         $sheet->mergeCells('B5:D5');
 
         $sheet->setCellValue('A6', 'Generated / Filters:');
-        $sheet->setCellValue('B6', $generatedAt . '  |  ' . $filterSummary);
+        $sheet->setCellValueExplicit('B6', \App\Services\ExportSanitizer::neutralizeFormula($generatedAt . '  |  ' . $filterSummary), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         $sheet->mergeCells('B6:D6');
 
         foreach ([5, 6] as $mr) {
@@ -3844,7 +3861,7 @@ class StaffController extends BaseController
         $sheet->getRowDimension(1)->setRowHeight(28);
 
         $sheet->mergeCells('A2:F2');
-        $sheet->setCellValue('A2', 'SURVEY RAW FREQUENCY & TOTALS REPORT — ' . $surveyTitle);
+        $sheet->setCellValueExplicit('A2', \App\Services\ExportSanitizer::neutralizeFormula('SURVEY RAW FREQUENCY & TOTALS REPORT — ' . $surveyTitle), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         $sheet->getStyle('A2:F2')->applyFromArray([
             'font' => ['bold' => true, 'size' => 10.5, 'color' => ['rgb' => $gold]],
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyDark]],
@@ -3865,7 +3882,7 @@ class StaffController extends BaseController
         $sheet->mergeCells('E5:F5');
 
         $sheet->setCellValue('A6', 'Filter Scope:');
-        $sheet->setCellValue('B6', $filterSummary);
+        $sheet->setCellValueExplicit('B6', \App\Services\ExportSanitizer::neutralizeFormula($filterSummary), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         $sheet->mergeCells('B6:C6');
         $sheet->setCellValue('D6', 'Total Answers / Avg Rate:');
         $sheet->setCellValue('E6', number_format($grandTotalRawAnswers) . ' answers (' . number_format($avgCoverage, 1) . '% avg)');
@@ -3894,7 +3911,7 @@ class StaffController extends BaseController
 
             // Category Banner
             $sheet->mergeCells("A{$row}:F{$row}");
-            $sheet->setCellValue("A{$row}", 'CATEGORY: ' . strtoupper($catName));
+            $sheet->setCellValueExplicit("A{$row}", \App\Services\ExportSanitizer::neutralizeFormula('CATEGORY: ' . strtoupper($catName)), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $sheet->getStyle("A{$row}:F{$row}")->applyFromArray([
                 'font' => ['bold' => true, 'size' => 10.5, 'color' => ['rgb' => 'FFFFFF']],
                 'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyMid]],
@@ -3926,7 +3943,7 @@ class StaffController extends BaseController
 
                 // Question Title Bar
                 $sheet->mergeCells("A{$row}:F{$row}");
-                $sheet->setCellValue("A{$row}", "Q{$globalQIdx}. {$qText}   [{$typeLabel}]");
+                $sheet->setCellValueExplicit("A{$row}", \App\Services\ExportSanitizer::neutralizeFormula("Q{$globalQIdx}. {$qText}   [{$typeLabel}]"), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                 $sheet->getStyle("A{$row}:F{$row}")->applyFromArray([
                     'font' => ['bold' => true, 'size' => 10, 'color' => ['rgb' => $navyDark]],
                     'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => 'E0ECFF']],
@@ -3967,7 +3984,7 @@ class StaffController extends BaseController
                     $isTop = $maxCount > 0 && $cnt === $maxCount;
 
                     $sheet->setCellValue("A{$row}", $optIdx);
-                    $sheet->setCellValue("B{$row}", $cText);
+                    $sheet->setCellValueExplicit("B{$row}", \App\Services\ExportSanitizer::neutralizeFormula($cText), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                     $sheet->setCellValue("C{$row}", $cnt);
                     $sheet->setCellValue("D{$row}", $pct / 100);
                     $sheet->setCellValue("E{$row}", $rateVsAlumni);
@@ -4032,7 +4049,7 @@ class StaffController extends BaseController
         $sumSheet = $spreadsheet->createSheet();
         $sumSheet->setTitle('Questions Summary');
         $sumSheet->mergeCells('A1:F1');
-        $sumSheet->setCellValue('A1', 'OVERALL QUESTIONS SUMMARY — ' . $surveyTitle);
+        $sumSheet->setCellValueExplicit('A1', \App\Services\ExportSanitizer::neutralizeFormula('OVERALL QUESTIONS SUMMARY — ' . $surveyTitle), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         $sumSheet->getStyle('A1:F1')->applyFromArray([
             'font' => ['bold' => true, 'size' => 12, 'color' => ['rgb' => 'FFFFFF']],
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyDark]],
@@ -4056,9 +4073,9 @@ class StaffController extends BaseController
         foreach ($summaryRows as $idx => $sm) {
             $totAns += (int) $sm['totalAnswers'];
             $sumSheet->setCellValue("A{$sr}", $sm['qNum']);
-            $sumSheet->setCellValue("B{$sr}", $sm['catName']);
-            $sumSheet->setCellValue("C{$sr}", $sm['qText']);
-            $sumSheet->setCellValue("D{$sr}", $sm['type']);
+            $sumSheet->setCellValueExplicit("B{$sr}", \App\Services\ExportSanitizer::neutralizeFormula((string) $sm['catName']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sumSheet->setCellValueExplicit("C{$sr}", \App\Services\ExportSanitizer::neutralizeFormula((string) $sm['qText']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sumSheet->setCellValueExplicit("D{$sr}", \App\Services\ExportSanitizer::neutralizeFormula((string) $sm['type']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $sumSheet->setCellValue("E{$sr}", $sm['totalAnswers']);
             $sumSheet->setCellValue("F{$sr}", $sm['respRate']);
             $bg = ($idx % 2 === 1) ? 'F8FAFC' : 'FFFFFF';
@@ -4979,14 +4996,14 @@ class StaffController extends BaseController
                 $startRow = $currentRow;
                 foreach ($graduates as $idx => $grad) {
                     if ($idx === 0) {
-                        $sheet->setCellValue("A{$currentRow}", $programName);
+                        $sheet->setCellValueExplicit("A{$currentRow}", \App\Services\ExportSanitizer::neutralizeFormula($programName), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                     }
                     $sheet->setCellValue("B{$currentRow}", $idx + 1);
-                    $sheet->setCellValue("C{$currentRow}", (string) ($grad['name'] ?? ''));
+                    $sheet->setCellValueExplicit("C{$currentRow}", \App\Services\ExportSanitizer::neutralizeFormula((string) ($grad['name'] ?? '')), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                     $sheet->mergeCells("D{$currentRow}:F{$currentRow}");
-                    $sheet->setCellValue("D{$currentRow}", (string) ($grad['status'] ?? 'Not Tracked'));
-                    $sheet->setCellValue("G{$currentRow}", (string) ($grad['employment'] ?? ''));
-                    $sheet->setCellValue("H{$currentRow}", (string) ($grad['supportingDoc'] ?? ''));
+                    $sheet->setCellValueExplicit("D{$currentRow}", \App\Services\ExportSanitizer::neutralizeFormula((string) ($grad['status'] ?? 'Not Tracked')), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                    $sheet->setCellValueExplicit("G{$currentRow}", \App\Services\ExportSanitizer::neutralizeFormula((string) ($grad['employment'] ?? '')), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                    $sheet->setCellValueExplicit("H{$currentRow}", \App\Services\ExportSanitizer::neutralizeFormula((string) ($grad['supportingDoc'] ?? '')), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
 
                     $sheet->getStyle("B{$currentRow}")->getAlignment()
                         ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
@@ -6577,6 +6594,19 @@ class StaffController extends BaseController
                 ->set($updatePayload)
                 ->update();
 
+            if ($hasStatusCol) {
+                $previousStatus = strtolower(trim((string) ($existing['status'] ?? 'active')));
+                $newStatusLower = strtolower(trim($status));
+                if ($newStatusLower !== $previousStatus) {
+                    $shouldBan = in_array($newStatusLower, ['inactive', 'locked', 'suspended'], true);
+                    $supabaseAuth = new \App\Services\SupabaseAuthService();
+                    $supabaseAuth->adminSetUserBanStatus($originalEmail, $shouldBan);
+                    if ($shouldBan) {
+                        $supabaseAuth->revokeLocalSessionsForEmail($originalEmail);
+                    }
+                }
+            }
+
             (new \App\Models\Activity_Model())->logActivity(
                 session('auth_user'),
                 'Updated coordinator account: ' . $firstName . ' ' . $lastName,
@@ -6889,14 +6919,14 @@ class StaffController extends BaseController
         // Block privilege escalation / cross-campus account hijacking
         helper('role');
         $targetRole = normalize_role((string) ($user['Role'] ?? ''));
-        if (is_developer_role($targetRole) || is_staff_role($targetRole)) {
+        if ($targetRole !== 'coordinator') {
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
-                'message' => 'Forbidden. Developer and Head Admin accounts cannot be reassigned here.',
+                'message' => 'Forbidden. Only existing coordinator accounts within your campus can be reassigned here.',
             ]);
         }
         $targetCampusId = (int) ($user['Campus'] ?? 0);
-        if ($targetCampusId > 0 && $targetCampusId !== $headAdminCampusId) {
+        if ($targetCampusId <= 0 || $targetCampusId !== $headAdminCampusId) {
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Forbidden. Cannot assign an account belonging to another campus.',
@@ -6934,6 +6964,21 @@ class StaffController extends BaseController
 
             $updatedUser = array_merge($user, $updateData);
             (new \App\Services\SupabaseAuthService())->syncLocalUserToSupabase($updatedUser);
+
+            (new \App\Models\Activity_Model())->logActivity(
+                session('auth_user'),
+                'Assigned coordinator to college: ' . (string) $collegeRow['College_Name'],
+                'coordinator',
+                [
+                    'coordinator_email' => strtolower($email),
+                    'campus_id'         => $headAdminCampusId,
+                    'college_id'        => (int) ($collegeRow['College_ID'] ?? 0),
+                    'college'           => (string) $collegeRow['College_Name'],
+                ],
+                'staff',
+                (string) $this->request->getIPAddress(),
+                (string) $this->request->getUserAgent()
+            );
 
             return $this->response->setJSON([
                 'success' => true,
@@ -8621,36 +8666,51 @@ class StaffController extends BaseController
         }
 
         $alumniModel = new \App\Models\AlumniModel();
+        $db = \Config\Database::connect();
+        $paymentCampusId = isset($payment['campus_id']) && is_numeric($payment['campus_id']) ? (int) $payment['campus_id'] : 0;
         $alumni = null;
 
-        // Try matching by alumni_id foreign key (points to alumni.id)
+        $findScopedAlumni = static function (callable $applyFilter) use ($db, $paymentCampusId): ?array {
+            $b = $db->table('alumni a')
+                ->select('a.*')
+                ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left');
+            if ($paymentCampusId > 0) {
+                $b->where('c."Campus_ID"', $paymentCampusId);
+            }
+            $applyFilter($b);
+            $row = $b->get()->getRowArray();
+            return is_array($row) ? $row : null;
+        };
+
+        // Try matching by alumni_id foreign key (points to alumni.id) strictly within payment campus
         if (!empty($payment['alumni_id']) && is_numeric($payment['alumni_id'])) {
-            $alumni = $alumniModel->find((int) $payment['alumni_id']);
+            $alumni = $findScopedAlumni(static fn ($b) => $b->where('a.id', (int) $payment['alumni_id']));
         }
 
-        // Fallback: match by payer email
+        // Fallback: match by payer email strictly within payment campus
         if (!$alumni && !empty($payment['payer_email'])) {
-            $alumni = $alumniModel->where('LOWER("Email")', strtolower(trim((string) $payment['payer_email'])))->first();
+            $payerEmailNorm = strtolower(trim((string) $payment['payer_email']));
+            $alumni = $findScopedAlumni(static fn ($b) => $b->where('LOWER(a."Email")', $payerEmailNorm));
         }
 
-        // Fallback: match by student number / alumni_id string
+        // Fallback: match by student number / alumni_id string strictly within payment campus
         if (!$alumni && !empty($payment['student_number'])) {
-            $alumni = $alumniModel->where('alumni_id', trim((string) $payment['student_number']))->first();
+            $studentNum = trim((string) $payment['student_number']);
+            $alumni = $findScopedAlumni(static fn ($b) => $b->where('a.alumni_id', $studentNum));
         }
 
-        // Fallback: match by payer name
+        // Fallback: match by payer name strictly within payment campus
         if (!$alumni && !empty($payment['payer_name'])) {
             $payerName = strtolower(trim((string) $payment['payer_name']));
-            $alumni = $alumniModel->where("LOWER(CONCAT(\"FirstName\", ' ', \"LastName\"))", $payerName)->first();
-            if (!$alumni) {
-                $alumni = $alumniModel->where("LOWER(CONCAT(TRIM(\"FirstName\"), ' ', TRIM(\"LastName\")))", $payerName)->first();
-            }
+            $alumni = $findScopedAlumni(static fn ($b) => $b->where("LOWER(CONCAT(TRIM(a.\"FirstName\"), ' ', TRIM(a.\"LastName\")))", $payerName));
         }
 
         if (!$alumni) {
-            // Fallback: check user_accounts (Role = 'alumni') if no row exists in alumni table yet
-            $db = \Config\Database::connect();
+            // Fallback: check user_accounts (Role = 'alumni') strictly within payment campus
             $uaBuilder = $db->table('user_accounts')->where('LOWER("Role"::text)', 'alumni');
+            if ($paymentCampusId > 0) {
+                $uaBuilder->where('Campus', $paymentCampusId);
+            }
             if (!empty($payment['payer_email'])) {
                 $uaBuilder->where('LOWER("Email")', strtolower(trim((string) $payment['payer_email'])));
             } elseif (!empty($payment['payer_name'])) {
@@ -8739,22 +8799,42 @@ class StaffController extends BaseController
             return $this->response->setStatusCode(401)->setBody('Unauthorized.');
         }
 
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            return $this->response->setStatusCode(403)->setBody('Forbidden.');
+        }
+
         $paymentModel = new \App\Models\PaymentModel();
-        $campusId = $this->getHeadAdminCampusId();
+        $requestedCollegeId = $this->request->getGet('college_id') ?? 'all';
 
         $filters = [
             'status' => $this->request->getGet('status') ?? 'all',
             'payment_purpose_id' => $this->request->getGet('payment_purpose_id') ?? 'all',
             'payment_type' => $this->request->getGet('payment_type') ?? 'all',
             'payment_method' => $this->request->getGet('payment_method') ?? 'all',
-            'college_id' => $this->request->getGet('college_id') ?? 'all',
+            'college_id' => 'all',
             'search' => $this->request->getGet('search') ?? '',
             'date_from' => $this->request->getGet('date_from') ?? '',
             'date_to' => $this->request->getGet('date_to') ?? '',
         ];
 
-        if ($campusId !== null && is_numeric($campusId)) {
-            $filters['campus_id'] = (int) $campusId;
+        if (! $scopeService->isGlobalScope($scope)) {
+            $scopedCampusId = (int) ($scope['campus_id'] ?? 0);
+            if ($scopedCampusId <= 0) {
+                return $this->response->setStatusCode(403)->setBody('Forbidden. Missing campus assignment.');
+            }
+            $filters['campus_id'] = $scopedCampusId;
+            if (($scope['scopeType'] ?? '') === 'college') {
+                $filters['college_id'] = (int) ($scope['college_id'] ?? 0);
+            } elseif ($requestedCollegeId !== 'all' && is_numeric($requestedCollegeId) && (int) $requestedCollegeId > 0) {
+                if (! $scopeService->isCollegeInScope((int) $requestedCollegeId, $scope)) {
+                    return $this->response->setStatusCode(403)->setBody('Forbidden. Selected college is outside your campus scope.');
+                }
+                $filters['college_id'] = (int) $requestedCollegeId;
+            }
+        } elseif ($requestedCollegeId !== 'all' && is_numeric($requestedCollegeId) && (int) $requestedCollegeId > 0) {
+            $filters['college_id'] = (int) $requestedCollegeId;
         }
 
         $payments = $paymentModel->getFilteredPayments($filters);
@@ -8962,8 +9042,9 @@ class StaffController extends BaseController
         $paymentMethod = trim((string) ($input['payment_method'] ?? 'all'));
         $status = trim((string) ($input['status'] ?? 'all'));
 
-        // Automatically use the campus of the logged-in account
-        $scopedCampusId = $this->getHeadAdminCampusId();
+        // Strictly enforce verified AssignmentScopeService scope (never fail open on empty/non-numeric campus)
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
 
         $filters = [];
 
@@ -8975,11 +9056,19 @@ class StaffController extends BaseController
             $filters['date_to'] = $dateTo;
         }
 
-        if ($scopedCampusId !== null && is_numeric($scopedCampusId) && (int) $scopedCampusId > 0) {
-            $filters['campus_id'] = (int) $scopedCampusId;
-        }
-
-        if ($collegeId !== 'all' && is_numeric($collegeId) && (int) $collegeId > 0) {
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            $filters['campus_id'] = -1;
+        } elseif (! $scopeService->isGlobalScope($scope)) {
+            $scopedCampusId = (int) ($scope['campus_id'] ?? 0);
+            $filters['campus_id'] = $scopedCampusId > 0 ? $scopedCampusId : -1;
+            if (($scope['scopeType'] ?? '') === 'college') {
+                $filters['college_id'] = (int) ($scope['college_id'] ?? -1);
+            } elseif ($collegeId !== 'all' && is_numeric($collegeId) && (int) $collegeId > 0) {
+                $filters['college_id'] = $scopeService->isCollegeInScope((int) $collegeId, $scope)
+                    ? (int) $collegeId
+                    : -1;
+            }
+        } elseif ($collegeId !== 'all' && is_numeric($collegeId) && (int) $collegeId > 0) {
             $filters['college_id'] = (int) $collegeId;
         }
 
@@ -9361,6 +9450,7 @@ class StaffController extends BaseController
         }
 
         return $this->response
+            ->setContentType('text/html', 'UTF-8')
             ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             ->setHeader('Pragma', 'no-cache')
             ->setBody(view($view));

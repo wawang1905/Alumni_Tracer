@@ -63,8 +63,25 @@ class EventModel extends Model
             return $builder;
         }
 
-        $type = (string) ($viewerScope['type'] ?? '');
-        if ($type === 'denied') {
+        // Normalize AssignmentScopeService scope arrays (`scopeType`/`role`) into EventModel viewer types
+        $type = strtolower(trim((string) ($viewerScope['type'] ?? '')));
+        if ($type === '' && isset($viewerScope['scopeType'])) {
+            $scopeType = strtolower(trim((string) $viewerScope['scopeType']));
+            if ($scopeType === 'global') {
+                return $builder;
+            }
+            if ($scopeType === 'denied') {
+                $type = 'denied';
+            } elseif ($scopeType === 'campus') {
+                $type = 'head_admin';
+            } elseif ($scopeType === 'college') {
+                $type = 'coordinator';
+            } elseif ($scopeType === 'self') {
+                $type = 'alumni';
+            }
+        }
+
+        if ($type === '' || $type === 'denied') {
             $builder->where('1 = 0', null, false);
             return $builder;
         }
@@ -121,11 +138,15 @@ class EventModel extends Model
             return $builder;
         }
 
-        if ($type === 'head_admin' && $campusId > 0) {
-            $builder->groupStart()
-                ->where('events.campus_id IS NULL', null, false)
-                ->orWhere('events.campus_id', $campusId)
-            ->groupEnd();
+        if ($type === 'head_admin') {
+            if ($campusId > 0) {
+                $builder->groupStart()
+                    ->where('events.campus_id IS NULL', null, false)
+                    ->orWhere('events.campus_id', $campusId)
+                ->groupEnd();
+            } else {
+                $builder->where('1 = 0', null, false);
+            }
         }
 
         return $builder;
@@ -228,17 +249,27 @@ class EventModel extends Model
     private function applyPastFilter($builder)
     {
         $tz = new \DateTimeZone('Asia/Manila');
-        $cutoff = (new \DateTimeImmutable('now', $tz))->modify('-' . self::ONGOING_WINDOW_HOURS . ' hours');
-        $today = $cutoff->format('Y-m-d');
+        $now = new \DateTimeImmutable('now', $tz);
+        $today = $now->format('Y-m-d');
+        $nowTime = $now->format('H:i:s');
+        $cutoff = $now->modify('-' . self::ONGOING_WINDOW_HOURS . ' hours');
+        $cutoffDate = $cutoff->format('Y-m-d');
         $cutoffTime = $cutoff->format('H:i:s');
 
-        return $builder->groupStart()
-            ->where('events."Date" <', $today)
-            ->orGroupStart()
-                ->where('events."Date"', $today)
-                ->where('events.time <=', $cutoffTime)
-            ->groupEnd()
-        ->groupEnd();
+        return $builder->where("LOWER(COALESCE(events.\"Status\", '')) != 'cancelled'", null, false)
+            ->groupStart()
+                ->where('events."Date" <', $today)
+                ->orGroupStart()
+                    ->where('events."Date"', $today)
+                    ->where('events.time_end IS NOT NULL', null, false)
+                    ->where('events.time_end <', $nowTime)
+                ->groupEnd()
+                ->orGroupStart()
+                    ->where('events.time_end IS NULL', null, false)
+                    ->where('events."Date"', $cutoffDate)
+                    ->where('events.time <=', $cutoffTime)
+                ->groupEnd()
+            ->groupEnd();
     }
 
     public function findEventScoped(int $id, ?array $viewerScope = null): ?array
@@ -313,15 +344,22 @@ class EventModel extends Model
             return $this->hydrateAutoStatuses($rows);
         }
 
-        if ($target === 'upcoming' || $target === 'active') {
+        if ($target === 'upcoming') {
             $rows = $this->applyUpcomingFilter($builder)
                 ->orderBy('events."Date"', 'ASC')
                 ->orderBy('events.time', 'ASC')
                 ->findAll();
             $hydrated = $this->hydrateAutoStatuses($rows);
-            return $target === 'upcoming'
-                ? array_values(array_filter($hydrated, static fn (array $ev): bool => strtolower((string) ($ev['status'] ?? '')) === 'upcoming'))
-                : $hydrated;
+            return array_values(array_filter($hydrated, static fn (array $ev): bool => strtolower((string) ($ev['status'] ?? '')) === 'upcoming'));
+        }
+
+        if ($target === 'active') {
+            $rows = $builder->where("LOWER(COALESCE(events.\"Status\", '')) != 'cancelled'", null, false)
+                ->orderBy('events."Date"', 'ASC')
+                ->orderBy('events.time', 'ASC')
+                ->findAll();
+            $hydrated = $this->hydrateAutoStatuses($rows);
+            return array_values(array_filter($hydrated, static fn (array $ev): bool => in_array(strtolower((string) ($ev['status'] ?? '')), ['upcoming', 'ongoing'], true)));
         }
 
         if ($target === 'completed') {
@@ -329,7 +367,8 @@ class EventModel extends Model
                 ->orderBy('events."Date"', 'DESC')
                 ->orderBy('events.time', 'DESC')
                 ->findAll();
-            return $this->hydrateAutoStatuses($rows);
+            $hydrated = $this->hydrateAutoStatuses($rows);
+            return array_values(array_filter($hydrated, static fn (array $ev): bool => strtolower((string) ($ev['status'] ?? '')) === 'completed'));
         }
 
         $all = $this->getAllEventsOrdered($viewerScope);

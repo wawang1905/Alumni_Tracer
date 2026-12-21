@@ -65,14 +65,19 @@
 
     function isSameOriginUrl(input) {
         try {
-            const rawUrl = typeof input === 'string'
-                ? input
-                : (input && typeof input.url === 'string' ? input.url : '');
-            if (!rawUrl) return true;
+            let rawUrl = '';
+            if (typeof input === 'string') {
+                rawUrl = input;
+            } else if (typeof URL !== 'undefined' && input instanceof URL) {
+                rawUrl = input.href;
+            } else if (input && typeof input.url === 'string') {
+                rawUrl = input.url;
+            }
+            if (!rawUrl) return false;
             const resolved = new URL(rawUrl, window.location.href);
             return resolved.origin === window.location.origin;
         } catch (_) {
-            return true;
+            return false;
         }
     }
 
@@ -88,6 +93,7 @@
             const candidateUrls = [
                 new URL('../auth/session', window.location.href).toString(),
                 new URL('auth/session', window.location.href).toString(),
+                new URL('/auth/session', window.location.origin).toString(),
             ];
 
             tokenBootstrapPromise = (async () => {
@@ -129,7 +135,7 @@
                 headers.set('X-Requested-With', 'XMLHttpRequest');
             }
             nextInit.headers = headers;
-            if (!nextInit.credentials) {
+            if (!nextInit.credentials && !(typeof Request !== 'undefined' && input instanceof Request)) {
                 nextInit.credentials = 'same-origin';
             }
             return nativeFetch(input, nextInit).then((res) => {
@@ -176,11 +182,20 @@
 
     if (typeof XMLHttpRequest !== 'undefined' && XMLHttpRequest.prototype) {
         const origOpen = XMLHttpRequest.prototype.open;
+        const origSetHeader = XMLHttpRequest.prototype.setRequestHeader;
         const origSend = XMLHttpRequest.prototype.send;
         XMLHttpRequest.prototype.open = function (method, url) {
             this.__gvMethod = String(method || 'GET').toUpperCase();
             this.__gvUrl = url;
+            this.__gvHeaders = Object.create(null);
             return origOpen.apply(this, arguments);
+        };
+        XMLHttpRequest.prototype.setRequestHeader = function (name, value) {
+            if (!this.__gvHeaders) {
+                this.__gvHeaders = Object.create(null);
+            }
+            this.__gvHeaders[String(name || '').toLowerCase()] = true;
+            return origSetHeader.apply(this, arguments);
         };
         XMLHttpRequest.prototype.send = function () {
             if (isSameOriginUrl(this.__gvUrl)) {
@@ -199,8 +214,13 @@
                 const token = getCsrfToken();
                 if (token) {
                     try {
-                        this.setRequestHeader(CSRF_HEADER_NAME, token);
-                        this.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+                        const headersMap = this.__gvHeaders || {};
+                        if (!headersMap[CSRF_HEADER_NAME.toLowerCase()]) {
+                            origSetHeader.call(this, CSRF_HEADER_NAME, token);
+                        }
+                        if (!headersMap['x-requested-with']) {
+                            origSetHeader.call(this, 'X-Requested-With', 'XMLHttpRequest');
+                        }
                     } catch (_) {
                         // Ignore if headers already finalized
                     }

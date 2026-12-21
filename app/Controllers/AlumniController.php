@@ -1179,9 +1179,24 @@ class AlumniController extends BaseController
                 ->where('"GraduationYear"', (int) $year)
                 ->delete();
 
-            $db->table('alumni_batches')
-                ->where('id', (int) $existing['id'])
-                ->delete();
+            $existingCampusId = isset($existing['Campus_ID']) && $existing['Campus_ID'] !== null ? (int) $existing['Campus_ID'] : 0;
+            if ($existingCampusId === $campusId) {
+                $db->table('alumni_batches')
+                    ->where('id', (int) $existing['id'])
+                    ->delete();
+            } elseif ($existingCampusId === 0) {
+                // Only remove legacy shared (Campus_ID IS NULL) batch row if no other campus still has alumni in it
+                $otherCampusAlumni = $db->table('alumni a')
+                    ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
+                    ->where('a."GraduationYear"', $year)
+                    ->where('(c."Campus_ID" IS NULL OR c."Campus_ID" != ' . $campusId . ')', null, false)
+                    ->countAllResults();
+                if ($otherCampusAlumni === 0) {
+                    $db->table('alumni_batches')
+                        ->where('id', (int) $existing['id'])
+                        ->delete();
+                }
+            }
 
             if ($db->transStatus() === false) {
                 $db->transRollback();
@@ -1692,6 +1707,7 @@ class AlumniController extends BaseController
         }
 
         return $this->response
+            ->setContentType('text/html', 'UTF-8')
             ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             ->setHeader('Pragma', 'no-cache')
             ->setBody(view($view));
@@ -3030,13 +3046,14 @@ XML;
     public function profilePage(): ResponseInterface
     {
         if (! $this->isAlumniAuthorized()) {
-            return $this->response->setStatusCode(401)->setJSON([
-                'success' => false,
-                'message' => 'Unauthorized.',
-            ]);
+            return redirect()->to(base_url('/'));
         }
 
-        return $this->response->setBody(view('HTML/Alumni/Profile.html'));
+        return $this->response
+            ->setContentType('text/html', 'UTF-8')
+            ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->setHeader('Pragma', 'no-cache')
+            ->setBody(view('HTML/Alumni/Profile.html'));
     }
 
     // ── Profile Picture Upload ────────────────────────────────────────────────
@@ -3642,12 +3659,17 @@ XML;
         if ($this->storage->isSupabaseReference($storedPath)) {
             $downloaded = $this->storage->downloadObject($storedPath);
             if (is_array($downloaded) && $downloaded['body'] !== '') {
-                return $this->response
-                    ->setHeader('Content-Type', $mimeType !== '' ? $mimeType : $downloaded['contentType'])
+                $effectiveMime = $mimeType !== '' ? $mimeType : $downloaded['contentType'];
+                $disposition = str_contains(strtolower($effectiveMime), 'pdf') ? 'attachment' : 'inline';
+                $resp = $this->response
+                    ->setHeader('Content-Type', $effectiveMime)
                     ->setHeader('Cache-Control', 'private, no-store, max-age=0')
                     ->setHeader('X-Content-Type-Options', 'nosniff')
-                    ->setHeader('Content-Disposition', 'inline; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($row['Original_Name'] ?? 'employment_proof')) . '"')
-                    ->setBody($downloaded['body']);
+                    ->setHeader('Content-Disposition', $disposition . '; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($row['Original_Name'] ?? 'employment_proof')) . '"');
+                if ($disposition === 'attachment') {
+                    $resp->setHeader('Content-Security-Policy', 'sandbox');
+                }
+                return $resp->setBody($downloaded['body']);
             }
             $signedUrl = $this->storage->createSignedUrl($storedPath, 120);
             if ($signedUrl !== null) {
@@ -4371,34 +4393,6 @@ XML;
         }
 
         return $result;
-    }
-
-    private function fetchImageAsDataUri(string $url, string $fallbackMime = 'image/jpeg'): ?string
-    {
-        try {
-            $ctx = stream_context_create([
-                'http' => ['timeout' => 5],
-                'ssl'  => ['verify_peer' => true, 'verify_peer_name' => true],
-            ]);
-            $bytes = @file_get_contents($url, false, $ctx);
-            if (! is_string($bytes) || $bytes === '') {
-                return null;
-            }
-            $mime = $fallbackMime;
-            if (function_exists('finfo_open')) {
-                $finfo = @finfo_open(FILEINFO_MIME_TYPE);
-                if ($finfo) {
-                    $detected = @finfo_buffer($finfo, $bytes);
-                    @finfo_close($finfo);
-                    if (is_string($detected) && str_starts_with($detected, 'image/')) {
-                        $mime = $detected;
-                    }
-                }
-            }
-            return 'data:' . $mime . ';base64,' . base64_encode($bytes);
-        } catch (\Throwable $e) {
-            return null;
-        }
     }
 
     /**

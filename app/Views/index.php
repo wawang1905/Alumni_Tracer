@@ -253,8 +253,8 @@
   </div>
 
   <script>
-    window.appBaseUrl = <?= json_encode(base_url('/'), JSON_UNESCAPED_SLASHES) ?>;
-    window.signupOptions = <?= json_encode($signupOptions ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?>;
+    window.appBaseUrl = <?= json_encode(base_url('/'), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    window.signupOptions = <?= json_encode($signupOptions ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
 
     // Password visibility toggle

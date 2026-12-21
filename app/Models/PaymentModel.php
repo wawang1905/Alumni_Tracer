@@ -304,7 +304,6 @@ class PaymentModel extends Model
     public function getPaymentStatistics(?int $campus_id = null, array $departmentScope = []): array
     {
         $builder = $this->db->table($this->table . ' p');
-        $builder->select('p.amount, p.status, p.payment_type, p.payment_purpose_id, pp.code AS purpose_code');
         $builder->join('payment_purposes pp', 'pp.id = p.payment_purpose_id', 'left');
 
         if ($campus_id !== null) {
@@ -320,16 +319,20 @@ class PaymentModel extends Model
             $builder->join('colleges c', 'c.College_ID = p.college_id', 'left');
             $builder->join('alumni a', 'a.id = p.alumni_id', 'left');
             $builder->join('colleges ac', 'ac.College_ID = a.College_ID', 'left');
-            $builder->join('user_accounts ua_payer', 'LOWER(ua_payer."Email") = LOWER(p.payer_email)', 'left');
             $builder->groupStart();
             if ($coordCollegeIdFilter > 0) {
                 $builder->where('p.college_id', $coordCollegeIdFilter);
                 $builder->orWhere('a."College_ID"', $coordCollegeIdFilter);
             }
             if ($coordCollegeNameFilter !== '') {
+                $escapedCollege = $this->db->escape(strtolower($coordCollegeNameFilter));
                 $builder->orWhere('LOWER(c."College_Name")', strtolower($coordCollegeNameFilter));
                 $builder->orWhere('LOWER(ac."College_Name")', strtolower($coordCollegeNameFilter));
-                $builder->orWhere('LOWER(ua_payer."College")', strtolower($coordCollegeNameFilter));
+                $builder->orWhere(
+                    'EXISTS (SELECT 1 FROM user_accounts ua_payer WHERE LOWER(ua_payer."Email") = LOWER(p.payer_email) AND LOWER(ua_payer."College") = ' . $escapedCollege . ')',
+                    null,
+                    false
+                );
             }
             if ($coordUserIdFilter > 0) {
                 $builder->orGroupStart()
@@ -341,14 +344,18 @@ class PaymentModel extends Model
         } elseif ($deptIdFilter > 0 || $deptNameFilter !== '') {
             $builder->join('alumni a', 'a.id = p.alumni_id', 'left');
             $builder->join('departments ad', 'ad.Department_ID = a.Department_ID', 'left');
-            $builder->join('user_accounts ua_payer', 'LOWER(ua_payer."Email") = LOWER(p.payer_email)', 'left');
             $builder->groupStart();
             if ($deptIdFilter > 0) {
                 $builder->where('a."Department_ID"', $deptIdFilter);
             }
             if ($deptNameFilter !== '') {
+                $escapedDept = $this->db->escape(strtolower($deptNameFilter));
                 $builder->orWhere('LOWER(ad."Department_Name")', strtolower($deptNameFilter));
-                $builder->orWhere('LOWER(ua_payer."Department")', strtolower($deptNameFilter));
+                $builder->orWhere(
+                    'EXISTS (SELECT 1 FROM user_accounts ua_payer WHERE LOWER(ua_payer."Email") = LOWER(p.payer_email) AND LOWER(ua_payer."Department") = ' . $escapedDept . ')',
+                    null,
+                    false
+                );
             }
             if ($coordUserIdFilter > 0) {
                 $builder->orGroupStart()

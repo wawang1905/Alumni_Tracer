@@ -96,7 +96,7 @@ class Supabase extends BaseConfig
      */
     public function getClientApiKey(): string
     {
-        return $this->publishableKey !== '' ? $this->publishableKey : $this->secretKey;
+        return $this->publishableKey;
     }
 
     /**

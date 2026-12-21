@@ -137,6 +137,11 @@ async function askConfirmation(options = {}) {
         });
     }
 
+    const isDanger = level === 'high' || Boolean(config.danger);
+    const iconClass = String(config.iconClass || (isDanger ? 'fa-triangle-exclamation' : 'fa-circle-question'));
+    const confirmText = String(config.confirmText || 'Confirm');
+    const cancelText = String(config.cancelText || 'Cancel');
+
     const modal = ensureConfirmationModal();
     const titleEl = document.getElementById('developerConfirmTitle');
     const messageEl = document.getElementById('developerConfirmMessage');

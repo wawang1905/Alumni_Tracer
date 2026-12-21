@@ -826,9 +826,7 @@ class SupabaseAuthService
             return ['success' => false, 'status' => 0, 'error' => 'Invalid or expired password reset link.'];
         }
 
-        $headers = array_merge($this->buildClientHeaders(), [
-            'Authorization: Bearer ' . trim($recoveryAccessToken),
-        ]);
+        $headers = $this->buildClientHeaders(trim($recoveryAccessToken));
 
         $response = $this->request(
             'PUT',

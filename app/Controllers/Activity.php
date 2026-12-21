@@ -293,13 +293,7 @@ class Activity extends BaseController
 
         fputcsv($handle, ['ID', 'Action', 'Category', 'Description', 'User', 'Email', 'IP Address', 'Date']);
 
-        $safeCell = static function (mixed $value): string {
-            $str = (string) ($value ?? '');
-            if ($str !== '' && preg_match('/^[\t\r\n]*[=+\-@]/', $str) === 1) {
-                return "'" . $str;
-            }
-            return $str;
-        };
+        $safeCell = static fn (mixed $value): string => \App\Services\ExportSanitizer::neutralizeFormula($value);
 
         foreach ($activities as $activity) {
             fputcsv($handle, [

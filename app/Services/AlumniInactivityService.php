@@ -89,14 +89,20 @@ class AlumniInactivityService
         $hasProcessedCol = $db->fieldExists('inactivity_processed_at', 'surveys');
         $hasLastCheckCol = $db->fieldExists('last_inactivity_check_at', 'alumni');
 
-        $survey = $db->table('surveys')->where('id', $surveyId)->get()->getRowArray();
+        $now = date('Y-m-d H:i:s');
+        $db->transBegin();
+
+        // Acquire row-level lock on the survey to prevent concurrent double-processing (TOCTOU)
+        $survey = $db->query('SELECT * FROM surveys WHERE id = ? FOR UPDATE', [$surveyId])->getRowArray();
         if (! is_array($survey)) {
+            $db->transRollback();
             $summary['reason'] = 'Survey not found.';
             return $summary;
         }
 
         $surveyState = strtolower(trim((string) ($survey['survey_state'] ?? 'not posted')));
         if ($surveyState !== 'posted') {
+            $db->transRollback();
             $summary['reason'] = 'Survey was never posted.';
             return $summary;
         }
@@ -105,11 +111,13 @@ class AlumniInactivityService
         $closeRaw = trim((string) ($survey['close_datetime'] ?? ''));
         $isPastClose = $closeRaw !== '' && strtotime($closeRaw) !== false && strtotime($closeRaw) < time();
         if ($surveyStatus !== 'closed' && ! $isPastClose) {
+            $db->transRollback();
             $summary['reason'] = 'Survey is still open.';
             return $summary;
         }
 
         if ($hasProcessedCol && ! empty($survey['inactivity_processed_at'])) {
+            $db->transRollback();
             $summary['reason'] = 'Survey already processed for inactivity.';
             return $summary;
         }
@@ -117,73 +125,51 @@ class AlumniInactivityService
         $currentBatch = max(1, (int) ($survey['current_batch'] ?? 1));
         $campusId = isset($survey['campus_id']) && $survey['campus_id'] !== null ? (int) $survey['campus_id'] : 0;
 
-        // Collect all respondent emails who answered this survey (current cycle)
-        $respRows = $db->table('responses')
-            ->select('LOWER(TRIM(user_email)) AS email', false)
-            ->where('survey_id', $surveyId)
-            ->where('survey_number', $currentBatch)
-            ->where('user_email IS NOT NULL', null, false)
-            ->get()
-            ->getResultArray();
+        $scopeJoin = $campusId > 0
+            ? ' AND EXISTS (SELECT 1 FROM colleges c WHERE c."College_ID" = a."College_ID" AND c."Campus_ID" = ' . $campusId . ')'
+            : '';
+        $lastCheckSql = $hasLastCheckCol ? ', last_inactivity_check_at = ' . $db->escape($now) : '';
+        $respondedExistsSql = 'EXISTS (
+            SELECT 1 FROM responses r
+            WHERE r.survey_id = ' . $surveyId . '
+              AND COALESCE(r.survey_number, 1) = ' . $currentBatch . '
+              AND r.user_email IS NOT NULL
+              AND LOWER(TRIM(r.user_email)) = LOWER(TRIM(a."Email"))
+        )';
 
-        $respondentEmails = [];
-        foreach ($respRows as $r) {
-            $em = strtolower(trim((string) ($r['email'] ?? '')));
-            if ($em !== '') {
-                $respondentEmails[$em] = true;
-            }
-        }
+        // 1. Set-based reset + auto-reactivate for alumni who responded in this cycle
+        $resetQuery = $db->query(
+            'UPDATE alumni a
+             SET consecutive_missed_surveys = 0,
+                 "Status" = CASE WHEN LOWER(TRIM(COALESCE(a."Status"::text, \'\'))) = \'inactive\' THEN \'active\'::alumni_status ELSE a."Status" END'
+            . $lastCheckSql . '
+             WHERE a."Email" IS NOT NULL AND TRIM(a."Email") <> \'\''
+            . $scopeJoin . '
+               AND ' . $respondedExistsSql . '
+             RETURNING a.id'
+        );
+        $summary['respondents_reset'] = $resetQuery ? count($resetQuery->getResultArray()) : 0;
 
-        // Load all alumni in the survey's campus scope
-        $alumniBuilder = $db->table('alumni a')
-            ->select('a.id, LOWER(TRIM(a."Email")) AS email, LOWER(TRIM(COALESCE(a."Status"::text, \'\'))) AS status, COALESCE(a.consecutive_missed_surveys, 0) AS missed', false)
-            ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left');
-        if ($campusId > 0) {
-            $alumniBuilder->where('c."Campus_ID"', $campusId);
-        }
-        $alumniRows = $alumniBuilder->get()->getResultArray();
-
-        $now = date('Y-m-d H:i:s');
-        $db->transStart();
-
-        foreach ($alumniRows as $al) {
-            $alId = (int) ($al['id'] ?? 0);
-            if ($alId <= 0) {
-                continue;
-            }
-            $email = strtolower(trim((string) ($al['email'] ?? '')));
-            $currentStatus = (string) ($al['status'] ?? '');
-            $currentMissed = max(0, (int) ($al['missed'] ?? 0));
-
-            if ($email !== '' && isset($respondentEmails[$email])) {
-                $upd = ['consecutive_missed_surveys' => 0];
-                if ($hasLastCheckCol) {
-                    $upd['last_inactivity_check_at'] = $now;
+        // 2. Set-based increment for registered, non-inactive, non-pending alumni who missed this survey
+        $threshold = self::MISSED_SURVEY_THRESHOLD;
+        $missedQuery = $db->query(
+            'UPDATE alumni a
+             SET consecutive_missed_surveys = COALESCE(a.consecutive_missed_surveys, 0) + 1,
+                 "Status" = CASE WHEN (COALESCE(a.consecutive_missed_surveys, 0) + 1) >= ' . $threshold . ' THEN \'inactive\'::alumni_status ELSE a."Status" END'
+            . $lastCheckSql . '
+             WHERE a."Email" IS NOT NULL AND TRIM(a."Email") <> \'\'
+               AND LOWER(TRIM(COALESCE(a."Status"::text, \'\'))) NOT IN (\'inactive\', \'pending\')'
+            . $scopeJoin . '
+               AND NOT ' . $respondedExistsSql . '
+             RETURNING (COALESCE(a.consecutive_missed_surveys, 0) >= ' . $threshold . ') AS became_inactive'
+        );
+        if ($missedQuery) {
+            foreach ($missedQuery->getResultArray() as $row) {
+                $summary['missed_incremented']++;
+                if ($row['became_inactive'] === true || $row['became_inactive'] === 't' || $row['became_inactive'] === 1) {
+                    $summary['marked_inactive']++;
                 }
-                if ($currentStatus === 'inactive') {
-                    $upd['Status'] = 'active';
-                }
-                $db->table('alumni')->where('id', $alId)->update($upd);
-                $summary['respondents_reset']++;
-                continue;
             }
-
-            // Skip alumni already tagged inactive (avoid unbounded counter inflation)
-            if ($currentStatus === 'inactive') {
-                continue;
-            }
-
-            $newMissed = $currentMissed + 1;
-            $upd = ['consecutive_missed_surveys' => $newMissed];
-            if ($hasLastCheckCol) {
-                $upd['last_inactivity_check_at'] = $now;
-            }
-            if ($newMissed >= self::MISSED_SURVEY_THRESHOLD) {
-                $upd['Status'] = 'inactive';
-                $summary['marked_inactive']++;
-            }
-            $db->table('alumni')->where('id', $alId)->update($upd);
-            $summary['missed_incremented']++;
         }
 
         if ($hasProcessedCol) {
@@ -192,13 +178,13 @@ class AlumniInactivityService
             ]);
         }
 
-        $db->transComplete();
-
-        if (! $db->transStatus()) {
+        if ($db->transStatus() === false) {
+            $db->transRollback();
             $summary['reason'] = 'Database transaction failed while processing inactivity.';
             return $summary;
         }
 
+        $db->transCommit();
         $summary['processed'] = true;
         return $summary;
     }

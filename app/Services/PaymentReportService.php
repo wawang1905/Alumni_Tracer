@@ -145,7 +145,7 @@ class PaymentReportService
         // 3. Render a separate table for each College
         foreach ($paymentsByCollege as $collegeName => $collegePayments) {
             // College Header Banner
-            $sheet->setCellValue("A{$currentRow}", strtoupper($collegeName));
+            $sheet->setCellValueExplicit("A{$currentRow}", ExportSanitizer::neutralizeFormula(strtoupper($collegeName)), DataType::TYPE_STRING);
             $sheet->mergeCells("A{$currentRow}:E{$currentRow}");
             $sheet->getStyle("A{$currentRow}:E{$currentRow}")->applyFromArray($collegeTitleStyle);
             $sheet->getRowDimension($currentRow)->setRowHeight(24);
@@ -222,7 +222,7 @@ class PaymentReportService
             }
 
             // College Subtotal Row
-            $sheet->setCellValue("A{$currentRow}", "Total ({$collegeName})");
+            $sheet->setCellValueExplicit("A{$currentRow}", ExportSanitizer::neutralizeFormula("Total ({$collegeName})"), DataType::TYPE_STRING);
             $sheet->mergeCells("A{$currentRow}:D{$currentRow}");
             $sheet->setCellValue("E{$currentRow}", $collegeSubtotal);
             $sheet->getStyle("E{$currentRow}")->getNumberFormat()->setFormatCode($currencyFormat);

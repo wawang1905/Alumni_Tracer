@@ -78,8 +78,16 @@ class EventController extends BaseController
         }
 
         $role = normalize_role((string) ($authUser['role'] ?? ''));
-        if (is_developer_role($role) || $role === '') {
+        if (is_developer_role($role)) {
             return null;
+        }
+        if ($role === '') {
+            return [
+                'type'          => 'denied',
+                'campus_id'     => null,
+                'college_id'    => null,
+                'department_id' => null,
+            ];
         }
 
         if ($role === 'alumni') {
@@ -413,10 +421,10 @@ class EventController extends BaseController
         } elseif (($scope['scopeType'] ?? '') === 'campus') {
             $headAdminCampusId = (int) ($scope['campus_id'] ?? 0);
             $eventCampusId = isset($existing['campus_id']) && $existing['campus_id'] !== null ? (int) $existing['campus_id'] : 0;
-            if ($headAdminCampusId <= 0 || ($eventCampusId > 0 && $eventCampusId !== $headAdminCampusId)) {
+            if ($headAdminCampusId <= 0 || $eventCampusId <= 0 || $eventCampusId !== $headAdminCampusId) {
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
-                    'message' => 'You do not have permission to edit events belonging to another campus.',
+                    'message' => 'You do not have permission to edit global or cross-campus events.',
                 ]);
             }
         }
@@ -586,10 +594,10 @@ class EventController extends BaseController
         } elseif (($scope['scopeType'] ?? '') === 'campus') {
             $headAdminCampusId = (int) ($scope['campus_id'] ?? 0);
             $eventCampusId = isset($existing['campus_id']) && $existing['campus_id'] !== null ? (int) $existing['campus_id'] : 0;
-            if ($headAdminCampusId <= 0 || ($eventCampusId > 0 && $eventCampusId !== $headAdminCampusId)) {
+            if ($headAdminCampusId <= 0 || $eventCampusId <= 0 || $eventCampusId !== $headAdminCampusId) {
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
-                    'message' => 'You do not have permission to delete events belonging to another campus.',
+                    'message' => 'You do not have permission to delete global or cross-campus events.',
                 ]);
             }
         }

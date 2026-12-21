@@ -201,9 +201,9 @@ class CoordinatorController extends BaseController
                 if ($em !== '' && isset($deptEmails[$em])) {
                     $totalResponses++;
                     $rev = strtolower(trim((string) ($rr['review_status'] ?? 'pending')));
-                    if ($rev === 'reviewed') {
+                    if (in_array($rev, ['approved', 'reviewed'], true)) {
                         $reviewedCount++;
-                    } elseif ($rev === 'needs_revision') {
+                    } elseif (in_array($rev, ['needs_revision', 'rejected'], true)) {
                         $needsRevisionCount++;
                     } else {
                         $pendingReviewCount++;
@@ -1102,10 +1102,10 @@ class CoordinatorController extends BaseController
         foreach ($metaRows as [$rNum, $lLabel, $lVal, $rLabel, $rVal]) {
             $sheet->setCellValue("A{$rNum}", $lLabel);
             $sheet->mergeCells("A{$rNum}:B{$rNum}");
-            $sheet->setCellValue("C{$rNum}", $lVal);
+            $sheet->setCellValueExplicit("C{$rNum}", \App\Services\ExportSanitizer::neutralizeFormula((string) $lVal), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $sheet->mergeCells("C{$rNum}:E{$rNum}");
             $sheet->setCellValue("F{$rNum}", $rLabel);
-            $sheet->setCellValue("G{$rNum}", $rVal);
+            $sheet->setCellValueExplicit("G{$rNum}", \App\Services\ExportSanitizer::neutralizeFormula((string) $rVal), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $sheet->mergeCells("G{$rNum}:I{$rNum}");
 
             $sheet->getStyle("A{$rNum}:B{$rNum}")->applyFromArray([
@@ -1186,10 +1186,13 @@ class CoordinatorController extends BaseController
         foreach ($grouped as $group) {
             $gRate = $group['total'] > 0 ? round(($group['responded'] / $group['total']) * 100, 1) : 0.0;
             $sheet->mergeCells("A{$rowIdx}:I{$rowIdx}");
-            $sheet->setCellValue(
+            $sheet->setCellValueExplicit(
                 "A{$rowIdx}",
-                strtoupper($group['college']) . '  —  ' . strtoupper($group['department'])
-                . "   |   Total Alumni: {$group['total']}   ·   Responded: {$group['responded']} ({$gRate}%)   ·   Not Responded: {$group['not_responded']}"
+                \App\Services\ExportSanitizer::neutralizeFormula(
+                    strtoupper($group['college']) . '  —  ' . strtoupper($group['department'])
+                    . "   |   Total Alumni: {$group['total']}   ·   Responded: {$group['responded']} ({$gRate}%)   ·   Not Responded: {$group['not_responded']}"
+                ),
+                \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
             );
             $sheet->getStyle("A{$rowIdx}:I{$rowIdx}")->applyFromArray([
                 'font' => ['bold' => true, 'size' => 10, 'color' => ['rgb' => $navyDark]],
@@ -1290,7 +1293,7 @@ class CoordinatorController extends BaseController
         $summarySheet->getRowDimension(1)->setRowHeight(26);
 
         $summarySheet->mergeCells('A2:F2');
-        $summarySheet->setCellValue('A2', $surveyTitle . ' · ' . $collegeName);
+        $summarySheet->setCellValueExplicit('A2', \App\Services\ExportSanitizer::neutralizeFormula($surveyTitle . ' · ' . $collegeName), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
         $summarySheet->getStyle('A2:F2')->applyFromArray([
             'font' => ['bold' => true, 'size' => 10, 'color' => ['rgb' => $gold]],
             'fill' => ['fillType' => \PhpOffice\PhpSpreadsheet\Style\Fill::FILL_SOLID, 'startColor' => ['rgb' => $navyDark]],
@@ -1350,8 +1353,8 @@ class CoordinatorController extends BaseController
         $gIdx = 0;
         foreach ($grouped as $group) {
             $gRate = $group['total'] > 0 ? round(($group['responded'] / $group['total']) * 100, 1) . '%' : '0%';
-            $summarySheet->setCellValue('A' . $sr, $group['college']);
-            $summarySheet->setCellValue('B' . $sr, $group['department']);
+            $summarySheet->setCellValueExplicit('A' . $sr, \App\Services\ExportSanitizer::neutralizeFormula((string) $group['college']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $summarySheet->setCellValueExplicit('B' . $sr, \App\Services\ExportSanitizer::neutralizeFormula((string) $group['department']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $summarySheet->setCellValue('C' . $sr, $group['total']);
             $summarySheet->setCellValue('D' . $sr, $group['responded']);
             $summarySheet->setCellValue('E' . $sr, $group['not_responded']);
@@ -1655,7 +1658,7 @@ class CoordinatorController extends BaseController
 
         // 2. Fetch alumni strictly within verified Campus -> College scope (and optional selected batch)
         $alumniBuilder = $db->table('alumni a')
-            ->select('a.id, a.alumni_id, a."Email", a."GraduationYear"')
+            ->select('a.id, a.alumni_id, a."Email", a."GraduationYear", a."Status"')
             ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
             ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left');
 
@@ -1707,9 +1710,9 @@ class CoordinatorController extends BaseController
                     $totalResponses++;
 
                     $rev = strtolower(trim((string) ($rr['review_status'] ?? 'pending')));
-                    if ($rev === 'reviewed') {
+                    if (in_array($rev, ['approved', 'reviewed'], true)) {
                         $reviewedCount++;
-                    } elseif ($rev === 'needs_revision') {
+                    } elseif (in_array($rev, ['needs_revision', 'rejected'], true)) {
                         $needsRevisionCount++;
                     } else {
                         $pendingCount++;
@@ -2027,6 +2030,7 @@ class CoordinatorController extends BaseController
         }
 
         return $this->response
+            ->setContentType('text/html', 'UTF-8')
             ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             ->setHeader('Pragma', 'no-cache')
             ->setBody(view($view));

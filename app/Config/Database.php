@@ -290,9 +290,9 @@ class Database extends Config
             }
 
             $testSchema = strtolower(trim((string) ($this->tests['schema'] ?? 'ci4_test')));
-            if ($testSchema === '' || $testSchema === 'public' || preg_match('/^[a-z][a-z0-9_]{0,62}$/', $testSchema) !== 1) {
+            if ($testSchema === '' || preg_match('/^(ci4_test|test_)[a-z0-9_]{0,50}$/', $testSchema) !== 1) {
                 throw new \RuntimeException(
-                    'Refusing to run PHPUnit tests against schema "' . $testSchema . '". Configure an isolated PostgreSQL test schema (e.g. ci4_test).'
+                    'Refusing to run PHPUnit tests against schema "' . $testSchema . '". Configure an isolated PostgreSQL test schema prefixed with "ci4_test" or "test_".'
                 );
             }
             $this->tests['schema'] = $testSchema;

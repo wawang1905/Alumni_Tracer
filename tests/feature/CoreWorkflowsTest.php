@@ -600,6 +600,50 @@ final class CoreWorkflowsTest extends PostgresFeatureTestCase
         $pdfBytes = $this->rawBodyOf($pdfRes);
         $this->assertStringStartsWith('%PDF-', $pdfBytes, 'PDF export must return a valid PDF binary');
         $this->assertGreaterThan(1000, strlen($pdfBytes));
+
+        // 7. Verify CoordinatorController counts 'approved' review_status as reviewed (not pending)
+        $this->db->table('responses')
+            ->where('survey_id', $survey['survey_id'])
+            ->update(['review_status' => 'approved']);
+        $coordDashAfterApprove = $this->withSession($coordSession)->get('coordinator/dashboard-data');
+        $this->assertSame(200, $this->statusOf($coordDashAfterApprove), $this->rawBodyOf($coordDashAfterApprove));
+        $coordDashJson = $this->jsonOf($coordDashAfterApprove);
+        $this->assertSame(4, (int) ($coordDashJson['surveySummary']['reviewedCount'] ?? -1), 'All 4 approved responses must be counted under reviewedCount');
+        $this->assertSame(0, (int) ($coordDashJson['surveySummary']['pendingCount'] ?? -1), 'Approved responses must not be miscounted as pending');
+
+        // 8. Verify SurveyController wizard create preserves analytics_key
+        $createRes = $this->callWithCsrf('POST', 'surveys/create', [
+            'title'         => 'Analytics Key Persistence Check',
+            'description'   => 'Ensures normalizeCategoriesInput preserves analytics_key',
+            'open_datetime' => date('Y-m-d H:i:s', strtotime('-1 hour')),
+            'close_datetime'=> date('Y-m-d H:i:s', strtotime('+5 days')),
+            'categories'    => [
+                [
+                    'name'      => 'Employment',
+                    'questions' => [
+                        [
+                            'text'         => 'Current Work Status',
+                            'type'         => 'multiple_choice',
+                            'required'     => true,
+                            'analyticsKey' => 'employment_status',
+                            'options'      => ['Employed', 'Unemployed'],
+                        ],
+                    ],
+                ],
+            ],
+        ], $headSession);
+        $this->assertContains($this->statusOf($createRes), [200, 201], $this->rawBodyOf($createRes));
+        $createdJson = $this->jsonOf($createRes);
+        $createdSurveyId = (int) ($createdJson['data']['id'] ?? 0);
+        $this->assertGreaterThan(0, $createdSurveyId);
+        $savedQ = $this->db->table('questions q')
+            ->select('q.analytics_key')
+            ->join('categories c', 'c.id = q.category_id')
+            ->where('c.survey_id', $createdSurveyId)
+            ->where('q.question_text', 'Current Work Status')
+            ->get()
+            ->getRowArray();
+        $this->assertSame('employment_status', (string) ($savedQ['analytics_key'] ?? ''), 'Survey wizard create must preserve analytics_key');
     }
 
     /**

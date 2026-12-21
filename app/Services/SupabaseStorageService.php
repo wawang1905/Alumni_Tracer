@@ -49,6 +49,11 @@ class SupabaseStorageService
         } elseif ($secretKey !== '' && substr_count($secretKey, '.') === 2) {
             $bearerToken = $secretKey;
             $apiKey = $secretKey;
+        } elseif ($secretKey !== '') {
+            // Opaque Supabase secret key (sb_secret_...) is translated by Supabase API Gateway
+            // into a short-lived service_role token; never fall back to an end-user JWT when configured.
+            $bearerToken = $secretKey;
+            $apiKey = $secretKey;
         } else {
             $sessionToken = trim((string) (session('supabase_session.access_token') ?? ''));
             if ($sessionToken !== '' && substr_count($sessionToken, '.') === 2) {
@@ -457,11 +462,22 @@ class SupabaseStorageService
 
     private function encodeObjectPath(string $path): string
     {
-        $segments = array_filter(
-            explode('/', str_replace('\\', '/', $path)),
-            static fn (string $segment): bool => $segment !== ''
-        );
+        if (str_contains($path, "\0")) {
+            throw new \InvalidArgumentException('Invalid storage object path.');
+        }
 
-        return implode('/', array_map('rawurlencode', $segments));
+        $rawSegments = explode('/', str_replace('\\', '/', $path));
+        $encoded = [];
+        foreach ($rawSegments as $segment) {
+            if ($segment === '' || $segment === '.') {
+                continue;
+            }
+            if ($segment === '..') {
+                throw new \InvalidArgumentException('Path traversal is not permitted in storage object path.');
+            }
+            $encoded[] = rawurlencode($segment);
+        }
+
+        return implode('/', $encoded);
     }
 }

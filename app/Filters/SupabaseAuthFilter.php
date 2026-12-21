@@ -17,6 +17,16 @@ class SupabaseAuthFilter implements FilterInterface
 {
     public function before(RequestInterface $request, $arguments = null)
     {
+        return $this->authenticate($request, true);
+    }
+
+    /**
+     * Authenticate the incoming request. Callers that need to mutate session state
+     * afterwards (e.g. RoleFilter scope sync / revocation) pass `$releaseSessionLock = false`
+     * and release the lock themselves once finished.
+     */
+    public function authenticate(RequestInterface $request, bool $releaseSessionLock = true): ?ResponseInterface
+    {
         helper('role');
 
         $supabaseAuth = new SupabaseAuthService();
@@ -92,7 +102,7 @@ class SupabaseAuthFilter implements FilterInterface
 
         // Release the PHP session file lock on read-only GET requests so parallel
         // frontend fetches (Promise.all) and page navigations are not serialized.
-        if (strtoupper($request->getMethod()) === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
+        if ($releaseSessionLock && strtoupper($request->getMethod()) === 'GET' && session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
         }
 
@@ -129,19 +139,30 @@ class SupabaseAuthFilter implements FilterInterface
             return false;
         }
 
+        helper('role');
+
         $supabaseUser = $userResult['user'];
         $email = strtolower(trim((string) $supabaseUser['email']));
 
         $userAccountModel = new UserAccountModel();
         $localUser = $userAccountModel->findByEmail($email);
 
+        if (is_array($localUser)) {
+            $localStatus = strtolower(trim((string) ($localUser['status'] ?? 'active')));
+            if (in_array($localStatus, ['locked', 'inactive', 'suspended', 'disabled'], true)) {
+                return false;
+            }
+        }
+
         // Determine role strictly from app_metadata or local database (never user_metadata)
-        $authorizedRole = $supabaseAuth->extractAuthorizedRole($supabaseUser)
-            ?? strtolower(trim((string) ($localUser['Role'] ?? 'alumni')));
+        $authorizedRole = normalize_role(
+            (string) ($supabaseAuth->extractAuthorizedRole($supabaseUser) ?? ($localUser['Role'] ?? 'alumni'))
+        );
 
         $firstName = (string) ($localUser['First_Name'] ?? $supabaseUser['user_metadata']['first_name'] ?? '');
         $lastName = (string) ($localUser['Last_Name'] ?? $supabaseUser['user_metadata']['last_name'] ?? '');
 
+        session()->regenerate(true);
         session()->set('auth_user', [
             'id'               => $localUser['id'] ?? $supabaseUser['id'] ?? null,
             'supabase_user_id' => $supabaseUser['id'] ?? null,
@@ -154,6 +175,7 @@ class SupabaseAuthFilter implements FilterInterface
             'account_id'       => $localUser['account_id'] ?? $supabaseUser['app_metadata']['account_id'] ?? null,
             'name'             => trim($firstName . ' ' . $lastName),
             'auth_provider'    => 'supabase',
+            'authenticated_at' => time(),
         ]);
 
         $claims = $supabaseAuth->decodeJwtPayload($accessToken);
@@ -177,10 +199,16 @@ class SupabaseAuthFilter implements FilterInterface
      */
     private function syncRoleFromSupabaseUser(array $supabaseUser, array $authUser, SupabaseAuthService $supabaseAuth): void
     {
+        helper('role');
         $appMetaRole = $supabaseAuth->extractAuthorizedRole($supabaseUser);
-        if ($appMetaRole !== null && $appMetaRole !== strtolower((string) ($authUser['role'] ?? ''))) {
-            $authUser['role'] = $appMetaRole;
-            session()->set('auth_user', $authUser);
+        if ($appMetaRole !== null) {
+            $normalizedMeta = normalize_role($appMetaRole);
+            $currentRole = normalize_role((string) ($authUser['role'] ?? ''));
+            if ($normalizedMeta !== $currentRole) {
+                $authUser['role'] = $normalizedMeta;
+                session()->regenerate(true);
+                session()->set('auth_user', $authUser);
+            }
         }
     }
 

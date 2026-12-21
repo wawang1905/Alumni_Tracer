@@ -31,6 +31,10 @@ class CsrfTokenResponseFilter implements FilterInterface
         }
 
         $response->setHeader('X-CSRF-TOKEN', $token);
+        if (ENVIRONMENT === 'production') {
+            $response->setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+        }
+        $response->removeHeader('X-Powered-By');
 
         $contentType = strtolower($response->getHeaderLine('Content-Type'));
         if ($contentType !== '' && ! str_contains($contentType, 'text/html')) {

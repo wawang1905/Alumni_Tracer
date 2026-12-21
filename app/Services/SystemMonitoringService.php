@@ -817,13 +817,10 @@ class SystemMonitoringService
         $stream = fopen('php://temp', 'r+');
         fputcsv($stream, $headers);
         foreach ($rows as $row) {
-            $safeRow = array_map(static function ($cell): string {
-                $str = (string) ($cell ?? '');
-                if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
-                    $str = "'" . $str;
-                }
-                return $str;
-            }, $row);
+            $safeRow = array_map(
+                static fn ($cell): string => ExportSanitizer::neutralizeFormula($cell),
+                $row
+            );
             fputcsv($stream, $safeRow);
         }
         rewind($stream);

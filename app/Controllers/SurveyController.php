@@ -366,9 +366,11 @@ class SurveyController extends BaseController
 
         $batch = max(1, (int) ($survey['current_batch'] ?? 1));
 
-        $this->surveyModel->update($surveyId, [
-            'current_batch' => $batch + 1,
-        ]);
+        $updateData = ['current_batch' => $batch + 1];
+        if (\Config\Database::connect()->fieldExists('inactivity_processed_at', 'surveys')) {
+            $updateData['inactivity_processed_at'] = null;
+        }
+        $this->surveyModel->update($surveyId, $updateData);
 
         $updated = $this->surveyModel->find($surveyId);
 
@@ -458,7 +460,11 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $this->surveyModel->update($surveyId, ['status' => $status]);
+        $statusUpdate = ['status' => $status];
+        if ($status === 'open' && $oldStatus === 'closed' && \Config\Database::connect()->fieldExists('inactivity_processed_at', 'surveys')) {
+            $statusUpdate['inactivity_processed_at'] = null;
+        }
+        $this->surveyModel->update($surveyId, $statusUpdate);
         $updated = $this->surveyModel->find($surveyId);
 
         $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
@@ -1131,6 +1137,30 @@ class SurveyController extends BaseController
         $respondentEmail = $isStaffProxy
             ? $this->normalizeSurveyEmail($rawUserEmail)
             : $this->resolveRespondentEmail(is_array($currentUser) ? $currentUser : null);
+
+        if ($isStaffProxy) {
+            if ($respondentEmail === null) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'success' => false,
+                    'message' => 'A valid target alumni email is required for staff proxy submission.',
+                ]);
+            }
+            $proxyScopeService = new AssignmentScopeService();
+            $proxyScope = $proxyScopeService->resolveCurrentUserScope();
+            if (! $proxyScopeService->isGlobalScope($proxyScope)) {
+                $targetAlumnus = \Config\Database::connect()->table('alumni')
+                    ->where('LOWER("Email")', $respondentEmail)
+                    ->get()
+                    ->getRowArray();
+                if (! is_array($targetAlumnus) || ! $proxyScopeService->isAlumniInScope($targetAlumnus, $proxyScope)) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'Forbidden. You can only submit proxy responses for alumni within your assigned scope.',
+                    ]);
+                }
+            }
+        }
+
         $respondentName = $this->resolveRespondentName(
             is_array($currentUser) ? $currentUser : null,
             $respondentEmail,
@@ -1144,7 +1174,7 @@ class SurveyController extends BaseController
 
         $currentBatch = $this->getSurveyCurrentBatch($survey);
         $resubmitResponseId = 0;
-        if (! $isStaffProxy && $respondentEmail !== null) {
+        if ($respondentEmail !== null) {
             $existingResponse = $this->responseModel
                 ->where('survey_id', $surveyId)
                 ->where('survey_number', $currentBatch)
@@ -1154,7 +1184,7 @@ class SurveyController extends BaseController
 
             if (is_array($existingResponse)) {
                 $existingStatus = strtolower(trim((string) ($existingResponse['review_status'] ?? 'pending')));
-                if (in_array($existingStatus, ['rejected', 'needs_revision'], true)) {
+                if ($isStaffProxy || in_array($existingStatus, ['rejected', 'needs_revision'], true)) {
                     $resubmitResponseId = (int) ($existingResponse['id'] ?? 0);
                 } elseif (! $this->surveyAllowsMultipleResponses($survey)) {
                     return $this->response->setStatusCode(409)->setJSON([
@@ -3117,6 +3147,10 @@ class SurveyController extends BaseController
             'id' => (int) $question['id'],
             'text' => (string) $question['question_text'],
             'type' => (string) $question['question_type'],
+            'required' => (bool) ($question['is_required'] ?? false),
+            'analyticsKey' => isset($question['analytics_key']) && trim((string) $question['analytics_key']) !== ''
+                ? trim((string) $question['analytics_key'])
+                : null,
             'categoryId' => (int) $question['category_id'],
             'categoryName' => (string) ($question['category_name'] ?? ''),
             'surveyId' => (int) ($question['survey_id'] ?? 0),
@@ -3170,11 +3204,14 @@ class SurveyController extends BaseController
                         continue;
                     }
 
+                    $rawAnalyticsKey = trim((string) ($question['analyticsKey'] ?? $question['analytics_key'] ?? ''));
                     $qData = [
                         'id' => isset($question['id']) ? (int) $question['id'] : null,
                         'text' => trim((string) ($question['text'] ?? $question['question_text'] ?? '')),
                         'type' => trim((string) ($question['type'] ?? $question['question_type'] ?? '')),
                         'required' => isset($question['required']) ? (bool) filter_var($question['required'], FILTER_VALIDATE_BOOLEAN) : false,
+                        'analyticsKey' => $rawAnalyticsKey !== '' ? substr($rawAnalyticsKey, 0, 64) : null,
+                        'analytics_key' => $rawAnalyticsKey !== '' ? substr($rawAnalyticsKey, 0, 64) : null,
                         'options' => $this->normalizeQuestionOptions($question['options'] ?? []),
                     ];
 

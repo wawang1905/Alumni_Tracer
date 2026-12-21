@@ -3230,7 +3230,7 @@ function renderSurveyAnswerInput(surveyId, question, disabled = false) {
             let label = String(rv);
             if (rv === rMin && rMinLabel) label += ` - ${rMinLabel}`;
             else if (rv === rMax && rMaxLabel) label += ` - ${rMaxLabel}`;
-            optionsHtml += `<option value="${rv}">${label}</option>`;
+            optionsHtml += `<option value="${rv}">${escapeHtml(label)}</option>`;
         }
         return `
             <select data-survey-id="${surveyId}" data-question-id="${questionId}" data-question-type="${escapeHtml(type)}" class="survey-answer-input"${disabledAttr}>

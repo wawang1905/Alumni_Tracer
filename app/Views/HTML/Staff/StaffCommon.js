@@ -1673,7 +1673,7 @@ function renderActivities() {
         <table>
             <tbody>
                 ${activities.slice(0, 5).map(activity => `
-                    <tr><td><i class="fas fa-circle" style="font-size: 8px; color: #1e4a76; margin-right: 10px;"></i> ${activity.action}</td><td style="text-align: right; color: #7f8c8d;">${formatActivityReference(activity)}</td></tr>
+                    <tr><td><i class="fas fa-circle" style="font-size: 8px; color: #1e4a76; margin-right: 10px;"></i> ${escapeHtml(activity.action || '')}</td><td style="text-align: right; color: #7f8c8d;">${escapeHtml(formatActivityReference(activity))}</td></tr>
                 `).join('')}
             </tbody>
         </table>
@@ -3636,7 +3636,7 @@ function renderSurveySelector() {
     selector.innerHTML = surveysData.map((survey) => {
         const badge = getSurveyAvailabilityBadge(survey);
         const tag = `[${badge.text}]`;
-        return `<option value="${survey.id}">${tag} ${survey.title}</option>`;
+        return `<option value="${Number(survey.id) || 0}">${escapeHtml(tag)} ${escapeHtml(survey.title || '')}</option>`;
     }).join('');
     if (surveysData.length === 0) {
         selector.innerHTML = '<option value="">No surveys available</option>';
@@ -4311,7 +4311,7 @@ function renderSurveyResponseForm() {
 
     alumniSelector.innerHTML = '<option value="">Select alumni</option>' + alumniData
         .filter(alumni => !!alumni.email)
-        .map(alumni => `<option value="${alumni.id}">${getAlumniDisplayName(alumni)} (${alumni.email})</option>`)
+        .map(alumni => `<option value="${Number(alumni.id) || 0}">${escapeHtml(getAlumniDisplayName(alumni))} (${escapeHtml(alumni.email || '')})</option>`)
         .join('');
 
     const survey = getSelectedSurvey();
@@ -4349,7 +4349,7 @@ function renderSurveyResponseForm() {
                 let label = String(rv);
                 if (rv === rMin && rMinLabel) label += ` - ${rMinLabel}`;
                 else if (rv === rMax && rMaxLabel) label += ` - ${rMaxLabel}`;
-                ratingOptions += `<option value="${rv}">${label}</option>`;
+                ratingOptions += `<option value="${rv}">${escapeHtml(label)}</option>`;
             }
             return `
                         <label style="display:block; margin-bottom: 6px; font-weight: 600;">${escapeHtml(question.text || '')}</label>
@@ -8860,10 +8860,12 @@ function renderWizardAnswerFilters() {
             const isChecked = activeChoices.includes(optStr);
             return `
                             <label class="wizard-ans-choice-chip ${isChecked ? 'is-selected' : ''}">
-                                <input type="checkbox" 
-                                       value="${escapeHtml(optStr)}" 
-                                       ${isChecked ? 'checked' : ''} 
-                                       onchange="wizardOnAnswerChoiceToggle(${q.id}, '${escapeHtml(optStr)}', this.checked)">
+                                <input type="checkbox"
+                                       class="wizard-ans-choice-checkbox"
+                                       data-question-id="${Number(q.id) || 0}"
+                                       value="${escapeHtml(optStr)}"
+                                       ${isChecked ? 'checked' : ''}
+                                       onchange="wizardOnAnswerChoiceToggle(Number(this.dataset.questionId), this.value, this.checked)">
                                 <span>${escapeHtml(optStr)}</span>
                             </label>
                         `;

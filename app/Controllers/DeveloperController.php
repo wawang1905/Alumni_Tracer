@@ -1076,6 +1076,15 @@ class DeveloperController extends BaseController
             ]);
         }
 
+        $fileSize = @filesize($filepath);
+        if ($fileSize === false || $fileSize > 50 * 1024 * 1024) {
+            return $this->response->setStatusCode(413)->setJSON([
+                'success' => false,
+                'message' => 'Backup snapshot exceeds the 50 MB restore limit.',
+            ]);
+        }
+
+        $db = null;
         try {
             $sql = (string) file_get_contents($filepath);
             $sigPath = $filepath . '.sha256';
@@ -1096,6 +1105,7 @@ class DeveloperController extends BaseController
                 $ok = @pg_query($db->connID, $sql);
                 if ($ok === false) {
                     $err = pg_last_error($db->connID);
+                    @pg_query($db->connID, 'ROLLBACK');
                     throw new \RuntimeException($err ?: 'PostgreSQL restore query execution failed.');
                 }
             } else {
@@ -1118,6 +1128,9 @@ class DeveloperController extends BaseController
                 'message' => "Backup snapshot {$safeName} restored to Supabase PostgreSQL.",
             ]);
         } catch (\Throwable $e) {
+            if ($db !== null && (is_object($db->connID) || is_resource($db->connID))) {
+                @pg_query($db->connID, 'ROLLBACK');
+            }
             \App\Models\Activity_Model::record(
                 'Database Backup Restore Failed',
                 'system_backup',
@@ -1978,6 +1991,7 @@ class DeveloperController extends BaseController
         }
 
         return $this->response
+            ->setContentType('text/html', 'UTF-8')
             ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
             ->setHeader('Pragma', 'no-cache')
             ->setBody(view($view));

@@ -2665,8 +2665,9 @@
             document.getElementById('revStudentNum').textContent = p.student_number || p.payer_email || 'No Student Number';
             document.getElementById('revAmount').textContent = formatPhp(p.amount);
 
-            const status = (p.status || 'pending').toLowerCase();
-            document.getElementById('revStatusBadge').innerHTML = `<span class="badge-status status-${status}">${status}</span>`;
+            const rawStatus = String(p.status || 'pending').toLowerCase();
+            const safeStatusClass = /^[a-z0-9_-]+$/.test(rawStatus) ? rawStatus : 'pending';
+            document.getElementById('revStatusBadge').innerHTML = `<span class="badge-status status-${safeStatusClass}">${escapeHtml(rawStatus)}</span>`;
 
             document.getElementById('revPurpose').textContent = p.payment_purpose_name || formatPaymentType(p.payment_type);
             document.getElementById('revMethod').textContent = formatMethod(p.payment_method);

@@ -39,7 +39,7 @@ class AlumniIdPhotoValidatorService
             env('GEMINI_MODEL')
             ?? env('GEMINI.MODEL')
             ?? getenv('GEMINI_MODEL')
-            ?: 'gemini-3.5-flash-lite'
+            ?: 'gemini-2.5-flash-lite'
         ));
     }
 
@@ -93,6 +93,15 @@ class AlumniIdPhotoValidatorService
                 'ai_checked' => false,
                 'message'    => 'Photo resolution is too low for an official Alumni ID.',
                 'issues'     => ['Use a clearer photo with at least 200 × 200 pixels resolution.'],
+            ];
+        }
+
+        if ($width > 6000 || $height > 6000 || ($width * $height) > 25000000) {
+            return [
+                'approved'   => false,
+                'ai_checked' => false,
+                'message'    => 'Photo dimensions exceed the maximum supported resolution.',
+                'issues'     => ['Please resize your photograph to 6000 × 6000 pixels or smaller (max 25 MP) before uploading.'],
             ];
         }
 

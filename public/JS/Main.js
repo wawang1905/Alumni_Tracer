@@ -2050,6 +2050,9 @@ function setupEvents() {
     const token = hashParams.get('access_token') || '';
     if (token) {
       recoveryAccessToken = token;
+      if (window.history && typeof window.history.replaceState === 'function') {
+        window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+      }
       showAuthFormOnly('resetPasswordForm', 'Set New Password', 'Complete your password recovery');
     }
   }
