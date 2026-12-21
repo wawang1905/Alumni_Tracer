@@ -92,7 +92,7 @@ function getStaffDashboardUrl() {
 }
 
 function getDeveloperDashboardUrl() {
-    return alumniUrl('../developer/Dashboard.html');
+    return alumniUrl('../developer/Overview.html');
 }
 
 function redirectToLogin() {
@@ -461,6 +461,10 @@ function ensureMyAlumniDigitalIdModal() {
                 </div>
 
                 <div id="myAlumniIdContent" class="alumni-my-id-content" hidden>
+                    <div id="myAlumniIdDetailsNotice" hidden style="margin-bottom:12px;padding:10px 14px;border-radius:10px;background:#fefce8;border:1px solid #fde68a;color:#854d0e;font-size:12.5px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                        <span><i class="fas fa-circle-info" aria-hidden="true" style="margin-right:6px;"></i>Optional Digital ID details (date of birth / emergency contact) are not yet filled in. Complete them in My Profile to display them on the back of your ID.</span>
+                        <a href="Profile.html" style="font-weight:700;color:#1b365d;text-decoration:underline;white-space:nowrap;">Complete in My Profile</a>
+                    </div>
                     <div id="myAlumniIdStage" class="alumni-my-id-stage" tabindex="0" role="button" aria-label="Alumni Digital ID Card (tap to flip on mobile)">
                         <!-- FRONT SIDE -->
                         <div class="alumni-my-id-face alumni-my-id-face--front">
@@ -957,6 +961,15 @@ function populateMyAlumniDigitalId(data) {
     setTxt('myIdAddress', String(data.home_address || '').trim() || '—');
     setTxt('myIdEmergencyName', String(data.emergency_contact_name || '').trim() || '—');
     setTxt('myIdEmergencyNumber', String(data.emergency_contact_number || '').trim() || '—');
+
+    const detailsNotice = document.getElementById('myAlumniIdDetailsNotice');
+    if (detailsNotice) {
+        const missingIdFields = !String(data.birthdate || '').trim()
+            || !String(data.emergency_contact_name || '').trim()
+            || !String(data.emergency_contact_number || '').trim();
+        detailsNotice.hidden = !missingIdFields;
+        detailsNotice.style.display = missingIdFields ? 'flex' : 'none';
+    }
 }
 
 function closeMyAlumniDigitalIdModal() {
@@ -1583,7 +1596,7 @@ function openAlumniNewsDetailModal(postId) {
                     return `<div class="alumni-news-modal-gallery">${window.NewsPhotoGallery.renderGrid(modalImgs, post.title || 'News image')}</div>`;
                 }
                 return `
-                    <div class="alumni-news-modal-cover" onclick="window.openFeedLightbox && window.openFeedLightbox('${escapeHtml(modalImgs[0])}', '${escapeHtml(post.title || '')}')">
+                    <div class="alumni-news-modal-cover" data-alumni-action="open-feed-lightbox" data-lightbox-src="${escapeHtml(modalImgs[0])}" data-lightbox-title="${escapeHtml(post.title || '')}">
                         <img src="${escapeHtml(modalImgs[0])}" alt="${escapeHtml(post.title || 'News image')}">
                         <span class="news-media-zoom-hint" aria-hidden="true"><i class="fas fa-expand"></i></span>
                     </div>
@@ -2570,6 +2583,13 @@ function renderSurveyDetailForm(mountId, survey) {
     let respondedBannerHtml = '';
     if (responded && !closed) {
         respondedBannerHtml = `<p class="survey-responded-banner"><i class="fas fa-circle-check"></i> You already submitted this survey (${responseCount} total submission${responseCount === 1 ? '' : 's'} on file).</p>`;
+    } else if (survey.canResubmit && !closed) {
+        const revStatusLabel = String(survey.latestReviewStatus || 'needs_revision').replace('_', ' ');
+        const revComment = String(survey.latestReviewComment || '').trim();
+        respondedBannerHtml = `<div style="margin:0 0 14px;padding:12px 14px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13px;line-height:1.45;">
+            <strong><i class="fas fa-rotate-left"></i> Resubmission Requested (${escapeHtml(revStatusLabel)})</strong>
+            ${revComment ? `<p style="margin:6px 0 0;">Coordinator remarks: ${escapeHtml(revComment)}</p>` : '<p style="margin:6px 0 0;">Please review your answers and upload updated Proof of Employment if applicable, then submit again.</p>'}
+        </div>`;
     }
 
     const isFirstStep = surveyRespondSession.history.length <= 1;
@@ -3219,6 +3239,35 @@ function renderSurveyAnswerInput(surveyId, question, disabled = false) {
 
 let pendingAlumniSurveySubmitId = null;
 
+function doesCurrentSurveyReportEmployed(survey) {
+    const categories = getSurveyCategoryGroups(survey);
+    for (const cat of categories) {
+        for (const q of (cat.questions || [])) {
+            const key = String(q.analyticsKey || q.analytics_key || '').toLowerCase();
+            const qText = String(q.text || '').toLowerCase();
+            const isEmpQ = key === 'employment_status' || qText.includes('employment status');
+            if (!isEmpQ) continue;
+            const ans = surveyRespondSession.answers[q.id];
+            if (!ans) continue;
+            let raw = '';
+            if (ans.choice_id !== undefined && ans.choice_id !== null) {
+                const choice = (q.choices || []).find((c) => Number(c.id) === Number(ans.choice_id));
+                raw = choice ? String(choice.text || '') : '';
+            } else if (ans.answer_text) {
+                raw = String(ans.answer_text);
+            }
+            const norm = raw.toLowerCase();
+            if (!norm || norm.includes('unemployed') || norm.includes('not employed') || norm.includes('never employed') || norm.includes('jobless')) {
+                return false;
+            }
+            if (norm.includes('employed') || norm.includes('self-employed') || norm.includes('self employed') || norm.includes('freelanc') || norm.includes('business owner') || norm.includes('entrepreneur')) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 function promptSubmitSurveyConfirmation(surveyId) {
     const survey = currentSurveys.find((item) => Number(item.id) === Number(surveyId));
     if (!survey) return;
@@ -3256,8 +3305,37 @@ function promptSubmitSurveyConfirmation(surveyId) {
     if (modal) {
         const titleEl = document.getElementById('confirmSubmitSurveyTitle');
         const countEl = document.getElementById('confirmSubmitAnswersCount');
+        const consentCb = document.getElementById('surveyPrivacyConsentCheckbox');
+        const consentErr = document.getElementById('surveyPrivacyConsentError');
+        const confirmBtn = document.getElementById('confirmSubmitSurveyButton');
+        const proofBox = document.getElementById('employmentProofUploadBox');
+        const proofInput = document.getElementById('employmentProofFileInput');
+        const proofErr = document.getElementById('employmentProofError');
+        const needsProof = doesCurrentSurveyReportEmployed(survey);
+        if (proofBox) {
+            proofBox.style.display = needsProof ? 'block' : 'none';
+            if (proofInput) proofInput.value = '';
+            if (proofErr) {
+                proofErr.style.display = 'none';
+                proofErr.textContent = '';
+            }
+        }
         if (titleEl) titleEl.textContent = survey.title || 'Untitled Survey';
         if (countEl) countEl.textContent = `${answeredCount} of ${totalQuestions} question${totalQuestions === 1 ? '' : 's'} answered`;
+        if (consentCb) {
+            consentCb.checked = false;
+            if (consentErr) consentErr.style.display = 'none';
+            if (confirmBtn) confirmBtn.disabled = true;
+            if (!consentCb.dataset.consentBound) {
+                consentCb.dataset.consentBound = '1';
+                consentCb.addEventListener('change', () => {
+                    const btn = document.getElementById('confirmSubmitSurveyButton');
+                    const err = document.getElementById('surveyPrivacyConsentError');
+                    if (btn) btn.disabled = !consentCb.checked;
+                    if (err && consentCb.checked) err.style.display = 'none';
+                });
+            }
+        }
         modal.style.display = 'flex';
         return;
     }
@@ -3267,14 +3345,14 @@ function promptSubmitSurveyConfirmation(surveyId) {
         if (!ac) return;
         const confirmed = await ac.medium({
             title: 'Submit Survey Response?',
-            message: `Are you sure you want to submit your answers for "${survey.title || 'this survey'}"?`,
+            message: `By submitting your answers for "${survey.title || 'this survey'}", you confirm your RA 10173 Data Privacy informed consent for USTP alumni tracer analysis.`,
             record: survey.title || 'Alumni Survey',
             consequence: 'Once submitted, your answers will be officially recorded and cannot be edited.',
-            confirmText: 'Yes, Submit Survey',
+            confirmText: 'I Consent & Submit Survey',
             icon: 'fa-paper-plane'
         });
         if (confirmed) {
-            submitAlumniSurvey(surveyId);
+            submitAlumniSurvey(surveyId, true);
         }
     });
 }
@@ -3291,6 +3369,46 @@ async function executeSubmitAlumniSurvey() {
     if (!pendingAlumniSurveySubmitId) return;
     const sid = pendingAlumniSurveySubmitId;
 
+    const consentCb = document.getElementById('surveyPrivacyConsentCheckbox');
+    const consentErr = document.getElementById('surveyPrivacyConsentError');
+    if (consentCb && !consentCb.checked) {
+        if (consentErr) consentErr.style.display = 'block';
+        consentCb.focus();
+        return;
+    }
+
+    const activeSurvey = currentSurveys.find((item) => Number(item.id) === Number(sid));
+    const proofBox = document.getElementById('employmentProofUploadBox');
+    const proofInput = document.getElementById('employmentProofFileInput');
+    const proofErr = document.getElementById('employmentProofError');
+    let proofFile = null;
+    if (activeSurvey && proofBox && proofBox.style.display !== 'none') {
+        proofFile = proofInput?.files?.[0] || null;
+        if (!proofFile) {
+            if (proofErr) {
+                proofErr.textContent = 'Please attach your Company ID or Certificate of Employment (JPG, PNG, or PDF, max 5 MB).';
+                proofErr.style.display = 'block';
+            }
+            proofInput?.focus();
+            return;
+        }
+        if (!['image/jpeg', 'image/png', 'application/pdf'].includes(proofFile.type)) {
+            if (proofErr) {
+                proofErr.textContent = 'Only JPG, PNG, or PDF files are accepted.';
+                proofErr.style.display = 'block';
+            }
+            return;
+        }
+        if (proofFile.size > 5 * 1024 * 1024) {
+            if (proofErr) {
+                proofErr.textContent = 'File must be 5 MB or smaller.';
+                proofErr.style.display = 'block';
+            }
+            return;
+        }
+        if (proofErr) proofErr.style.display = 'none';
+    }
+
     const submitBtn = document.getElementById('confirmSubmitSurveyButton');
     const cancelBtn = document.getElementById('confirmSubmitCancelButton');
     const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
@@ -3304,7 +3422,7 @@ async function executeSubmitAlumniSurvey() {
     }
 
     try {
-        await submitAlumniSurvey(sid);
+        await submitAlumniSurvey(sid, true, proofFile);
     } finally {
         closeConfirmSubmitModal();
         if (submitBtn) {
@@ -3326,7 +3444,7 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-async function submitAlumniSurvey(surveyId) {
+async function submitAlumniSurvey(surveyId, privacyConsentAccepted = false, employmentProofFile = null) {
     const survey = currentSurveys.find((item) => Number(item.id) === Number(surveyId));
     if (!survey) {
         alert('Unable to find the selected survey.');
@@ -3420,6 +3538,12 @@ async function submitAlumniSurvey(surveyId) {
     }
 
     formData.append('answers', JSON.stringify(answers));
+    if (employmentProofFile) {
+        formData.append('employment_proof', employmentProofFile);
+    }
+    const consentCb = document.getElementById('surveyPrivacyConsentCheckbox');
+    const hasConsent = Boolean(privacyConsentAccepted || (consentCb && consentCb.checked));
+    formData.append('privacy_consent', hasConsent ? '1' : '0');
 
     try {
         const response = await fetch(getSurveySubmitUrl(surveyId), {
@@ -4290,7 +4414,7 @@ function renderAlumniEventAnnouncements(events, searchQuery = '') {
                         ${postedHtml ? `<div><i class="fas fa-clock"></i>${postedHtml}</div>` : ''}
                     </div>
                     <div class="event-announcement-foot">
-                        <button type="button" class="event-announcement-btn" onclick="openAlumniEventDetailsModal('${escapeHtml(ev.id)}')">
+                        <button type="button" class="event-announcement-btn" data-alumni-action="open-event" data-event-id="${Number(ev.id || 0)}">
                             <span>View Event Details</span>
                             <i class="fas fa-arrow-right"></i>
                         </button>
@@ -4304,3 +4428,21 @@ function renderAlumniEventAnnouncements(events, searchQuery = '') {
         window.TimeAgo.refreshAll(grid);
     }
 }
+
+document.addEventListener('click', (event) => {
+    const el = event.target.closest('[data-alumni-action]');
+    if (!el) return;
+    const action = el.getAttribute('data-alumni-action');
+    if (action === 'open-feed-lightbox') {
+        const src = el.getAttribute('data-lightbox-src') || '';
+        const title = el.getAttribute('data-lightbox-title') || '';
+        if (src && typeof window.openFeedLightbox === 'function') {
+            window.openFeedLightbox(src, title);
+        }
+    } else if (action === 'open-event') {
+        const evId = el.getAttribute('data-event-id') || '';
+        if (evId && typeof openAlumniEventDetailsModal === 'function') {
+            openAlumniEventDetailsModal(evId);
+        }
+    }
+});

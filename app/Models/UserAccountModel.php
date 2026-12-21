@@ -7,9 +7,14 @@ use CodeIgniter\Model;
 class UserAccountModel extends Model
 {
     protected $table = 'user_accounts';
-    protected $primaryKey = 'Email';
+    protected $primaryKey = 'id';
     protected $returnType = 'array';
-    protected $useAutoIncrement = false;
+    protected $useAutoIncrement = true;
+
+    protected $validationRules = [
+        'Email' => 'required|valid_email|max_length[255]',
+        'Role'  => 'required|max_length[50]',
+    ];
     protected $allowedFields = [
         'First_Name',
         'Middle_Name',
@@ -24,6 +29,59 @@ class UserAccountModel extends Model
         'Password',
         'status',
     ];
+
+    protected $beforeInsert = ['hashPasswordData'];
+    protected $beforeUpdate = ['hashPasswordData'];
+
+    /**
+     * Check whether a string already looks like a standard PHP password hash.
+     */
+    public static function isHashedPassword(string $value): bool
+    {
+        return str_starts_with($value, '$2y$')
+            || str_starts_with($value, '$2a$')
+            || str_starts_with($value, '$2b$')
+            || str_starts_with($value, '$argon2i$')
+            || str_starts_with($value, '$argon2id$');
+    }
+
+    /**
+     * Unified server-side password policy: >= 8 chars, at least 1 uppercase letter, at least 1 digit.
+     * Returns an error message string if invalid, or null if valid.
+     */
+    public static function validatePasswordStrength(string $password): ?string
+    {
+        $len = strlen($password);
+        if ($len < 8) {
+            return 'Password must be at least 8 characters long and include an uppercase letter and a number.';
+        }
+        if ($len > 128) {
+            return 'Password must not exceed 128 characters.';
+        }
+        if (! preg_match('/[A-Z]/', $password) || ! preg_match('/[0-9]/', $password)) {
+            return 'Password must contain at least one uppercase letter and one number.';
+        }
+
+        return null;
+    }
+
+    /**
+     * Model callback guaranteeing plaintext passwords are never persisted to user_accounts.
+     *
+     * @param array<string, mixed> $data
+     * @return array<string, mixed>
+     */
+    protected function hashPasswordData(array $data): array
+    {
+        if (isset($data['data']['Password']) && is_string($data['data']['Password'])) {
+            $raw = $data['data']['Password'];
+            if ($raw !== '' && ! self::isHashedPassword($raw)) {
+                $data['data']['Password'] = password_hash($raw, PASSWORD_DEFAULT);
+            }
+        }
+
+        return $data;
+    }
 
     public function findByEmail(string $email): ?array
     {
@@ -65,13 +123,18 @@ class UserAccountModel extends Model
 
     public function createFromSignup(array $data): bool
     {
+        $rawPassword = (string) ($data['password'] ?? '');
+        $hashedPassword = ($rawPassword !== '' && ! self::isHashedPassword($rawPassword))
+            ? password_hash($rawPassword, PASSWORD_DEFAULT)
+            : $rawPassword;
+
         return $this->insert([
             'First_Name' => $data['first_name'],
             'Last_Name'  => $data['last_name'],
             'Role'       => $data['role'] ?? 'alumni',
             'Email'      => $data['email'],
             'Department' => $data['department'],
-            'Password'   => $data['password'],
+            'Password'   => $hashedPassword,
         ]) !== false;
     }
 }

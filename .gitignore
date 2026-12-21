@@ -61,10 +61,14 @@ Vagrantfile
 
 /writable/uploads/*
 !/writable/uploads/index.html
-!/writable/uploads/profile_pictures/
-!/writable/uploads/profile_pictures/**
-!/writable/uploads/survey_answers/
-!/writable/uploads/survey_answers/**
+/writable/uploads/profile_pictures/**
+/writable/uploads/survey_answers/**
+/writable/uploads/AlumniCardPicture/**
+
+/writable/backups/*
+!/writable/backups/index.html
+/writable/backups/**
+*.sql.bak
 
 /writable/debugbar/*
 !/writable/debugbar/index.html
@@ -130,3 +134,9 @@ _modules/*
 
 /results/
 /phpunit*.xml
+
+# Python & Node artifacts
+__pycache__/
+*.pyc
+*.pyo
+node_modules/

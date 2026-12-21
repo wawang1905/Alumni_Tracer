@@ -27,14 +27,26 @@ class Supabase extends BaseConfig
     public string $serviceRoleKey = '';
 
     /**
-     * Supabase Storage Bucket Name
+     * Supabase Storage Public Bucket Name (used for public news feed media)
      */
     public string $bucketName = 'gradvision-uploads';
+
+    /**
+     * Supabase Storage Private Bucket Name for sensitive PII/documents
+     * (profile pictures, Digital Alumni ID photos, survey answer images, employment proof).
+     * Falls back to $bucketName when unset so existing deployments keep working via authenticated PHP proxy streaming.
+     */
+    public string $privateBucketName = '';
 
     /**
      * Enable Supabase Auth integration
      */
     public bool $authEnabled = true;
+
+    /**
+     * Enable Supabase Storage integration (can be disabled in automated tests)
+     */
+    public bool $storageEnabled = true;
 
     /**
      * Pure Supabase Auth mode (set to false to disable local MySQL password fallback).
@@ -61,7 +73,12 @@ class Supabase extends BaseConfig
         $this->secretKey = trim((string) $this->readEnv('supabase.secretKey', $this->secretKey));
         $this->serviceRoleKey = trim((string) $this->readEnv('supabase.serviceRoleKey', $this->serviceRoleKey));
         $this->bucketName = trim((string) $this->readEnv('supabase.bucketName', $this->bucketName));
+        $this->privateBucketName = trim((string) $this->readEnv(
+            'supabase.privateBucketName',
+            env('SUPABASE_PRIVATE_BUCKET') ?? $this->privateBucketName
+        ));
         $this->authEnabled = filter_var($this->readEnv('supabase.authEnabled', true), FILTER_VALIDATE_BOOLEAN);
+        $this->storageEnabled = filter_var($this->readEnv('supabase.storageEnabled', true), FILTER_VALIDATE_BOOLEAN);
         $this->authSyncFallback = filter_var($this->readEnv('supabase.authSyncFallback', false), FILTER_VALIDATE_BOOLEAN);
         $this->verifyTokenIntervalSeconds = max(30, (int) $this->readEnv('supabase.verifyTokenIntervalSeconds', 300));
         $this->httpTimeoutSeconds = max(3, (int) $this->readEnv('supabase.httpTimeoutSeconds', 10));
@@ -80,6 +97,14 @@ class Supabase extends BaseConfig
     public function getClientApiKey(): string
     {
         return $this->publishableKey !== '' ? $this->publishableKey : $this->secretKey;
+    }
+
+    /**
+     * Returns the bucket name used for private/sensitive documents.
+     */
+    public function getPrivateBucketName(): string
+    {
+        return $this->privateBucketName !== '' ? $this->privateBucketName : $this->bucketName;
     }
 
     /**

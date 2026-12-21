@@ -129,8 +129,16 @@ class EventController extends BaseController
 
         $scopeService = new AssignmentScopeService();
         $scope = $scopeService->resolveCurrentUserScope();
-        if (! is_array($scope) || ($scope['valid'] ?? false) !== true) {
+        if ($scopeService->isGlobalScope($scope)) {
             return null;
+        }
+        if (! $scopeService->isOrgScoped($scope)) {
+            return [
+                'type' => 'denied',
+                'campus_id' => -1,
+                'college_id' => -1,
+                'department_id' => -1,
+            ];
         }
 
         return [
@@ -254,16 +262,16 @@ class EventController extends BaseController
         $collegeId = null;
         $departmentId = null;
 
-        if ($this->isCoordinatorUser()) {
-            $scopeService = new AssignmentScopeService();
-            $scope = $scopeService->resolveCurrentUserScope();
-            if (! is_array($scope) || ($scope['valid'] ?? false) !== true) {
-                return $this->response->setStatusCode(403)->setJSON([
-                    'success' => false,
-                    'message' => (string) ($scope['message'] ?? 'Your coordinator assignment could not be verified.'),
-                ]);
-            }
+        $scopeService = new AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => (string) ($scope['message'] ?? 'Forbidden. Your account scope could not be verified.'),
+            ]);
+        }
 
+        if ($this->isCoordinatorUser()) {
             $campusId = (int) ($scope['campus_id'] ?? 0) ?: null;
             $collegeId = (int) ($scope['college_id'] ?? 0) ?: null;
 
@@ -281,6 +289,14 @@ class EventController extends BaseController
                     }
                     $departmentId = $requestedDeptId;
                 }
+            }
+        } elseif (($scope['scopeType'] ?? '') === 'campus') {
+            $campusId = (int) ($scope['campus_id'] ?? 0) ?: null;
+            if ($campusId === null) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Your account does not have a valid campus assignment.',
+                ]);
             }
         }
 
@@ -349,7 +365,12 @@ class EventController extends BaseController
         }
 
         // Completed / finished events cannot be edited or cancelled (only deleted)
-        $computedExistingStatus = strtolower(trim((string) $this->eventModel->computeEventStatus($existing)));
+        $computedExistingStatus = strtolower(trim((string) EventModel::computeEventStatus(
+            (string) ($existing['Date'] ?? ''),
+            (string) ($existing['time'] ?? ''),
+            (string) ($existing['Status'] ?? ''),
+            isset($existing['time_end']) ? (string) $existing['time_end'] : null
+        )));
         if ($computedExistingStatus === 'completed') {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
@@ -371,22 +392,31 @@ class EventController extends BaseController
         }
         $poster = $this->resolvePosterFromSession();
 
-        if ($this->isCoordinatorUser()) {
-            $scopeService = new AssignmentScopeService();
-            $scope = $scopeService->resolveCurrentUserScope();
-            if (! is_array($scope) || ($scope['valid'] ?? false) !== true) {
-                return $this->response->setStatusCode(403)->setJSON([
-                    'success' => false,
-                    'message' => (string) ($scope['message'] ?? 'Your coordinator assignment could not be verified.'),
-                ]);
-            }
+        $scopeService = new AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => (string) ($scope['message'] ?? 'Forbidden. Your account scope could not be verified.'),
+            ]);
+        }
 
+        if ($this->isCoordinatorUser()) {
             $currentUserId = (int) ($poster['posted_by'] ?? 0);
             $eventOwnerId = (int) ($existing['posted_by'] ?? 0);
             if ($currentUserId <= 0 || $eventOwnerId !== $currentUserId) {
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => 'You can only edit events that you created.',
+                ]);
+            }
+        } elseif (($scope['scopeType'] ?? '') === 'campus') {
+            $headAdminCampusId = (int) ($scope['campus_id'] ?? 0);
+            $eventCampusId = isset($existing['campus_id']) && $existing['campus_id'] !== null ? (int) $existing['campus_id'] : 0;
+            if ($headAdminCampusId <= 0 || ($eventCampusId > 0 && $eventCampusId !== $headAdminCampusId)) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'You do not have permission to edit events belonging to another campus.',
                 ]);
             }
         }
@@ -534,6 +564,15 @@ class EventController extends BaseController
             ]);
         }
 
+        $scopeService = new AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => (string) ($scope['message'] ?? 'Forbidden. Your account scope could not be verified.'),
+            ]);
+        }
+
         if ($this->isCoordinatorUser()) {
             $poster = $this->resolvePosterFromSession();
             $currentUserId = (int) ($poster['posted_by'] ?? 0);
@@ -542,6 +581,15 @@ class EventController extends BaseController
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => 'You can only delete events that you created.',
+                ]);
+            }
+        } elseif (($scope['scopeType'] ?? '') === 'campus') {
+            $headAdminCampusId = (int) ($scope['campus_id'] ?? 0);
+            $eventCampusId = isset($existing['campus_id']) && $existing['campus_id'] !== null ? (int) $existing['campus_id'] : 0;
+            if ($headAdminCampusId <= 0 || ($eventCampusId > 0 && $eventCampusId !== $headAdminCampusId)) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'You do not have permission to delete events belonging to another campus.',
                 ]);
             }
         }

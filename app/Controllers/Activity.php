@@ -17,25 +17,21 @@ class Activity extends BaseController
 
     public function getRecent(): ResponseInterface
     {
-        $user = $this->requireAuthUser();
-        if ($user === null) {
-            return $this->response->setStatusCode(401)->setJSON([
-                'success' => false,
-                'message' => 'Unauthorized.',
-            ]);
+        $scopeCheck = $this->resolveAdminScopeFilters();
+        if ($scopeCheck['error'] !== null) {
+            return $scopeCheck['error'];
         }
 
         $limit = (int) ($this->request->getGet('limit') ?? 10);
         $limit = max(1, min($limit, 50));
 
-        $filters = [
+        $filters = array_merge($scopeCheck['filters'], [
             'category'  => $this->request->getGet('category'),
             'user_type' => $this->request->getGet('user_type'),
             'search'    => $this->request->getGet('search'),
-        ];
+        ]);
 
         $activities = $this->activityModel->getRecentActivities($limit, 0, $filters);
-        $activities = $this->scopeActivitiesForCurrentUser($activities);
 
         return $this->response->setJSON([
             'success'    => true,
@@ -45,44 +41,37 @@ class Activity extends BaseController
 
     public function getStats(): ResponseInterface
     {
-        $user = $this->requireAuthUser();
-        if ($user === null) {
-            return $this->response->setStatusCode(401)->setJSON([
-                'success' => false,
-                'message' => 'Unauthorized.',
-            ]);
+        $scopeCheck = $this->resolveAdminScopeFilters();
+        if ($scopeCheck['error'] !== null) {
+            return $scopeCheck['error'];
         }
 
         return $this->response->setJSON([
             'success' => true,
-            'stats'   => $this->activityModel->getActivityStats(),
+            'stats'   => $this->activityModel->getActivityStats($scopeCheck['filters']),
         ]);
     }
 
     public function getActivities(): ResponseInterface
     {
-        $user = $this->requireAuthUser();
-        if ($user === null) {
-            return $this->response->setStatusCode(401)->setJSON([
-                'success' => false,
-                'message' => 'Unauthorized.',
-            ]);
+        $scopeCheck = $this->resolveAdminScopeFilters();
+        if ($scopeCheck['error'] !== null) {
+            return $scopeCheck['error'];
         }
 
         $page = max(1, (int) ($this->request->getGet('page') ?? 1));
         $limit = max(1, min((int) ($this->request->getGet('limit') ?? 20), 100));
         $offset = ($page - 1) * $limit;
 
-        $filters = [
+        $filters = array_merge($scopeCheck['filters'], [
             'category'  => $this->request->getGet('category'),
             'user_type' => $this->request->getGet('user_type'),
             'date_from' => $this->request->getGet('date_from'),
             'date_to'   => $this->request->getGet('date_to'),
             'search'    => $this->request->getGet('search'),
-        ];
+        ]);
 
         $activities = $this->activityModel->getRecentActivities($limit, $offset, $filters);
-        $activities = $this->scopeActivitiesForCurrentUser($activities);
         $total = $this->activityModel->getTotalCount($filters);
 
         return $this->response->setJSON([
@@ -96,31 +85,53 @@ class Activity extends BaseController
     }
 
     /**
-     * Restrict activity log visibility for Head Admins (assigned campus users only)
-     * and Coordinators (own department / own account only). Developers remain unrestricted.
+     * Authorize non-alumni administrative roles and build DB-level scope filters
+     * applied BEFORE pagination and aggregation.
      *
-     * @param array<int, array<string, mixed>> $activities
-     * @return array<int, array<string, mixed>>
+     * @return array{error: ?ResponseInterface, filters: array<string, mixed>, scope?: array<string, mixed>, user?: array<string, mixed>}
      */
-    private function scopeActivitiesForCurrentUser(array $activities): array
+    private function resolveAdminScopeFilters(): array
     {
-        $scope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
-        if ($scope === null) {
-            return $activities;
-        }
-        if (($scope['valid'] ?? false) !== true) {
-            return [];
+        helper('role');
+
+        $user = $this->requireAuthUser();
+        if ($user === null) {
+            return [
+                'error' => $this->response->setStatusCode(401)->setJSON([
+                    'success' => false,
+                    'message' => 'Unauthorized.',
+                ]),
+                'filters' => ['deny_all' => true],
+            ];
         }
 
-        $currentEmail = strtolower(trim((string) (session('auth_user.email') ?? '')));
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            return [
+                'error' => $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Forbidden. You do not have permission to access activity logs.',
+                ]),
+                'filters' => ['deny_all' => true],
+            ];
+        }
+
+        if ($scopeService->isGlobalScope($scope)) {
+            return ['error' => null, 'filters' => [], 'scope' => $scope, 'user' => $user];
+        }
+
+        $currentEmail = strtolower(trim((string) ($user['email'] ?? '')));
         $campusId = (int) ($scope['campus_id'] ?? 0);
+        $collegeId = (int) ($scope['college_id'] ?? 0);
         $allowedEmails = [];
 
         $db = \Config\Database::connect();
-        if (($scope['role'] ?? '') === 'head_admin' && $campusId > 0) {
+        if (($scope['scopeType'] ?? '') === 'campus' && $campusId > 0) {
             $userRows = $db->table('user_accounts')
-                ->select('Email')
-                ->where('Campus', $campusId)
+                ->select('"Email"')
+                ->where('"Campus"', $campusId)
                 ->get()
                 ->getResultArray();
             foreach ($userRows as $row) {
@@ -141,8 +152,7 @@ class Activity extends BaseController
                     $allowedEmails[$em] = true;
                 }
             }
-        } elseif (($scope['role'] ?? '') === 'coordinator') {
-            $collegeId = (int) ($scope['college_id'] ?? 0);
+        } elseif (($scope['scopeType'] ?? '') === 'college' && $collegeId > 0) {
             $alumniRows = $db->table('alumni')
                 ->select('"Email"')
                 ->where('"College_ID"', $collegeId)
@@ -160,36 +170,61 @@ class Activity extends BaseController
             $allowedEmails[$currentEmail] = true;
         }
 
-        return array_values(array_filter($activities, static function (array $act) use ($allowedEmails): bool {
-            $details = is_string($act['details'] ?? null) ? (json_decode($act['details'], true) ?: []) : (is_array($act['details'] ?? null) ? $act['details'] : []);
-            $actorEmail = strtolower(trim((string) ($details['user_email'] ?? $details['email'] ?? '')));
-            if ($actorEmail === '') {
-                return false;
-            }
-            return isset($allowedEmails[$actorEmail]);
-        }));
+        return [
+            'error'   => null,
+            'scope'   => $scope,
+            'user'    => $user,
+            'filters' => [
+                'scope_campus_id'  => $campusId > 0 ? $campusId : null,
+                'scope_college_id' => $collegeId > 0 ? $collegeId : null,
+                'scope_emails'     => array_keys($allowedEmails),
+            ],
+        ];
     }
 
     public function log(): ResponseInterface
     {
-        $user = $this->requireAuthUser();
-        if ($user === null) {
-            return $this->response->setStatusCode(401)->setJSON([
-                'success' => false,
-                'message' => 'Unauthorized.',
-            ]);
+        helper('role');
+
+        $scopeCheck = $this->resolveAdminScopeFilters();
+        if ($scopeCheck['error'] !== null) {
+            return $scopeCheck['error'];
         }
 
-        $action = trim((string) $this->request->getPost('action'));
-        $category = trim((string) ($this->request->getPost('category') ?? 'general'));
-        $userType = trim((string) ($this->request->getPost('user_type') ?? 'staff'));
-        $detailsRaw = $this->request->getPost('details');
-        $details = null;
+        $user = $scopeCheck['user'];
+        $scope = $scopeCheck['scope'];
 
+        $action = mb_substr(trim((string) $this->request->getPost('action')), 0, 150);
+        $rawCategory = strtolower(trim((string) ($this->request->getPost('category') ?? 'general')));
+        $allowedCategories = ['general', 'alumni', 'events', 'news', 'surveys', 'reports', 'payments', 'colleges', 'departments', 'coordinators', 'profile'];
+        $category = in_array($rawCategory, $allowedCategories, true) ? $rawCategory : 'general';
+
+        $detailsRaw = $this->request->getPost('details');
+        $clientDetails = [];
         if ($detailsRaw !== null && $detailsRaw !== '') {
             $decoded = json_decode((string) $detailsRaw, true);
-            $details = is_array($decoded) ? $decoded : ['value' => (string) $detailsRaw];
+            $clientDetails = is_array($decoded) ? $decoded : ['note' => mb_substr((string) $detailsRaw, 0, 500)];
         }
+
+        // Strip all spoofing-sensitive keys; actor, tenant, status, and timestamps are derived server-side only
+        unset(
+            $clientDetails['user_type'],
+            $clientDetails['user_role'],
+            $clientDetails['user_email'],
+            $clientDetails['user_name'],
+            $clientDetails['user_first_name'],
+            $clientDetails['user_last_name'],
+            $clientDetails['head_admin_name'],
+            $clientDetails['head_admin_user_id'],
+            $clientDetails['campus_id'],
+            $clientDetails['college_id'],
+            $clientDetails['department_id'],
+            $clientDetails['status'],
+            $clientDetails['result'],
+            $clientDetails['activity_date'],
+            $clientDetails['activity_time'],
+            $clientDetails['activity_datetime']
+        );
 
         if ($action === '') {
             return $this->response->setStatusCode(422)->setJSON([
@@ -198,12 +233,22 @@ class Activity extends BaseController
             ]);
         }
 
+        $serverRole = normalize_role((string) ($user['role'] ?? ''));
+        $serverUserType = activity_user_type_for_role($serverRole);
+        $verifiedDetails = array_merge($clientDetails, [
+            'campus_id'     => ! empty($scope['campus_id']) ? (int) $scope['campus_id'] : null,
+            'college_id'    => ! empty($scope['college_id']) ? (int) $scope['college_id'] : null,
+            'department_id' => ! empty($scope['department_id']) ? (int) $scope['department_id'] : null,
+            'status'        => 'success',
+            'source'        => 'client_event',
+        ]);
+
         $logged = $this->activityModel->logActivity(
             $user,
             $action,
             $category,
-            $details,
-            $userType,
+            $verifiedDetails,
+            $serverUserType,
             (string) $this->request->getIPAddress(),
             (string) $this->request->getUserAgent()
         );
@@ -223,17 +268,17 @@ class Activity extends BaseController
 
     public function export(): ResponseInterface
     {
-        $user = $this->requireAuthUser();
-        if ($user === null) {
-            return redirect()->to(base_url('/'));
+        $scopeCheck = $this->resolveAdminScopeFilters();
+        if ($scopeCheck['error'] !== null) {
+            return $scopeCheck['error'];
         }
 
-        $filters = [
+        $filters = array_merge($scopeCheck['filters'], [
             'date_from' => $this->request->getGet('date_from'),
             'date_to'   => $this->request->getGet('date_to'),
-        ];
+        ]);
 
-        $rawActivities = $this->scopeActivitiesForCurrentUser($this->activityModel->exportToCsv($filters));
+        $rawActivities = $this->activityModel->exportToCsv($filters);
         $activities = array_map(
             fn (array $activity): array => $this->formatActivity($activity),
             $rawActivities
@@ -248,16 +293,24 @@ class Activity extends BaseController
 
         fputcsv($handle, ['ID', 'Action', 'Category', 'Description', 'User', 'Email', 'IP Address', 'Date']);
 
+        $safeCell = static function (mixed $value): string {
+            $str = (string) ($value ?? '');
+            if ($str !== '' && preg_match('/^[\t\r\n]*[=+\-@]/', $str) === 1) {
+                return "'" . $str;
+            }
+            return $str;
+        };
+
         foreach ($activities as $activity) {
             fputcsv($handle, [
-                $activity['id'],
-                $activity['action'],
-                $activity['category'],
-                $activity['description'],
-                $activity['user_name'],
-                $activity['user_email'],
-                $activity['ip_address'],
-                $activity['created_at'],
+                $safeCell($activity['id']),
+                $safeCell($activity['action']),
+                $safeCell($activity['category']),
+                $safeCell($activity['description']),
+                $safeCell($activity['user_name']),
+                $safeCell($activity['user_email']),
+                $safeCell($activity['ip_address']),
+                $safeCell($activity['created_at']),
             ]);
         }
 
@@ -266,7 +319,7 @@ class Activity extends BaseController
         fclose($handle);
 
         return $this->response
-            ->setHeader('Content-Type', 'text/csv')
+            ->setHeader('Content-Type', 'text/csv; charset=utf-8')
             ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
             ->setBody($csv);
     }

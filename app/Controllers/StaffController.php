@@ -11,60 +11,6 @@ use PhpOffice\PhpWord\SimpleType\Jc;
 
 class StaffController extends BaseController
 {
-    private string $pythonApiUrl = 'http://localhost:5000';
-    private string $chartsDir = WRITEPATH . '../charts/';
-
-    /**
-     * Generate charts via Python API
-     */
-    private function generateCharts(array $chartKeys = ['status', 'year', 'college', 'course']): array
-    {
-        $chartUrls = [];
-        $chartKeys = array_values(array_unique(array_filter($chartKeys, static fn ($key) => in_array($key, ['status', 'year', 'college', 'course'], true))));
-        
-        try {
-            $chartEndpoints = [
-                'status' => '/api/charts/status',
-                'year' => '/api/charts/year-distribution',
-                'college' => '/api/charts/college-distribution',
-                'course' => '/api/charts/course-distribution',
-            ];
-
-            foreach ($chartKeys as $chartKey) {
-                $response = @file_get_contents($this->pythonApiUrl . ($chartEndpoints[$chartKey] ?? ''));
-                if ($response === false) {
-                    continue;
-                }
-
-                $data = json_decode($response, true);
-                if (isset($data['chart_path'])) {
-                    $chartUrls[$chartKey] = $this->pythonApiUrl . '/charts/' . basename($data['chart_path']);
-                }
-            }
-        } catch (\Exception $e) {
-            // Charts failed to generate, continue without them
-        }
-        
-        return $chartUrls;
-    }
-
-    /**
-     * Download chart image and convert to base64 for embedding
-     */
-    private function getChartBase64(string $url): ?string
-    {
-        try {
-            $imageData = @file_get_contents($url);
-            if ($imageData === false) {
-                return null;
-            }
-            $base64 = base64_encode($imageData);
-            $mimeType = 'image/png';
-            return "data:{$mimeType};base64,{$base64}";
-        } catch (\Exception $e) {
-            return null;
-        }
-    }
     public function dashboard(): ResponseInterface
     {
         return $this->renderProtectedView('HTML/Staff/Dashboard.html');
@@ -151,11 +97,19 @@ class StaffController extends BaseController
                     'count' => 0,
                 ]);
             }
-            $previewScope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
-            if ($previewScope !== null) {
+            $previewScopeService = new \App\Services\AssignmentScopeService();
+            $previewScope = $previewScopeService->resolveCurrentUserScope();
+            if (! $previewScopeService->isAdminOrGlobalScope($previewScope)) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'You do not have permission to access this survey.',
+                    'count' => 0,
+                ]);
+            }
+            if ($previewScopeService->isOrgScoped($previewScope)) {
                 $userCampusId = (int) ($previewScope['campus_id'] ?? 0);
                 $surveyCampusId = (int) ($surveyRow['campus_id'] ?? 0);
-                if (($previewScope['valid'] ?? false) !== true || $userCampusId <= 0 || $surveyCampusId !== $userCampusId) {
+                if ($userCampusId <= 0 || $surveyCampusId !== $userCampusId) {
                     return $this->response->setStatusCode(403)->setJSON([
                         'success' => false,
                         'message' => 'You do not have permission to access this survey.',
@@ -208,7 +162,7 @@ class StaffController extends BaseController
             $scopeService = new \App\Services\AssignmentScopeService();
             $userScope = $scopeService->resolveCurrentUserScope();
 
-            if ($userScope !== null && (($userScope['valid'] ?? false) !== true || (int) ($userScope['campus_id'] ?? 0) <= 0)) {
+            if (! $scopeService->isAdminOrGlobalScope($userScope) || ($scopeService->isOrgScoped($userScope) && (int) ($userScope['campus_id'] ?? 0) <= 0)) {
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => (string) ($userScope['message'] ?? 'Forbidden.'),
@@ -223,7 +177,7 @@ class StaffController extends BaseController
                 ->select('s.id, s.title, s.description, s.status, s.created_at, s.campus_id')
                 ->orderBy('s.created_at', 'DESC')
                 ->orderBy('s.id', 'DESC');
-            if ($userScope !== null) {
+            if ($scopeService->isOrgScoped($userScope)) {
                 $surveyBuilder->where('s.campus_id', (int) $userScope['campus_id']);
             }
             $surveyRows = $surveyBuilder->get()->getResultArray();
@@ -233,7 +187,7 @@ class StaffController extends BaseController
                 ->select('a."Email", a.alumni_id, a."GraduationYear", c."College_Name", c."Abbreviation" as college_abbr, d."Department_Name", d."Abbreviation" as dept_abbr')
                 ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
                 ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left');
-            if ($userScope !== null) {
+            if ($scopeService->isOrgScoped($userScope)) {
                 $scopeService->applyAlumniScope($alOptBuilder, $userScope, 'a', 'c', 'd');
             }
             $alOptRows = $alOptBuilder->get()->getResultArray();
@@ -442,7 +396,7 @@ class StaffController extends BaseController
                     }
                     $keptGrads[] = $g;
                     $totalAlumni++;
-                    if ($st === 'Employed') {
+                    if ($st === 'Employed' || $st === 'Self-Employed') {
                         $pEmp++;
                         $employedTotal++;
                     } elseif ($st === 'Unemployed') {
@@ -466,7 +420,7 @@ class StaffController extends BaseController
                         ];
                     }
                     $collegeSummaryMap[$gCollege]['total']++;
-                    if ($st === 'Employed') {
+                    if ($st === 'Employed' || $st === 'Self-Employed') {
                         $collegeSummaryMap[$gCollege]['employed']++;
                     } elseif ($st === 'Unemployed') {
                         $collegeSummaryMap[$gCollege]['unemployed']++;
@@ -485,7 +439,7 @@ class StaffController extends BaseController
                         ];
                     }
                     $batchSummaryMap[$gBatch]['total']++;
-                    if ($st === 'Employed') {
+                    if ($st === 'Employed' || $st === 'Self-Employed') {
                         $batchSummaryMap[$gBatch]['employed']++;
                     } elseif ($st === 'Unemployed') {
                         $batchSummaryMap[$gBatch]['unemployed']++;
@@ -727,11 +681,18 @@ class StaffController extends BaseController
             ]);
         }
 
-        $reportScope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
-        if ($reportScope !== null) {
+        $reportScopeService = new \App\Services\AssignmentScopeService();
+        $reportScope = $reportScopeService->resolveCurrentUserScope();
+        if (! $reportScopeService->isAdminOrGlobalScope($reportScope)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'You do not have permission to generate reports for this survey.',
+            ]);
+        }
+        if ($reportScopeService->isOrgScoped($reportScope)) {
             $userCampusId = (int) ($reportScope['campus_id'] ?? 0);
             $surveyCampusId = (int) ($survey['campus_id'] ?? 0);
-            if (($reportScope['valid'] ?? false) !== true || $userCampusId <= 0 || $surveyCampusId !== $userCampusId) {
+            if ($userCampusId <= 0 || $surveyCampusId !== $userCampusId) {
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => 'You do not have permission to generate reports for this survey.',
@@ -755,12 +716,13 @@ class StaffController extends BaseController
 
         $selectedQuestionIds = array_values(array_filter(array_map('intval', (array) ($payload['selected_questions'] ?? $payload['selectedQuestions'] ?? []))));
 
-        // Fetch selected questions with their categories if any were selected
+        // Fetch selected questions strictly belonging to this survey's categories
         $questionRows = [];
         if (! empty($selectedQuestionIds)) {
             $questionRows = $db->table('questions q')
                 ->select('q.id, q.category_id, q.question_text, q.question_type, q.rating_min, q.rating_max, q.rating_min_label, q.rating_max_label, cat.category_name, cat.order_number as cat_order, cat.description as cat_desc')
-                ->join('categories cat', 'cat.id = q.category_id', 'left')
+                ->join('categories cat', 'cat.id = q.category_id', 'inner')
+                ->where('cat.survey_id', $surveyId)
                 ->whereIn('q.id', $selectedQuestionIds)
                 ->where('q.question_type !=', 'image')
                 ->orderBy('cat.order_number', 'ASC')
@@ -929,10 +891,52 @@ class StaffController extends BaseController
                 break;
         }
 
+        return $this->streamAndDeleteReportFile($file, $filename . '.' . $extension, $mimeType);
+    }
+
+    /**
+     * Stream a generated report file directly to the client and immediately unlink it from disk
+     * so no PII report files linger in writable directories.
+     */
+    private function streamAndDeleteReportFile(string $filePath, string $downloadFilename, string $mimeType): ResponseInterface
+    {
+        if (! is_file($filePath)) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Unable to generate report file.',
+            ]);
+        }
+
+        $binary = @file_get_contents($filePath);
+        @unlink($filePath);
+
+        if ($binary === false) {
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Unable to read generated report file.',
+            ]);
+        }
+
+        $safeDownloadName = preg_replace('/[^a-zA-Z0-9._-]+/', '_', basename($downloadFilename)) ?: 'report';
+
         return $this->response
-            ->download($file, null)
-            ->setFileName($filename . '.' . $extension)
-            ->setHeader('Content-Type', $mimeType);
+            ->setHeader('Content-Type', $mimeType)
+            ->setHeader('Content-Disposition', 'attachment; filename="' . $safeDownloadName . '"')
+            ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->setHeader('Pragma', 'no-cache')
+            ->setBody($binary);
+    }
+
+    private function createReportTempPath(string $filename, string $extension): string
+    {
+        $tmpDir = rtrim(sys_get_temp_dir(), '/\\') . DIRECTORY_SEPARATOR . 'gv_reports';
+        if (! is_dir($tmpDir)) {
+            @mkdir($tmpDir, 0750, true);
+        }
+        $safeName = preg_replace('/[^a-zA-Z0-9_-]+/', '_', $filename) ?: 'report';
+        $safeExt = preg_replace('/[^a-z0-9]+/i', '', $extension) ?: 'bin';
+
+        return $tmpDir . DIRECTORY_SEPARATOR . $safeName . '_' . bin2hex(random_bytes(4)) . '.' . $safeExt;
     }
 
     /**
@@ -951,9 +955,12 @@ class StaffController extends BaseController
             ->select('r.*')
             ->join('surveys s', 's.id = r.survey_id', 'inner')
             ->where('r.survey_id', $surveyId);
-        if ($userScope !== null) {
+        if (! $scopeService->isAdminOrGlobalScope($userScope)) {
+            return [];
+        }
+        if ($scopeService->isOrgScoped($userScope)) {
             $scopeCampusId = (int) ($userScope['campus_id'] ?? 0);
-            if (($userScope['valid'] ?? false) !== true || $scopeCampusId <= 0) {
+            if ($scopeCampusId <= 0) {
                 return [];
             }
             $respQuery->where('s.campus_id', $scopeCampusId);
@@ -1779,10 +1786,7 @@ class StaffController extends BaseController
      */
     private function generateSurveyCsvReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters, array $programGroups = []): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.xlsx';
-        if (! is_dir(dirname($filepath))) {
-            mkdir(dirname($filepath), 0777, true);
-        }
+        $filepath = $this->createReportTempPath($filename, 'xlsx');
 
         if (empty($programGroups)) {
             $programGroups = $this->getAlumniProgramGroups($filters, (int) ($survey['id'] ?? 0), $matchingResponses);
@@ -1796,10 +1800,7 @@ class StaffController extends BaseController
      */
     private function generateSurveyPdfReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters, array $programGroups = []): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.pdf';
-        if (! is_dir(dirname($filepath))) {
-            mkdir(dirname($filepath), 0777, true);
-        }
+        $filepath = $this->createReportTempPath($filename, 'pdf');
 
         if (empty($programGroups)) {
             $programGroups = $this->getAlumniProgramGroups($filters, (int) ($survey['id'] ?? 0), $matchingResponses);
@@ -1854,7 +1855,7 @@ class StaffController extends BaseController
         $html .= '</body></html>';
 
         $options = new Options();
-        $options->set('isRemoteEnabled', true);
+        $options->set('isRemoteEnabled', false);
         $options->set('isHtml5ParserEnabled', true);
 
         $dompdf = new Dompdf($options);
@@ -1881,10 +1882,7 @@ class StaffController extends BaseController
 
     private function generateSurveyDocxReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters, array $programGroups = []): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.docx';
-        if (! is_dir(dirname($filepath))) {
-            mkdir(dirname($filepath), 0777, true);
-        }
+        $filepath = $this->createReportTempPath($filename, 'docx');
 
         if (empty($programGroups)) {
             $programGroups = $this->getAlumniProgramGroups($filters, (int) ($survey['id'] ?? 0), $matchingResponses);
@@ -1966,17 +1964,11 @@ class StaffController extends BaseController
         }
         if ($filterReviewStatus !== '' && $filterReviewStatus !== 'all') {
             $alumniBuilder->where('LOWER(a.Status)', $filterReviewStatus);
+        } else {
+            $alumniBuilder->where("LOWER(COALESCE(a.\"Status\"::text, '')) !=", 'inactive');
         }
 
         $cohortAlumni = $alumniBuilder->get()->getResultArray();
-        if (empty($cohortAlumni) && empty($filters['_coordinator_scoped']) && $filterCourse === '' && $filterCollege === '' && $filterYear === '') {
-            $cohortAlumni = $db->table('alumni a')
-                ->select('a.id, a.alumni_id, a.FirstName, a.LastName, a.Email, a.College_ID, a.Department_ID, a.GraduationYear, a.Status, c.Abbreviation as college_abbr, c.College_Name, d.Department_Name, d.Abbreviation as dept_abbr')
-                ->join('colleges c', 'c.College_ID = a.College_ID', 'left')
-                ->join('departments d', 'd.Department_ID = a.Department_ID', 'left')
-                ->get()
-                ->getResultArray();
-        }
 
         // 3. Map responses to status:
         //    - Employed (E): respondent chose "Employed"
@@ -1986,7 +1978,7 @@ class StaffController extends BaseController
         $statusByResponseId = [];
         if (! empty($matchingResponseIds)) {
             $answers = $db->table('answers a')
-                ->select('a.response_id, a.question_id, a.choice_id, a.answer_text, c.choice_text, q.question_text')
+                ->select('a.response_id, a.question_id, a.choice_id, a.answer_text, c.choice_text, q.question_text, q.analytics_key')
                 ->join('choices c', 'c.id = a.choice_id', 'left')
                 ->join('questions q', 'q.id = a.question_id', 'left')
                 ->whereIn('a.response_id', $matchingResponseIds)
@@ -2003,36 +1995,10 @@ class StaffController extends BaseController
 
             foreach ($matchingResponseIds as $rId) {
                 $respAnswers = $answersByResp[$rId] ?? [];
-                $choseEmployed = false;
-                $foundEmploymentQuestion = false;
-
-                foreach ($respAnswers as $ans) {
-                    $val = trim((string) ($ans['choice_text'] ?: $ans['answer_text'] ?: ''));
-                    if ($val === '') {
-                        continue;
-                    }
-                    $qText = strtolower(trim((string) ($ans['question_text'] ?? '')));
-                    if (str_contains($qText, 'employ') || str_contains($qText, 'status') || str_contains($qText, 'job') || str_contains($qText, 'work') || str_contains($qText, 'occupation')) {
-                        $foundEmploymentQuestion = true;
-                        if (stripos($val, 'employed') !== false && stripos($val, 'unemployed') === false && stripos($val, 'not employed') === false) {
-                            $choseEmployed = true;
-                            break;
-                        }
-                    }
+                $cls = \App\Services\AnalyticsService::classifyResponseAnswers($respAnswers);
+                if ($cls !== null) {
+                    $statusByResponseId[$rId] = \App\Services\AnalyticsService::isGainfullyEmployed($cls) ? 'Employed' : 'Unemployed';
                 }
-
-                // Fallback: if no question text explicitly matched employment keywords, check any choice text for "Employed"
-                if (! $foundEmploymentQuestion) {
-                    foreach ($respAnswers as $ans) {
-                        $val = trim((string) ($ans['choice_text'] ?: $ans['answer_text'] ?: ''));
-                        if ($val !== '' && stripos($val, 'employed') !== false && stripos($val, 'unemployed') === false && stripos($val, 'not employed') === false) {
-                            $choseEmployed = true;
-                            break;
-                        }
-                    }
-                }
-
-                $statusByResponseId[$rId] = $choseEmployed ? 'Employed' : 'Unemployed';
             }
         }
 
@@ -2041,8 +2007,9 @@ class StaffController extends BaseController
             $email = strtolower(trim((string) ($mr['email'] ?? '')));
             if ($email === '' || isset($statusByEmail[$email])) continue;
             $rId = (int) ($mr['id'] ?? 0);
-            $status = $statusByResponseId[$rId] ?? 'Unemployed';
-            $statusByEmail[$email] = $status;
+            if (isset($statusByResponseId[$rId])) {
+                $statusByEmail[$email] = $statusByResponseId[$rId];
+            }
         }
 
         // 4. Aggregate cohort into breakdown and College -> Department matrix
@@ -2223,10 +2190,7 @@ class StaffController extends BaseController
      */
     private function generateGdPieChartFile(array $slices, int $width = 360, int $height = 195): string
     {
-        $tempPath = WRITEPATH . 'uploads/pie_' . uniqid('', true) . '.png';
-        if (! is_dir(dirname($tempPath))) {
-            mkdir(dirname($tempPath), 0777, true);
-        }
+        $tempPath = $this->createReportTempPath('pie_' . uniqid('', true), 'png');
 
         // Render at 2x resolution for smooth anti-aliased edges
         $scale = 2;
@@ -2548,10 +2512,7 @@ class StaffController extends BaseController
      */
     private function generateSurveyGraphsPdfReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.pdf';
-        if (! is_dir(dirname($filepath))) {
-            mkdir(dirname($filepath), 0777, true);
-        }
+        $filepath = $this->createReportTempPath($filename, 'pdf');
 
         $tempFilesToClean = [];
 
@@ -2765,7 +2726,7 @@ class StaffController extends BaseController
         $html .= '</body></html>';
 
         $options = new Options();
-        $options->set('isRemoteEnabled', true);
+        $options->set('isRemoteEnabled', false);
         $options->set('isHtml5ParserEnabled', true);
         $options->set('defaultFont', 'DejaVu Sans');
 
@@ -2924,10 +2885,7 @@ class StaffController extends BaseController
      */
     private function generateSurveyGraphsDocxReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.docx';
-        if (! is_dir(dirname($filepath))) {
-            mkdir(dirname($filepath), 0777, true);
-        }
+        $filepath = $this->createReportTempPath($filename, 'docx');
 
         $tempFilesToClean = [];
 
@@ -3262,10 +3220,7 @@ class StaffController extends BaseController
      */
     private function generateSurveyGraphsSpreadsheetReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.xlsx';
-        if (! is_dir(dirname($filepath))) {
-            mkdir(dirname($filepath), 0777, true);
-        }
+        $filepath = $this->createReportTempPath($filename, 'xlsx');
 
         $tempFilesToClean = [];
 
@@ -3407,10 +3362,7 @@ class StaffController extends BaseController
      */
     private function generateSurveyRawNumbersPdfReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.pdf';
-        if (! is_dir(dirname($filepath))) {
-            mkdir(dirname($filepath), 0777, true);
-        }
+        $filepath = $this->createReportTempPath($filename, 'pdf');
 
         $institutionName = htmlspecialchars($this->getInstitutionHeaderName(), ENT_QUOTES, 'UTF-8');
         $surveyTitle = htmlspecialchars((string) ($survey['title'] ?? 'Survey Report'), ENT_QUOTES, 'UTF-8');
@@ -3661,7 +3613,7 @@ class StaffController extends BaseController
         $html .= '</body></html>';
 
         $options = new Options();
-        $options->set('isRemoteEnabled', true);
+        $options->set('isRemoteEnabled', false);
         $options->set('isHtml5ParserEnabled', true);
         $options->set('defaultFont', 'DejaVu Sans');
 
@@ -3679,10 +3631,7 @@ class StaffController extends BaseController
      */
     private function generateSurveyRawNumbersDocxReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.docx';
-        if (! is_dir(dirname($filepath))) {
-            mkdir(dirname($filepath), 0777, true);
-        }
+        $filepath = $this->createReportTempPath($filename, 'docx');
 
         \PhpOffice\PhpWord\Settings::setZipClass(\PhpOffice\PhpWord\Settings::PCLZIP);
 
@@ -3855,10 +3804,7 @@ class StaffController extends BaseController
      */
     private function generateSurveyRawNumbersSpreadsheetReport(array $survey, array $selectedCategories, array $selectedQuestions, array $matchingResponses, string $filename, array $filters): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.xlsx';
-        if (! is_dir(dirname($filepath))) {
-            mkdir(dirname($filepath), 0777, true);
-        }
+        $filepath = $this->createReportTempPath($filename, 'xlsx');
 
         $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
         $spreadsheet->getDefaultStyle()->getFont()->setName('Calibri')->setSize(10.5);
@@ -4207,9 +4153,11 @@ class StaffController extends BaseController
             }
             $scopeSvc = new \App\Services\AssignmentScopeService();
             $uScope = $scopeSvc->resolveCurrentUserScope();
-            if ($uScope !== null) {
+            if (! $scopeSvc->isAdminOrGlobalScope($uScope)) {
+                $responseRows = [];
+            } elseif ($scopeSvc->isOrgScoped($uScope)) {
                 $cId = (int) ($uScope['campus_id'] ?? 0);
-                if (($uScope['valid'] ?? false) !== true || $cId <= 0) {
+                if ($cId <= 0) {
                     $responseRows = [];
                 } else {
                     $respBuilder->where('s.campus_id', $cId);
@@ -4224,7 +4172,7 @@ class StaffController extends BaseController
         $answersByResp = [];
         if (! empty($responseIds)) {
             $answerRows = $db->table('answers a')
-                ->select('a.response_id, a.question_id, a.choice_id, a.answer_text, a.answer_image_path, c.choice_text, q.question_text')
+                ->select('a.response_id, a.question_id, a.choice_id, a.answer_text, a.answer_image_path, c.choice_text, q.question_text, q.analytics_key')
                 ->join('choices c', 'c.id = a.choice_id', 'left')
                 ->join('questions q', 'q.id = a.question_id', 'left')
                 ->whereIn('a.response_id', $responseIds)
@@ -4299,20 +4247,13 @@ class StaffController extends BaseController
             }
 
             $resolvedEmploymentName = $exactEmploymentName !== '' ? $exactEmploymentName : $employmentName;
-
-            if (! $foundEmploymentQuestion) {
-                foreach ($respAnswers as $ans) {
-                    $val = trim((string) ($ans['choice_text'] ?: $ans['answer_text'] ?: ''));
-                    if ($val !== '' && stripos($val, 'employed') !== false && stripos($val, 'unemployed') === false && stripos($val, 'not employed') === false) {
-                        $choseEmployed = true;
-                        break;
-                    }
-                }
-            }
+            $classifiedStatus = \App\Services\AnalyticsService::classifyResponseAnswers($respAnswers);
+            $isGainfullyEmp = \App\Services\AnalyticsService::isGainfullyEmployed($classifiedStatus);
 
             $info = [
-                'status' => $choseEmployed ? 'Employed' : 'Unemployed',
-                'employment' => $choseEmployed ? $resolvedEmploymentName : '',
+                'status' => \App\Services\AnalyticsService::displayStatus($classifiedStatus),
+                'classification' => $classifiedStatus,
+                'employment' => $isGainfullyEmp ? $resolvedEmploymentName : '',
                 'supportingDoc' => $supportingDoc,
             ];
 
@@ -4332,7 +4273,8 @@ class StaffController extends BaseController
         $alumniBuilder = $db->table('alumni')
             ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, ' . $suffixSelect . 'alumni.Email, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, c.College_Name AS College, c.Abbreviation AS College_Abbr, d.Department_Name AS Course, d.Abbreviation AS Course_Abbr')
             ->join('colleges c', 'c.College_ID = alumni.College_ID', 'left')
-            ->join('departments d', 'd.Department_ID = alumni.Department_ID', 'left');
+            ->join('departments d', 'd.Department_ID = alumni.Department_ID', 'left')
+            ->where("LOWER(COALESCE(alumni.\"Status\"::text, '')) !=", 'inactive');
 
         $scopeService = new \App\Services\AssignmentScopeService();
         $userScope = $scopeService->resolveCurrentUserScope();
@@ -4437,7 +4379,7 @@ class StaffController extends BaseController
 
             foreach ($grp['graduates'] as $grad) {
                 $st = (string) ($grad['status'] ?? 'Not Tracked');
-                if ($st === 'Employed') {
+                if ($st === 'Employed' || $st === 'Self-Employed') {
                     $employedCount++;
                 } elseif ($st === 'Unemployed') {
                     $unemployedCount++;
@@ -4590,10 +4532,9 @@ class StaffController extends BaseController
                 $html .= '</tr>';
             }
 
-            // Overall Grand Total Block (2 rows = 30px total)
-            $employedPctText = $grandTotalGraduates > 0
-                ? number_format(($grandEmployedCount / $grandTotalGraduates) * 100, 2) . '%'
-                : '0.00%';
+            // Overall Grand Total Block (2 rows = 30px total) — canonical AnalyticsService employability rate
+            $gtMetrics = \App\Services\AnalyticsService::computeMetrics($grandEmployedCount, 0, $grandUnemployedCount, $grandNotTrackedCount);
+            $employedPctText = number_format($gtMetrics['employmentRate'], 1) . '%';
 
             $blueBase = 'background-color: #8db4e2; font-weight: bold; text-align: center; vertical-align: middle; padding: 1px 2px;';
             $html .= '<tr class="tr-sum">';
@@ -4743,10 +4684,9 @@ class StaffController extends BaseController
             $table->addCell($wDoc, ['valign' => 'center'])->addText('', ['name' => 'Tahoma', 'size' => 10], $noSpacePara);
         }
 
-        // Overall Grand Total Block (2 rows = 450 twips)
-        $employedPctText = $grandTotalGraduates > 0
-            ? number_format(($grandEmployedCount / $grandTotalGraduates) * 100, 2) . '%'
-            : '0.00%';
+        // Overall Grand Total Block (2 rows = 450 twips) — canonical AnalyticsService employability rate
+        $gtMetrics = \App\Services\AnalyticsService::computeMetrics($grandEmployedCount, 0, $grandUnemployedCount, $grandNotTrackedCount);
+        $employedPctText = number_format($gtMetrics['employmentRate'], 1) . '%';
 
         // Grand Total Row 1
         $table->addRow(225, ['cantSplit' => true]);
@@ -5142,12 +5082,11 @@ class StaffController extends BaseController
                 $currentRow += 2;
             }
 
-            // 2-Row Overall Grand Total Block (15px + 15px = 30px)
+            // 2-Row Overall Grand Total Block (15px + 15px = 30px) — canonical AnalyticsService employability rate
             $gtRow1 = $currentRow;
             $gtRow2 = $currentRow + 1;
-            $employedPctText = $grandTotalGraduates > 0
-                ? number_format(($grandEmployedCount / $grandTotalGraduates) * 100, 2) . '%'
-                : '0.00%';
+            $gtMetrics = \App\Services\AnalyticsService::computeMetrics($grandEmployedCount, 0, $grandUnemployedCount, $grandNotTrackedCount);
+            $employedPctText = number_format($gtMetrics['employmentRate'], 1) . '%';
 
             // Col 1 (A:B merged across 2 rows): GRAND TOTAL
             $sheet->mergeCells("A{$gtRow1}:B{$gtRow2}");
@@ -5429,16 +5368,8 @@ class StaffController extends BaseController
             'includeDetails' => $includeDetails,
             'includeContactInfo' => $includeContactInfo,
         ]);
+        $reportData['charts'] = [];
 
-        if ($includeCharts) {
-            $chartUrls = $this->generateCharts($reportData['chartKeys']);
-            $chartBase64 = [];
-            foreach ($chartUrls as $key => $url) {
-                $chartBase64[$key] = $this->getChartBase64($url);
-            }
-            $reportData['charts'] = $chartBase64;
-        }
-        
         $filename = 'alumni_report_' . date('Y-m-d');
         
         switch ($format) {
@@ -5466,10 +5397,7 @@ class StaffController extends BaseController
                 ]);
         }
 
-        return $this->response
-            ->download($file, null)
-            ->setFileName($filename . '.' . $extension)
-            ->setHeader('Content-Type', $mimeType);
+        return $this->streamAndDeleteReportFile($file, $filename . '.' . $extension, $mimeType);
     }
 
     private function prepareReportData($alumniData, array $options): array
@@ -5541,10 +5469,7 @@ class StaffController extends BaseController
 
     private function generateExcelReport($reportData, $filename): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.xlsx';
-        if (! is_dir(dirname($filepath))) {
-            mkdir(dirname($filepath), 0777, true);
-        }
+        $filepath = $this->createReportTempPath($filename, 'xlsx');
 
         $programGroups = $this->getAlumniProgramGroups([]);
         return $this->writeProgramAlumniOutcomeSpreadsheet($filepath, $programGroups);
@@ -5552,11 +5477,11 @@ class StaffController extends BaseController
 
     private function generatePdfReport($reportData, $filename): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.pdf';
+        $filepath = $this->createReportTempPath($filename, 'pdf');
         $html = $this->buildHtmlReport($reportData, 'pdf');
 
         $options = new Options();
-        $options->set('isRemoteEnabled', true);
+        $options->set('isRemoteEnabled', false);
         $options->set('isHtml5ParserEnabled', true);
 
         $dompdf = new Dompdf($options);
@@ -5570,7 +5495,7 @@ class StaffController extends BaseController
 
     private function generateWordReport($reportData, $filename): string
     {
-        $filepath = WRITEPATH . 'uploads/' . $filename . '.docx';
+        $filepath = $this->createReportTempPath($filename, 'docx');
 
         $phpWord = new PhpWord();
         $phpWord->setDefaultFontName('Tahoma');
@@ -5648,68 +5573,6 @@ class StaffController extends BaseController
         return $html;
     }
 
-    private function buildHtmlRecordsTable(array $records, bool $includeContactInfo): string
-    {
-        $html = '<table><thead><tr>';
-        $html .= '<th>Name</th>';
-        if ($includeContactInfo) {
-            $html .= '<th>Email</th>';
-        }
-        $html .= '<th>Graduation Year</th><th>Status</th><th>College</th><th>Course</th>';
-        $html .= '</tr></thead><tbody>';
-
-        foreach ($records as $record) {
-            $html .= '<tr>';
-            $html .= '<td>' . $this->escapeHtml($record['name']) . '</td>';
-            if ($includeContactInfo) {
-                $html .= '<td>' . $this->escapeHtml($record['email']) . '</td>';
-            }
-            $html .= '<td>' . $this->escapeHtml($record['year']) . '</td>';
-            $html .= '<td>' . $this->escapeHtml($record['status']) . '</td>';
-            $html .= '<td>' . $this->escapeHtml($record['college']) . '</td>';
-            $html .= '<td>' . $this->escapeHtml($record['course']) . '</td>';
-            $html .= '</tr>';
-        }
-
-        $html .= '</tbody></table>';
-        return $html;
-    }
-
-    private function buildCsvRecordTable(array $records, bool $includeContactInfo): array
-    {
-        $rows = [];
-        $header = ['Name'];
-        if ($includeContactInfo) {
-            $header[] = 'Email';
-        }
-        $header = array_merge($header, ['Graduation Year', 'Status', 'College', 'Course']);
-        $rows[] = $header;
-
-        foreach ($records as $record) {
-            $row = [$record['name']];
-            if ($includeContactInfo) {
-                $row[] = $record['email'];
-            }
-            $row[] = $record['year'];
-            $row[] = $record['status'];
-            $row[] = $record['college'];
-            $row[] = $record['course'];
-            $rows[] = $row;
-        }
-
-        $rows[] = [];
-        return $rows;
-    }
-
-    private function csvRow(array $columns): string
-    {
-        return implode(',', array_map(function ($value): string {
-            $string = (string) $value;
-            $string = str_replace('"', '""', $string);
-            return '"' . $string . '"';
-        }, $columns));
-    }
-
     private function groupRecords(array $records, string $field, string $title, bool $sortDesc = false): array
     {
         $groups = [];
@@ -5768,67 +5631,6 @@ class StaffController extends BaseController
     private function escapeHtml(string $value): string
     {
         return htmlspecialchars($value, ENT_QUOTES, 'UTF-8');
-    }
-
-    private function addWordRecordsTable($section, array $records, bool $includeContactInfo): void
-    {
-        $table = $section->addTable([
-            'borderSize' => 6,
-            'borderColor' => 'D9E2EC',
-            'cellMargin' => 80,
-        ]);
-
-        $headerStyle = ['bgColor' => 'F4F7FA'];
-        $cellStyle = ['valign' => 'center'];
-        $headerFont = ['bold' => true, 'color' => '1E4A76'];
-
-        $headers = ['Name'];
-        if ($includeContactInfo) {
-            $headers[] = 'Email';
-        }
-        $headers = array_merge($headers, ['Graduation Year', 'Status', 'College', 'Course']);
-
-        $table->addRow();
-        foreach ($headers as $header) {
-            $table->addCell(2200, $headerStyle)->addText($header, $headerFont);
-        }
-
-        foreach ($records as $record) {
-            $table->addRow();
-            $table->addCell(2200, $cellStyle)->addText((string) $record['name']);
-            if ($includeContactInfo) {
-                $table->addCell(3200, $cellStyle)->addText((string) $record['email']);
-            }
-            $table->addCell(1600, $cellStyle)->addText((string) $record['year']);
-            $table->addCell(1600, $cellStyle)->addText((string) $record['status']);
-            $table->addCell(2200, $cellStyle)->addText((string) $record['college']);
-            $table->addCell(2200, $cellStyle)->addText((string) $record['course']);
-        }
-
-        $section->addTextBreak(1);
-    }
-
-    private function writeBase64ImageToTempFile(string $dataUri, string $prefix): ?string
-    {
-        if (! preg_match('/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.*)$/', $dataUri, $matches)) {
-            return null;
-        }
-
-        $imageData = base64_decode($matches[2], true);
-        if ($imageData === false) {
-            return null;
-        }
-
-        $extension = match (strtolower($matches[1])) {
-            'image/jpeg', 'image/jpg' => 'jpg',
-            'image/gif' => 'gif',
-            default => 'png',
-        };
-
-        $tempPath = WRITEPATH . 'uploads/' . $prefix . '_' . uniqid('', true) . '.' . $extension;
-        file_put_contents($tempPath, $imageData);
-
-        return $tempPath;
     }
 
     private function isStaffAuthorized(): bool
@@ -5957,11 +5759,6 @@ class StaffController extends BaseController
         return $filters;
     }
 
-    public function settings(): ResponseInterface
-    {
-        return $this->renderProtectedView('HTML/Staff/Settings.html');
-    }
-
     public function surveys(): ResponseInterface
     {
         return $this->renderProtectedView('HTML/Staff/Surveys.html');
@@ -6044,19 +5841,9 @@ class StaffController extends BaseController
 
         $db = \Config\Database::connect();
         try {
-            if ($db->fieldExists('status', 'user_accounts')) {
-                self::$coordinatorHasStatusColumn = true;
-                return true;
-            }
-        } catch (\Throwable $e) {
-            // continue to attempt creation
-        }
-
-        try {
-            $db->query("ALTER TABLE public.user_accounts ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'Active'");
             self::$coordinatorHasStatusColumn = $db->fieldExists('status', 'user_accounts');
         } catch (\Throwable $e) {
-            log_message('debug', 'ensureCoordinatorStatusColumn notice: {msg}', ['msg' => $e->getMessage()]);
+            log_message('debug', 'hasCoordinatorStatusColumn notice: {msg}', ['msg' => $e->getMessage()]);
             self::$coordinatorHasStatusColumn = false;
         }
 
@@ -6112,7 +5899,7 @@ class StaffController extends BaseController
 
         try {
             $db = \Config\Database::connect();
-            $rows = $db->table('activity_logs')
+            $rows = $db->table('activities')
                 ->select('user_name, action, category, details, created_at')
                 ->where('LOWER(user_type)', 'coordinator')
                 ->orderBy('created_at', 'DESC')
@@ -6604,10 +6391,11 @@ class StaffController extends BaseController
             ]);
         }
 
-        if (strlen($password) < 6) {
+        $pwdError = \App\Models\UserAccountModel::validatePasswordStrength($password);
+        if ($pwdError !== null) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Password must be at least 6 characters long.',
+                'message' => $pwdError,
             ]);
         }
 
@@ -6655,12 +6443,12 @@ class StaffController extends BaseController
             ]);
         }
 
-        // Prepare college-assigned coordinator data (Department remains NULL)
+        // Prepare college-assigned coordinator data (Department remains NULL; password hashed before insert)
         $coordinatorData = [
             'Email'      => $email,
             'First_Name' => $firstName,
             'Last_Name'  => $lastName,
-            'Password'   => $password,
+            'Password'   => password_hash($password, PASSWORD_DEFAULT),
             'Role'       => 'coordinator',
             'Campus'     => $headAdminCampusId,
             'Department' => null,
@@ -6703,9 +6491,10 @@ class StaffController extends BaseController
                 'message' => 'Coordinator created successfully.',
             ]);
         } catch (\Exception $e) {
+            log_message('error', 'StaffController::createCoordinator failed: {msg}', ['msg' => $e->getMessage()]);
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
-                'message' => 'Error creating coordinator: ' . $e->getMessage(),
+                'message' => 'Unable to create coordinator account right now. Please try again.',
             ]);
         }
     }
@@ -6864,6 +6653,13 @@ class StaffController extends BaseController
                 ->set(['status' => $targetStatus])
                 ->update();
 
+            $supabaseAuth = new \App\Services\SupabaseAuthService();
+            $isInactive = strtolower($targetStatus) !== 'active';
+            $supabaseAuth->adminSetUserBanStatus($email, $isInactive);
+            if ($isInactive) {
+                $supabaseAuth->revokeLocalSessionsForEmail($email);
+            }
+
             $fullName = trim((string) (($existing['First_Name'] ?? '') . ' ' . ($existing['Last_Name'] ?? '')));
             $verb = $targetStatus === 'Active' ? 'Activated' : 'Deactivated';
 
@@ -6957,6 +6753,9 @@ class StaffController extends BaseController
                 throw new \RuntimeException('Failed to delete coordinator account.');
             }
             $db->transCommit();
+
+            // Revoke active sessions and remove account from Supabase Auth
+            (new \App\Services\SupabaseAuthService())->adminDeleteUserByEmail($email);
 
             $service->logAttempt(
                 $auth['user'],
@@ -7087,6 +6886,23 @@ class StaffController extends BaseController
 
         $headAdminCampusId = (int) $scope['campus_id'];
 
+        // Block privilege escalation / cross-campus account hijacking
+        helper('role');
+        $targetRole = normalize_role((string) ($user['Role'] ?? ''));
+        if (is_developer_role($targetRole) || is_staff_role($targetRole)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Forbidden. Developer and Head Admin accounts cannot be reassigned here.',
+            ]);
+        }
+        $targetCampusId = (int) ($user['Campus'] ?? 0);
+        if ($targetCampusId > 0 && $targetCampusId !== $headAdminCampusId) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Forbidden. Cannot assign an account belonging to another campus.',
+            ]);
+        }
+
         // Verify the selected college belongs to the Head Admin's campus
         $collegeModel = new \App\Models\CollegeModel();
         $collegeBuilder = $collegeModel->where('Campus_ID', $headAdminCampusId);
@@ -7111,7 +6927,10 @@ class StaffController extends BaseController
         ];
 
         try {
-            $userAccountModel->update($email, $updateData);
+            $userAccountModel
+                ->where('LOWER("Email")', strtolower($email))
+                ->set($updateData)
+                ->update();
 
             $updatedUser = array_merge($user, $updateData);
             (new \App\Services\SupabaseAuthService())->syncLocalUserToSupabase($updatedUser);
@@ -7121,9 +6940,10 @@ class StaffController extends BaseController
                 'message' => 'Coordinator assigned successfully.',
             ]);
         } catch (\Exception $e) {
+            log_message('error', 'StaffController::assignCoordinator failed: {msg}', ['msg' => $e->getMessage()]);
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
-                'message' => 'Error assigning coordinator: ' . $e->getMessage(),
+                'message' => 'Unable to assign coordinator right now. Please try again.',
             ]);
         }
     }
@@ -7142,8 +6962,9 @@ class StaffController extends BaseController
             ]);
         }
 
-        $scope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
-        if ($scope !== null && ($scope['valid'] ?? false) !== true) {
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => (string) ($scope['message'] ?? 'Forbidden.'),
@@ -7154,7 +6975,7 @@ class StaffController extends BaseController
         $campusModel = new \App\Models\CampusModel();
         
         // Resolve verified campus ID from AssignmentScopeService
-        $campusId = $scope !== null ? (int) ($scope['campus_id'] ?? 0) : (int) ($this->getHeadAdminCampusId() ?? 0);
+        $campusId = $scopeService->isOrgScoped($scope) ? (int) ($scope['campus_id'] ?? 0) : (int) ($this->getHeadAdminCampusId() ?? 0);
         
         if ($campusId <= 0) {
             return $this->response->setJSON([
@@ -7320,16 +7141,6 @@ class StaffController extends BaseController
             ->findAll();
     }
 
-    private function getCoordinatorAccountsForCollege(string $collegeName, string $campusId, string $campusName): array
-    {
-        $coordinators = $this->getCampusCoordinatorAccounts($campusId, $campusName);
-        $normalizedCollegeName = $this->normalizeCollegeName($collegeName);
-
-        return array_values(array_filter($coordinators, function (array $coordinator) use ($normalizedCollegeName): bool {
-            return $this->normalizeCollegeName((string) ($coordinator['College'] ?? '')) === $normalizedCollegeName;
-        }));
-    }
-
     private function mergeCoordinatorRows(array $staffCoordinators, array $accountCoordinators): array
     {
         $merged = [];
@@ -7358,20 +7169,6 @@ class StaffController extends BaseController
         return $merged;
     }
 
-    private function getCoordinatorAccountsForDepartment(string $departmentName, string $collegeName, string $campusId, string $campusName): array
-    {
-        $coordinators = $this->getCampusCoordinatorAccounts($campusId, $campusName);
-        $normalizedDepartmentName = $this->normalizeCollegeName($departmentName);
-        $normalizedCollegeName = $this->normalizeCollegeName($collegeName);
-
-        return array_values(array_filter($coordinators, function (array $coordinator) use ($normalizedDepartmentName, $normalizedCollegeName): bool {
-            $departmentMatches = $this->normalizeCollegeName((string) ($coordinator['Department'] ?? '')) === $normalizedDepartmentName;
-            $collegeMatches = $this->normalizeCollegeName((string) ($coordinator['College'] ?? '')) === $normalizedCollegeName;
-
-            return $departmentMatches && $collegeMatches;
-        }));
-    }
-
     private function normalizeCollegeName(string $collegeName): string
     {
         return preg_replace('/\s+/', ' ', strtolower(trim($collegeName))) ?? '';
@@ -7391,8 +7188,9 @@ class StaffController extends BaseController
             ]);
         }
 
-        $scope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
-        if ($scope !== null && ($scope['valid'] ?? false) !== true) {
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => (string) ($scope['message'] ?? 'Forbidden.'),
@@ -7404,7 +7202,7 @@ class StaffController extends BaseController
         $collegeModel = new \App\Models\CollegeModel();
         
         // Resolve verified campus ID from AssignmentScopeService
-        $campusId = $scope !== null ? (int) ($scope['campus_id'] ?? 0) : (int) ($this->getHeadAdminCampusId() ?? 0);
+        $campusId = $scopeService->isOrgScoped($scope) ? (int) ($scope['campus_id'] ?? 0) : (int) ($this->getHeadAdminCampusId() ?? 0);
         
         if ($campusId <= 0) {
             return $this->response->setJSON([
@@ -7764,20 +7562,21 @@ class StaffController extends BaseController
 
             $scopeService = new \App\Services\AssignmentScopeService();
             $scope = $scopeService->resolveCurrentUserScope();
-            if ($scope !== null && ($scope['valid'] ?? false) !== true) {
+            if (! $scopeService->isAdminOrGlobalScope($scope)) {
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => (string) ($scope['message'] ?? 'Forbidden.'),
                 ]);
             }
 
-            $userRole = strtolower(trim((string) (session('auth_user.role') ?? '')));
+            helper('role');
+            $userRole = normalize_role((string) (session('auth_user.role') ?? ''));
             $isCoordinator = ($userRole === 'coordinator');
-            $campusId = $scope !== null ? (int) ($scope['campus_id'] ?? 0) : $this->getHeadAdminCampusId();
+            $campusId = $scopeService->isOrgScoped($scope) ? (int) ($scope['campus_id'] ?? 0) : $this->getHeadAdminCampusId();
             $db = \Config\Database::connect();
 
-            $coordCollegeId = $isCoordinator && $scope !== null ? (int) ($scope['college_id'] ?? 0) : 0;
-            $coordCollegeName = $isCoordinator && $scope !== null ? trim((string) ($scope['college_name'] ?? '')) : '';
+            $coordCollegeId = $isCoordinator && $scopeService->isOrgScoped($scope) ? (int) ($scope['college_id'] ?? 0) : 0;
+            $coordCollegeName = $isCoordinator && $scopeService->isOrgScoped($scope) ? trim((string) ($scope['college_name'] ?? '')) : '';
             $coordUserId = (int) (session('auth_user.id') ?? session('auth_user.ID') ?? 0);
 
             if ($isCoordinator) {
@@ -7927,7 +7726,7 @@ class StaffController extends BaseController
             );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
-                'message' => 'Error fetching payments: ' . $e->getMessage(),
+                'message' => 'Unable to load payment records right now. Please try again.',
             ]);
         }
     }
@@ -8215,7 +8014,14 @@ class StaffController extends BaseController
             }
 
             $paymentModel = new \App\Models\PaymentModel();
-            $campusId = $this->getHeadAdminCampusId();
+            $scopeService = new \App\Services\AssignmentScopeService();
+            $callerScope = $scopeService->resolveCurrentUserScope();
+            if (! $scopeService->isAdminOrGlobalScope($callerScope)) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => (string) ($callerScope['message'] ?? 'Forbidden. Account scope could not be verified.'),
+                ]);
+            }
 
             $ref = trim((string) ($input['transaction_ref'] ?? ''));
             if ($ref === '') {
@@ -8223,40 +8029,64 @@ class StaffController extends BaseController
             }
 
             $currentUserId = session('auth_user.id') ?? session('auth_user.ID') ?? 1;
-            $userRole = strtolower((string) (session('auth_user.role') ?? 'head_admin'));
+            helper('role');
+            $userRole = normalize_role((string) (session('auth_user.role') ?? 'head_admin'));
             $isCoordinator = ($userRole === 'coordinator');
 
-            $status = $isCoordinator ? 'pending' : (string) ($input['status'] ?? 'verified');
+            $status = $isCoordinator ? 'pending' : strtolower(trim((string) ($input['status'] ?? 'verified')));
+            if (! in_array($status, ['verified', 'pending', 'rejected', 'refunded'], true)) {
+                $status = $isCoordinator ? 'pending' : 'verified';
+            }
             $submittedByRole = $isCoordinator ? 'coordinator' : 'head_admin';
             $coordinatorId = $isCoordinator ? (int) $currentUserId : null;
 
-            $forcedCollegeId = !empty($input['college_id']) ? (int) $input['college_id'] : null;
+            // Derive campus strictly from verified server-side scope (ignore client-supplied campus_id)
+            $verifiedCampusId = (int) ($callerScope['campus_id'] ?? 0);
+            if ($scopeService->isOrgScoped($callerScope) && $verifiedCampusId <= 0) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Your account does not have a valid campus assignment.',
+                ]);
+            }
+            if ($scopeService->isGlobalScope($callerScope)) {
+                $verifiedCampusId = (int) ($this->getHeadAdminCampusId() ?? 1);
+            }
+
+            $forcedCollegeId = ! empty($input['college_id']) ? (int) $input['college_id'] : null;
             if ($isCoordinator) {
-                $scopeService = new \App\Services\AssignmentScopeService();
-                $coordScope = $scopeService->resolveCurrentUserScope();
-                if ($coordScope === null || ($coordScope['valid'] ?? false) !== true || (int) ($coordScope['college_id'] ?? 0) <= 0) {
+                if ((int) ($callerScope['college_id'] ?? 0) <= 0) {
                     return $this->response->setStatusCode(403)->setJSON([
                         'success' => false,
-                        'message' => (string) ($coordScope['message'] ?? 'Your coordinator account is not assigned to a college.'),
+                        'message' => (string) ($callerScope['message'] ?? 'Your coordinator account is not assigned to a college.'),
                     ]);
                 }
+                $forcedCollegeId = (int) $callerScope['college_id'];
+            } elseif ($forcedCollegeId !== null && $scopeService->isOrgScoped($callerScope)) {
+                if (! $scopeService->isCollegeInScope($forcedCollegeId, $callerScope)) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'Selected college does not belong to your assigned campus.',
+                    ]);
+                }
+            }
 
-                $forcedCollegeId = (int) $coordScope['college_id'];
-                $campusId = (int) ($coordScope['campus_id'] ?? $campusId);
-
-                if (! empty($input['alumni_id'])) {
-                    $db = \Config\Database::connect();
-                    $targetAlum = $db->table('alumni')
-                        ->select('id, "College_ID", "Department_ID"')
-                        ->where('id', (int) $input['alumni_id'])
-                        ->get()
-                        ->getRowArray();
-                    if (! is_array($targetAlum) || ! $scopeService->isAlumniInScope($targetAlum, $coordScope)) {
-                        return $this->response->setStatusCode(403)->setJSON([
-                            'success' => false,
-                            'message' => 'You can only record payments for alumni in your assigned college.',
-                        ]);
-                    }
+            if (! empty($input['alumni_id']) && $scopeService->isOrgScoped($callerScope)) {
+                $db = \Config\Database::connect();
+                $targetAlum = $db->table('alumni')
+                    ->select('id, "College_ID", "Department_ID"')
+                    ->where('id', (int) $input['alumni_id'])
+                    ->get()
+                    ->getRowArray();
+                if (! is_array($targetAlum) || ! $scopeService->isAlumniInScope($targetAlum, $callerScope)) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => $isCoordinator
+                            ? 'You can only record payments for alumni in your assigned college.'
+                            : 'You can only record payments for alumni in your assigned campus.',
+                    ]);
+                }
+                if ($forcedCollegeId === null && ! empty($targetAlum['College_ID'])) {
+                    $forcedCollegeId = (int) $targetAlum['College_ID'];
                 }
             }
 
@@ -8267,7 +8097,7 @@ class StaffController extends BaseController
                 'payer_name'         => $payerName,
                 'payer_email'        => !empty($input['payer_email']) ? trim((string) $input['payer_email']) : null,
                 'payer_contact'      => !empty($input['payer_contact']) ? trim((string) $input['payer_contact']) : null,
-                'campus_id'          => !empty($input['campus_id']) ? (int) $input['campus_id'] : ($campusId !== null && is_numeric($campusId) ? (int) $campusId : 1),
+                'campus_id'          => $verifiedCampusId,
                 'college_id'         => $forcedCollegeId,
                 'payment_purpose_id' => $paymentPurposeId,
                 'payment_type'       => $paymentType,
@@ -8276,7 +8106,7 @@ class StaffController extends BaseController
                 'payment_method'     => $paymentMethod,
                 'channel_reference'  => $channelRef !== '' ? $channelRef : null,
                 'status'             => $status,
-                'proof_file'         => !empty($input['proof_file']) ? trim((string) $input['proof_file']) : null,
+                'proof_file'         => null,
                 'submitted_by_role'  => $submittedByRole,
                 'coordinator_id'     => $coordinatorId,
                 'notes'              => !empty($input['notes']) ? trim((string) $input['notes']) : ($isCoordinator ? 'Recorded by College Coordinator.' : 'Recorded directly by Head Admin cashier.'),
@@ -8368,7 +8198,7 @@ class StaffController extends BaseController
             );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
-                'message' => $errMsg,
+                'message' => 'Unable to record payment right now. Please try again.',
             ]);
         }
     }
@@ -8393,6 +8223,15 @@ class StaffController extends BaseController
         }
 
         try {
+            $scopeService = new \App\Services\AssignmentScopeService();
+            $callerScope = $scopeService->resolveCurrentUserScope();
+            if (! $scopeService->isAdminOrGlobalScope($callerScope)) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => (string) ($callerScope['message'] ?? 'Forbidden.'),
+                ]);
+            }
+
             $paymentModel = new \App\Models\PaymentModel();
             $payment = $paymentModel->find($paymentId);
 
@@ -8401,6 +8240,35 @@ class StaffController extends BaseController
                     'success' => false,
                     'message' => 'Payment record not found.',
                 ]);
+            }
+
+            $isCoordinator = (($callerScope['scopeType'] ?? '') === 'college');
+            if ($scopeService->isOrgScoped($callerScope)) {
+                $callerCampusId = (int) ($callerScope['campus_id'] ?? 0);
+                $paymentCampusId = (int) ($payment['campus_id'] ?? 0);
+                if ($callerCampusId <= 0 || $paymentCampusId !== $callerCampusId) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'Forbidden. You cannot modify payments outside your assigned campus.',
+                    ]);
+                }
+
+                if ($isCoordinator) {
+                    $callerCollegeId = (int) ($callerScope['college_id'] ?? 0);
+                    $paymentCollegeId = (int) ($payment['college_id'] ?? 0);
+                    if ($callerCollegeId <= 0 || $paymentCollegeId !== $callerCollegeId) {
+                        return $this->response->setStatusCode(403)->setJSON([
+                            'success' => false,
+                            'message' => 'Forbidden. You can only modify payments belonging to your assigned college.',
+                        ]);
+                    }
+                    if (array_key_exists('status', $input) || array_key_exists('campus_id', $input) || array_key_exists('college_id', $input)) {
+                        return $this->response->setStatusCode(403)->setJSON([
+                            'success' => false,
+                            'message' => 'Forbidden. Coordinators cannot modify payment status, campus, or college.',
+                        ]);
+                    }
+                }
             }
 
             $updateData = [];
@@ -8449,11 +8317,19 @@ class StaffController extends BaseController
             if (isset($input['payer_contact'])) {
                 $updateData['payer_contact'] = trim((string) $input['payer_contact']);
             }
-            if (isset($input['college_id'])) {
-                $updateData['college_id'] = !empty($input['college_id']) ? (int) $input['college_id'] : null;
+            if (isset($input['college_id']) && ! $isCoordinator) {
+                $newCollegeId = ! empty($input['college_id']) ? (int) $input['college_id'] : null;
+                if ($newCollegeId !== null && $scopeService->isOrgScoped($callerScope) && ! $scopeService->isCollegeInScope($newCollegeId, $callerScope)) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'Selected college does not belong to your assigned campus.',
+                    ]);
+                }
+                $updateData['college_id'] = $newCollegeId;
             }
-            if (isset($input['campus_id'])) {
-                $updateData['campus_id'] = !empty($input['campus_id']) ? (int) $input['campus_id'] : null;
+            // Campus ownership is immutable for campus/college scoped users
+            if (isset($input['campus_id']) && $scopeService->isGlobalScope($callerScope)) {
+                $updateData['campus_id'] = ! empty($input['campus_id']) ? (int) $input['campus_id'] : null;
             }
             if (isset($input['description'])) {
                 $updateData['description'] = trim((string) $input['description']);
@@ -8477,7 +8353,7 @@ class StaffController extends BaseController
             if (isset($input['notes'])) {
                 $updateData['notes'] = trim((string) $input['notes']);
             }
-            if (isset($input['status'])) {
+            if (isset($input['status']) && ! $isCoordinator) {
                 $newStatus = strtolower(trim((string) $input['status']));
                 if (in_array($newStatus, ['verified', 'rejected', 'pending', 'refunded'], true)) {
                     $updateData['status'] = $newStatus;
@@ -8538,17 +8414,24 @@ class StaffController extends BaseController
             );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
-                'message' => $errMsg,
+                'message' => 'Unable to update payment right now. Please try again.',
             ]);
         }
     }
 
     public function updatePaymentStatus(): ResponseInterface
     {
-        if (! $this->isStaffAuthorized()) {
+        if (! session()->has('auth_user')) {
             return $this->response->setStatusCode(401)->setJSON([
                 'success' => false,
                 'message' => 'Unauthorized.',
+            ]);
+        }
+
+        if (! $this->isStaffAuthorized()) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Forbidden. Only Head Admins can update payment verification status.',
             ]);
         }
 
@@ -8565,6 +8448,15 @@ class StaffController extends BaseController
         }
 
         try {
+            $scopeService = new \App\Services\AssignmentScopeService();
+            $callerScope = $scopeService->resolveCurrentUserScope();
+            if (! $scopeService->isAdminOrGlobalScope($callerScope) || ($callerScope['scopeType'] ?? '') === 'college') {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Forbidden. Only Head Admins can update payment verification status.',
+                ]);
+            }
+
             $paymentModel = new \App\Models\PaymentModel();
             $payment = $paymentModel->find($paymentId);
 
@@ -8573,6 +8465,17 @@ class StaffController extends BaseController
                     'success' => false,
                     'message' => 'Payment record not found.',
                 ]);
+            }
+
+            if ($scopeService->isOrgScoped($callerScope)) {
+                $callerCampusId = (int) ($callerScope['campus_id'] ?? 0);
+                $paymentCampusId = (int) ($payment['campus_id'] ?? 0);
+                if ($callerCampusId <= 0 || $paymentCampusId !== $callerCampusId) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'Forbidden. You cannot update payment status for another campus.',
+                    ]);
+                }
             }
 
             $currentUserId = session('auth_user.id') ?? session('auth_user.ID') ?? 1;
@@ -8667,7 +8570,7 @@ class StaffController extends BaseController
             );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
-                'message' => $errMsg,
+                'message' => 'Unable to update payment status right now. Please try again.',
             ]);
         }
     }
@@ -8882,7 +8785,7 @@ class StaffController extends BaseController
         ksort($paymentsByCollege);
 
         foreach ($paymentsByCollege as $collegeName => $collegePayments) {
-            fputcsv($output, [strtoupper($collegeName)]);
+            fputcsv($output, [\App\Services\ExportSanitizer::neutralizeFormula(strtoupper($collegeName))]);
             fputcsv($output, [
                 'Alumni ID',
                 'Full Name',
@@ -8899,10 +8802,10 @@ class StaffController extends BaseController
                 $alumniIdDisplay = trim((string) ($p['resolved_student_number'] ?? ($p['student_number'] ?? ($p['alumni_id'] ?? ''))));
 
                 fputcsv($output, [
-                    $alumniIdDisplay !== '' ? $alumniIdDisplay : 'N/A',
-                    $p['payer_name'] ?? 'N/A',
-                    $purposeDisplay,
-                    strtoupper(str_replace('_', ' ', (string) ($p['payment_method'] ?? ''))),
+                    \App\Services\ExportSanitizer::neutralizeFormula($alumniIdDisplay !== '' ? $alumniIdDisplay : 'N/A'),
+                    \App\Services\ExportSanitizer::neutralizeFormula($p['payer_name'] ?? 'N/A'),
+                    \App\Services\ExportSanitizer::neutralizeFormula($purposeDisplay),
+                    \App\Services\ExportSanitizer::neutralizeFormula(strtoupper(str_replace('_', ' ', (string) ($p['payment_method'] ?? '')))),
                     number_format((float) ($p['amount'] ?? 0), 2, '.', ''),
                 ]);
             }
@@ -9039,7 +8942,7 @@ class StaffController extends BaseController
             ]);
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
-                'message' => $errMsg,
+                'message' => 'Unable to export payment report right now. Please try again.',
             ]);
         }
     }
@@ -9389,20 +9292,7 @@ class StaffController extends BaseController
 
     private function ensurePaymentChannelRefUniqueIndex(): void
     {
-        static $checked = false;
-        if ($checked) {
-            return;
-        }
-        $checked = true;
-        try {
-            \Config\Database::connect()->query(
-                "CREATE UNIQUE INDEX IF NOT EXISTS idx_payments_method_channel_ref_unique
-                 ON public.payments (payment_method, LOWER(TRIM(channel_reference)))
-                 WHERE channel_reference IS NOT NULL AND TRIM(channel_reference) <> ''"
-            );
-        } catch (\Throwable) {
-            // Non-blocking
-        }
+        // No-op: idx_payments_method_channel_ref_unique is managed via SQL migrations.
     }
 
     private function validatePaymentChannelReference(string $paymentMethod, string $channelRef, ?int $excludePaymentId = null): ?string
@@ -9444,6 +9334,7 @@ class StaffController extends BaseController
 
     public function commonJs(): ResponseInterface
     {
+        $csrf = is_file(FCPATH . 'JS/CsrfFetch.js') ? (string) file_get_contents(FCPATH . 'JS/CsrfFetch.js') : '';
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $timeAgo = is_file(FCPATH . 'JS/TimeAgo.js') ? (string) file_get_contents(FCPATH . 'JS/TimeAgo.js') : '';
@@ -9455,7 +9346,7 @@ class StaffController extends BaseController
         return $this->response
             ->setContentType('application/javascript')
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')
-            ->setBody($cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . $highRiskModal . "\n" . ($js === false ? '' : $js) . "\n" . $ux);
+            ->setBody($csrf . "\n" . $cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . $highRiskModal . "\n" . ($js === false ? '' : $js) . "\n" . $ux);
     }
 
     private function renderProtectedView(string $view): ResponseInterface

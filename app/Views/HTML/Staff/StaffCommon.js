@@ -283,7 +283,6 @@ function initStaffSidebarCollapse() {
                 else if (onclick.includes('surveys.html') || text === 'surveys') item.setAttribute('data-page', 'surveys');
                 else if (onclick.includes('payments.html') || text === 'payments') item.setAttribute('data-page', 'payments');
                 else if (onclick.includes('reports.html') || text === 'reports') item.setAttribute('data-page', 'reports');
-                else if (onclick.includes('settings.html') || text === 'settings') item.setAttribute('data-page', 'settings');
             }
         });
 
@@ -389,8 +388,7 @@ function initStaffSidebarCollapse() {
                 (currentPath.includes('news.html') && page === 'news') ||
                 (currentPath.includes('surveys.html') && page === 'surveys') ||
                 (currentPath.includes('payments.html') && page === 'payments') ||
-                (currentPath.includes('reports.html') && page === 'reports') ||
-                (currentPath.includes('settings.html') && page === 'settings')
+                (currentPath.includes('reports.html') && page === 'reports')
             );
             if (isActive) {
                 item.classList.add('active');
@@ -1149,7 +1147,7 @@ function renderAlumniBatchCards() {
         const activeClass = String(selectedAlumniBatchYear) === String(year) ? 'is-active' : '';
 
         return `
-            <article class="alumni-card ${activeClass}" onclick='openAlumniBatch(${JSON.stringify(String(year))})'>
+            <article class="alumni-card ${activeClass}" data-gv-action="open-alumni-batch" data-gv-arg="${escapeHtml(String(year))}">
                 <div class="alumni-card-header">
                     <div class="alumni-card-icon">
                         <i class="fas fa-graduation-cap"></i>
@@ -1162,7 +1160,7 @@ function renderAlumniBatchCards() {
                 </div>
                 <div class="alumni-card-metadata alumni-card-metadata-row">
                     <span class="alumni-card-tag">${Number(batch.alumniCount || 0)} alumni</span>
-                    <button type="button" class="btn-icon-delete" onclick='event.stopPropagation(); deleteBatch(${JSON.stringify(String(year))})' title="Delete Batch ${escapeHtml(year)}" aria-label="Delete Batch ${escapeHtml(year)}">
+                    <button type="button" class="btn-icon-delete" data-gv-action="delete-batch" data-gv-arg="${escapeHtml(String(year))}" title="Delete Batch ${escapeHtml(year)}" aria-label="Delete Batch ${escapeHtml(year)}">
                         <i class="fas fa-trash" aria-hidden="true"></i>
                     </button>
                 </div>
@@ -1225,7 +1223,7 @@ function renderBatchCollegePage() {
 
     collegeSection.hidden = members.length === 0;
     collegeGrid.innerHTML = colleges.map((entry) => `
-        <article class="alumni-card alumni-nested-card" onclick='selectAlumniCollege(${JSON.stringify(entry.college)})'>
+        <article class="alumni-card alumni-nested-card" data-gv-action="select-alumni-college" data-gv-arg="${escapeHtml(String(entry.college ?? ''))}">
             <div class="alumni-card-header">
                 <div class="alumni-card-icon">
                     <i class="fas fa-building-columns"></i>
@@ -1365,7 +1363,7 @@ function renderCollegeCoursePage() {
 
     courseSection.hidden = members.length === 0;
     courseGrid.innerHTML = courses.map((entry) => `
-        <article class="alumni-card alumni-nested-card" onclick='selectAlumniCourse(${JSON.stringify(entry.course)})'>
+        <article class="alumni-card alumni-nested-card" data-gv-action="select-alumni-course" data-gv-arg="${escapeHtml(String(entry.course ?? ''))}">
             <div class="alumni-card-header">
                 <div class="alumni-card-icon">
                     <i class="fas fa-network-wired"></i>
@@ -1650,11 +1648,11 @@ function renderEvents() {
             <tbody>
                 ${eventsData.map(event => `
                     <tr>
-                        <td>${event.name}</td>
-                        <td>${event.date}</td>
-                        <td>${event.location}</td>
-                        <td>${event.attendees}</td>
-                        <td><button class="btn-danger" onclick="deleteEvent(${event.id})" style="padding: 4px 10px;">Delete</button></td>
+                        <td>${escapeHtml(event.name)}</td>
+                        <td>${escapeHtml(event.date)}</td>
+                        <td>${escapeHtml(event.location)}</td>
+                        <td>${Number(event.attendees || 0)}</td>
+                        <td><button class="btn-danger" type="button" data-gv-action="delete-event" data-gv-id="${Number(event.id)}" style="padding: 4px 10px;">Delete</button></td>
                     </tr>
                 `).join('')}
             </tbody>
@@ -1976,8 +1974,8 @@ function renderYearDistribution() {
         nodesHtml += `
             <div class="line-chart-node ${isSelectedBatch ? 'is-selected' : ''} ${isDimmedBatch ? 'is-dimmed' : ''}"
                  style="left: ${pt.xPct}%;"
-                 title="Class of ${escapeHtml(pt.year)}: ${pt.count} alumni (click to filter by this batch)"
-                 onclick='toggleDashboardBatchFromBar(${JSON.stringify(String(pt.year))})'>
+                 title="Class of ${escapeHtml(pt.year)}: ${Number(pt.count || 0)} alumni (click to filter by this batch)"
+                 data-gv-action="toggle-dashboard-batch" data-gv-arg="${escapeHtml(String(pt.year))}">
                 <div class="line-chart-guide"></div>
                 <div class="line-chart-point-anchor" style="bottom: ${pt.yPct}%;">
                     <span class="line-chart-val">${pt.count}</span>
@@ -1994,7 +1992,7 @@ function renderYearDistribution() {
             <button type="button"
                     class="line-chart-x-label ${isSelectedBatch ? 'is-selected' : ''}"
                     style="left: ${pt.xPct}%;"
-                    onclick='toggleDashboardBatchFromBar(${JSON.stringify(String(pt.year))})'>
+                    data-gv-action="toggle-dashboard-batch" data-gv-arg="${escapeHtml(String(pt.year))}">
                 ${escapeHtml(pt.year)}
             </button>
         `;
@@ -2661,9 +2659,9 @@ function renderAlumniStatusChart() {
                             <span class="status-legend-swatch" style="background:${segment.color};"></span>
                             <div class="status-legend-copy">
                                 <div class="status-legend-line">
-                                    <strong>${segment.label}</strong>
+                                    <strong>${escapeHtml(segment.label)}</strong>
                                     <div class="status-legend-metrics">
-                                        <span class="status-legend-value">${segment.count}</span>
+                                        <span class="status-legend-value">${Number(segment.count || 0)}</span>
                                         <span class="status-legend-pct">${percentage}%</span>
                                     </div>
                                 </div>
@@ -9003,17 +9001,18 @@ function wizardOnReportTypeSelect(type) {
 }
 
 function wizardOnFormatSelect(format) {
-    reportWizardState.format = format;
+    const normalized = (format === 'csv' || format === 'excel') ? 'xlsx' : format;
+    reportWizardState.format = normalized;
 
     const cards = {
         pdf: document.getElementById('wizardFormatCardPdf'),
         docx: document.getElementById('wizardFormatCardDocx'),
-        csv: document.getElementById('wizardFormatCardCsv')
+        xlsx: document.getElementById('wizardFormatCardCsv')
     };
 
     Object.keys(cards).forEach((k) => {
         if (cards[k]) {
-            if (k === format) {
+            if (k === normalized) {
                 cards[k].classList.add('is-selected');
                 const radio = cards[k].querySelector('input[type="radio"]');
                 if (radio) radio.checked = true;
@@ -9057,6 +9056,7 @@ function renderWizardReviewSummary() {
     const formatNames = {
         pdf: 'PDF (.pdf)',
         docx: 'Word (.docx)',
+        xlsx: 'Excel (.xlsx)',
         csv: 'Excel (.xlsx)'
     };
     if (formatEl) formatEl.textContent = formatNames[reportWizardState.format] || 'PDF (.pdf)';
@@ -9798,7 +9798,7 @@ function renderCollegesData(colleges) {
                         <button type="button" class="btn-icon-view" onclick="event.stopPropagation(); if (typeof openCollegeDetailsDrawer === 'function') openCollegeDetailsDrawer(${Number(col.college_id)});" title="View College Engagement & Details" aria-label="View ${escapeHtml(col.college || 'College')}">
                             <i class="fas fa-eye" aria-hidden="true"></i>
                         </button>
-                        <button type="button" class="btn-icon-delete" onclick='event.stopPropagation(); deleteCollegeRecord(${Number(col.college_id)}, ${JSON.stringify(String(col.college || ''))})' title="Delete College" aria-label="Delete ${escapeHtml(col.college || 'College')}">
+                        <button type="button" class="btn-icon-delete" data-gv-action="delete-college" data-gv-id="${Number(col.college_id)}" data-gv-name="${escapeHtml(String(col.college || ''))}" title="Delete College" aria-label="Delete ${escapeHtml(col.college || 'College')}">
                             <i class="fas fa-trash" aria-hidden="true"></i>
                         </button>
                     </div>
@@ -10258,7 +10258,7 @@ function renderDepartmentsData(departments) {
                     ${coordDisplay}
                 </td>
                 <td style="text-align: right;">
-                    <button type="button" class="btn-icon-delete" onclick='deleteDepartmentRecord(${Number(dept.department_id)}, ${JSON.stringify(String(dept.department || 'Unnamed Department'))})' title="Delete Department" aria-label="Delete ${escapeHtml(dept.department || 'Department')}">
+                    <button type="button" class="btn-icon-delete" data-gv-action="delete-department" data-gv-id="${Number(dept.department_id)}" data-gv-name="${escapeHtml(String(dept.department || 'Unnamed Department'))}" title="Delete Department" aria-label="Delete ${escapeHtml(dept.department || 'Department')}">
                         <i class="fas fa-trash" aria-hidden="true"></i>
                     </button>
                 </td>
@@ -10485,7 +10485,7 @@ async function refreshBatchDetailsWithStructure() {
                     ? '<span class="cm-status-pill cm-pill-dup">No departments yet</span>'
                     : `<span class="alumni-card-tag">${deptCount} department${deptCount === 1 ? '' : 's'}</span>`;
                 return `
-                    <article class="alumni-card alumni-nested-card" onclick='selectAlumniCollege(${JSON.stringify(c.college)})'>
+                    <article class="alumni-card alumni-nested-card" data-gv-action="select-alumni-college" data-gv-arg="${escapeHtml(String(c.college ?? ''))}">
                         <div class="alumni-card-header">
                             <div class="alumni-card-icon"><i class="fas fa-building-columns"></i></div>
                             <div class="alumni-card-title">
@@ -10528,7 +10528,7 @@ async function refreshBatchDetailsWithStructure() {
             if (state) state.innerHTML = '';
             if (courseSection) courseSection.hidden = false;
             courseGrid.innerHTML = depts.map((d) => `
-                <article class="alumni-card alumni-nested-card" onclick='selectAlumniCourse(${JSON.stringify(d.department)})'>
+                <article class="alumni-card alumni-nested-card" data-gv-action="select-alumni-course" data-gv-arg="${escapeHtml(String(d.department ?? ''))}">
                     <div class="alumni-card-header">
                         <div class="alumni-card-icon"><i class="fas fa-network-wired"></i></div>
                         <div class="alumni-card-title">
@@ -11462,7 +11462,7 @@ async function loadStaffEventAnnouncements() {
                             ${location ? `<div><i class="fas fa-location-dot"></i><span>${escapeHtml(location)}</span></div>` : ''}
                             ${postedHtml ? `<div><i class="fas fa-clock"></i>${postedHtml}</div>` : ''}
                         </div>
-                        <button type="button" class="staff-ea-btn" onclick="openStaffEventDetailsModal('${escapeHtml(ev.id)}')">
+                        <button type="button" class="staff-ea-btn" data-gv-action="open-staff-event" data-gv-id="${Number(ev.id || 0)}">
                             <span>View Event Details</span>
                             <i class="fas fa-arrow-right"></i>
                         </button>
@@ -11478,3 +11478,55 @@ async function loadStaffEventAnnouncements() {
         console.debug('loadStaffEventAnnouncements notice:', err);
     }
 }
+
+document.addEventListener('click', (event) => {
+    const el = event.target.closest('[data-gv-action]');
+    if (!el) return;
+    const action = el.getAttribute('data-gv-action');
+    const arg = el.getAttribute('data-gv-arg') || '';
+    const id = Number(el.getAttribute('data-gv-id') || 0);
+    const name = el.getAttribute('data-gv-name') || '';
+
+    switch (action) {
+        case 'open-alumni-batch':
+            if (typeof openAlumniBatch === 'function') openAlumniBatch(arg);
+            break;
+        case 'delete-batch':
+            event.stopPropagation();
+            if (typeof deleteBatch === 'function') deleteBatch(arg);
+            break;
+        case 'select-alumni-college':
+            if (typeof selectAlumniCollege === 'function') selectAlumniCollege(arg);
+            break;
+        case 'select-alumni-course':
+            if (typeof selectAlumniCourse === 'function') selectAlumniCourse(arg);
+            break;
+        case 'delete-event':
+            if (typeof deleteEvent === 'function') deleteEvent(id);
+            break;
+        case 'toggle-dashboard-batch':
+            if (typeof toggleDashboardBatchFromBar === 'function') toggleDashboardBatchFromBar(arg);
+            break;
+        case 'delete-college':
+            event.stopPropagation();
+            if (typeof deleteCollegeRecord === 'function') deleteCollegeRecord(id, name);
+            break;
+        case 'drawer-delete-college':
+            if (typeof closeCollegeDetailsDrawer === 'function') closeCollegeDetailsDrawer();
+            if (typeof deleteCollegeRecord === 'function') deleteCollegeRecord(id, name);
+            break;
+        case 'delete-department':
+            event.stopPropagation();
+            if (typeof deleteDepartmentRecord === 'function') deleteDepartmentRecord(id, name);
+            break;
+        case 'drawer-delete-department':
+            if (typeof closeDepartmentDrawer === 'function') closeDepartmentDrawer();
+            if (typeof deleteDepartmentRecord === 'function') deleteDepartmentRecord(id, name);
+            break;
+        case 'open-staff-event':
+            if (typeof openStaffEventDetailsModal === 'function') openStaffEventDetailsModal(id);
+            break;
+        default:
+            break;
+    }
+});

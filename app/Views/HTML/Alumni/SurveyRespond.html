@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Respond to Survey - GradVision</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="AlumniCommon.css?v=20261206a">
     <script>
         (function() {
@@ -151,10 +151,35 @@
                         <p>Once submitted, your answers will be officially recorded and you cannot change them.</p>
                     </div>
                 </div>
+                <div id="employmentProofUploadBox" style="display:none;margin-top:12px;padding:12px 14px;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;font-size:12.5px;line-height:1.5;color:#78350f;">
+                    <div style="font-weight:700;color:#92400e;margin-bottom:6px;">
+                        <i class="fas fa-id-badge" aria-hidden="true" style="margin-right:6px;"></i>Proof of Employment Required
+                    </div>
+                    <p style="margin:0 0 8px 0;">
+                        Because you reported <strong>Employed</strong> or <strong>Self-Employed</strong>, please upload your <strong>Company ID</strong> or <strong>Certificate of Employment</strong> (JPG, PNG, or PDF, max 5 MB). It is stored privately for coordinator verification only.
+                    </p>
+                    <input type="file" id="employmentProofFileInput" accept="image/jpeg,image/png,application/pdf" style="width:100%;font-size:12.5px;">
+                    <div id="employmentProofError" style="display:none;color:#dc2626;font-size:12px;margin-top:6px;font-weight:600;"></div>
+                </div>
+                <div class="alumni-submit-privacy-box" style="margin-top:12px;padding:12px 14px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;font-size:12.5px;line-height:1.5;color:#334155;">
+                    <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">
+                        <i class="fas fa-shield-halved" aria-hidden="true" style="color:#1b365d;margin-right:6px;"></i>Data Privacy Notice &amp; Informed Consent (RA 10173)
+                    </div>
+                    <p style="margin:0 0 8px 0;">
+                        Your survey responses and any uploaded attachments are collected and stored securely in accordance with the <strong>Philippine Data Privacy Act of 2012 (RA 10173)</strong> for USTP alumni tracer analysis, institutional accreditation, and employability reporting. Individual responses are accessible only to authorized USTP administrators and your college coordinator.
+                    </p>
+                    <label for="surveyPrivacyConsentCheckbox" style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin:0;color:#0f172a;font-weight:500;">
+                        <input type="checkbox" id="surveyPrivacyConsentCheckbox" style="margin-top:3px;width:16px;height:16px;accent-color:#1b365d;flex-shrink:0;cursor:pointer;">
+                        <span>I give my informed consent for USTP to collect and process my survey answers under RA 10173.</span>
+                    </label>
+                    <div id="surveyPrivacyConsentError" style="display:none;color:#dc2626;font-size:12px;margin-top:6px;font-weight:600;">
+                        Please check the informed consent box above before submitting.
+                    </div>
+                </div>
             </div>
             <div class="alumni-modal-footer">
                 <button type="button" class="button-secondary" id="confirmSubmitCancelButton" onclick="closeConfirmSubmitModal()">Review answers</button>
-                <button type="button" class="button-primary alumni-btn-confirm-submit" id="confirmSubmitSurveyButton" onclick="executeSubmitAlumniSurvey()">
+                <button type="button" class="button-primary alumni-btn-confirm-submit" id="confirmSubmitSurveyButton" onclick="executeSubmitAlumniSurvey()" disabled>
                     <i class="fas fa-paper-plane"></i> Yes, submit answers
                 </button>
             </div>

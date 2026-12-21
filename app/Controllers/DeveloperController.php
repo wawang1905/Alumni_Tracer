@@ -25,7 +25,7 @@ class DeveloperController extends BaseController
 
     public function dashboard(): ResponseInterface
     {
-        return $this->renderProtectedView('HTML/Developer/Dashboard.html');
+        return redirect()->to(base_url('developer/Overview.html'));
     }
 
     public function overview(): ResponseInterface
@@ -38,11 +38,6 @@ class DeveloperController extends BaseController
         return $this->renderProtectedView('HTML/Developer/UserManagement.html');
     }
 
-    public function systemSettings(): ResponseInterface
-    {
-        return $this->renderProtectedView('HTML/Developer/SystemSettings.html');
-    }
-
     public function schoolInfo(): ResponseInterface
     {
         return $this->renderProtectedView('HTML/Developer/SchoolInfo.html');
@@ -51,26 +46,6 @@ class DeveloperController extends BaseController
     public function backupRestore(): ResponseInterface
     {
         return $this->renderProtectedView('HTML/Developer/BackupRestore.html');
-    }
-
-    public function announcements(): ResponseInterface
-    {
-        return $this->renderProtectedView('HTML/Developer/Announcements.html');
-    }
-
-    public function emailSMS(): ResponseInterface
-    {
-        return $this->renderProtectedView('HTML/Developer/EmailSMS.html');
-    }
-
-    public function surveyTemplates(): ResponseInterface
-    {
-        return $this->renderProtectedView('HTML/Developer/SurveyTemplates.html');
-    }
-
-    public function maintenance(): ResponseInterface
-    {
-        return $this->renderProtectedView('HTML/Developer/Maintenance.html');
     }
 
     public function commonCss(): ResponseInterface
@@ -87,6 +62,7 @@ class DeveloperController extends BaseController
 
     public function commonJs(): ResponseInterface
     {
+        $csrf = is_file(FCPATH . 'JS/CsrfFetch.js') ? (string) file_get_contents(FCPATH . 'JS/CsrfFetch.js') : '';
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Developer/DeveloperCommon.js');
@@ -94,7 +70,7 @@ class DeveloperController extends BaseController
         $ux = is_file($uxPath) ? (string) file_get_contents($uxPath) : '';
         $rolesJson = json_encode(developer_roles(), JSON_UNESCAPED_SLASHES);
         $roleOptionsJson = json_encode(developer_user_role_options(), JSON_UNESCAPED_SLASHES);
-        $prefix = $cache . "\n" . $skeleton . "\nconst DEVELOPER_ROLES = {$rolesJson};\nconst DEVELOPER_ROLE_OPTIONS = {$roleOptionsJson};\n";
+        $prefix = $csrf . "\n" . $cache . "\n" . $skeleton . "\nconst DEVELOPER_ROLES = {$rolesJson};\nconst DEVELOPER_ROLE_OPTIONS = {$roleOptionsJson};\n";
 
         return $this->response
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')
@@ -394,10 +370,10 @@ class DeveloperController extends BaseController
             ]);
         }
 
-        if (strlen($email) > 255 || ! filter_var($email, FILTER_VALIDATE_EMAIL) || ! str_ends_with($email, '@gmail.com')) {
+        if (strlen($email) > 255 || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Email must be a valid Google account (@gmail.com).',
+                'message' => 'Please enter a valid email address.',
             ]);
         }
 
@@ -441,10 +417,11 @@ class DeveloperController extends BaseController
                 $plainPassword = $this->generateSecureRandomPassword(12);
                 $serverGeneratedPassword = $plainPassword;
             } else {
-                if (strlen($passwordInput) < 6 || strlen($passwordInput) > 12) {
+                $pwdPolicyErr = UserAccountModel::validatePasswordStrength($passwordInput);
+                if ($pwdPolicyErr !== null) {
                     return $this->response->setStatusCode(422)->setJSON([
                         'success' => false,
-                        'message' => 'Password must be between 6 and 12 characters long.',
+                        'message' => $pwdPolicyErr,
                     ]);
                 }
                 $plainPassword = $passwordInput;
@@ -457,10 +434,11 @@ class DeveloperController extends BaseController
             $storedPassword = password_hash($plainPassword, PASSWORD_DEFAULT);
             $supabasePlainPassword = $plainPassword;
         } elseif ($passwordInput !== '') {
-            if (strlen($passwordInput) < 6 || strlen($passwordInput) > 12) {
+            $pwdPolicyErr = UserAccountModel::validatePasswordStrength($passwordInput);
+            if ($pwdPolicyErr !== null) {
                 return $this->response->setStatusCode(422)->setJSON([
                     'success' => false,
-                    'message' => 'Password must be between 6 and 12 characters long.',
+                    'message' => $pwdPolicyErr,
                 ]);
             }
             $storedPassword = password_hash($passwordInput, PASSWORD_DEFAULT);
@@ -496,6 +474,22 @@ class DeveloperController extends BaseController
             $campusName = is_array($campusRecord) ? (string) ($campusRecord['Campus'] ?? '') : '';
         }
 
+        $hasStatusField = array_key_exists('status', $payload);
+        $rawRequestedStatus = strtolower(trim((string) ($payload['status'] ?? '')));
+        $previousStatus = $this->normalizeAccountStatus((string) ($existingUser['status'] ?? 'Active'));
+        if ($hasStatusField && $rawRequestedStatus !== '') {
+            if (! in_array($rawRequestedStatus, ['active', 'locked', 'inactive', 'deactivated', 'disabled', 'suspended'], true)) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'success' => false,
+                    'message' => 'Invalid account status value.',
+                ]);
+            }
+            $accountStatus = $this->normalizeAccountStatus($rawRequestedStatus);
+        } else {
+            $accountStatus = $isEdit ? $previousStatus : 'Active';
+        }
+        $statusChanged = $isEdit && $accountStatus !== $previousStatus;
+
         $userData = [
             'First_Name' => $firstName,
             'Last_Name' => $lastName,
@@ -504,6 +498,7 @@ class DeveloperController extends BaseController
             'Department' => '',
             'Campus' => $campusId,
             'Password' => $storedPassword,
+            'status' => $accountStatus,
         ];
 
         $db = \Config\Database::connect();
@@ -552,23 +547,47 @@ class DeveloperController extends BaseController
         // Sync user and app_metadata role to Supabase Auth (never pass password hash as plaintext)
         $this->supabaseAuth->syncLocalUserToSupabase($userData, $supabasePlainPassword);
 
+        // Sync lock/ban state to Supabase Auth whenever status changes or a locked account is saved
+        if ($statusChanged || $accountStatus === 'Locked') {
+            $this->supabaseAuth->adminSetUserBanStatus($email, $accountStatus === 'Locked');
+            if ($accountStatus === 'Locked') {
+                $this->supabaseAuth->revokeLocalSessionsForEmail($email);
+            }
+        }
+
         // Record activity log (never include password or password hash)
+        $activityAction = ! $isEdit
+            ? 'Created Head Admin Account'
+            : ($resetPassword
+                ? 'Reset Head Admin Password'
+                : ($statusChanged
+                    ? ($accountStatus === 'Locked' ? 'Locked Head Admin Account' : 'Unlocked Head Admin Account')
+                    : 'Updated Head Admin Account'));
+
         $this->recordHeadAdminActivity(
-            ! $isEdit ? 'Created Head Admin Account' : ($resetPassword ? 'Reset Head Admin Password' : 'Updated Head Admin Account'),
+            $activityAction,
             [
                 'name'        => trim($firstName . ' ' . $lastName),
                 'email'       => $email,
                 'target_role' => $roleValue,
                 'campus_id'   => $campusId,
                 'campus_name' => $campusName !== '' ? $campusName : 'Unassigned',
+                'status'      => $accountStatus,
             ]
         );
 
+        $responseMessage = ! $isEdit
+            ? 'Head Admin account created successfully.'
+            : ($resetPassword
+                ? 'Head Admin password reset successfully.'
+                : ($statusChanged
+                    ? ($accountStatus === 'Locked' ? 'Head Admin account locked successfully.' : 'Head Admin account unlocked successfully.')
+                    : 'Head Admin account updated successfully.'));
+
         $responsePayload = [
             'success' => true,
-            'message' => ! $isEdit
-                ? 'Head Admin account created successfully.'
-                : ($resetPassword ? 'Head Admin password reset successfully.' : 'Head Admin account updated successfully.'),
+            'status'  => $accountStatus,
+            'message' => $responseMessage,
         ];
 
         if ($serverGeneratedPassword !== null) {
@@ -1083,11 +1102,32 @@ class DeveloperController extends BaseController
                 $db->query($sql);
             }
 
+            \App\Models\Activity_Model::record(
+                'Restored Database Backup',
+                'system_backup',
+                'Developer restored database snapshot ' . $safeName . '.',
+                [
+                    'affected_record_id' => $safeName,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
+
             return $this->response->setJSON([
                 'success' => true,
                 'message' => "Backup snapshot {$safeName} restored to Supabase PostgreSQL.",
             ]);
         } catch (\Throwable $e) {
+            \App\Models\Activity_Model::record(
+                'Database Backup Restore Failed',
+                'system_backup',
+                'Failed to restore snapshot ' . $safeName . '.',
+                [
+                    'affected_record_id' => $safeName,
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             log_message('error', 'Backup restore failed ({file}): {msg}', [
                 'file' => $safeName,
                 'msg'  => $e->getMessage(),
@@ -1215,6 +1255,73 @@ class DeveloperController extends BaseController
         $lines[] = 'SET search_path = public, pg_catalog;';
         $lines[] = '';
 
+        // Export custom ENUM types in public schema (idempotent)
+        $enumRows = $db->query("
+            SELECT t.typname AS enum_name,
+                   ARRAY_AGG(e.enumlabel ORDER BY e.enumsortorder) AS labels
+            FROM pg_type t
+            JOIN pg_enum e ON e.enumtypid = t.oid
+            JOIN pg_namespace n ON n.oid = t.typnamespace
+            WHERE n.nspname = 'public'
+            GROUP BY t.typname
+            ORDER BY t.typname
+        ")->getResultArray();
+
+        if (! empty($enumRows)) {
+            $lines[] = '-- Custom ENUM types';
+            foreach ($enumRows as $er) {
+                $enumName = (string) ($er['enum_name'] ?? '');
+                $rawLabels = trim((string) ($er['labels'] ?? ''), '{}');
+                if ($enumName === '' || $rawLabels === '') {
+                    continue;
+                }
+                $parts = str_getcsv($rawLabels, ',', '"', '');
+                $quotedLabels = implode(', ', array_map(fn (string $l): string => $this->quotePostgresLiteral($db, $l), $parts));
+                $quotedEnum = $this->quotePostgresIdentifier($db, $enumName);
+                $lines[] = "DO \$\$ BEGIN CREATE TYPE \"public\".{$quotedEnum} AS ENUM ({$quotedLabels}); EXCEPTION WHEN duplicate_object THEN NULL; END \$\$;";
+            }
+            $lines[] = '';
+        }
+
+        // Collect constraints (UNIQUE, CHECK, FK), indexes, triggers, and RLS policies
+        $constraintRows = $db->query("
+            SELECT t.relname AS table_name, c.conname, c.contype, pg_get_constraintdef(c.oid) AS condef
+            FROM pg_constraint c
+            JOIN pg_class t ON t.oid = c.conrelid
+            JOIN pg_namespace n ON n.oid = t.relnamespace
+            WHERE n.nspname = 'public' AND c.contype IN ('u', 'c', 'f')
+            ORDER BY c.contype DESC, t.relname, c.conname
+        ")->getResultArray();
+
+        $indexRows = $db->query("
+            SELECT indexname, indexdef
+            FROM pg_indexes
+            WHERE schemaname = 'public'
+              AND indexname NOT IN (
+                  SELECT c.conname FROM pg_constraint c
+                  JOIN pg_class t ON t.oid = c.conrelid
+                  JOIN pg_namespace n ON n.oid = t.relnamespace
+                  WHERE n.nspname = 'public'
+              )
+            ORDER BY tablename, indexname
+        ")->getResultArray();
+
+        $triggerRows = $db->query("
+            SELECT tg.tgname, c.relname AS table_name, pg_get_triggerdef(tg.oid) AS tgdef
+            FROM pg_trigger tg
+            JOIN pg_class c ON c.oid = tg.tgrelid
+            JOIN pg_namespace n ON n.oid = c.relnamespace
+            WHERE n.nspname = 'public' AND NOT tg.tgisinternal
+            ORDER BY c.relname, tg.tgname
+        ")->getResultArray();
+
+        $policyRows = $db->query("
+            SELECT schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
+            FROM pg_policies
+            WHERE schemaname = 'public'
+            ORDER BY tablename, policyname
+        ")->getResultArray();
+
         $totalRowsExported = 0;
 
         foreach ($orderedTables as $table) {
@@ -1326,6 +1433,64 @@ class DeveloperController extends BaseController
             }
         }
 
+        // Post-data constraints (UNIQUE, CHECK, FOREIGN KEY)
+        if (! empty($constraintRows)) {
+            $lines[] = '-- Constraints (UNIQUE, CHECK, FOREIGN KEY)';
+            foreach ($constraintRows as $cr) {
+                $tbl = $this->quotePostgresIdentifier($db, (string) $cr['table_name']);
+                $con = $this->quotePostgresIdentifier($db, (string) $cr['conname']);
+                $def = (string) $cr['condef'];
+                $lines[] = "DO \$\$ BEGIN ALTER TABLE \"public\".{$tbl} ADD CONSTRAINT {$con} {$def}; EXCEPTION WHEN duplicate_object THEN NULL; END \$\$;";
+            }
+            $lines[] = '';
+        }
+
+        // Secondary & partial indexes
+        if (! empty($indexRows)) {
+            $lines[] = '-- Indexes';
+            foreach ($indexRows as $ir) {
+                $def = (string) ($ir['indexdef'] ?? '');
+                if ($def !== '') {
+                    $def = preg_replace('/^CREATE (UNIQUE )?INDEX /i', 'CREATE $1INDEX IF NOT EXISTS ', $def) ?? $def;
+                    $lines[] = $def . ';';
+                }
+            }
+            $lines[] = '';
+        }
+
+        // Triggers
+        if (! empty($triggerRows)) {
+            $lines[] = '-- Triggers';
+            foreach ($triggerRows as $tr) {
+                $tbl = $this->quotePostgresIdentifier($db, (string) $tr['table_name']);
+                $tg = $this->quotePostgresIdentifier($db, (string) $tr['tgname']);
+                $def = (string) ($tr['tgdef'] ?? '');
+                if ($def !== '') {
+                    $lines[] = "DROP TRIGGER IF EXISTS {$tg} ON \"public\".{$tbl};";
+                    $lines[] = $def . ';';
+                }
+            }
+            $lines[] = '';
+        }
+
+        // Row-Level Security (RLS) policies
+        if (! empty($policyRows)) {
+            $lines[] = '-- Row-Level Security (RLS) Policies';
+            foreach ($policyRows as $pr) {
+                $tbl = $this->quotePostgresIdentifier($db, (string) $pr['tablename']);
+                $pol = $this->quotePostgresIdentifier($db, (string) $pr['policyname']);
+                $perm = strtoupper((string) ($pr['permissive'] ?? 'PERMISSIVE'));
+                $cmd = strtoupper((string) ($pr['cmd'] ?? 'ALL'));
+                $rolesRaw = trim((string) ($pr['roles'] ?? '{public}'), '{}');
+                $rolesList = $rolesRaw !== '' ? implode(', ', array_map('trim', explode(',', $rolesRaw))) : 'PUBLIC';
+                $using = ! empty($pr['qual']) ? ' USING (' . $pr['qual'] . ')' : '';
+                $withCheck = ! empty($pr['with_check']) ? ' WITH CHECK (' . $pr['with_check'] . ')' : '';
+                $lines[] = "DROP POLICY IF EXISTS {$pol} ON \"public\".{$tbl};";
+                $lines[] = "CREATE POLICY {$pol} ON \"public\".{$tbl} AS {$perm} FOR {$cmd} TO {$rolesList}{$using}{$withCheck};";
+            }
+            $lines[] = '';
+        }
+
         $lines[] = 'COMMIT;';
         $lines[] = '';
 
@@ -1370,12 +1535,18 @@ class DeveloperController extends BaseController
 
     private function getBackupSigningKey(): string
     {
-        $encKey = (string) (config('Encryption')->key ?? '');
-        if ($encKey !== '') {
-            return $encKey;
+        $encKey = trim((string) (
+            config('Encryption')->key
+            ?: env('encryption.key')
+            ?: env('encryption_key')
+            ?: env('ENCRYPTION_KEY')
+            ?: ''
+        ));
+        if ($encKey === '') {
+            throw new \RuntimeException('Application encryption.key is not configured. Refusing to sign or verify backups with a fallback key.');
         }
 
-        return hash('sha256', ROOTPATH . '|' . (string) (config('Database')->default['database'] ?? 'postgres') . '|gv_backup_hmac');
+        return $encKey;
     }
 
     private function quotePostgresIdentifier($db, string $identifier): string
@@ -1512,9 +1683,18 @@ class DeveloperController extends BaseController
             'roleValue' => $role,
             'campusId' => ($campusId !== null && $campusId !== '' && (int) $campusId > 0) ? (int) $campusId : null,
             'campus' => $campusName,
-            'status' => 'Active',
+            'status' => $this->normalizeAccountStatus((string) ($user['status'] ?? 'Active')),
             'lastActive' => 'Database synced',
         ];
+    }
+
+    private function normalizeAccountStatus(string $status): string
+    {
+        $clean = strtolower(trim($status));
+
+        return in_array($clean, ['locked', 'inactive', 'deactivated', 'disabled', 'suspended'], true)
+            ? 'Locked'
+            : 'Active';
     }
 
     private function normalizeRoleValue(string $role): string

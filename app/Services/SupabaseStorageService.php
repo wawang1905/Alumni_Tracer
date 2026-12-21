@@ -16,7 +16,8 @@ class SupabaseStorageService
 
     public function isConfigured(): bool
     {
-        return $this->config->projectUrl !== ''
+        return $this->config->storageEnabled
+            && $this->config->projectUrl !== ''
             && ($this->config->serviceRoleKey !== '' || $this->config->secretKey !== '' || $this->config->publishableKey !== '')
             && $this->config->bucketName !== ''
             && function_exists('curl_init');
@@ -78,28 +79,119 @@ class SupabaseStorageService
         return $this->config->bucketName;
     }
 
+    public function getPrivateBucketName(): string
+    {
+        return $this->config->getPrivateBucketName();
+    }
+
     public function isSupabaseReference(?string $storedPath): bool
     {
-        return is_string($storedPath) && str_starts_with(trim($storedPath), 'supabase:');
+        if (! is_string($storedPath)) {
+            return false;
+        }
+        $trimmed = trim($storedPath);
+
+        return str_starts_with($trimmed, 'supabase:') || str_starts_with($trimmed, 'supabase-private:');
+    }
+
+    public function isPrivateReference(?string $storedPath): bool
+    {
+        return is_string($storedPath) && str_starts_with(trim($storedPath), 'supabase-private:');
+    }
+
+    /**
+     * Resolves bucket name and object path from a stored reference.
+     *
+     * @return array{bucket: string, objectPath: string, private: bool}
+     */
+    public function extractBucketAndObjectPath(string $storedPath): array
+    {
+        $trimmed = trim($storedPath);
+        if (str_starts_with($trimmed, 'supabase-private:')) {
+            return [
+                'bucket'     => $this->getPrivateBucketName(),
+                'objectPath' => ltrim(substr($trimmed, strlen('supabase-private:')), '/'),
+                'private'    => true,
+            ];
+        }
+        if (str_starts_with($trimmed, 'supabase:')) {
+            return [
+                'bucket'     => $this->config->bucketName,
+                'objectPath' => ltrim(substr($trimmed, strlen('supabase:')), '/'),
+                'private'    => false,
+            ];
+        }
+
+        return [
+            'bucket'     => $this->config->bucketName,
+            'objectPath' => ltrim(str_replace('\\', '/', $trimmed), '/'),
+            'private'    => false,
+        ];
     }
 
     public function extractObjectPath(string $storedPath): string
     {
-        return ltrim(substr(trim($storedPath), strlen('supabase:')), '/');
+        return $this->extractBucketAndObjectPath($storedPath)['objectPath'];
     }
 
-    public function buildReference(string $objectPath): string
+    public function buildReference(string $objectPath, bool $private = false): string
     {
-        return 'supabase:' . ltrim(str_replace('\\', '/', $objectPath), '/');
+        $clean = ltrim(str_replace('\\', '/', $objectPath), '/');
+        if ($private && $this->config->privateBucketName !== '') {
+            return 'supabase-private:' . $clean;
+        }
+
+        return 'supabase:' . $clean;
+    }
+
+    /**
+     * Resolves a local relative path strictly inside a base directory using realpath() boundary checks.
+     * Returns null on any path traversal attempt or missing file.
+     */
+    public function resolveSafeLocalPath(string $baseDir, string $relativePath): ?string
+    {
+        $realBase = realpath($baseDir);
+        if ($realBase === false || ! is_dir($realBase)) {
+            return null;
+        }
+
+        $cleanRel = ltrim(str_replace(['\\', "\0"], ['/', ''], trim($relativePath)), '/');
+        if ($cleanRel === '' || str_contains($cleanRel, '..')) {
+            return null;
+        }
+
+        // Normalize legacy "uploads/..." prefix when baseDir already ends in "uploads"
+        $baseTail = strtolower(basename($realBase));
+        if ($baseTail === 'uploads' && str_starts_with(strtolower($cleanRel), 'uploads/')) {
+            $cleanRel = substr($cleanRel, strlen('uploads/'));
+        }
+
+        $candidate = $realBase . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $cleanRel);
+        $realCandidate = realpath($candidate);
+        if ($realCandidate === false || ! is_file($realCandidate)) {
+            return null;
+        }
+
+        $normalizedBase = rtrim($realBase, '\\/') . DIRECTORY_SEPARATOR;
+        if (DIRECTORY_SEPARATOR === '\\') {
+            if (stripos($realCandidate, $normalizedBase) !== 0) {
+                return null;
+            }
+        } elseif (! str_starts_with($realCandidate, $normalizedBase)) {
+            return null;
+        }
+
+        return $realCandidate;
     }
 
     /**
      * Uploads an UploadedFile to Supabase Storage under the given object path
      * (e.g. "news/abc.jpg" or "profile_pictures/xyz.png").
      *
-     * @return string|null Returns "supabase:<objectPath>" on success, or null on failure.
+     * @param bool $private When true, targets the configured private bucket for sensitive documents.
+     * @return string|null Returns "supabase:<objectPath>" or "supabase-private:<objectPath>" on success, or null on failure.
      */
-    public function uploadUploadedFile(UploadedFile $file, string $objectPath, bool $upsert = false): ?string
+    public function uploadUploadedFile(UploadedFile $file, string $objectPath, bool $upsert = false, bool $private = false): ?string
     {
         if (! $this->isConfigured()) {
             return null;
@@ -117,24 +209,26 @@ class SupabaseStorageService
 
         $mimeType = (string) ($file->getMimeType() ?: 'application/octet-stream');
 
-        return $this->uploadBinary($contents, $objectPath, $mimeType, $upsert);
+        return $this->uploadBinary($contents, $objectPath, $mimeType, $upsert, $private);
     }
 
     /**
      * Uploads raw binary content to Supabase Storage.
      *
-     * @return string|null Returns "supabase:<objectPath>" on success, or null on failure.
+     * @param bool $private When true, targets the configured private bucket for sensitive documents.
+     * @return string|null Returns "supabase:<objectPath>" or "supabase-private:<objectPath>" on success, or null on failure.
      */
-    public function uploadBinary(string $contents, string $objectPath, string $mimeType = 'application/octet-stream', bool $upsert = false): ?string
+    public function uploadBinary(string $contents, string $objectPath, string $mimeType = 'application/octet-stream', bool $upsert = false, bool $private = false): ?string
     {
         if (! $this->isConfigured()) {
             return null;
         }
 
         $cleanObjectPath = ltrim(str_replace('\\', '/', $objectPath), '/');
+        $targetBucket = $private ? $this->getPrivateBucketName() : $this->config->bucketName;
         $uploadUrl = rtrim($this->config->projectUrl, '/')
             . '/storage/v1/object/'
-            . rawurlencode($this->config->bucketName)
+            . rawurlencode($targetBucket)
             . '/'
             . $this->encodeObjectPath($cleanObjectPath);
 
@@ -149,6 +243,8 @@ class SupabaseStorageService
             CURLOPT_HTTPHEADER     => $this->buildAuthHeaders($mimeType, $upsert),
             CURLOPT_POSTFIELDS     => $contents,
             CURLOPT_TIMEOUT        => 30,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
 
         $responseBody = curl_exec($curl);
@@ -157,8 +253,9 @@ class SupabaseStorageService
         curl_close($curl);
 
         if ($statusCode < 200 || $statusCode >= 300) {
-            log_message('error', 'Supabase Storage upload failed ({status}) for {path}: {err} {body}', [
+            log_message('error', 'Supabase Storage upload failed ({status}) for {bucket}/{path}: {err} {body}', [
                 'status' => $statusCode,
+                'bucket' => $targetBucket,
                 'path'   => $cleanObjectPath,
                 'err'    => $curlError,
                 'body'   => is_string($responseBody) ? $responseBody : '',
@@ -166,11 +263,131 @@ class SupabaseStorageService
             return null;
         }
 
-        return $this->buildReference($cleanObjectPath);
+        return $this->buildReference($cleanObjectPath, $private);
     }
 
     /**
-     * Deletes an object from Supabase Storage given either a "supabase:<path>" reference or raw object path.
+     * Downloads an object directly from Supabase Storage using server-side authenticated headers
+     * so sensitive files can be streamed through authorized PHP endpoints without public bucket exposure.
+     *
+     * @return array{body: string, contentType: string}|null
+     */
+    public function downloadObject(string $storedPath): ?array
+    {
+        if (! $this->isConfigured()) {
+            return null;
+        }
+
+        $resolved = $this->extractBucketAndObjectPath($storedPath);
+        if ($resolved['objectPath'] === '') {
+            return null;
+        }
+
+        $encodedBucket = rawurlencode($resolved['bucket']);
+        $encodedPath = $this->encodeObjectPath($resolved['objectPath']);
+        $endpoints = [
+            rtrim($this->config->projectUrl, '/') . '/storage/v1/object/authenticated/' . $encodedBucket . '/' . $encodedPath,
+            rtrim($this->config->projectUrl, '/') . '/storage/v1/object/' . $encodedBucket . '/' . $encodedPath,
+        ];
+
+        foreach ($endpoints as $downloadUrl) {
+            $curl = curl_init($downloadUrl);
+            if ($curl === false) {
+                continue;
+            }
+
+            curl_setopt_array($curl, [
+                CURLOPT_RETURNTRANSFER => true,
+                CURLOPT_HTTPHEADER     => $this->buildAuthHeaders(),
+                CURLOPT_TIMEOUT        => 20,
+                CURLOPT_SSL_VERIFYPEER => true,
+                CURLOPT_SSL_VERIFYHOST => 2,
+            ]);
+
+            $body = curl_exec($curl);
+            $statusCode = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+            $contentType = trim((string) curl_getinfo($curl, CURLINFO_CONTENT_TYPE));
+            curl_close($curl);
+
+            if ($statusCode >= 200 && $statusCode < 300 && is_string($body) && $body !== '') {
+                $cleanMime = trim(explode(';', $contentType)[0] ?? '');
+                return [
+                    'body'        => $body,
+                    'contentType' => $cleanMime !== '' ? $cleanMime : 'application/octet-stream',
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Generates a short-lived Supabase Storage signed URL for a private or authenticated object.
+     */
+    public function createSignedUrl(string $storedPath, int $expiresInSeconds = 120): ?string
+    {
+        if (! $this->isConfigured()) {
+            return null;
+        }
+
+        $resolved = $this->extractBucketAndObjectPath($storedPath);
+        if ($resolved['objectPath'] === '') {
+            return null;
+        }
+
+        $ttl = max(30, min(900, $expiresInSeconds));
+        $signUrl = rtrim($this->config->projectUrl, '/')
+            . '/storage/v1/object/sign/'
+            . rawurlencode($resolved['bucket'])
+            . '/'
+            . $this->encodeObjectPath($resolved['objectPath']);
+
+        $curl = curl_init($signUrl);
+        if ($curl === false) {
+            return null;
+        }
+
+        curl_setopt_array($curl, [
+            CURLOPT_POST           => true,
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HTTPHEADER     => $this->buildAuthHeaders('application/json'),
+            CURLOPT_POSTFIELDS     => json_encode(['expiresIn' => $ttl]),
+            CURLOPT_TIMEOUT        => 15,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
+        ]);
+
+        $responseBody = curl_exec($curl);
+        $statusCode = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+        curl_close($curl);
+
+        if ($statusCode < 200 || $statusCode >= 300 || ! is_string($responseBody)) {
+            return null;
+        }
+
+        $decoded = json_decode($responseBody, true);
+        if (! is_array($decoded)) {
+            return null;
+        }
+
+        $signedPath = trim((string) ($decoded['signedURL'] ?? $decoded['signedUrl'] ?? ''));
+        if ($signedPath === '') {
+            return null;
+        }
+
+        if (preg_match('#^https?://#i', $signedPath)) {
+            return $signedPath;
+        }
+
+        if (str_starts_with($signedPath, '/storage/v1/')) {
+            return rtrim($this->config->projectUrl, '/') . $signedPath;
+        }
+
+        return rtrim($this->config->projectUrl, '/') . '/storage/v1/' . ltrim($signedPath, '/');
+    }
+
+    /**
+     * Deletes an object from Supabase Storage given a "supabase:<path>", "supabase-private:<path>", or raw object path.
      */
     public function deleteReference(?string $storedPath): void
     {
@@ -178,19 +395,16 @@ class SupabaseStorageService
             return;
         }
 
-        $objectPath = $this->isSupabaseReference($storedPath)
-            ? $this->extractObjectPath($storedPath)
-            : ltrim(str_replace('\\', '/', $storedPath), '/');
-
-        if ($objectPath === '') {
+        $resolved = $this->extractBucketAndObjectPath($storedPath);
+        if ($resolved['objectPath'] === '') {
             return;
         }
 
         $deleteUrl = rtrim($this->config->projectUrl, '/')
             . '/storage/v1/object/'
-            . rawurlencode($this->config->bucketName)
+            . rawurlencode($resolved['bucket'])
             . '/'
-            . $this->encodeObjectPath($objectPath);
+            . $this->encodeObjectPath($resolved['objectPath']);
 
         $curl = curl_init($deleteUrl);
         if ($curl === false) {
@@ -202,6 +416,8 @@ class SupabaseStorageService
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER     => $this->buildAuthHeaders(),
             CURLOPT_TIMEOUT        => 15,
+            CURLOPT_SSL_VERIFYPEER => true,
+            CURLOPT_SSL_VERIFYHOST => 2,
         ]);
 
         curl_exec($curl);
@@ -209,7 +425,8 @@ class SupabaseStorageService
     }
 
     /**
-     * Resolves a stored file path ("supabase:...", full URL, or local relative path) to a browser-loadable URL.
+     * Resolves a PUBLIC stored file path ("supabase:...", full URL, or local relative path) to a browser-loadable URL.
+     * Never exposes private bucket references ("supabase-private:...").
      */
     public function resolvePublicUrl(?string $storedPath): ?string
     {
@@ -218,7 +435,7 @@ class SupabaseStorageService
         }
 
         $trimmed = trim($storedPath);
-        if ($trimmed === '') {
+        if ($trimmed === '' || $this->isPrivateReference($trimmed)) {
             return null;
         }
 

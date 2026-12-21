@@ -62,6 +62,7 @@ class AlumniController extends BaseController
 
     public function commonJs(): ResponseInterface
     {
+        $csrf = is_file(FCPATH . 'JS/CsrfFetch.js') ? (string) file_get_contents(FCPATH . 'JS/CsrfFetch.js') : '';
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $timeAgo = is_file(FCPATH . 'JS/TimeAgo.js') ? (string) file_get_contents(FCPATH . 'JS/TimeAgo.js') : '';
@@ -69,7 +70,7 @@ class AlumniController extends BaseController
 
         return $this->response
             ->setContentType('application/javascript')
-            ->setBody($cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
+            ->setBody($csrf . "\n" . $cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
     }
 
     public function news(): ResponseInterface
@@ -119,12 +120,16 @@ class AlumniController extends BaseController
                 fn (string $p): ?string => $this->storage->resolvePublicUrl($p),
                 $storedPaths
             )));
+            $rawLinkUrl = trim((string) ($item['link_url'] ?? ''));
+            $safeLinkUrl = ($rawLinkUrl !== '' && preg_match('#^https?://#i', $rawLinkUrl) === 1 && filter_var($rawLinkUrl, FILTER_VALIDATE_URL) !== false)
+                ? $rawLinkUrl
+                : '';
             return [
                 'id' => (int) ($item['id'] ?? 0),
                 'title' => (string) ($item['title'] ?? 'Update'),
                 'content' => (string) ($item['content'] ?? ''),
                 'description' => (string) ($item['content'] ?? ''),
-                'link_url' => (string) ($item['link_url'] ?? ''),
+                'link_url' => $safeLinkUrl,
                 'created_at' => (string) ($item['created_at'] ?? ''),
                 'author' => (string) ($item['author_name'] ?? 'Staff Office'),
                 'author_role' => (string) ($item['author_role'] ?? 'staff'),
@@ -195,10 +200,30 @@ class AlumniController extends BaseController
             'status'         => $this->request->getGet('status'),
         ];
         $records = $this->alumniModel->getSortedList($sort, $filters, $scope);
+        $total = count($records);
+        $rawPage = $this->request->getGet('page');
+        $rawPerPage = $this->request->getGet('per_page');
+        if ($rawPage !== null || $rawPerPage !== null) {
+            $perPage = max(1, min(200, (int) ($rawPerPage ?: 50)));
+            $page = max(1, (int) ($rawPage ?: 1));
+            $offset = ($page - 1) * $perPage;
+            $records = array_slice($records, $offset, $perPage);
+            return $this->response->setJSON([
+                'success'    => true,
+                'alumni'     => array_map([$this, 'formatAlumnus'], $records),
+                'pagination' => [
+                    'page'        => $page,
+                    'per_page'    => $perPage,
+                    'total'       => $total,
+                    'total_pages' => max(1, (int) ceil($total / $perPage)),
+                ],
+            ]);
+        }
 
         return $this->response->setJSON([
             'success' => true,
             'alumni'  => array_map([$this, 'formatAlumnus'], $records),
+            'total'   => $total,
         ]);
     }
 
@@ -1339,6 +1364,13 @@ class AlumniController extends BaseController
             ]);
         }
 
+        if (($file->getSize() ?? 0) > 10 * 1024 * 1024) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Import file must be 10 MB or smaller.',
+            ]);
+        }
+
         try {
             if ($ext === 'csv') {
                 $rows = [];
@@ -1396,6 +1428,24 @@ class AlumniController extends BaseController
         $insertRows = [];
         $seenProfiles = [];
         $validCollegeDepartments = $this->getValidCollegeDepartmentImportMap();
+
+        // Batch-preload existing profiles for this graduation year in a single query (eliminates N+1 lookups)
+        $existingBatchRows = $this->alumniModel->builder()
+            ->select('"FirstName", "LastName", "Email", "College_ID", "Department_ID"')
+            ->where('TRIM("GraduationYear"::text)', $graduationYear)
+            ->get()
+            ->getResultArray();
+        foreach ($existingBatchRows as $ex) {
+            $exEmail = strtolower(trim((string) ($ex['Email'] ?? '')));
+            $exKey = implode('|', [
+                strtolower(trim((string) ($ex['FirstName'] ?? ''))),
+                strtolower(trim((string) ($ex['LastName'] ?? ''))),
+                $exEmail !== '' ? $exEmail : '<null>',
+                (string) ($ex['College_ID'] ?? ''),
+                (string) ($ex['Department_ID'] ?? ''),
+            ]);
+            $seenProfiles[$exKey] = true;
+        }
 
         $getFirstNonEmpty = static function (array $row, array $indices): string {
             foreach ($indices as $idx) {
@@ -1458,7 +1508,7 @@ class AlumniController extends BaseController
                 (string) $department['id'],
             ]);
 
-            if (isset($seenProfiles[$profileKey]) || $this->alumniModel->findDuplicateProfile($firstName, $lastName, $emailForDb, (int) $college['id'], (int) $department['id'])) {
+            if (isset($seenProfiles[$profileKey])) {
                 $errors[] = "Row {$excelRowNumber}: matching alumni record already exists. (skipped)";
                 continue;
             }
@@ -1673,17 +1723,18 @@ class AlumniController extends BaseController
         $departmentModel = new \App\Models\DepartmentModel();
 
         // Always resolve verified campus from database via AssignmentScopeService (never trust unverified session/client)
-        $scope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
-        if ($scope !== null && ($scope['valid'] ?? false) !== true) {
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
             return [];
         }
 
-        $campusId = $scope !== null ? (int) ($scope['campus_id'] ?? 0) : 0;
+        $campusId = (int) ($scope['campus_id'] ?? 0);
 
         $collegeQuery = $collegeModel->orderBy('College_Name', 'ASC');
         if ($campusId > 0) {
             $collegeQuery->where('Campus_ID', $campusId);
-        } elseif ($scope !== null) {
+        } elseif ($scopeService->isOrgScoped($scope)) {
             return [];
         }
 
@@ -1746,112 +1797,22 @@ class AlumniController extends BaseController
         return preg_replace('/\s+/', ' ', strtolower(trim($value))) ?? '';
     }
 
+    /**
+     * Schema managed via database/migrations/ — runtime DDL removed to prevent table locks.
+     */
     private function ensureBatchRegistryTable(): void
     {
-        $db = \Config\Database::connect();
-        $db->query(
-            'CREATE TABLE IF NOT EXISTS public.alumni_batches (
-                id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-                "Campus_ID" bigint NULL,
-                "GraduationYear" integer NOT NULL,
-                created_at timestamptz DEFAULT CURRENT_TIMESTAMP
-            )'
-        );
+        // No-op: managed by PostgreSQL migrations.
     }
 
     private function ensureBatchDepartmentTable(): void
     {
-        $db = \Config\Database::connect();
-        $db->query(
-            'CREATE TABLE IF NOT EXISTS public.alumni_batch_departments (
-                id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-                "GraduationYear" integer NOT NULL,
-                "College_ID" bigint NOT NULL,
-                "Department_ID" bigint NOT NULL,
-                created_at timestamptz DEFAULT CURRENT_TIMESTAMP,
-                CONSTRAINT unique_batch_department UNIQUE ("GraduationYear", "Department_ID")
-            )'
-        );
+        // No-op: managed by PostgreSQL migrations.
     }
 
     private function ensureMultiCampusBatchSchema(): void
     {
-        static $checked = false;
-        if ($checked) {
-            return;
-        }
-        $checked = true;
-
-        try {
-            $db = \Config\Database::connect();
-            $this->ensureBatchRegistryTable();
-            $this->ensureBatchDepartmentTable();
-            $db->query('ALTER TABLE public.alumni_batches ADD COLUMN IF NOT EXISTS "Campus_ID" bigint NULL');
-
-            // Drop any legacy global UNIQUE constraint on GraduationYear only (without Campus_ID)
-            $legacyConstraints = $db->query(
-                "SELECT c.conname
-                 FROM pg_constraint c
-                 JOIN pg_class t ON t.oid = c.conrelid
-                 JOIN pg_namespace n ON n.oid = t.relnamespace
-                 WHERE n.nspname = 'public'
-                   AND t.relname = 'alumni_batches'
-                   AND c.contype = 'u'
-                   AND pg_get_constraintdef(c.oid) ILIKE '%GraduationYear%'
-                   AND pg_get_constraintdef(c.oid) NOT ILIKE '%Campus_ID%'"
-            )->getResultArray();
-
-            foreach ($legacyConstraints as $con) {
-                $conName = (string) ($con['conname'] ?? '');
-                if ($conName !== '' && preg_match('/^[A-Za-z0-9_]+$/', $conName)) {
-                    $db->query('ALTER TABLE public.alumni_batches DROP CONSTRAINT IF EXISTS "' . $conName . '"');
-                }
-            }
-
-            // Drop any standalone non-partial UNIQUE index on GraduationYear only
-            $legacyIndexes = $db->query(
-                "SELECT indexname
-                 FROM pg_indexes
-                 WHERE schemaname = 'public'
-                   AND tablename = 'alumni_batches'
-                   AND indexdef ILIKE 'CREATE UNIQUE INDEX%'
-                   AND indexdef ILIKE '%GraduationYear%'
-                   AND indexdef NOT ILIKE '%Campus_ID%'
-                   AND indexdef NOT ILIKE '%WHERE%'"
-            )->getResultArray();
-
-            foreach ($legacyIndexes as $idx) {
-                $idxName = (string) ($idx['indexname'] ?? '');
-                if ($idxName !== '' && preg_match('/^[A-Za-z0-9_]+$/', $idxName)) {
-                    $db->query('DROP INDEX IF EXISTS public."' . $idxName . '"');
-                }
-            }
-
-            // Enforce uniqueness per (Campus_ID, GraduationYear) for campus-scoped batches
-            $db->query(
-                'CREATE UNIQUE INDEX IF NOT EXISTS idx_alumni_batches_campus_year
-                 ON public.alumni_batches ("Campus_ID", "GraduationYear")
-                 WHERE "Campus_ID" IS NOT NULL'
-            );
-            $db->query(
-                'CREATE UNIQUE INDEX IF NOT EXISTS idx_alumni_batches_legacy_year
-                 ON public.alumni_batches ("GraduationYear")
-                 WHERE "Campus_ID" IS NULL'
-            );
-
-            $db->query(
-                'CREATE TABLE IF NOT EXISTS public.alumni_batch_colleges (
-                    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
-                    "Campus_ID" bigint NOT NULL,
-                    "GraduationYear" integer NOT NULL,
-                    "College_ID" bigint NOT NULL,
-                    created_at timestamptz DEFAULT CURRENT_TIMESTAMP,
-                    CONSTRAINT unique_batch_campus_college UNIQUE ("Campus_ID", "GraduationYear", "College_ID")
-                )'
-            );
-        } catch (\Throwable $e) {
-            log_message('warning', 'ensureMultiCampusBatchSchema skipped: {msg}', ['msg' => $e->getMessage()]);
-        }
+        // No-op: managed by PostgreSQL migrations.
     }
 
     private function attachBatchDepartmentSelections(array &$batchMap, int $campusId = 0): void
@@ -1954,28 +1915,6 @@ class AlumniController extends BaseController
         return array_values(array_unique(array_filter(array_map(static function ($item): int {
             return (int) $item;
         }, $values), static fn (int $id): bool => $id > 0)));
-    }
-
-    private function getValidBatchDepartments(array $collegeIds, array $departmentIds): array
-    {
-        $campusId = session('auth_user.campus') ?? session('auth_user.Campus') ?? '';
-
-        if ($campusId === '') {
-            return [];
-        }
-
-        $db = \Config\Database::connect();
-
-        return $db->table('departments d')
-            ->select('d.Department_ID, d.College_ID, d.Department_Name, c.College_Name')
-            ->join('colleges c', 'c.College_ID = d.College_ID', 'inner')
-            ->where('d.Campus_ID', $campusId)
-            ->whereIn('d.College_ID', $collegeIds)
-            ->whereIn('d.Department_ID', $departmentIds)
-            ->orderBy('c.College_Name', 'ASC')
-            ->orderBy('d.Department_Name', 'ASC')
-            ->get()
-            ->getResultArray();
     }
 
     private function getBatchRegistryYearColumn(): string
@@ -2125,7 +2064,7 @@ class AlumniController extends BaseController
     private function parseSharedStringsXml(string $xml): array
     {
         $document = new \DOMDocument();
-        if (! @$document->loadXML($xml)) {
+        if (! @$document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
             return [];
         }
 
@@ -2156,7 +2095,7 @@ class AlumniController extends BaseController
     private function parseWorksheetRowsXml(string $xml, array $sharedStrings): array
     {
         $document = new \DOMDocument();
-        if (! @$document->loadXML($xml)) {
+        if (! @$document->loadXML($xml, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING)) {
             return [];
         }
 
@@ -2236,28 +2175,6 @@ class AlumniController extends BaseController
         return max(0, $index - 1);
     }
 
-    private function generateAlumniId(string $graduationYear, int $offset = 0): string
-    {
-        $count = $this->alumniModel->builder()
-            ->where('GraduationYear', $graduationYear)
-            ->countAllResults();
-
-        $nextNumber = $count + 1 + $offset;
-        $candidate = $graduationYear . sprintf('%04d', $nextNumber);
-
-        // Safety check in case the ID already exists (race condition or manual insert)
-        while ($this->alumniModel->builder()
-            ->where('alumni_id', $candidate)
-            ->limit(1)
-            ->get()
-            ->getRowArray()) {
-            $nextNumber++;
-            $candidate = $graduationYear . sprintf('%04d', $nextNumber);
-        }
-
-        return $candidate;
-    }
-
     private function writeAlumniExportXlsx(string $filePath, array $records): void
     {
         $rows = [[
@@ -2272,13 +2189,13 @@ class AlumniController extends BaseController
 
         foreach ($records as $record) {
             $rows[] = [
-                (string) ($record['FirstName'] ?? ''),
-                (string) ($record['LastName'] ?? ''),
-                (string) ($record['Email'] ?? ''),
-                (string) ($record['GraduationYear'] ?? ''),
-                (string) ($record['Status'] ?? ''),
-                (string) ($record['College'] ?? ''),
-                (string) ($record['Course'] ?? ''),
+                \App\Services\ExportSanitizer::neutralizeFormula($record['FirstName'] ?? ''),
+                \App\Services\ExportSanitizer::neutralizeFormula($record['LastName'] ?? ''),
+                \App\Services\ExportSanitizer::neutralizeFormula($record['Email'] ?? ''),
+                \App\Services\ExportSanitizer::neutralizeFormula($record['GraduationYear'] ?? ''),
+                \App\Services\ExportSanitizer::neutralizeFormula($record['Status'] ?? ''),
+                \App\Services\ExportSanitizer::neutralizeFormula($record['College'] ?? ''),
+                \App\Services\ExportSanitizer::neutralizeFormula($record['Course'] ?? ''),
             ];
         }
 
@@ -2419,31 +2336,21 @@ XML;
                 ]);
             }
 
-            log_message('info', 'Current user session: ' . print_r($currentUser, true));
-
             // Get alumni data with joined college and department display names.
             $alumniData = $this->alumniModel->findByEmail((string) ($currentUser['email'] ?? ''));
             
             if (!$alumniData) {
-                log_message('error', 'Alumni data not found for email: ' . $currentUser['email']);
+                log_message('warning', 'Alumni profile lookup returned no record for authenticated session.');
                 return $this->response->setStatusCode(404)->setJSON([
                     'success' => false,
                     'message' => 'Alumni profile not found.',
                 ]);
             }
 
-            log_message('info', 'Alumni data found: ' . print_r($alumniData, true));
-
             $alumniDbId = (int) ($alumniData['id'] ?? 0);
             $activePhoto = $alumniDbId > 0 ? $this->alumniFilesModel->getActiveProfilePicture($alumniDbId) : null;
             $hasProfilePicture = is_array($activePhoto);
-            $profilePictureUrl = null;
-            if ($hasProfilePicture) {
-                $storedPhotoPath = (string) ($activePhoto['File_Path'] ?? '');
-                $profilePictureUrl = $this->storage->isSupabaseReference($storedPhotoPath)
-                    ? $this->storage->resolvePublicUrl($storedPhotoPath)
-                    : base_url('alumni/profile-picture');
-            }
+            $profilePictureUrl = $hasProfilePicture ? base_url('alumni/profile-picture') : null;
 
             $birthMonth = ! empty($alumniData['birth_month']) ? (int) $alumniData['birth_month'] : null;
             $birthDate = ! empty($alumniData['birth_date']) ? (int) $alumniData['birth_date'] : null;
@@ -2479,10 +2386,10 @@ XML;
                         $fType = (string) ($frow['File_Type'] ?? '');
                         $docUrl = null;
                         if ($fPath !== '') {
-                            if ($this->storage->isSupabaseReference($fPath)) {
-                                $docUrl = $this->storage->resolvePublicUrl($fPath);
-                            } elseif ($fType === 'profile_picture') {
+                            if ($fType === 'profile_picture') {
                                 $docUrl = base_url('alumni/profile-picture');
+                            } elseif ($fType === 'alumni_id_photo') {
+                                $docUrl = base_url('alumni/id-picture');
                             }
                         }
                         $documents[] = [
@@ -2675,13 +2582,11 @@ XML;
                 ],
             ];
 
-            log_message('info', 'Profile data prepared: ' . print_r($profileData, true));
-
             return $this->response->setJSON([
                 'success' => true,
                 'profile' => $profileData,
             ]);
-        } catch (Exception $e) {
+        } catch (\Throwable $e) {
             log_message('error', 'Exception in profile method: ' . $e->getMessage());
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
@@ -2702,9 +2607,13 @@ XML;
 
             $jsonData = $this->request->getJSON(true);
             if (! is_array($jsonData)) {
-                $rawInput = $this->request->getRawInput();
-                $decoded = json_decode((string) $rawInput, true);
+                $rawBody = trim((string) $this->request->getBody());
+                $decoded = $rawBody !== '' ? json_decode($rawBody, true) : null;
                 $jsonData = is_array($decoded) ? $decoded : null;
+            }
+            if (! is_array($jsonData)) {
+                $postData = $this->request->getPost();
+                $jsonData = is_array($postData) && $postData !== [] ? $postData : null;
             }
 
             if ($jsonData === null) {
@@ -2735,7 +2644,7 @@ XML;
                 ]);
             }
 
-            $email = trim((string) ($jsonData['email'] ?? $sessionEmail));
+            $email = strtolower(trim((string) ($jsonData['email'] ?? $sessionEmail)));
             if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
                 return $this->response->setStatusCode(422)->setJSON([
                     'success' => false,
@@ -2743,8 +2652,16 @@ XML;
                 ]);
             }
 
+            // Lock self-service email edits so login identity (alumni, user_accounts, Supabase Auth) stays synchronized.
+            if (strcasecmp($email, $sessionEmail) !== 0) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'success' => false,
+                    'message' => 'Changing your login email address requires administrator verification to keep your account secure.',
+                ]);
+            }
+            $email = $sessionEmail;
+
             $alumniUpdate = [
-                'Email'      => $email,
                 'updated_at' => date('Y-m-d H:i:s'),
             ];
             if (array_key_exists('contact_number', $jsonData)) {
@@ -2968,7 +2885,7 @@ XML;
         // 1. Sex
         $hasSex = array_key_exists('sex', $input);
         $rawSex = $hasSex ? trim((string) ($input['sex'] ?? '')) : trim((string) ($existing['sex'] ?? ''));
-        if ($requireAll || $hasSex) {
+        if ($requireAll || ($hasSex && $rawSex !== '')) {
             $sexMap = [
                 'male'   => 'Male',
                 'female' => 'Female',
@@ -2983,12 +2900,18 @@ XML;
             $fields['sex'] = $normalizedSex;
         }
 
-        // 2. Birth Month, Birth Date, Birth Year
+        // 2. Birth Month, Birth Date, Birth Year (optional on general profile edits until Digital ID is requested)
         $hasBirthPart = array_key_exists('birth_month', $input)
             || array_key_exists('birth_date', $input)
             || array_key_exists('birth_year', $input);
+        $inMonth = array_key_exists('birth_month', $input) ? trim((string) ($input['birth_month'] ?? '')) : '';
+        $inDate = array_key_exists('birth_date', $input) ? trim((string) ($input['birth_date'] ?? '')) : '';
+        $inYear = array_key_exists('birth_year', $input) ? trim((string) ($input['birth_year'] ?? '')) : '';
+        $anyBirthSubmitted = ($inMonth !== '' && $inMonth !== '0')
+            || ($inDate !== '' && $inDate !== '0')
+            || ($inYear !== '' && $inYear !== '0');
 
-        if ($requireAll || $hasBirthPart) {
+        if ($requireAll || ($hasBirthPart && $anyBirthSubmitted)) {
             $rawMonth = array_key_exists('birth_month', $input) ? $input['birth_month'] : ($existing['birth_month'] ?? null);
             $rawDate = array_key_exists('birth_date', $input) ? $input['birth_date'] : ($existing['birth_date'] ?? null);
             $rawYear = array_key_exists('birth_year', $input) ? $input['birth_year'] : ($existing['birth_year'] ?? null);
@@ -3046,13 +2969,13 @@ XML;
             $fields['birth_year'] = $year;
         }
 
-        // 3. Emergency Contact Name
+        // 3. Emergency Contact Name (optional until Digital ID is requested)
         $hasEmName = array_key_exists('emergency_contact_name', $input);
         $rawEmName = $hasEmName
             ? trim((string) ($input['emergency_contact_name'] ?? ''))
             : trim((string) ($existing['emergency_contact_name'] ?? ''));
 
-        if ($requireAll || $hasEmName) {
+        if ($requireAll || ($hasEmName && $rawEmName !== '')) {
             if ($rawEmName === '') {
                 return [
                     'valid'   => false,
@@ -3068,13 +2991,13 @@ XML;
             $fields['emergency_contact_name'] = preg_replace('/\s+/', ' ', $rawEmName) ?? $rawEmName;
         }
 
-        // 4. Emergency Contact Number (strictly 11-digit numeric PH mobile format: 09XXXXXXXXX)
+        // 4. Emergency Contact Number (optional until Digital ID is requested; strictly 11-digit PH format when provided)
         $hasEmContact = array_key_exists('emergency_contact', $input);
         $rawEmContact = $hasEmContact
             ? trim((string) ($input['emergency_contact'] ?? ''))
             : trim((string) ($existing['emergency_contact'] ?? ''));
 
-        if ($requireAll || $hasEmContact) {
+        if ($requireAll || ($hasEmContact && $rawEmContact !== '')) {
             if (! preg_match('/^09\d{9}$/', $rawEmContact)) {
                 return [
                     'valid'   => false,
@@ -3168,7 +3091,7 @@ XML;
         $fileSize     = $file->getSize();
 
         if ($this->storage->isConfigured()) {
-            $uploadedRef = $this->storage->uploadUploadedFile($file, 'profile_pictures/' . $storedName);
+            $uploadedRef = $this->storage->uploadUploadedFile($file, 'profile_pictures/' . $storedName, false, true);
             if ($uploadedRef === null) {
                 return $this->response->setStatusCode(500)->setJSON([
                     'success' => false,
@@ -3192,10 +3115,13 @@ XML;
             if ($this->storage->isSupabaseReference($oldPath)) {
                 $this->storage->deleteReference($oldPath);
             } else {
-                $oldFile = WRITEPATH . str_replace('/', DIRECTORY_SEPARATOR, $oldPath);
-                if (is_file($oldFile)) {
+                $oldFile = $this->storage->resolveSafeLocalPath(WRITEPATH . 'uploads', $oldPath);
+                if ($oldFile !== null && is_file($oldFile)) {
                     @unlink($oldFile);
                 }
+            }
+            if (! empty($previous['File_ID'])) {
+                $this->alumniFilesModel->delete((int) $previous['File_ID']);
             }
         }
 
@@ -3210,9 +3136,7 @@ XML;
             'File_Size'     => $fileSize,
         ]);
 
-        $responseUrl = $this->storage->isSupabaseReference($storedPath)
-            ? $this->storage->resolvePublicUrl($storedPath)
-            : base_url('alumni/profile-picture');
+        $responseUrl = base_url('alumni/profile-picture');
 
         $actorName = trim((string) (session('auth_user.name') ?? 'Alumni User'));
         \App\Models\Activity_Model::record(
@@ -3258,13 +3182,13 @@ XML;
             } elseif (! is_developer_role($currentRole)) {
                 $scopeService = new \App\Services\AssignmentScopeService();
                 $scope = $scopeService->resolveCurrentUserScope();
-                if ($scope !== null && ($scope['valid'] ?? false) !== true) {
+                if (! $scopeService->isAdminOrGlobalScope($scope)) {
                     return $this->response->setStatusCode(403)->setJSON([
                         'success' => false,
                         'message' => 'Forbidden.',
                     ]);
                 }
-                if ($scope !== null) {
+                if ($scopeService->isOrgScoped($scope)) {
                     $targetAlumni = $this->alumniModel->find($requestedId);
                     if (! is_array($targetAlumni) || ! $scopeService->isAlumniInScope($targetAlumni, $scope)) {
                         return $this->response->setStatusCode(403)->setJSON([
@@ -3297,15 +3221,45 @@ XML;
         }
 
         $storedPath = (string) ($row['File_Path'] ?? '');
-        if ($this->storage->isSupabaseReference($storedPath)) {
-            $publicUrl = $this->storage->resolvePublicUrl($storedPath);
-            if ($publicUrl !== null) {
-                return redirect()->to($publicUrl);
-            }
+        $currentRoleForAudit = normalize_role((string) (session('auth_user.role') ?? ''));
+        if ($requestedId > 0 && $currentRoleForAudit !== 'alumni') {
+            \App\Models\Activity_Model::record(
+                'Accessed Alumni Profile Picture',
+                'privacy_audit',
+                "Accessed private profile picture for alumni record #{$alumniDbId}.",
+                [
+                    'affected_record_id' => (string) $alumniDbId,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
         }
 
-        $filePath = WRITEPATH . str_replace('/', DIRECTORY_SEPARATOR, $storedPath);
-        if (! is_file($filePath)) {
+        if ($this->storage->isSupabaseReference($storedPath)) {
+            $downloaded = $this->storage->downloadObject($storedPath);
+            if (is_array($downloaded) && $downloaded['body'] !== '') {
+                $mimeType = (string) ($row['Mime_Type'] ?? $downloaded['contentType'] ?? 'image/jpeg');
+                return $this->response
+                    ->setHeader('Content-Type', $mimeType)
+                    ->setHeader('Cache-Control', 'private, no-store, max-age=0')
+                    ->setHeader('X-Content-Type-Options', 'nosniff')
+                    ->setHeader('Content-Disposition', 'inline')
+                    ->setBody($downloaded['body']);
+            }
+            $signedUrl = $this->storage->createSignedUrl($storedPath, 120);
+            if ($signedUrl !== null) {
+                return $this->response
+                    ->setHeader('Cache-Control', 'private, no-store')
+                    ->redirect($signedUrl);
+            }
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Profile picture file is unavailable.',
+            ]);
+        }
+
+        $filePath = $this->storage->resolveSafeLocalPath(WRITEPATH . 'uploads', $storedPath);
+        if ($filePath === null || ! is_file($filePath)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
                 'message' => 'Profile picture file is missing.',
@@ -3316,7 +3270,9 @@ XML;
 
         return $this->response
             ->setHeader('Content-Type', $mimeType)
-            ->setHeader('Cache-Control', 'private, max-age=3600')
+            ->setHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->setHeader('X-Content-Type-Options', 'nosniff')
+            ->setHeader('Content-Disposition', 'inline')
             ->setBody((string) file_get_contents($filePath));
     }
 
@@ -3393,7 +3349,9 @@ XML;
                 $uploadedRef = $this->storage->uploadBinary(
                     $centeredPhoto['bytes'],
                     'AlumniCardPicture/' . $storedName,
-                    $mimeType
+                    $mimeType,
+                    false,
+                    true
                 );
                 if ($uploadedRef === null) {
                     return $this->response->setStatusCode(500)->setJSON([
@@ -3416,8 +3374,8 @@ XML;
             $fileSize   = $file->getSize();
 
             if ($this->storage->isConfigured()) {
-                // Upload into the dedicated AlumniCardPicture folder inside the same Supabase bucket
-                $uploadedRef = $this->storage->uploadUploadedFile($file, 'AlumniCardPicture/' . $storedName);
+                // Upload into the dedicated AlumniCardPicture folder inside the private Supabase bucket
+                $uploadedRef = $this->storage->uploadUploadedFile($file, 'AlumniCardPicture/' . $storedName, false, true);
                 if ($uploadedRef === null) {
                     return $this->response->setStatusCode(500)->setJSON([
                         'success' => false,
@@ -3442,8 +3400,8 @@ XML;
             if ($this->storage->isSupabaseReference($oldPath)) {
                 $this->storage->deleteReference($oldPath);
             } else {
-                $oldFile = WRITEPATH . str_replace('/', DIRECTORY_SEPARATOR, $oldPath);
-                if (is_file($oldFile)) {
+                $oldFile = $this->storage->resolveSafeLocalPath(WRITEPATH . 'uploads', $oldPath);
+                if ($oldFile !== null && is_file($oldFile)) {
                     @unlink($oldFile);
                 }
             }
@@ -3460,9 +3418,7 @@ XML;
             'File_Size'     => $fileSize,
         ]);
 
-        $publicUrl = $this->storage->isSupabaseReference($storedPath)
-            ? $this->storage->resolvePublicUrl($storedPath)
-            : base_url('alumni/id-picture');
+        $publicUrl = base_url('alumni/id-picture');
 
         $actorName = \App\Models\AlumniModel::formatFullName(
             (string) ($alumniData['FirstName'] ?? ''),
@@ -3498,15 +3454,40 @@ XML;
             ]);
         }
 
+        helper('role');
+
         $currentUser = session('auth_user');
-        $role = strtolower((string) ($currentUser['role'] ?? ''));
+        $role = normalize_role((string) ($currentUser['role'] ?? ''));
         $requestedAlumniId = (int) ($this->request->getGet('alumni_id') ?? 0);
 
         $alumniDbId = 0;
         if ($role === 'alumni') {
             $alumniData = $this->alumniModel->findByEmail((string) ($currentUser['email'] ?? ''));
             $alumniDbId = is_array($alumniData) ? (int) ($alumniData['id'] ?? 0) : 0;
+            if ($requestedAlumniId > 0 && $requestedAlumniId !== $alumniDbId) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Forbidden.',
+                ]);
+            }
         } elseif ($requestedAlumniId > 0) {
+            $scopeService = new \App\Services\AssignmentScopeService();
+            $scope = $scopeService->resolveCurrentUserScope();
+            if (! $scopeService->isAdminOrGlobalScope($scope)) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Forbidden.',
+                ]);
+            }
+            if ($scopeService->isOrgScoped($scope)) {
+                $targetAlumni = $this->alumniModel->find($requestedAlumniId);
+                if (! is_array($targetAlumni) || ! $scopeService->isAlumniInScope($targetAlumni, $scope)) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'Forbidden.',
+                    ]);
+                }
+            }
             $alumniDbId = $requestedAlumniId;
         }
 
@@ -3526,15 +3507,44 @@ XML;
         }
 
         $storedPath = (string) $row['File_Path'];
-        if ($this->storage->isSupabaseReference($storedPath)) {
-            $publicUrl = $this->storage->resolvePublicUrl($storedPath);
-            if ($publicUrl !== null) {
-                return $this->response->redirect($publicUrl);
-            }
+        if ($role !== 'alumni') {
+            \App\Models\Activity_Model::record(
+                'Accessed Alumni ID Photo',
+                'privacy_audit',
+                "Accessed private Digital Alumni ID photo for alumni record #{$alumniDbId}.",
+                [
+                    'affected_record_id' => (string) $alumniDbId,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
         }
 
-        $filePath = WRITEPATH . str_replace('/', DIRECTORY_SEPARATOR, $storedPath);
-        if (! is_file($filePath)) {
+        if ($this->storage->isSupabaseReference($storedPath)) {
+            $downloaded = $this->storage->downloadObject($storedPath);
+            if (is_array($downloaded) && $downloaded['body'] !== '') {
+                $mimeType = (string) ($row['Mime_Type'] ?? $downloaded['contentType'] ?? 'image/jpeg');
+                return $this->response
+                    ->setHeader('Content-Type', $mimeType)
+                    ->setHeader('Cache-Control', 'private, no-store, max-age=0')
+                    ->setHeader('X-Content-Type-Options', 'nosniff')
+                    ->setHeader('Content-Disposition', 'inline')
+                    ->setBody($downloaded['body']);
+            }
+            $signedUrl = $this->storage->createSignedUrl($storedPath, 120);
+            if ($signedUrl !== null) {
+                return $this->response
+                    ->setHeader('Cache-Control', 'private, no-store')
+                    ->redirect($signedUrl);
+            }
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Alumni ID photo file is unavailable.',
+            ]);
+        }
+
+        $filePath = $this->storage->resolveSafeLocalPath(WRITEPATH . 'uploads', $storedPath);
+        if ($filePath === null || ! is_file($filePath)) {
             return $this->response->setStatusCode(404)->setJSON([
                 'success' => false,
                 'message' => 'Alumni ID photo file is missing.',
@@ -3545,7 +3555,123 @@ XML;
 
         return $this->response
             ->setHeader('Content-Type', $mimeType)
-            ->setHeader('Cache-Control', 'private, max-age=3600')
+            ->setHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->setHeader('X-Content-Type-Options', 'nosniff')
+            ->setHeader('Content-Disposition', 'inline')
+            ->setBody((string) file_get_contents($filePath));
+    }
+
+    public function serveEmploymentProof(): ResponseInterface
+    {
+        if (! $this->isAuthorized()) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Unauthorized.',
+            ]);
+        }
+
+        helper('role');
+        $currentUser = session('auth_user');
+        $role = normalize_role((string) ($currentUser['role'] ?? ''));
+        $requestedAlumniId = (int) ($this->request->getGet('alumni_id') ?? 0);
+
+        $alumniDbId = 0;
+        if ($role === 'alumni') {
+            $ownAlumni = $this->alumniModel->findByEmail((string) ($currentUser['email'] ?? ''));
+            $alumniDbId = is_array($ownAlumni) ? (int) ($ownAlumni['id'] ?? 0) : 0;
+            if ($requestedAlumniId > 0 && $requestedAlumniId !== $alumniDbId) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Forbidden.',
+                ]);
+            }
+        } elseif ($requestedAlumniId > 0) {
+            $scopeService = new \App\Services\AssignmentScopeService();
+            $scope = $scopeService->resolveCurrentUserScope();
+            if (! $scopeService->isAdminOrGlobalScope($scope)) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Forbidden.',
+                ]);
+            }
+            if ($scopeService->isOrgScoped($scope)) {
+                $targetAlumni = $this->alumniModel->find($requestedAlumniId);
+                if (! is_array($targetAlumni) || ! $scopeService->isAlumniInScope($targetAlumni, $scope)) {
+                    return $this->response->setStatusCode(403)->setJSON([
+                        'success' => false,
+                        'message' => 'Forbidden.',
+                    ]);
+                }
+            }
+            $alumniDbId = $requestedAlumniId;
+        }
+
+        if ($alumniDbId <= 0) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Proof of employment not found.',
+            ]);
+        }
+
+        $row = $this->alumniFilesModel->getActiveEmploymentProof($alumniDbId);
+        if (! is_array($row) || empty($row['File_Path'])) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Proof of employment not found.',
+            ]);
+        }
+
+        if ($role !== 'alumni') {
+            \App\Models\Activity_Model::record(
+                'Accessed Proof of Employment',
+                'privacy_audit',
+                "Accessed private proof of employment for alumni record #{$alumniDbId}.",
+                [
+                    'affected_record_id' => (string) $alumniDbId,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
+        }
+
+        $storedPath = (string) $row['File_Path'];
+        $mimeType = (string) ($row['Mime_Type'] ?? 'application/octet-stream');
+
+        if ($this->storage->isSupabaseReference($storedPath)) {
+            $downloaded = $this->storage->downloadObject($storedPath);
+            if (is_array($downloaded) && $downloaded['body'] !== '') {
+                return $this->response
+                    ->setHeader('Content-Type', $mimeType !== '' ? $mimeType : $downloaded['contentType'])
+                    ->setHeader('Cache-Control', 'private, no-store, max-age=0')
+                    ->setHeader('X-Content-Type-Options', 'nosniff')
+                    ->setHeader('Content-Disposition', 'inline; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($row['Original_Name'] ?? 'employment_proof')) . '"')
+                    ->setBody($downloaded['body']);
+            }
+            $signedUrl = $this->storage->createSignedUrl($storedPath, 120);
+            if ($signedUrl !== null) {
+                return $this->response
+                    ->setHeader('Cache-Control', 'private, no-store')
+                    ->redirect($signedUrl);
+            }
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Proof of employment file is unavailable.',
+            ]);
+        }
+
+        $filePath = $this->storage->resolveSafeLocalPath(WRITEPATH . 'uploads', $storedPath);
+        if ($filePath === null || ! is_file($filePath)) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Proof of employment file is missing.',
+            ]);
+        }
+
+        return $this->response
+            ->setHeader('Content-Type', $mimeType)
+            ->setHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->setHeader('X-Content-Type-Options', 'nosniff')
+            ->setHeader('Content-Disposition', 'inline; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($row['Original_Name'] ?? 'employment_proof')) . '"')
             ->setBody((string) file_get_contents($filePath));
     }
 
@@ -3660,13 +3786,7 @@ XML;
         // Use dedicated Alumni ID photo (AlumniCardPicture folder) strictly separate from profile_picture
         $activeIdPhoto = $alumniDbId > 0 ? $this->alumniFilesModel->getActiveAlumniIdPhoto($alumniDbId) : null;
         $hasIdPicture = is_array($activeIdPhoto);
-        $idPictureUrl = null;
-        if ($hasIdPicture) {
-            $storedPath = (string) ($activeIdPhoto['File_Path'] ?? '');
-            $idPictureUrl = $this->storage->isSupabaseReference($storedPath)
-                ? $this->storage->resolvePublicUrl($storedPath)
-                : base_url('alumni/id-picture');
-        }
+        $idPictureUrl = $hasIdPicture ? base_url('alumni/id-picture') : null;
 
         \App\Models\Activity_Model::record(
             'Viewed Digital Alumni ID',
@@ -3805,15 +3925,16 @@ XML;
         if ($hasPhoto) {
             $storedPath = (string) ($activePhoto['File_Path'] ?? '');
             $mimeType = (string) ($activePhoto['Mime_Type'] ?? 'image/jpeg');
+            $photoUrl = base_url('alumni/id-picture');
             if ($this->storage->isSupabaseReference($storedPath)) {
-                $photoUrl = $this->storage->resolvePublicUrl($storedPath);
-                if ($photoUrl !== null) {
-                    $photoDataUri = $this->fetchImageAsDataUri($photoUrl, $mimeType);
+                $downloaded = $this->storage->downloadObject($storedPath);
+                if (is_array($downloaded) && $downloaded['body'] !== '') {
+                    $resolvedMime = $mimeType !== '' ? $mimeType : ($downloaded['contentType'] ?: 'image/jpeg');
+                    $photoDataUri = 'data:' . $resolvedMime . ';base64,' . base64_encode($downloaded['body']);
                 }
             } else {
-                $photoUrl = base_url('alumni/id-picture');
-                $localPath = WRITEPATH . str_replace('/', DIRECTORY_SEPARATOR, $storedPath);
-                if (is_file($localPath)) {
+                $localPath = $this->storage->resolveSafeLocalPath(WRITEPATH . 'uploads', $storedPath);
+                if ($localPath !== null && is_file($localPath)) {
                     $bytes = @file_get_contents($localPath);
                     if (is_string($bytes) && $bytes !== '') {
                         $photoDataUri = 'data:' . $mimeType . ';base64,' . base64_encode($bytes);
@@ -3832,6 +3953,7 @@ XML;
             }
         }
 
+        $campusMeta = $this->resolveCampusIdCardMeta((int) ($row['Campus_ID'] ?? 0), (string) ($row['Campus_Name'] ?? ''));
         $data = [
             'id'                       => $alumniDbId,
             'alumni_id'                => $alumniIdNum,
@@ -3853,6 +3975,9 @@ XML;
             'emergency_contact_name'   => $dbEmName !== '' ? $dbEmName : $extra['emergency_contact_name'],
             'emergency_contact_number' => $dbEmContact !== '' ? $dbEmContact : $extra['emergency_contact_number'],
             'membership_label'         => 'LIFETIME MEMBER',
+            'assoc_name'               => $campusMeta['assoc_name'],
+            'signatory_name'           => $campusMeta['signatory_name'],
+            'signatory_title'          => $campusMeta['signatory_title'],
             'has_profile_picture'      => $hasPhoto,
             'profile_picture_url'      => $photoUrl,
             'profile_picture_data_uri' => $photoDataUri,
@@ -3868,7 +3993,7 @@ XML;
         $html = $this->buildDigitalIdPdfHtml($data, $mode);
 
         $options = new \Dompdf\Options();
-        $options->set('isRemoteEnabled', true);
+        $options->set('isRemoteEnabled', false);
         $options->set('isHtml5ParserEnabled', true);
         $options->set('defaultFont', 'DejaVu Sans');
         $options->set('dpi', 300);
@@ -3934,7 +4059,7 @@ XML;
         $html = $this->buildDigitalIdPdfHtml($data, $mode);
 
         $options = new \Dompdf\Options();
-        $options->set('isRemoteEnabled', true);
+        $options->set('isRemoteEnabled', false);
         $options->set('isHtml5ParserEnabled', true);
         $options->set('defaultFont', 'DejaVu Sans');
         $options->set('dpi', 300);
@@ -4058,17 +4183,18 @@ XML;
         if ($hasProfilePicture) {
             $storedPath = (string) ($activePhoto['File_Path'] ?? '');
             $mimeType = (string) ($activePhoto['Mime_Type'] ?? 'image/jpeg');
+            $profilePictureUrl = base_url('alumni/id-picture?alumni_id=' . $alumniDbId);
 
-            if ($this->storage->isSupabaseReference($storedPath)) {
-                $profilePictureUrl = $this->storage->resolvePublicUrl($storedPath);
-                if ($embedImagesForPdf && $profilePictureUrl !== null) {
-                    $profilePictureDataUri = $this->fetchImageAsDataUri($profilePictureUrl, $mimeType);
-                }
-            } else {
-                $profilePictureUrl = base_url('alumni/id-picture?alumni_id=' . $alumniDbId);
-                if ($embedImagesForPdf) {
-                    $localPath = WRITEPATH . str_replace('/', DIRECTORY_SEPARATOR, $storedPath);
-                    if (is_file($localPath)) {
+            if ($embedImagesForPdf) {
+                if ($this->storage->isSupabaseReference($storedPath)) {
+                    $downloaded = $this->storage->downloadObject($storedPath);
+                    if (is_array($downloaded) && $downloaded['body'] !== '') {
+                        $resolvedMime = $mimeType !== '' ? $mimeType : ($downloaded['contentType'] ?: 'image/jpeg');
+                        $profilePictureDataUri = 'data:' . $resolvedMime . ';base64,' . base64_encode($downloaded['body']);
+                    }
+                } else {
+                    $localPath = $this->storage->resolveSafeLocalPath(WRITEPATH . 'uploads', $storedPath);
+                    if ($localPath !== null && is_file($localPath)) {
                         $bytes = @file_get_contents($localPath);
                         if (is_string($bytes) && $bytes !== '') {
                             $profilePictureDataUri = 'data:' . $mimeType . ';base64,' . base64_encode($bytes);
@@ -4088,6 +4214,7 @@ XML;
             }
         }
 
+        $campusMeta = $this->resolveCampusIdCardMeta((int) ($row['Campus_ID'] ?? 0), (string) ($row['Campus_Name'] ?? ''));
         $payloadData = [
             'id'                       => (int) ($row['id'] ?? 0),
             'alumni_id'                => trim((string) ($row['alumni_id'] ?? '')),
@@ -4112,6 +4239,9 @@ XML;
             'emergency_contact_name'   => $resolvedEmName,
             'emergency_contact_number' => $resolvedEmNumber,
             'membership_label'         => 'LIFETIME MEMBER',
+            'assoc_name'               => $campusMeta['assoc_name'],
+            'signatory_name'           => $campusMeta['signatory_name'],
+            'signatory_title'          => $campusMeta['signatory_title'],
             'has_profile_picture'      => $hasProfilePicture,
             'profile_picture_url'      => $profilePictureUrl,
             'profile_picture_data_uri' => $profilePictureDataUri,
@@ -4246,7 +4376,7 @@ XML;
         try {
             $ctx = stream_context_create([
                 'http' => ['timeout' => 5],
-                'ssl'  => ['verify_peer' => false, 'verify_peer_name' => false],
+                'ssl'  => ['verify_peer' => true, 'verify_peer_name' => true],
             ]);
             $bytes = @file_get_contents($url, false, $ctx);
             if (! is_string($bytes) || $bytes === '') {
@@ -4338,6 +4468,61 @@ XML;
         return 'data:image/jpeg;base64,' . base64_encode($jpegBytes);
     }
 
+    /**
+     * Resolve configurable Digital Alumni ID association & signatory labels from `campuses`.
+     *
+     * @return array{assoc_name: string, signatory_name: string, signatory_title: string}
+     */
+    private function resolveCampusIdCardMeta(int $campusId, string $campusName = ''): array
+    {
+        $cleanCampus = strtoupper(trim($campusName));
+        $defaultAssoc = $cleanCampus !== '' ? "USTP ALUMNI ASSOCIATION - {$cleanCampus}" : 'USTP ALUMNI ASSOCIATION';
+        $result = [
+            'assoc_name'      => $defaultAssoc,
+            'signatory_name'  => 'ALUMNI ASSOCIATION PRESIDENT',
+            'signatory_title' => $defaultAssoc,
+        ];
+
+        if ($campusId <= 0) {
+            return $result;
+        }
+
+        try {
+            $db = \Config\Database::connect();
+            $selectCols = [];
+            foreach (['alumni_assoc_name', 'id_signatory_name', 'id_signatory_title'] as $col) {
+                if ($db->fieldExists($col, 'campuses')) {
+                    $selectCols[] = $col;
+                }
+            }
+            if ($selectCols === []) {
+                return $result;
+            }
+            $row = $db->table('campuses')
+                ->select(implode(', ', $selectCols))
+                ->where('Campus_ID', $campusId)
+                ->get()
+                ->getRowArray();
+            if (is_array($row)) {
+                if (! empty($row['alumni_assoc_name'])) {
+                    $result['assoc_name'] = trim((string) $row['alumni_assoc_name']);
+                }
+                if (! empty($row['id_signatory_name'])) {
+                    $result['signatory_name'] = trim((string) $row['id_signatory_name']);
+                }
+                if (! empty($row['id_signatory_title'])) {
+                    $result['signatory_title'] = trim((string) $row['id_signatory_title']);
+                } else {
+                    $result['signatory_title'] = $result['assoc_name'] . ' PRESIDENT';
+                }
+            }
+        } catch (\Throwable $e) {
+            log_message('debug', 'AlumniController::resolveCampusIdCardMeta fallback used: {msg}', ['msg' => $e->getMessage()]);
+        }
+
+        return $result;
+    }
+
     private function buildDigitalIdPdfHtml(array $data, string $mode = 'sheet'): string
     {
         $esc = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -4353,6 +4538,9 @@ XML;
         $address = $esc((string) ($data['home_address'] ?: '—'));
         $emName = $esc((string) ($data['emergency_contact_name'] ?: '—'));
         $emNum = $esc((string) ($data['emergency_contact_number'] ?: '—'));
+        $assocName = $esc(strtoupper((string) ($data['assoc_name'] ?? 'USTP ALUMNI ASSOCIATION')));
+        $signatoryName = $esc(strtoupper((string) ($data['signatory_name'] ?? 'ALUMNI ASSOCIATION PRESIDENT')));
+        $signatoryTitle = $esc(strtoupper((string) ($data['signatory_title'] ?? ($assocName . ' PRESIDENT'))));
 
         $photoSrc = $this->cropImageDataUriForIdCard((string) ($data['profile_picture_data_uri'] ?? ''), 480, 500);
         $logoSrc = (string) ($data['logo_data_uri'] ?? '');
@@ -4399,7 +4587,7 @@ XML;
             <div class="back-header-left">PERSONAL DETAILS</div>
             <div class="back-header-right">
                 THE BEARER WHOSE PICTURE APPEARS HEREIN<br>
-                IS A BONA FIDE MEMBER OF USTPAA-CLAVERIA
+                IS A BONA FIDE MEMBER OF ' . $assocName . '
             </div>
 
             <div class="back-details">
@@ -4416,8 +4604,8 @@ XML;
 
             <div class="back-sig-block">
                 <img src="' . $signatureSvg . '" alt="Signature" style="width:22mm;height:8.5mm;display:block;margin:0 auto 0.5mm auto;">
-                <div class="back-sig-name">GERUM O. SALATAN</div>
-                <div class="back-sig-title">USTPAA-CLAVERIA PRESIDENT</div>
+                <div class="back-sig-name">' . $signatoryName . '</div>
+                <div class="back-sig-title">' . $signatoryTitle . '</div>
             </div>
         </div>';
 

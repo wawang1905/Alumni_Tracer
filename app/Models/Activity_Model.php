@@ -6,7 +6,6 @@ use CodeIgniter\Model;
 
 class Activity_Model extends Model
 {
-    protected $DBGroup = 'default';
     protected $table = 'activities';
     protected $primaryKey = 'id';
     protected $returnType = 'array';
@@ -130,12 +129,12 @@ class Activity_Model extends Model
 
         $cleanStart = $this->normalizeIsoDate($startDate);
         if ($cleanStart !== null) {
-            $builder->where('DATE(created_at) >=', $cleanStart);
+            $builder->where('created_at >=', $cleanStart . ' 00:00:00');
         }
 
         $cleanEnd = $this->normalizeIsoDate($endDate);
         if ($cleanEnd !== null) {
-            $builder->where('DATE(created_at) <=', $cleanEnd);
+            $builder->where('created_at <=', $cleanEnd . ' 23:59:59');
         }
 
         return $builder
@@ -144,33 +143,34 @@ class Activity_Model extends Model
             ->getResultArray();
     }
 
-    public function getActivityStats(): array
+    public function getActivityStats(array $filters = []): array
     {
         $stats = [];
 
-        $stats['total'] = $this->builder()->countAllResults();
+        $totalBuilder = $this->builder();
+        $this->applyFilters($totalBuilder, $filters);
+        $stats['total'] = $totalBuilder->countAllResults();
 
-        $stats['by_category'] = $this->builder()
-            ->select('category, COUNT(*) as count')
-            ->groupBy('category')
-            ->get()
-            ->getResultArray();
+        $catBuilder = $this->builder()->select('category, COUNT(*) as count');
+        $this->applyFilters($catBuilder, $filters);
+        $stats['by_category'] = $catBuilder->groupBy('category')->get()->getResultArray();
 
-        $date7DaysAgo = date('Y-m-d', strtotime('-7 days'));
-        $stats['last_7_days'] = $this->builder()
-            ->where('DATE(created_at) >=', $date7DaysAgo)
-            ->countAllResults();
+        $date7DaysAgo = date('Y-m-d 00:00:00', strtotime('-7 days'));
+        $weekBuilder = $this->builder()->where('created_at >=', $date7DaysAgo);
+        $this->applyFilters($weekBuilder, $filters);
+        $stats['last_7_days'] = $weekBuilder->countAllResults();
 
-        $today = date('Y-m-d');
-        $stats['today'] = $this->builder()
-            ->where('DATE(created_at)', $today)
-            ->countAllResults();
+        $todayStart = date('Y-m-d 00:00:00');
+        $tomorrowStart = date('Y-m-d 00:00:00', strtotime('+1 day'));
+        $todayBuilder = $this->builder()
+            ->where('created_at >=', $todayStart)
+            ->where('created_at <', $tomorrowStart);
+        $this->applyFilters($todayBuilder, $filters);
+        $stats['today'] = $todayBuilder->countAllResults();
 
-        $stats['by_user_type'] = $this->builder()
-            ->select('user_type, COUNT(*) as count')
-            ->groupBy('user_type')
-            ->get()
-            ->getResultArray();
+        $typeBuilder = $this->builder()->select('user_type, COUNT(*) as count');
+        $this->applyFilters($typeBuilder, $filters);
+        $stats['by_user_type'] = $typeBuilder->groupBy('user_type')->get()->getResultArray();
 
         return $stats;
     }
@@ -196,16 +196,7 @@ class Activity_Model extends Model
     {
         $builder = $this->builder();
         $builder->select('*');
-
-        $dateFrom = $this->normalizeIsoDate($filters['date_from'] ?? null);
-        if ($dateFrom !== null) {
-            $builder->where('DATE(created_at) >=', $dateFrom);
-        }
-
-        $dateTo = $this->normalizeIsoDate($filters['date_to'] ?? null);
-        if ($dateTo !== null) {
-            $builder->where('DATE(created_at) <=', $dateTo);
-        }
+        $this->applyFilters($builder, $filters);
 
         return $builder
             ->orderBy('created_at', 'DESC')
@@ -277,6 +268,51 @@ class Activity_Model extends Model
 
     private function applyFilters($builder, array $filters): void
     {
+        if (! empty($filters['deny_all'])) {
+            $builder->where('1 = 0', null, false);
+            return;
+        }
+
+        if (isset($filters['scope_campus_id']) || isset($filters['scope_college_id']) || isset($filters['scope_emails'])) {
+            $scopeCampusId = (int) ($filters['scope_campus_id'] ?? 0);
+            $scopeCollegeId = (int) ($filters['scope_college_id'] ?? 0);
+            $scopeEmails = is_array($filters['scope_emails'] ?? null) ? array_values(array_filter($filters['scope_emails'])) : [];
+
+            $builder->groupStart();
+            $hasCondition = false;
+
+            if ($scopeCollegeId > 0 && $scopeCampusId > 0) {
+                $builder->groupStart()
+                    ->where('campus_id', $scopeCampusId)
+                    ->where('college_id', $scopeCollegeId)
+                    ->groupEnd();
+                $hasCondition = true;
+            } elseif ($scopeCampusId > 0) {
+                $builder->where('campus_id', $scopeCampusId);
+                $hasCondition = true;
+            }
+
+            if ($scopeEmails !== []) {
+                $emailExpr = "LOWER(TRIM(COALESCE(details::jsonb->>'user_email', details::jsonb->>'email', '')))";
+                $quotedEmails = array_map(
+                    fn ($emailVal): string => $this->db->escape(strtolower(trim((string) $emailVal))),
+                    $scopeEmails
+                );
+                $inCondition = $emailExpr . ' IN (' . implode(', ', $quotedEmails) . ')';
+                if ($hasCondition) {
+                    $builder->orWhere($inCondition, null, false);
+                } else {
+                    $builder->where($inCondition, null, false);
+                }
+                $hasCondition = true;
+            }
+
+            if (! $hasCondition) {
+                $builder->where('1 = 0', null, false);
+            }
+            $builder->groupEnd();
+        }
+
         if (! empty($filters['category']) && $filters['category'] !== 'all') {
             $builder->where('category', trim((string) $filters['category']));
         }
@@ -287,12 +323,12 @@ class Activity_Model extends Model
 
         $dateFrom = $this->normalizeIsoDate($filters['date_from'] ?? null);
         if ($dateFrom !== null) {
-            $builder->where('DATE(created_at) >=', $dateFrom);
+            $builder->where('created_at >=', $dateFrom . ' 00:00:00');
         }
 
         $dateTo = $this->normalizeIsoDate($filters['date_to'] ?? null);
         if ($dateTo !== null) {
-            $builder->where('DATE(created_at) <=', $dateTo);
+            $builder->where('created_at <=', $dateTo . ' 23:59:59');
         }
 
         if (! empty($filters['search'])) {
@@ -301,7 +337,7 @@ class Activity_Model extends Model
                 $builder->groupStart()
                     ->like('action', $search)
                     ->orLike('description', $search)
-                    ->orLike('details', $search)
+                    ->orLike('CAST(details AS TEXT)', $search, 'both', null, true)
                     ->groupEnd();
             }
         }

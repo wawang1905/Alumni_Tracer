@@ -137,24 +137,31 @@ class Auth extends BaseController
         $resolvedRole = $this->supabaseAuth->extractAuthorizedRole($supabaseUser) ?? $role;
         $normalizedResolvedRole = normalize_role($resolvedRole);
 
-        // Block login for deactivated accounts
+        // Block login for locked or deactivated accounts
         $accountStatus = strtolower(trim((string) ($user['status'] ?? $user['Status'] ?? 'active')));
-        if ($accountStatus === 'inactive' || $accountStatus === 'deactivated' || $accountStatus === 'disabled') {
+        if (in_array($accountStatus, ['inactive', 'deactivated', 'disabled', 'locked', 'suspended'], true)) {
+            $isLockedAccount = in_array($accountStatus, ['locked', 'suspended'], true);
             $this->activityModel->logActivity(
                 [
                     'name' => trim(($user['First_Name'] ?? '') . ' ' . ($user['Last_Name'] ?? '')),
                     'role' => $normalizedResolvedRole,
                 ],
-                'Blocked login for inactive account',
+                $isLockedAccount ? 'Blocked login for locked account' : 'Blocked login for inactive account',
                 'auth',
-                ['email' => $user['Email'] ?? '', 'status' => 'blocked', 'reason' => 'Account is inactive'],
+                [
+                    'email'  => $user['Email'] ?? '',
+                    'status' => 'blocked',
+                    'reason' => $isLockedAccount ? 'Account is locked' : 'Account is inactive',
+                ],
                 activity_user_type_for_role($resolvedRole),
                 (string) $this->request->getIPAddress(),
                 (string) $this->request->getUserAgent()
             );
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
-                'message' => 'Your account has been deactivated. Please contact your Head Admin.',
+                'message' => $isLockedAccount
+                    ? 'Your account has been locked. Please contact the system administrator.'
+                    : 'Your account has been deactivated. Please contact your Head Admin.',
             ]);
         }
 
@@ -180,13 +187,16 @@ class Auth extends BaseController
             }
         }
 
+        // Prevent session fixation by regenerating session ID on successful authentication
+        session()->regenerate(true);
+
         session()->set('auth_user', [
             'id'               => $user['id'] ?? ($supabaseUser['id'] ?? null),
             'supabase_user_id' => $supabaseUser['id'] ?? ($supabaseSession['supabase_user_id'] ?? null),
             'first_name'       => $user['First_Name'] ?? '',
             'last_name'        => $user['Last_Name'] ?? '',
             'email'            => $user['Email'] ?? '',
-            'role'             => $resolvedRole,
+            'role'             => $normalizedResolvedRole,
             'department'       => $verifiedScope['department_name'] ?? ($user['Department'] ?? ''),
             'department_id'    => $verifiedScope['department_id'] ?? null,
             'college'          => $verifiedScope['college_name'] ?? ($user['College'] ?? ''),
@@ -197,6 +207,7 @@ class Auth extends BaseController
             'account_id'       => $user['account_id'] ?? null,
             'name'             => trim(($user['First_Name'] ?? '') . ' ' . ($user['Last_Name'] ?? '')),
             'auth_provider'    => $authResult['provider'] ?? 'supabase',
+            'authenticated_at' => time(),
         ]);
 
         if ($supabaseSession !== null) {
@@ -251,26 +262,21 @@ class Auth extends BaseController
                 $alumniFilesModel = new \App\Models\AlumniFilesModel();
                 $activePhoto = $alumniDbId > 0 ? $alumniFilesModel->getActiveProfilePicture($alumniDbId) : null;
                 $hasProfilePicture = is_array($activePhoto);
-                $profilePictureUrl = null;
-                if ($hasProfilePicture) {
-                    $storage = new \App\Services\SupabaseStorageService();
-                    $storedPhotoPath = (string) ($activePhoto['File_Path'] ?? '');
-                    $profilePictureUrl = $storage->isSupabaseReference($storedPhotoPath)
-                        ? $storage->resolvePublicUrl($storedPhotoPath)
-                        : base_url('alumni/profile-picture');
-                }
+                $profilePictureUrl = $hasProfilePicture ? base_url('alumni/profile-picture') : null;
 
                 $validDob = $birthMonth >= 1 && $birthMonth <= 12
                     && $birthDate >= 1 && $birthDate <= 31
                     && $birthYear >= 1920
                     && checkdate($birthMonth, $birthDate, $birthYear);
 
-                $profileIncomplete = (
+                // Digital ID–only fields (DOB, emergency contact) remain optional until the alumnus requests a Digital Alumni ID card.
+                $digitalIdIncomplete = (
                     $sex === ''
                     || ! $validDob
                     || $emContact === ''
                     || $emName === ''
                 );
+                $profileIncomplete = false;
 
                 $alumniPersonalInfo = [
                     'sex'                    => $sex,
@@ -281,6 +287,7 @@ class Auth extends BaseController
                     'emergency_contact_name' => $emName,
                     'has_profile_picture'    => $hasProfilePicture,
                     'profile_picture_url'    => $profilePictureUrl,
+                    'digital_id_incomplete'  => $digitalIdIncomplete,
                 ];
             }
         }
@@ -372,6 +379,8 @@ class Auth extends BaseController
         $email = strtolower(trim((string) $this->request->getPost('email')));
         $password = (string) $this->request->getPost('password');
         $confirmPassword = (string) $this->request->getPost('confirm_password');
+        $privacyConsentRaw = strtolower(trim((string) $this->request->getPost('privacy_consent')));
+        $privacyConsentAccepted = in_array($privacyConsentRaw, ['1', 'true', 'yes', 'on'], true);
 
         $attemptContext = [
             'first_name'      => $firstName,
@@ -457,11 +466,12 @@ class Auth extends BaseController
             ]);
         }
 
-        if (strlen($password) < 6) {
-            $this->logRegistrationAttempt('signup_submit', 'failed', 'Password too short', $attemptContext);
+        $passwordPolicyError = \App\Models\UserAccountModel::validatePasswordStrength($password);
+        if ($passwordPolicyError !== null) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Weak password', $attemptContext);
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Password must be at least 6 characters long.',
+                'message' => $passwordPolicyError,
             ]);
         }
 
@@ -471,6 +481,14 @@ class Auth extends BaseController
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Please verify your email address with the 6-digit OTP code before proceeding.',
+            ]);
+        }
+
+        if (! $privacyConsentAccepted) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'RA 10173 data privacy consent not accepted', $attemptContext);
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'You must read and accept the RA 10173 Data Privacy Notice & Informed Consent before creating an account.',
             ]);
         }
 
@@ -543,56 +561,93 @@ class Auth extends BaseController
             ]);
         }
 
-        $alumniUpdatePayload = [
-            'Email'          => $email,
-            'Province'       => $province,
-            'Municipality'   => $municipality,
-            'Barangay'       => $barangay,
-            'Contact_Number' => $contactNumber,
-        ];
-        if (\App\Models\AlumniModel::hasSuffixColumn()) {
-            $alumniUpdatePayload['suffix'] = $normalizedSuffix;
-        }
-        $this->alumniModel->update($currentAlumniId, $alumniUpdatePayload);
+        // Claim alumni record and create/update user account inside a row-locked DB transaction
+        $db = \Config\Database::connect();
+        $db->transBegin();
+        try {
+            $lockedRow = $db->query(
+                'SELECT id, alumni_id, "Email" FROM alumni WHERE id = ? FOR UPDATE',
+                [$currentAlumniId]
+            )->getRowArray();
 
-        $existingAccount = null;
-        if ($currentAlumniEmail !== '') {
-            $existingAccount = $this->userAccounts->findByEmail($currentAlumniEmail);
-        }
-        if (! is_array($existingAccount) && $currentAlumniAccountId !== '') {
-            $existingAccount = $this->userAccounts->findByAccountId($currentAlumniAccountId);
-        }
-        if (! is_array($existingAccount) && is_array($existingByEmail)) {
-            $existingAccount = $existingByEmail;
-        }
+            if (! is_array($lockedRow)) {
+                $db->transRollback();
+                return $this->response->setStatusCode(404)->setJSON([
+                    'success' => false,
+                    'message' => 'No matching alumni record was found.',
+                ]);
+            }
 
-        $accountPayload = [
-            'First_Name' => (string) ($alumni['FirstName'] ?? ''),
-            'Last_Name'  => (string) ($alumni['LastName'] ?? ''),
-            'Role'       => 'alumni',
-            'Email'      => $email,
-            'College'    => (string) ($alumni['College'] ?? ''),
-            'Department' => (string) ($alumni['Course'] ?? ''),
-            'account_id' => $currentAlumniAccountId !== '' ? $currentAlumniAccountId : null,
-            'Password'   => $password,
-        ];
+            if (trim((string) ($lockedRow['Email'] ?? '')) !== '') {
+                $db->transRollback();
+                $this->logRegistrationAttempt('signup_submit', 'failed', 'Alumni record already claimed (concurrent signup)', array_merge($attemptContext, ['alumni_record_id' => $currentAlumniId]));
+                return $this->response->setStatusCode(409)->setJSON([
+                    'success' => false,
+                    'message' => 'This alumni record has already been claimed. Please sign in.',
+                ]);
+            }
 
-        $saved = false;
-        if (is_array($existingAccount)) {
-            $existingAccountEmail = (string) ($existingAccount['Email'] ?? '');
-            $saved = $this->userAccounts
-                ->where('Email', $existingAccountEmail)
-                ->set($accountPayload)
-                ->update();
-        } else {
-            $saved = $this->userAccounts->insert($accountPayload) !== false;
-        }
+            $alumniUpdatePayload = [
+                'Email'          => $email,
+                'Province'       => $province,
+                'Municipality'   => $municipality,
+                'Barangay'       => $barangay,
+                'Contact_Number' => $contactNumber,
+            ];
+            if (\App\Models\AlumniModel::hasSuffixColumn()) {
+                $alumniUpdatePayload['suffix'] = $normalizedSuffix;
+            }
+            if ($db->fieldExists('consent_accepted_at', 'alumni')) {
+                $alumniUpdatePayload['consent_accepted_at'] = date('Y-m-d H:i:s');
+            }
+            $this->alumniModel->update($currentAlumniId, $alumniUpdatePayload);
 
-        if ($saved === false) {
-            $this->logRegistrationAttempt('signup_submit', 'failed', 'Failed to save user account record', array_merge($attemptContext, ['alumni_record_id' => $currentAlumniId]));
+            $existingAccount = null;
+            if ($currentAlumniAccountId !== '') {
+                $existingAccount = $this->userAccounts->findByAccountId($currentAlumniAccountId);
+            }
+            if (! is_array($existingAccount) && is_array($existingByEmail)) {
+                $existingAccount = $existingByEmail;
+            }
+
+            $accountPayload = [
+                'First_Name' => (string) ($alumni['FirstName'] ?? ''),
+                'Last_Name'  => (string) ($alumni['LastName'] ?? ''),
+                'Role'       => 'alumni',
+                'Email'      => $email,
+                'College'    => (string) ($alumni['College'] ?? ''),
+                'Department' => (string) ($alumni['Course'] ?? ''),
+                'account_id' => $currentAlumniAccountId !== '' ? $currentAlumniAccountId : null,
+                'Password'   => password_hash($password, PASSWORD_DEFAULT),
+            ];
+
+            $saved = false;
+            if (is_array($existingAccount)) {
+                $existingAccountEmail = (string) ($existingAccount['Email'] ?? '');
+                $saved = $this->userAccounts
+                    ->where('Email', $existingAccountEmail)
+                    ->set($accountPayload)
+                    ->update();
+            } else {
+                $saved = $this->userAccounts->insert($accountPayload) !== false;
+            }
+
+            if ($saved === false || $db->transStatus() === false) {
+                $db->transRollback();
+                $this->logRegistrationAttempt('signup_submit', 'failed', 'Failed to save user account record', array_merge($attemptContext, ['alumni_record_id' => $currentAlumniId]));
+                return $this->response->setStatusCode(500)->setJSON([
+                    'success' => false,
+                    'message' => 'Unable to update your account right now.',
+                ]);
+            }
+
+            $db->transCommit();
+        } catch (\Throwable $txErr) {
+            $db->transRollback();
+            log_message('error', 'Auth::signup transaction failed: {msg}', ['msg' => $txErr->getMessage()]);
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
-                'message' => 'Unable to update your account right now.',
+                'message' => 'Unable to complete registration right now. Please try again.',
             ]);
         }
 
@@ -799,12 +854,7 @@ class Auth extends BaseController
             ]);
         }
 
-        if (! str_ends_with($email, '@gmail.com')) {
-            return $this->response->setStatusCode(422)->setJSON([
-                'success' => false,
-                'message' => 'Email address must end with @gmail.com.',
-            ]);
-        }
+        // Allow all valid email domains (including @ustp.edu.ph, @gmail.com, etc.)
 
         // Check if email already registered in user_accounts
         $existingAccount = $this->userAccounts->findByEmail($email);
@@ -888,21 +938,19 @@ class Auth extends BaseController
                 </div>
             </div>';
 
-            // 1. Prefer HTTPS Email API (Brevo or Resend) when configured — works on Render Free Tier where SMTP ports 25/465/587 are blocked
-            $httpApiAttempted = false;
+            // 1. Prefer HTTPS Email APIs (Brevo, then Resend) — works on Render Free Tier where SMTP ports are blocked
             $brevoKey = trim((string) (env('BREVO_API_KEY') ?? env('email_brevoApiKey') ?? env('email.brevoApiKey') ?? ''));
             $resendKey = trim((string) (env('RESEND_API_KEY') ?? env('email_resendApiKey') ?? env('email.resendApiKey') ?? ''));
 
             if ($brevoKey !== '') {
-                $httpApiAttempted = true;
                 $mailSent = $this->sendEmailViaBrevoApi($brevoKey, $fromEmail, $fromName, $email, $subject, $htmlMessage);
-            } elseif ($resendKey !== '') {
-                $httpApiAttempted = true;
+            }
+            if (! $mailSent && $resendKey !== '') {
                 $mailSent = $this->sendEmailViaResendApi($resendKey, $fromEmail, $fromName, $email, $subject, $htmlMessage);
             }
 
-            // 2. Fallback to CodeIgniter SMTP (e.g., local XAMPP with smtp.gmail.com:587)
-            if (! $mailSent && ! $httpApiAttempted) {
+            // 2. Fallback to CodeIgniter SMTP (e.g., local XAMPP or paid host with SMTP enabled)
+            if (! $mailSent) {
                 $emailService->setFrom($fromEmail, $fromName);
                 $emailService->setTo($email);
                 $emailService->setSubject($subject);
@@ -1187,8 +1235,16 @@ class Auth extends BaseController
 
     public function refreshSession(): ResponseInterface
     {
+        $authUser = session('auth_user');
+        if (! is_array($authUser) || empty($authUser['email'])) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Unauthorized. An active authenticated session is required.',
+            ]);
+        }
+
         $supabaseSession = session('supabase_session');
-        $refreshToken = trim((string) ($this->request->getPost('refresh_token') ?: ($supabaseSession['refresh_token'] ?? '')));
+        $refreshToken = is_array($supabaseSession) ? trim((string) ($supabaseSession['refresh_token'] ?? '')) : '';
 
         if ($refreshToken === '') {
             return $this->response->setStatusCode(401)->setJSON([
@@ -1238,11 +1294,11 @@ class Auth extends BaseController
         if ($storedPassword === '') {
             return false;
         }
-        if (str_starts_with($storedPassword, '$2y$') || str_starts_with($storedPassword, '$argon2')) {
-            if (password_verify($plainPassword, $storedPassword)) {
-                return true;
-            }
+        // Strictly verify hashed passwords via password_verify only — never allow pass-the-hash fallback
+        if (\App\Models\UserAccountModel::isHashedPassword($storedPassword)) {
+            return password_verify($plainPassword, $storedPassword);
         }
+
         return hash_equals($storedPassword, $plainPassword);
     }
 
@@ -1322,57 +1378,17 @@ class Auth extends BaseController
     }
 
     /**
-     * Resolves a unique per-device key (never IP-based) using a persistent device token
-     * combined with the device's hardware/browser fingerprint.
+     * Resolves a server-side client throttling key derived strictly from the verified
+     * remote IP address (never client-controlled X-Device-Id / X-Device-Fingerprint headers).
      */
     private function getClientDeviceKey(): string
     {
-        $headerDeviceId = trim($this->request->getHeaderLine('X-Device-Id'));
-        $cookieDeviceId = trim((string) ($_COOKIE['gv_device_id'] ?? ''));
-        $sessionDeviceId = trim((string) (session('gv_device_id') ?? ''));
-
-        $deviceId = '';
-        foreach ([$headerDeviceId, $cookieDeviceId, $sessionDeviceId] as $candidate) {
-            if ($candidate !== '' && preg_match('/^[a-zA-Z0-9_-]{16,64}$/', $candidate)) {
-                $deviceId = $candidate;
-                break;
-            }
+        $ip = trim((string) $this->request->getIPAddress());
+        if ($ip === '') {
+            $ip = 'unknown';
         }
 
-        if ($deviceId === '') {
-            try {
-                $deviceId = bin2hex(random_bytes(16));
-            } catch (\Throwable $e) {
-                $deviceId = substr(hash('sha256', uniqid('gv_dev_', true)), 0, 32);
-            }
-        }
-
-        if ($sessionDeviceId !== $deviceId) {
-            session()->set('gv_device_id', $deviceId);
-        }
-
-        if ($cookieDeviceId !== $deviceId && ! headers_sent()) {
-            setcookie('gv_device_id', $deviceId, [
-                'expires'  => time() + 31536000,
-                'path'     => '/',
-                'httponly' => false,
-                'samesite' => 'Lax',
-            ]);
-            $_COOKIE['gv_device_id'] = $deviceId;
-        }
-
-        $clientFingerprint = trim($this->request->getHeaderLine('X-Device-Fingerprint'));
-        if ($clientFingerprint === '') {
-            $clientFingerprint = implode('|', [
-                (string) $this->request->getUserAgent(),
-                $this->request->getHeaderLine('Sec-CH-UA'),
-                $this->request->getHeaderLine('Sec-CH-UA-Platform'),
-                $this->request->getHeaderLine('Sec-CH-UA-Mobile'),
-                $this->request->getHeaderLine('Accept-Language'),
-            ]);
-        }
-
-        return $deviceId . '|' . substr(hash('sha256', $clientFingerprint), 0, 24);
+        return 'ip|' . $ip;
     }
 
     /**
@@ -1489,6 +1505,126 @@ class Auth extends BaseController
             'remaining_attempts' => max(0, $maxAttempts - $bucket['attempts']),
             'locked_remaining'   => $lockedRemaining,
         ];
+    }
+
+    /**
+     * Initiate a Supabase Auth password recovery email without enumerating valid accounts.
+     */
+    public function forgotPassword(): ResponseInterface
+    {
+        $lockout = $this->getRateLimitLockoutRemaining('forgot_password');
+        if ($lockout > 0) {
+            return $this->buildRateLimitResponse(
+                "Too many password reset requests. Please wait {$lockout} seconds before trying again.",
+                $lockout
+            );
+        }
+
+        $email = strtolower(trim((string) ($this->request->getPost('email') ?? ($this->request->getJSON(true)['email'] ?? ''))));
+        if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Please enter a valid email address.',
+            ]);
+        }
+
+        $rl = $this->recordRateLimitAttempt('forgot_password', 5, 600, 300);
+        if ($rl['locked_remaining'] > 0) {
+            return $this->buildRateLimitResponse(
+                "Too many password reset requests. Please wait {$rl['locked_remaining']} seconds before trying again.",
+                $rl['locked_remaining']
+            );
+        }
+
+        $redirectTo = base_url('/');
+        $result = $this->supabaseAuth->sendPasswordRecovery($email, $redirectTo);
+        if (! ($result['success'] ?? false)) {
+            log_message('warning', 'Auth::forgotPassword Supabase notice: {msg}', ['msg' => $result['error'] ?? 'unknown']);
+        }
+
+        // Always return the same neutral message to prevent email enumeration
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'If an account with that email exists, a password reset link has been sent. Please check your inbox and spam folder.',
+        ]);
+    }
+
+    /**
+     * Complete password reset using a Supabase Auth recovery JWT from the emailed link.
+     */
+    public function resetPassword(): ResponseInterface
+    {
+        $lockout = $this->getRateLimitLockoutRemaining('reset_password');
+        if ($lockout > 0) {
+            return $this->buildRateLimitResponse(
+                "Too many reset attempts. Please wait {$lockout} seconds before trying again.",
+                $lockout
+            );
+        }
+
+        $json = $this->request->getJSON(true);
+        $accessToken = trim((string) ($this->request->getPost('access_token') ?? ($json['access_token'] ?? '')));
+        $newPassword = (string) ($this->request->getPost('password') ?? ($json['password'] ?? ''));
+        $confirmPassword = (string) ($this->request->getPost('confirm_password') ?? ($json['confirm_password'] ?? ''));
+
+        if ($accessToken === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Missing or expired password reset token. Please request a new reset link.',
+            ]);
+        }
+
+        if ($newPassword !== $confirmPassword) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Passwords do not match.',
+            ]);
+        }
+
+        $policyErr = \App\Models\UserAccountModel::validatePasswordStrength($newPassword);
+        if ($policyErr !== null) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => $policyErr,
+            ]);
+        }
+
+        $result = $this->supabaseAuth->updatePasswordWithRecoveryToken($accessToken, $newPassword);
+        if (! ($result['success'] ?? false)) {
+            $this->recordRateLimitAttempt('reset_password', 5, 600, 300);
+            return $this->response->setStatusCode(400)->setJSON([
+                'success' => false,
+                'message' => (string) ($result['error'] ?? 'Reset link is invalid or has expired. Please request a new one.'),
+            ]);
+        }
+
+        $verifiedEmail = strtolower(trim((string) ($result['email'] ?? '')));
+        if ($verifiedEmail !== '') {
+            try {
+                $this->userAccounts
+                    ->where('LOWER("Email")', $verifiedEmail)
+                    ->set(['Password' => password_hash($newPassword, PASSWORD_DEFAULT)])
+                    ->update();
+                $this->supabaseAuth->revokeLocalSessionsForEmail($verifiedEmail);
+                $this->activityModel->logActivity(
+                    ['email' => $verifiedEmail, 'role' => 'user'],
+                    'Password reset completed',
+                    'auth',
+                    ['email' => $verifiedEmail, 'status' => 'success'],
+                    'alumni',
+                    (string) $this->request->getIPAddress(),
+                    (string) $this->request->getUserAgent()
+                );
+            } catch (\Throwable $e) {
+                log_message('warning', 'Auth::resetPassword local sync notice: {msg}', ['msg' => $e->getMessage()]);
+            }
+        }
+
+        $this->clearRateLimit('reset_password');
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => 'Your password has been updated. You can now sign in with your new password.',
+        ]);
     }
 
     private function clearRateLimit(string $scope): void

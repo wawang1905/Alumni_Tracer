@@ -34,7 +34,7 @@ class Database extends Config
         'DBDriver'     => 'Postgre',
         'DBPrefix'     => '',
         'pConnect'     => false,
-        'DBDebug'      => true,
+        'DBDebug'      => ENVIRONMENT !== 'production',
         'charset'      => 'utf8',
         'DBCollat'     => '',
         'swapPre'      => '',
@@ -161,31 +161,33 @@ class Database extends Config
 
     /**
      * This database connection is used when running PHPUnit database tests.
+     * Uses an isolated PostgreSQL schema (`ci4_test`) instead of incompatible SQLite3 `:memory:`.
      *
      * @var array<string, mixed>
      */
     public array $tests = [
-        'DSN'         => '',
-        'hostname'    => '127.0.0.1',
-        'username'    => '',
-        'password'    => '',
-        'database'    => ':memory:',
-        'DBDriver'    => 'SQLite3',
-        'DBPrefix'    => 'db_',  // Needed to ensure we're working correctly with prefixes live. DO NOT REMOVE FOR CI DEVS
-        'pConnect'    => false,
-        'DBDebug'     => true,
-        'charset'     => 'utf8',
-        'DBCollat'    => '',
-        'swapPre'     => '',
-        'encrypt'     => false,
-        'compress'    => false,
-        'strictOn'    => true,
-        'failover'    => [],
-        'port'        => 3306,
-        'foreignKeys' => true,
-        'busyTimeout' => 1000,
-        'synchronous' => null,
-        'dateFormat'  => [
+        'DSN'          => '',
+        'hostname'     => '',
+        'username'     => '',
+        'password'     => '',
+        'database'     => '',
+        'schema'       => 'ci4_test',
+        'DBDriver'     => 'Postgre',
+        'DBPrefix'     => '',
+        'pConnect'     => false,
+        'DBDebug'      => true,
+        'charset'      => 'utf8',
+        'DBCollat'     => '',
+        'swapPre'      => '',
+        'encrypt'      => false,
+        'compress'     => false,
+        'strictOn'     => false,
+        'failover'     => [],
+        'port'         => 5432,
+        'numberNative' => false,
+        'foundRows'    => false,
+        'sslmode'      => 'require',
+        'dateFormat'   => [
             'date'     => 'Y-m-d',
             'datetime' => 'Y-m-d H:i:s',
             'time'     => 'H:i:s',
@@ -251,6 +253,53 @@ class Database extends Config
             if ($currentUser === '' || strtolower($currentUser) === 'postgres') {
                 $this->default['username'] = 'postgres.' . $projectRef;
             }
+        }
+
+        // Inherit PostgreSQL connection settings into the isolated `tests` group when
+        // dedicated `database.tests.*` credentials are not explicitly overridden.
+        if (ENVIRONMENT === 'testing') {
+            $this->tests['DBDriver'] = 'Postgre';
+            $this->tests['DBPrefix'] = '';
+
+            if (trim((string) ($this->tests['hostname'] ?? '')) === '') {
+                $this->tests['hostname'] = $this->default['hostname'];
+                $this->tests['port']     = $this->default['port'];
+                $this->tests['database'] = $this->default['database'];
+                $this->tests['username'] = $this->default['username'];
+                $this->tests['password'] = $this->default['password'];
+                $this->tests['sslmode']  = $this->default['sslmode'] ?? 'require';
+            } else {
+                if (trim((string) ($this->tests['database'] ?? '')) === '') {
+                    $this->tests['database'] = $this->default['database'];
+                }
+                if (trim((string) ($this->tests['username'] ?? '')) === '') {
+                    $this->tests['username'] = $this->default['username'];
+                }
+                if ((string) ($this->tests['password'] ?? '') === '') {
+                    $this->tests['password'] = $this->default['password'];
+                }
+            }
+
+            $testHost = trim((string) ($this->tests['hostname'] ?? ''));
+            if (preg_match('/^db\.([a-z0-9]+)\.supabase\.co$/i', $testHost, $tMatches)) {
+                $this->tests['hostname'] = 'aws-0-ap-southeast-1.pooler.supabase.com';
+                $tUser = trim((string) ($this->tests['username'] ?? 'postgres'));
+                if ($tUser === '' || strtolower($tUser) === 'postgres') {
+                    $this->tests['username'] = 'postgres.' . strtolower($tMatches[1]);
+                }
+            }
+
+            $testSchema = strtolower(trim((string) ($this->tests['schema'] ?? 'ci4_test')));
+            if ($testSchema === '' || $testSchema === 'public' || preg_match('/^[a-z][a-z0-9_]{0,62}$/', $testSchema) !== 1) {
+                throw new \RuntimeException(
+                    'Refusing to run PHPUnit tests against schema "' . $testSchema . '". Configure an isolated PostgreSQL test schema (e.g. ci4_test).'
+                );
+            }
+            $this->tests['schema'] = $testSchema;
+
+            // Mirror the isolated test connection onto `default` as well so even explicit
+            // `Database::connect('default')` calls during testing can never touch `public`.
+            $this->default = $this->tests;
         }
     }
 }

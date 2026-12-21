@@ -239,16 +239,6 @@ textarea {
     opacity: 1;
 }
 
-/* Hide non-essential settings tabs from sidebar to keep navigation simple */
-.developer-nav-item[href="SystemSettings.html"],
-.developer-nav-item[href="SystemLogs.html"],
-.developer-nav-item[href="Announcements.html"],
-.developer-nav-item[href="EmailSMS.html"],
-.developer-nav-item[href="SurveyTemplates.html"],
-.developer-nav-item[href="Maintenance.html"] {
-    display: none !important;
-}
-
 .developer-sidebar-footer {
     flex-shrink: 0;
     padding: 10px;

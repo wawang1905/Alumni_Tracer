@@ -1,118 +1,7 @@
-const DEVELOPER_STATE_KEY = 'developer_console_state_v1';
-
-const defaultDeveloperState = {
-    admins: [
-        {
-            id: 1,
-            firstName: 'Maria',
-            lastName: 'Santos',
-            email: 'maria.santos@ustp.edu.ph',
-            department: 'Alumni Affairs',
-            role: 'Head Admin',
-            status: 'Active',
-            lastActive: 'Today, 9:42 AM'
-        },
-        {
-            id: 2,
-            firstName: 'Rafael',
-            lastName: 'Cruz',
-            email: 'rafael.cruz@ustp.edu.ph',
-            department: 'Registrar',
-            role: 'Head Admin',
-            status: 'Locked',
-            lastActive: 'Jul 10, 2026'
-        }
-    ],
-    settings: {
-        appName: 'GradVision',
-        supportEmail: 'support@ustp.edu.ph',
-        sessionTimeout: '30',
-        failedLoginLimit: '5',
-        forceResetNewAdmins: true,
-        notifyOnLock: true,
-        restrictStaffSettings: true
-    },
-    school: {
-        schoolName: 'University of Science and Technology of Southern Philippines',
-        schoolCampus: 'Cagayan de Oro',
-        registrarEmail: 'registrar@ustp.edu.ph',
-        schoolAddress: 'Lapasan, Cagayan de Oro City',
-        schoolPhone: '(088) 856-1738'
-    },
-    messaging: {
-        emailProvider: 'SMTP',
-        smtpHost: 'smtp.ustp.edu.ph',
-        senderEmail: 'alumni-tracer@ustp.edu.ph',
-        senderName: 'GradVision',
-        smsProvider: 'Disabled',
-        smsSenderId: 'USTP',
-        smsEnabled: false
-    },
-    backups: [
-        {
-            name: 'alumni_tracer_backup_2026_07_10.sql',
-            date: 'Jul 10, 2026 8:00 PM',
-            size: '42 MB',
-            status: 'Completed',
-            createdBy: 'System'
-        }
-    ],
-    logs: [
-        {
-            level: 'info',
-            title: 'Developer console opened',
-            detail: 'System Administrator reviewed application controls.',
-            time: 'Just now'
-        },
-        {
-            level: 'warning',
-            title: 'Account locked',
-            detail: 'rafael.cruz@ustp.edu.ph exceeded the login limit.',
-            time: 'Jul 10, 2026 4:18 PM'
-        },
-        {
-            level: 'info',
-            title: 'Survey template updated',
-            detail: 'Graduate Employment template was revised.',
-            time: 'Jul 09, 2026 2:11 PM'
-        }
-    ],
-    announcements: [
-        {
-            title: 'Scheduled database backup',
-            body: 'Administrators should avoid importing alumni records during the Friday backup window.',
-            date: 'Jul 11, 2026'
-        }
-    ],
-    surveyTemplates: [
-        {
-            name: 'Graduate Employment',
-            description: 'Core employability questions for alumni tracking.',
-            questions: 18,
-            status: 'Active'
-        },
-        {
-            name: 'Further Studies',
-            description: 'Tracks postgraduate enrollment and certifications.',
-            questions: 9,
-            status: 'Draft'
-        },
-        {
-            name: 'Training Needs',
-            description: 'Collects feedback for seminars and alumni services.',
-            questions: 12,
-            status: 'Active'
-        }
-    ],
-    maintenance: {
-        enabled: false,
-        message: 'The Alumni Tracer is temporarily unavailable while maintenance is in progress.',
-        end: ''
-    },
-    nextAdminId: 4
+const developerState = {
+    backups: [],
+    logs: []
 };
-
-let developerState = loadDeveloperState();
 let editingAdminId = null;
 let toastTimer = null;
 let developerUsers = [];
@@ -141,24 +30,6 @@ let campusAddressState = {
     municipality: '',
     barangay: '',
 };
-
-function cloneDefaultState() {
-    return JSON.parse(JSON.stringify(defaultDeveloperState));
-}
-
-function loadDeveloperState() {
-    try {
-        const stored = localStorage.getItem(DEVELOPER_STATE_KEY);
-        if (!stored) return cloneDefaultState();
-        return { ...cloneDefaultState(), ...JSON.parse(stored) };
-    } catch (error) {
-        return cloneDefaultState();
-    }
-}
-
-function saveDeveloperState() {
-    localStorage.setItem(DEVELOPER_STATE_KEY, JSON.stringify(developerState));
-}
 
 function showToast(message) {
     const toast = document.getElementById('developerToast');
@@ -648,38 +519,8 @@ function renderMetrics() {
     const lockedAccountCount = document.getElementById('lockedAccountCount');
     if (lockedAccountCount) lockedAccountCount.textContent = locked.length;
 
-    const maintenanceStatus = document.getElementById('maintenanceStatus');
-    if (maintenanceStatus) maintenanceStatus.textContent = developerState.maintenance.enabled ? 'On' : 'Off';
-
-    const maintenanceSub = document.getElementById('maintenanceSub');
-    if (maintenanceSub) {
-        maintenanceSub.textContent = developerState.maintenance.enabled ? 'Public access restricted' : 'Normal user access';
-    }
-
-    const maintenanceMetricIcon = document.getElementById('maintenanceMetricIcon');
-    if (maintenanceMetricIcon) {
-        maintenanceMetricIcon.className = developerState.maintenance.enabled ? 'fas fa-toggle-on' : 'fas fa-toggle-off';
-    }
-
-    const quickMaintenanceLabel = document.getElementById('quickMaintenanceLabel');
-    if (quickMaintenanceLabel) {
-        quickMaintenanceLabel.textContent = developerState.maintenance.enabled ? 'Disable Maintenance' : 'Enable Maintenance';
-    }
-
     const lastBackupDate = document.getElementById('lastBackupDate');
     if (lastBackupDate) lastBackupDate.textContent = developerState.backups[0]?.date || 'None';
-
-    const overviewLockPolicy = document.getElementById('overviewLockPolicy');
-    if (overviewLockPolicy) overviewLockPolicy.textContent = `${developerState.settings.failedLoginLimit} failed attempts`;
-
-    const overviewEmailProvider = document.getElementById('overviewEmailProvider');
-    if (overviewEmailProvider) overviewEmailProvider.textContent = developerState.messaging.emailProvider || 'Not set';
-
-    const overviewSmsProvider = document.getElementById('overviewSmsProvider');
-    if (overviewSmsProvider) overviewSmsProvider.textContent = developerState.messaging.smsEnabled ? developerState.messaging.smsProvider : 'Disabled';
-
-    const overviewTemplateCount = document.getElementById('overviewTemplateCount');
-    if (overviewTemplateCount) overviewTemplateCount.textContent = developerState.surveyTemplates.filter((template) => template.status === 'Active').length;
 
     renderOverviewDashboard();
 }
@@ -828,11 +669,11 @@ async function loadOverviewTelemetry(showFeedback = false) {
             sk.setStatLoading([
                 'headAdminCount', 'campusUnitCount', 'totalPlatformUsers',
                 'surveyResponseCount', 'dbHealthStatus', 'platformContentCount',
-                'lockedAccountCount', 'maintenanceStatus'
+                'lockedAccountCount'
             ], true, '56px');
             sk.setStatLoading([
                 'headAdminSub', 'campusUnitSub', 'totalPlatformUsersSub',
-                'surveyResponseSub', 'dbHealthSub', 'platformContentSub', 'maintenanceSub'
+                'surveyResponseSub', 'dbHealthSub', 'platformContentSub'
             ], true, '120px');
             sk.setChartLoading('developerAlumniTrendChart', true, { type: 'bar' });
         } else if (mainHost) {
@@ -937,13 +778,15 @@ function renderAdminTable() {
         const campusTrim = String(admin.campus || '').trim();
         const isAssigned = campusTrim !== '';
         const initials = `${(admin.firstName || '')[0] || ''}${(admin.lastName || '')[0] || ''}`.toUpperCase() || 'HA';
-        const safeEmailJs = escapeHtml(admin.email).replace(/'/g, "\\'");
+        const isLocked = String(admin.status || 'Active').toLowerCase() === 'locked';
+        const safeEmailAttr = escapeHtml(admin.email);
         return `
-            <tr class="dev-um-row" onclick="openAdminDetailDrawer('${safeEmailJs}')">
+            <tr class="dev-um-row" data-dev-action="open-admin-drawer" data-dev-email="${safeEmailAttr}">
                 <td>
                     <div class="dev-um-name-cell">
                         <span class="dev-um-avatar">${escapeHtml(initials)}</span>
                         <strong>${escapeHtml(admin.firstName)} ${escapeHtml(admin.lastName)}</strong>
+                        ${isLocked ? '<span class="status-pill status-locked" style="margin-left:6px;">Locked</span>' : ''}
                     </div>
                 </td>
                 <td style="color: #475569;">${escapeHtml(admin.email)}</td>
@@ -955,10 +798,10 @@ function renderAdminTable() {
                 </td>
                 <td style="text-align: right;">
                     <div class="action-set">
-                        <button class="icon-button" type="button" title="Edit account" aria-label="Edit account" onclick="event.stopPropagation(); editAdmin('${safeEmailJs}')"><i class="fas fa-pen"></i></button>
-                        <button class="icon-button" type="button" title="Reset password" aria-label="Reset password" onclick="event.stopPropagation(); resetAdminPassword('${safeEmailJs}')"><i class="fas fa-key"></i></button>
-                        <button class="icon-button" type="button" title="Lock or unlock" aria-label="Lock or unlock" onclick="event.stopPropagation(); toggleAdminLock('${safeEmailJs}')"><i class="fas fa-lock"></i></button>
-                        <button class="icon-button danger" type="button" title="Delete account" aria-label="Delete account" onclick="event.stopPropagation(); deleteAdmin('${safeEmailJs}')"><i class="fas fa-trash"></i></button>
+                        <button class="icon-button" type="button" title="Edit account" aria-label="Edit account" data-dev-action="edit-admin" data-dev-email="${safeEmailAttr}"><i class="fas fa-pen"></i></button>
+                        <button class="icon-button" type="button" title="Reset password" aria-label="Reset password" data-dev-action="reset-admin-password" data-dev-email="${safeEmailAttr}"><i class="fas fa-key"></i></button>
+                        <button class="icon-button" type="button" title="${isLocked ? 'Unlock account' : 'Lock account'}" aria-label="${isLocked ? 'Unlock account' : 'Lock account'}" data-dev-action="toggle-admin-lock" data-dev-email="${safeEmailAttr}"><i class="fas ${isLocked ? 'fa-unlock' : 'fa-lock'}"></i></button>
+                        <button class="icon-button danger" type="button" title="Delete account" aria-label="Delete account" data-dev-action="delete-admin" data-dev-email="${safeEmailAttr}"><i class="fas fa-trash"></i></button>
                     </div>
                 </td>
             </tr>
@@ -1196,7 +1039,7 @@ function populateRoleDropdown() {
 }
 
 function isValidGmailAddress(email) {
-    return /^[a-z0-9._%+-]+@gmail\.com$/i.test(String(email || '').trim());
+    return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i.test(String(email || '').trim());
 }
 
 function updateAdminEmailValidationState(forceShow = false) {
@@ -1212,8 +1055,8 @@ function updateAdminEmailValidationState(forceShow = false) {
     if (emailHint) {
         emailHint.classList.toggle('is-limit-reached', showInvalid);
         emailHint.textContent = showInvalid
-            ? 'Please enter a valid Google account (@gmail.com).'
-            : 'Must be a Google account (@gmail.com).';
+            ? 'Please enter a valid email address.'
+            : 'Use a valid institutional or personal email address.';
     }
 
     return isValid;
@@ -1369,7 +1212,7 @@ async function saveAdminAccount() {
     }
 
     if (!updateAdminEmailValidationState(true)) {
-        showToast('Email must be a valid Google account (@gmail.com).');
+        showToast('Please enter a valid email address.');
         document.getElementById('adminEmail')?.focus();
         return;
     }
@@ -1510,6 +1353,7 @@ async function toggleAdminLock(email) {
         }
         if (window.AppCache) window.AppCache.invalidate(['users', 'overview']);
         await loadDeveloperUsers(true);
+        showToast(data.message || (nextStatus === 'Locked' ? 'Head Admin account locked.' : 'Head Admin account unlocked.'));
     } catch (error) {
         showToast(error.message || 'Status update failed.');
     }
@@ -1605,106 +1449,6 @@ async function loadDeveloperUsers(forceRefresh = false) {
     }
 }
 
-function renderSettingsForms() {
-    Object.entries(developerState.settings).forEach(([key, value]) => {
-        const field = document.getElementById(key);
-        if (!field) return;
-        if (field.type === 'checkbox') field.checked = Boolean(value);
-        else field.value = value;
-    });
-
-    Object.entries(developerState.school).forEach(([key, value]) => {
-        const field = document.getElementById(key);
-        if (field) field.value = value;
-    });
-
-    Object.entries(developerState.messaging).forEach(([key, value]) => {
-        const field = document.getElementById(key);
-        if (!field) return;
-        if (field.type === 'checkbox') field.checked = Boolean(value);
-        else field.value = value;
-    });
-
-    const maintenanceToggle = document.getElementById('maintenanceToggle');
-    if (maintenanceToggle) maintenanceToggle.checked = developerState.maintenance.enabled;
-
-    const maintenanceMessage = document.getElementById('maintenanceMessage');
-    if (maintenanceMessage) maintenanceMessage.value = developerState.maintenance.message;
-
-    const maintenanceEnd = document.getElementById('maintenanceEnd');
-    if (maintenanceEnd) maintenanceEnd.value = developerState.maintenance.end;
-}
-
-async function saveSystemSettings() {
-    const confirmed = await askConfirmation({
-        title: 'Confirm System Settings',
-        message: 'Are you sure you want to save and apply these system settings?',
-        confirmText: 'Save Settings',
-        icon: 'fa-sliders-h'
-    });
-    if (!confirmed) return;
-
-    developerState.settings = {
-        appName: document.getElementById('appName').value.trim(),
-        supportEmail: document.getElementById('supportEmail').value.trim(),
-        sessionTimeout: document.getElementById('sessionTimeout').value,
-        failedLoginLimit: document.getElementById('failedLoginLimit').value,
-        forceResetNewAdmins: document.getElementById('forceResetNewAdmins').checked,
-        notifyOnLock: document.getElementById('notifyOnLock').checked,
-        restrictStaffSettings: document.getElementById('restrictStaffSettings').checked
-    };
-    addLog('info', 'System settings saved', 'Application and security settings were updated.');
-    saveDeveloperState();
-    renderAll();
-    showToast('System settings saved.');
-}
-
-async function saveSchoolInfo() {
-    const confirmed = await askConfirmation({
-        title: 'Confirm School Information',
-        message: 'Are you sure you want to update the institution profile details?',
-        confirmText: 'Save Changes',
-        icon: 'fa-school'
-    });
-    if (!confirmed) return;
-
-    developerState.school = {
-        schoolName: document.getElementById('schoolName').value.trim(),
-        schoolCampus: document.getElementById('schoolCampus').value.trim(),
-        registrarEmail: document.getElementById('registrarEmail').value.trim(),
-        schoolAddress: document.getElementById('schoolAddress').value.trim(),
-        schoolPhone: document.getElementById('schoolPhone').value.trim()
-    };
-    addLog('info', 'School information saved', 'Institution profile details were updated.');
-    saveDeveloperState();
-    renderAll();
-    showToast('School information saved.');
-}
-
-async function saveMessagingSettings() {
-    const confirmed = await askConfirmation({
-        title: 'Confirm Messaging Settings',
-        message: 'Are you sure you want to save the Email and SMS configuration?',
-        confirmText: 'Save Settings',
-        icon: 'fa-envelope-open-text'
-    });
-    if (!confirmed) return;
-
-    developerState.messaging = {
-        emailProvider: document.getElementById('emailProvider').value.trim(),
-        smtpHost: document.getElementById('smtpHost').value.trim(),
-        senderEmail: document.getElementById('senderEmail').value.trim(),
-        senderName: document.getElementById('senderName').value.trim(),
-        smsProvider: document.getElementById('smsProvider').value.trim(),
-        smsSenderId: document.getElementById('smsSenderId').value.trim(),
-        smsEnabled: document.getElementById('smsEnabled').checked
-    };
-    addLog('info', 'Email and SMS settings saved', 'Messaging configuration was updated.');
-    saveDeveloperState();
-    renderAll();
-    showToast('Messaging settings saved.');
-}
-
 function renderBackups() {
     const allBackups = Array.isArray(developerState.backups) ? developerState.backups : [];
 
@@ -1741,9 +1485,9 @@ function renderBackups() {
                     <td>${escapeHtml(backup.createdBy)}</td>
                     <td style="text-align: right;">
                         <div class="action-set">
-                            <button class="icon-button" type="button" title="Download Supabase .sql file" aria-label="Download Supabase .sql file" onclick="downloadBackupFile('${escapeHtml(backup.name)}')"><i class="fas fa-download"></i></button>
-                            <button class="icon-button" type="button" title="Restore snapshot to Supabase" aria-label="Restore snapshot to Supabase" onclick="restoreBackupFile('${escapeHtml(backup.name)}')"><i class="fas fa-rotate-left"></i></button>
-                            <button class="icon-button danger" type="button" title="Delete snapshot" aria-label="Delete snapshot" onclick="deleteBackupFile('${escapeHtml(backup.name)}')"><i class="fas fa-trash"></i></button>
+                            <button class="icon-button" type="button" title="Download Supabase .sql file" aria-label="Download Supabase .sql file" data-dev-action="download-backup" data-dev-backup="${escapeHtml(backup.name)}"><i class="fas fa-download"></i></button>
+                            <button class="icon-button" type="button" title="Restore snapshot to Supabase" aria-label="Restore snapshot to Supabase" data-dev-action="restore-backup" data-dev-backup="${escapeHtml(backup.name)}"><i class="fas fa-rotate-left"></i></button>
+                            <button class="icon-button danger" type="button" title="Delete snapshot" aria-label="Delete snapshot" data-dev-action="delete-backup" data-dev-backup="${escapeHtml(backup.name)}"><i class="fas fa-trash"></i></button>
                         </div>
                     </td>
                 </tr>
@@ -1777,7 +1521,6 @@ async function loadDeveloperBackups() {
         const data = await response.json();
         if (data && data.success && Array.isArray(data.backups)) {
             developerState.backups = data.backups;
-            saveDeveloperState();
             renderBackups();
             renderMetrics();
             if (tbody) {
@@ -1841,7 +1584,6 @@ async function createBackup() {
             'Supabase SQL backup created',
             `${created?.name || 'supabase_backup.sql'} (${created?.tablesCount ?? 0} tables, ${created?.rowsCount ?? 0} rows) exported.`
         );
-        saveDeveloperState();
         renderAll();
 
         const autoDownloadToggle = document.getElementById('autoDownloadBackupSql');
@@ -1885,7 +1627,6 @@ async function restoreBackupFile(filename) {
         }
 
         addLog('critical', 'Supabase database restored', `${filename} was executed and restored onto the database.`);
-        saveDeveloperState();
         await Promise.all([
             loadOverviewTelemetry(),
             loadDeveloperUsers(),
@@ -1924,7 +1665,6 @@ async function deleteBackupFile(filename) {
             ? data.backups
             : developerState.backups.filter((b) => b.name !== filename);
         addLog('warning', 'Backup deleted', `${filename} was removed.`);
-        saveDeveloperState();
         renderAll();
         showToast('Backup snapshot deleted.');
     } catch (error) {
@@ -1984,188 +1724,6 @@ function renderLogs() {
             </article>
         `).join('');
     }
-}
-
-async function publishAnnouncement() {
-    const title = document.getElementById('announcementTitle').value.trim();
-    const body = document.getElementById('announcementBody').value.trim();
-    if (!title || !body) {
-        showToast('Enter an announcement title and details.');
-        return;
-    }
-
-    const confirmed = await askConfirmation({
-        title: 'Confirm Publish Announcement',
-        message: `Are you sure you want to publish the announcement "${title}"?`,
-        confirmText: 'Publish',
-        icon: 'fa-bullhorn'
-    });
-    if (!confirmed) return;
-
-    developerState.announcements.unshift({
-        title,
-        body,
-        date: new Date().toLocaleDateString([], { dateStyle: 'medium' })
-    });
-    document.getElementById('announcementTitle').value = '';
-    document.getElementById('announcementBody').value = '';
-    addLog('info', 'Announcement published', title);
-    saveDeveloperState();
-    renderAll();
-    showToast('Announcement published.');
-}
-
-function renderAnnouncements() {
-    const announcementList = document.getElementById('announcementList');
-    if (announcementList) {
-        announcementList.innerHTML = developerState.announcements.map((announcement, index) => `
-            <article class="announcement-item">
-                <h4>${escapeHtml(announcement.title)}</h4>
-                <p>${escapeHtml(announcement.body)}</p>
-                <div class="template-meta">
-                    <span>${escapeHtml(announcement.date)}</span>
-                    <button class="icon-button danger" type="button" title="Remove announcement" aria-label="Remove announcement" onclick="removeAnnouncement(${index})"><i class="fas fa-trash"></i></button>
-                </div>
-            </article>
-        `).join('');
-    }
-}
-
-async function removeAnnouncement(index) {
-    const target = developerState.announcements[index];
-    if (!target) return;
-
-    const confirmed = await askConfirmation({
-        title: 'Confirm Remove Announcement',
-        message: `Are you sure you want to remove the announcement "${target.title}"?`,
-        confirmText: 'Remove',
-        danger: true,
-        icon: 'fa-trash'
-    });
-    if (!confirmed) return;
-
-    const removed = developerState.announcements.splice(index, 1)[0];
-    addLog('warning', 'Announcement removed', removed?.title || 'Announcement removed.');
-    saveDeveloperState();
-    renderAll();
-    showToast('Announcement removed.');
-}
-
-function renderSurveyTemplates() {
-    const surveyTemplateGrid = document.getElementById('surveyTemplateGrid');
-    if (surveyTemplateGrid) {
-        surveyTemplateGrid.innerHTML = developerState.surveyTemplates.map((template, index) => `
-            <article class="template-card">
-                <h4>${escapeHtml(template.name)}</h4>
-                <p>${escapeHtml(template.description)}</p>
-                <div class="template-meta">
-                    <span>${escapeHtml(template.questions)} questions</span>
-                    <span class="status-pill ${template.status === 'Active' ? 'status-active' : 'status-queued'}">${escapeHtml(template.status)}</span>
-                </div>
-                <div class="template-meta">
-                    <button class="btn-secondary" type="button" onclick="toggleTemplateStatus(${index})">Toggle Status</button>
-                    <button class="icon-button danger" type="button" title="Delete template" aria-label="Delete template" onclick="deleteTemplate(${index})"><i class="fas fa-trash"></i></button>
-                </div>
-            </article>
-        `).join('');
-    }
-}
-
-async function addSurveyTemplate() {
-    const nextNumber = developerState.surveyTemplates.length + 1;
-    const confirmed = await askConfirmation({
-        title: 'Confirm Add Survey Template',
-        message: `Are you sure you want to create "Custom Template ${nextNumber}"?`,
-        confirmText: 'Create Template',
-        icon: 'fa-file-signature'
-    });
-    if (!confirmed) return;
-
-    developerState.surveyTemplates.unshift({
-        name: `Custom Template ${nextNumber}`,
-        description: 'New reusable survey template for administrators.',
-        questions: 0,
-        status: 'Draft'
-    });
-    addLog('info', 'Survey template added', `Custom Template ${nextNumber} was created.`);
-    saveDeveloperState();
-    renderAll();
-    showToast('Survey template added.');
-}
-
-async function toggleTemplateStatus(index) {
-    const template = developerState.surveyTemplates[index];
-    if (!template) return;
-    const nextStatus = template.status === 'Active' ? 'Draft' : 'Active';
-
-    const confirmed = await askConfirmation({
-        title: 'Confirm Template Status Change',
-        message: `Are you sure you want to change "${template.name}" status to ${nextStatus}?`,
-        confirmText: `Set to ${nextStatus}`
-    });
-    if (!confirmed) return;
-
-    template.status = nextStatus;
-    addLog('info', 'Survey template status changed', `${template.name} is now ${template.status}.`);
-    saveDeveloperState();
-    renderAll();
-}
-
-async function deleteTemplate(index) {
-    const target = developerState.surveyTemplates[index];
-    if (!target) return;
-
-    const confirmed = await askConfirmation({
-        title: 'Confirm Delete Template',
-        message: `Are you sure you want to delete the survey template "${target.name}"?`,
-        confirmText: 'Delete Template',
-        danger: true,
-        icon: 'fa-trash'
-    });
-    if (!confirmed) return;
-
-    const removed = developerState.surveyTemplates.splice(index, 1)[0];
-    addLog('warning', 'Survey template deleted', removed?.name || 'Template removed.');
-    saveDeveloperState();
-    renderAll();
-    showToast('Survey template deleted.');
-}
-
-async function saveMaintenance() {
-    const enabled = document.getElementById('maintenanceToggle').checked;
-    const confirmed = await askConfirmation({
-        title: 'Confirm Maintenance Settings',
-        message: enabled
-            ? 'Are you sure you want to enable Maintenance Mode and save these settings?'
-            : 'Are you sure you want to save Maintenance Mode settings?',
-        confirmText: 'Save Settings',
-        danger: enabled,
-        icon: 'fa-power-off'
-    });
-    if (!confirmed) return;
-
-    developerState.maintenance = {
-        enabled,
-        message: document.getElementById('maintenanceMessage').value.trim(),
-        end: document.getElementById('maintenanceEnd').value
-    };
-    addLog(developerState.maintenance.enabled ? 'critical' : 'info', 'Maintenance mode updated', developerState.maintenance.enabled ? 'Maintenance mode is enabled.' : 'Maintenance mode is disabled.');
-    saveDeveloperState();
-    renderAll();
-    showToast('Maintenance settings saved.');
-}
-
-function renderMaintenance() {
-    const state = document.getElementById('maintenanceState');
-    if (state) {
-        state.classList.toggle('is-on', developerState.maintenance.enabled);
-        state.innerHTML = developerState.maintenance.enabled
-            ? '<i class="fas fa-triangle-exclamation"></i><div><strong>Application is in maintenance mode</strong><p>Access should be limited while maintenance is active.</p></div>'
-            : '<i class="fas fa-circle-check"></i><div><strong>Application is available</strong><p>Administrators and alumni can access the system normally.</p></div>';
-    }
-
-    const maintenanceToggle = document.getElementById('maintenanceToggle');
-    if (maintenanceToggle) maintenanceToggle.checked = developerState.maintenance.enabled;
 }
 
 function populateCampusAlumniHeadOptions() {
@@ -2540,12 +2098,6 @@ async function deleteCampus(id) {
     }
 }
 
-function exportLogs() {
-    const text = developerState.logs.map((log) => `[${log.level.toUpperCase()}] ${log.time} - ${log.title}: ${log.detail}`).join('\n');
-    navigator.clipboard?.writeText(text);
-    showToast('Logs prepared for export.');
-}
-
 function bindEvents() {
     document.querySelectorAll('.developer-nav-item').forEach((item) => {
         item.addEventListener('click', () => switchPanel(item.dataset.section, item));
@@ -2615,12 +2167,6 @@ function bindEvents() {
         copyCreatedPasswordBtn.addEventListener('click', copyCreatedAdminPassword);
     }
 
-    const saveSystemSettingsButton = document.getElementById('saveSystemSettings');
-    if (saveSystemSettingsButton) saveSystemSettingsButton.addEventListener('click', saveSystemSettings);
-
-    const saveSchoolInfoButton = document.getElementById('saveSchoolInfo');
-    if (saveSchoolInfoButton) saveSchoolInfoButton.addEventListener('click', saveSchoolInfo);
-
     const createBackupButton = document.getElementById('createBackup');
     if (createBackupButton) createBackupButton.addEventListener('click', createBackup);
 
@@ -2629,28 +2175,6 @@ function bindEvents() {
 
     const logLevelFilter = document.getElementById('logLevelFilter');
     if (logLevelFilter) logLevelFilter.addEventListener('change', renderLogs);
-
-    const exportLogsButton = document.getElementById('exportLogs');
-    if (exportLogsButton) exportLogsButton.addEventListener('click', exportLogs);
-
-    const publishAnnouncementButton = document.getElementById('publishAnnouncement');
-    if (publishAnnouncementButton) publishAnnouncementButton.addEventListener('click', publishAnnouncement);
-
-    const saveMessagingSettingsButton = document.getElementById('saveMessagingSettings');
-    if (saveMessagingSettingsButton) saveMessagingSettingsButton.addEventListener('click', saveMessagingSettings);
-
-    const addSurveyTemplateButton = document.getElementById('addSurveyTemplate');
-    if (addSurveyTemplateButton) addSurveyTemplateButton.addEventListener('click', addSurveyTemplate);
-
-    const saveMaintenanceButton = document.getElementById('saveMaintenance');
-    if (saveMaintenanceButton) saveMaintenanceButton.addEventListener('click', saveMaintenance);
-
-    const maintenanceToggle = document.getElementById('maintenanceToggle');
-    if (maintenanceToggle) maintenanceToggle.addEventListener('change', () => {
-        developerState.maintenance.enabled = document.getElementById('maintenanceToggle').checked;
-        renderMaintenance();
-        renderMetrics();
-    });
 
     const openCampusModalButton = document.getElementById('openCampusModal');
     if (openCampusModalButton) openCampusModalButton.addEventListener('click', () => openCampusModal());
@@ -2696,33 +2220,6 @@ function bindEvents() {
 
     const quickBackupBtn = document.getElementById('quickBackupBtn');
     if (quickBackupBtn) quickBackupBtn.addEventListener('click', createBackup);
-
-    const quickMaintenanceBtn = document.getElementById('quickMaintenanceBtn');
-    if (quickMaintenanceBtn) {
-        quickMaintenanceBtn.addEventListener('click', async () => {
-            const nextState = !developerState.maintenance.enabled;
-            const confirmed = await askConfirmation({
-                title: nextState ? 'Enable Maintenance Mode' : 'Disable Maintenance Mode',
-                message: nextState
-                    ? 'Are you sure you want to enable Maintenance Mode across the web app?'
-                    : 'Are you sure you want to disable Maintenance Mode and restore normal user access?',
-                confirmText: nextState ? 'Enable Maintenance' : 'Disable Maintenance',
-                danger: nextState,
-                icon: 'fa-power-off'
-            });
-            if (!confirmed) return;
-
-            developerState.maintenance.enabled = nextState;
-            addLog(
-                nextState ? 'critical' : 'info',
-                'Maintenance mode updated',
-                nextState ? 'Maintenance mode was enabled from the Overview command bar.' : 'Maintenance mode was disabled from the Overview command bar.'
-            );
-            saveDeveloperState();
-            renderAll();
-            showToast(nextState ? 'Maintenance mode enabled.' : 'Maintenance mode disabled.');
-        });
-    }
 
     const refreshOverviewBtn = document.getElementById('refreshOverviewBtn');
     if (refreshOverviewBtn) {
@@ -2829,14 +2326,40 @@ function initDeveloperSidebar() {
 function renderAll() {
     renderMetrics();
     renderAdminTable();
-    renderSettingsForms();
     renderBackups();
     renderLogs();
-    renderAnnouncements();
-    renderSurveyTemplates();
-    renderMaintenance();
     renderCampusTable();
 }
+
+document.addEventListener('click', (event) => {
+    const target = event.target.closest('[data-dev-action]');
+    if (!target) return;
+    const action = target.getAttribute('data-dev-action');
+    const email = target.getAttribute('data-dev-email') || '';
+    const backupName = target.getAttribute('data-dev-backup') || '';
+
+    if (action === 'edit-admin') {
+        event.stopPropagation();
+        editAdmin(email);
+    } else if (action === 'reset-admin-password') {
+        event.stopPropagation();
+        resetAdminPassword(email);
+    } else if (action === 'toggle-admin-lock') {
+        event.stopPropagation();
+        toggleAdminLock(email);
+    } else if (action === 'delete-admin') {
+        event.stopPropagation();
+        deleteAdmin(email);
+    } else if (action === 'open-admin-drawer') {
+        openAdminDetailDrawer(email);
+    } else if (action === 'download-backup') {
+        downloadBackupFile(backupName);
+    } else if (action === 'restore-backup') {
+        restoreBackupFile(backupName);
+    } else if (action === 'delete-backup') {
+        deleteBackupFile(backupName);
+    }
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     initDeveloperSidebar();

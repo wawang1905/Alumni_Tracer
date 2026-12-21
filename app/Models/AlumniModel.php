@@ -6,7 +6,6 @@ use CodeIgniter\Model;
 
 class AlumniModel extends Model
 {
-    protected $DBGroup = 'default';
     protected $table = 'alumni';
     protected $primaryKey = 'id';
     protected $returnType = 'array';
@@ -30,6 +29,16 @@ class AlumniModel extends Model
         'birth_year',
         'emergency_contact',
         'emergency_contact_name',
+        'consent_accepted_at',
+        'consecutive_missed_surveys',
+        'last_inactivity_check_at',
+    ];
+
+    protected $validationRules = [
+        'FirstName'      => 'required|max_length[100]',
+        'LastName'       => 'required|max_length[100]',
+        'GraduationYear' => 'permit_empty|regex_match[/^\d{4}$/]',
+        'Email'          => 'permit_empty|valid_email|max_length[255]',
     ];
 
     private static ?bool $suffixColumnExists = null;
@@ -41,15 +50,6 @@ class AlumniModel extends Model
         }
         $db = \Config\Database::connect();
         try {
-            if ($db->fieldExists('suffix', 'alumni')) {
-                self::$suffixColumnExists = true;
-                return true;
-            }
-        } catch (\Throwable $e) {
-            // attempt runtime add below
-        }
-        try {
-            $db->query('ALTER TABLE public.alumni ADD COLUMN IF NOT EXISTS suffix VARCHAR(20) DEFAULT NULL');
             self::$suffixColumnExists = $db->fieldExists('suffix', 'alumni');
         } catch (\Throwable $e) {
             log_message('debug', 'AlumniModel::hasSuffixColumn notice: {msg}', ['msg' => $e->getMessage()]);
@@ -211,7 +211,8 @@ class AlumniModel extends Model
         string $lastName,
         ?string $email,
         int $collegeId,
-        int $departmentId
+        int $departmentId,
+        ?string $graduationYear = null
     ): ?array {
         $builder = $this->builder()
             ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, alumni.Email, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, alumni.Province, alumni.Municipality, alumni.Barangay, alumni.Contact_Number, c.College_Name AS College, d.Department_Name AS Course')
@@ -221,6 +222,10 @@ class AlumniModel extends Model
             ->where('LOWER("LastName")', strtolower(trim($lastName)))
             ->where('alumni.College_ID', $collegeId)
             ->where('alumni.Department_ID', $departmentId);
+
+        if ($graduationYear !== null && trim($graduationYear) !== '') {
+            $builder->where('TRIM(alumni."GraduationYear"::text)', trim($graduationYear));
+        }
 
         if ($email === null || trim($email) === '') {
             $builder->where('"Email" IS NULL', null, false);
@@ -263,6 +268,7 @@ class AlumniModel extends Model
     public function getSignupOptions(): array
     {
         $rows = $this->builder()
+            ->distinct()
             ->select('cam."Campus_ID", cam."Campus", cam."School_Name", c."College_Name" AS College, d."Department_Name" AS Course')
             ->join('colleges c', 'c."College_ID" = alumni."College_ID"', 'inner')
             ->join('campuses cam', 'cam."Campus_ID" = c."Campus_ID"', 'inner')
@@ -345,31 +351,26 @@ class AlumniModel extends Model
      */
     public function generateUniqueAlumniId(?string $graduationYear = null): string
     {
-        $year = (!empty($graduationYear) && is_numeric($graduationYear)) ? (string) $graduationYear : date('Y');
+        $year = (! empty($graduationYear) && preg_match('/^\d{4}$/', $graduationYear)) ? (string) $graduationYear : date('Y');
 
-        // Check existing alumni IDs for this graduation year
-        $existing = $this->builder()
-            ->select('alumni_id')
-            ->like('alumni_id', $year, 'after')
-            ->orderBy('alumni_id', 'DESC')
-            ->get()
-            ->getResultArray();
-
-        $maxSeq = 0;
-        foreach ($existing as $row) {
-            $val = preg_replace('/[^0-9]/', '', (string) ($row['alumni_id'] ?? ''));
-            if (str_starts_with($val, $year) && strlen($val) >= strlen($year) + 4) {
-                $seq = (int) substr($val, strlen($year));
-                if ($seq > $maxSeq) {
-                    $maxSeq = $seq;
-                }
-            }
+        // Serialize per-year generation with a PostgreSQL transaction-scoped advisory lock when possible
+        try {
+            $lockKey = 84000000 + (int) $year;
+            $this->db->query('SELECT pg_advisory_xact_lock(?)', [$lockKey]);
+        } catch (\Throwable) {
+            // Safe fallback to uniqueness retry loop below
         }
 
-        $nextSeq = $maxSeq + 1;
+        $row = $this->db->query(
+            "SELECT MAX(SUBSTRING(REGEXP_REPLACE(alumni_id, '[^0-9]', '', 'g') FROM 5)::bigint) AS max_seq
+             FROM alumni
+             WHERE alumni_id LIKE ? AND LENGTH(REGEXP_REPLACE(alumni_id, '[^0-9]', '', 'g')) >= 8",
+            [$year . '%']
+        )->getRowArray();
+
+        $nextSeq = max(0, (int) ($row['max_seq'] ?? 0)) + 1;
         $candidate = $year . sprintf('%04d', $nextSeq);
 
-        // Safety check to ensure uniqueness
         while ($this->where('alumni_id', $candidate)->countAllResults() > 0) {
             $nextSeq++;
             $candidate = $year . sprintf('%04d', $nextSeq);
@@ -399,10 +400,9 @@ class AlumniModel extends Model
         $gradYear = !empty($alumni['GraduationYear']) ? (string) $alumni['GraduationYear'] : null;
         $generatedId = $this->generateUniqueAlumniId($gradYear);
 
-        // Update alumni record with generated alumni ID
+        // Update alumni record with generated alumni ID ONLY — do NOT couple tracer "Status" to Alumni ID fee payment
         $this->update($alumniId, [
             'alumni_id' => $generatedId,
-            'Status' => 'active',
         ]);
 
         // Keep user_accounts.account_id in sync if an account exists for this email
@@ -413,5 +413,21 @@ class AlumniModel extends Model
         }
 
         return $generatedId;
+    }
+
+    /**
+     * Get total alumni count.
+     */
+    public function getTotalAlumni(): int
+    {
+        return (int) $this->countAll();
+    }
+
+    /**
+     * Get active alumni count.
+     */
+    public function getActiveAlumni(): int
+    {
+        return (int) $this->where('LOWER("Status"::text)', 'active')->countAllResults();
     }
 }

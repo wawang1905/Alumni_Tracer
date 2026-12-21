@@ -12,10 +12,12 @@ use CodeIgniter\Database\BaseBuilder;
  * Centralized Campus, College, and Department assignment verification and
  * data-scoping service for Head Admins and Coordinators.
  *
- * Hierarchy:
- * - Head Admin:  Assigned Campus -> All Colleges in Campus -> All Departments in Those Colleges
- * - Coordinator: Assigned Campus -> Assigned College -> Assigned Department
- * - Developer:   Unrestricted (returns null from resolveCurrentUserScope)
+ * Hierarchy (discriminated scopeType returned by resolveCurrentUserScope):
+ * - Developer:   scopeType = 'global'  (unrestricted)
+ * - Head Admin:  scopeType = 'campus'  (Assigned Campus -> All Colleges -> All Departments)
+ * - Coordinator: scopeType = 'college' (Assigned Campus -> Assigned College -> All Departments in College)
+ * - Alumni:      scopeType = 'self'    (Strictly own alumni record only — NEVER null/global)
+ * - Invalid/Unauth: scopeType = 'denied' (fail-closed)
  */
 class AssignmentScopeService
 {
@@ -43,27 +45,33 @@ class AssignmentScopeService
         $rawCampus = trim((string) ($userRow['Campus'] ?? ''));
         if ($rawCampus === '') {
             return [
-                'valid'   => false,
-                'code'    => 'missing_campus',
-                'message' => 'Your account has not been assigned to a campus. Please contact the Developer.',
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => 'head_admin',
+                'code'      => 'missing_campus',
+                'message'   => 'Your account has not been assigned to a campus. Please contact the Developer.',
             ];
         }
 
         $campusRow = $this->findCampusRecord($rawCampus);
         if (! is_array($campusRow)) {
             return [
-                'valid'   => false,
-                'code'    => 'invalid_campus',
-                'message' => 'Your assigned campus is invalid or no longer exists. Please contact the Developer.',
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => 'head_admin',
+                'code'      => 'invalid_campus',
+                'message'   => 'Your assigned campus is invalid or no longer exists. Please contact the Developer.',
             ];
         }
 
         $campusId = (int) ($campusRow['Campus_ID'] ?? 0);
         if ($campusId <= 0) {
             return [
-                'valid'   => false,
-                'code'    => 'invalid_campus',
-                'message' => 'Your assigned campus is invalid or no longer exists. Please contact the Developer.',
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => 'head_admin',
+                'code'      => 'invalid_campus',
+                'message'   => 'Your assigned campus is invalid or no longer exists. Please contact the Developer.',
             ];
         }
 
@@ -80,6 +88,7 @@ class AssignmentScopeService
         ))));
 
         return [
+            'scopeType'       => 'campus',
             'valid'           => true,
             'role'            => 'head_admin',
             'campus_id'       => $campusId,
@@ -104,18 +113,22 @@ class AssignmentScopeService
         $rawCampus = trim((string) ($userRow['Campus'] ?? ''));
         if ($rawCampus === '') {
             return [
-                'valid'   => false,
-                'code'    => 'missing_campus',
-                'message' => 'Your account has not been assigned to a campus. Please contact your Head Admin or Developer.',
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => 'coordinator',
+                'code'      => 'missing_campus',
+                'message'   => 'Your account has not been assigned to a campus. Please contact your Head Admin or Developer.',
             ];
         }
 
         $campusRow = $this->findCampusRecord($rawCampus);
         if (! is_array($campusRow) || (int) ($campusRow['Campus_ID'] ?? 0) <= 0) {
             return [
-                'valid'   => false,
-                'code'    => 'invalid_campus',
-                'message' => 'Your assigned campus is invalid or no longer exists. Please contact your Head Admin or Developer.',
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => 'coordinator',
+                'code'      => 'invalid_campus',
+                'message'   => 'Your assigned campus is invalid or no longer exists. Please contact your Head Admin or Developer.',
             ];
         }
         $campusId = (int) $campusRow['Campus_ID'];
@@ -123,9 +136,11 @@ class AssignmentScopeService
         $rawCollege = trim((string) ($userRow['College'] ?? ''));
         if ($rawCollege === '') {
             return [
-                'valid'   => false,
-                'code'    => 'missing_college',
-                'message' => 'Your account has not been assigned to a college. Please contact your Head Admin.',
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => 'coordinator',
+                'code'      => 'missing_college',
+                'message'   => 'Your account has not been assigned to a college. Please contact your Head Admin.',
             ];
         }
 
@@ -135,25 +150,31 @@ class AssignmentScopeService
             $anyCollege = $this->findCollegeRecord($rawCollege, null);
             if (is_array($anyCollege)) {
                 return [
-                    'valid'   => false,
-                    'code'    => 'college_campus_mismatch',
-                    'message' => 'Your assigned college does not belong to your assigned campus. Please contact your Head Admin.',
+                    'scopeType' => 'denied',
+                    'valid'     => false,
+                    'role'      => 'coordinator',
+                    'code'      => 'college_campus_mismatch',
+                    'message'   => 'Your assigned college does not belong to your assigned campus. Please contact your Head Admin.',
                 ];
             }
 
             return [
-                'valid'   => false,
-                'code'    => 'invalid_college',
-                'message' => 'Your assigned college is invalid or no longer exists. Please contact your Head Admin.',
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => 'coordinator',
+                'code'      => 'invalid_college',
+                'message'   => 'Your assigned college is invalid or no longer exists. Please contact your Head Admin.',
             ];
         }
 
         $collegeId = (int) ($collegeRow['College_ID'] ?? 0);
         if ($collegeId <= 0 || (int) ($collegeRow['Campus_ID'] ?? 0) !== $campusId) {
             return [
-                'valid'   => false,
-                'code'    => 'college_campus_mismatch',
-                'message' => 'Your assigned college does not belong to your assigned campus. Please contact your Head Admin.',
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => 'coordinator',
+                'code'      => 'college_campus_mismatch',
+                'message'   => 'Your assigned college does not belong to your assigned campus. Please contact your Head Admin.',
             ];
         }
 
@@ -171,6 +192,7 @@ class AssignmentScopeService
 
         // Coordinators are scoped by Campus -> College and oversee ALL departments under their assigned college.
         return [
+            'scopeType'       => 'college',
             'valid'           => true,
             'role'            => 'coordinator',
             'campus_id'       => $campusId,
@@ -186,52 +208,149 @@ class AssignmentScopeService
 
     /**
      * Resolve and revalidate the current logged-in user's organizational scope
-     * from the database.
+     * from the database. Always returns an explicit discriminated scope array
+     * (never null) so callers fail closed on alumni or invalid sessions.
      *
-     * Returns null for Developer and Alumni roles (not subject to Head Admin/Coordinator scoping).
-     * Returns ['valid' => false, 'message' => ...] if a Head Admin or Coordinator has an invalid/missing assignment.
+     * Discriminated `scopeType` values:
+     * - 'global'  (Developer only)
+     * - 'campus'  (Head Admin / Staff)
+     * - 'college' (Coordinator)
+     * - 'self'    (Alumni — strictly own record only)
+     * - 'denied'  (Unauthenticated, missing account, unknown role, or invalid assignment)
      *
-     * @return array<string, mixed>|null
+     * @return array<string, mixed>
      */
-    public function resolveCurrentUserScope(): ?array
+    public function resolveCurrentUserScope(): array
     {
         helper('role');
 
         $authUser = session('auth_user');
         if (! is_array($authUser)) {
-            return null;
+            return [
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => '',
+                'code'      => 'unauthenticated',
+                'message'   => 'Unauthorized. Please log in.',
+            ];
         }
 
         $role = normalize_role((string) ($authUser['role'] ?? ''));
-        if (is_developer_role($role) || $role === 'alumni' || $role === '') {
-            return null;
+        $email = strtolower(trim((string) ($authUser['email'] ?? '')));
+
+        if (is_developer_role($role)) {
+            return [
+                'scopeType'       => 'global',
+                'valid'           => true,
+                'role'            => 'developer',
+                'email'           => $email,
+                'campus_id'       => null,
+                'campus_name'     => '',
+                'college_id'      => null,
+                'college_name'    => '',
+                'department_id'   => null,
+                'department_name' => '',
+                'college_ids'     => [],
+                'department_ids'  => [],
+            ];
         }
 
-        $email = strtolower(trim((string) ($authUser['email'] ?? '')));
+        if ($role === 'alumni') {
+            $accountId = trim((string) ($authUser['account_id'] ?? $authUser['alumni_id'] ?? ''));
+            if ($email === '' && $accountId === '') {
+                return [
+                    'scopeType' => 'denied',
+                    'valid'     => false,
+                    'role'      => 'alumni',
+                    'code'      => 'missing_identity',
+                    'message'   => 'Unable to verify your alumni identity. Please log in again.',
+                ];
+            }
+
+            return [
+                'scopeType'       => 'self',
+                'valid'           => true,
+                'role'            => 'alumni',
+                'email'           => $email,
+                'account_id'      => $accountId,
+                'campus_id'       => null,
+                'campus_name'     => '',
+                'college_id'      => null,
+                'college_name'    => '',
+                'department_id'   => null,
+                'department_name' => '',
+                'college_ids'     => [],
+                'department_ids'  => [],
+            ];
+        }
+
         if ($email === '') {
             return [
-                'valid'   => false,
-                'code'    => 'missing_account',
-                'message' => 'Unable to verify your account assignment. Please log in again.',
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => $role,
+                'code'      => 'missing_account',
+                'message'   => 'Unable to verify your account assignment. Please log in again.',
             ];
         }
 
         $userRow = $this->userAccountModel->findByEmail($email);
         if (! is_array($userRow)) {
             return [
-                'valid'   => false,
-                'code'    => 'missing_account',
-                'message' => 'Your account could not be found. Please contact the Developer.',
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => $role,
+                'code'      => 'missing_account',
+                'message'   => 'Your account could not be found. Please contact the Developer.',
             ];
         }
 
         $dbRole = normalize_role((string) ($userRow['Role'] ?? $role));
+        if (is_developer_role($dbRole)) {
+            return [
+                'scopeType'       => 'global',
+                'valid'           => true,
+                'role'            => 'developer',
+                'email'           => $email,
+                'campus_id'       => null,
+                'campus_name'     => '',
+                'college_id'      => null,
+                'college_name'    => '',
+                'department_id'   => null,
+                'department_name' => '',
+                'college_ids'     => [],
+                'department_ids'  => [],
+            ];
+        }
+
         if ($dbRole === 'coordinator') {
             $scope = $this->validateCoordinatorAssignment($userRow);
         } elseif (is_staff_role($dbRole)) {
             $scope = $this->validateHeadAdminAssignment($userRow);
+        } elseif ($dbRole === 'alumni') {
+            return [
+                'scopeType'       => 'self',
+                'valid'           => true,
+                'role'            => 'alumni',
+                'email'           => $email,
+                'account_id'      => trim((string) ($userRow['account_id'] ?? '')),
+                'campus_id'       => null,
+                'campus_name'     => '',
+                'college_id'      => null,
+                'college_name'    => '',
+                'department_id'   => null,
+                'department_name' => '',
+                'college_ids'     => [],
+                'department_ids'  => [],
+            ];
         } else {
-            return null;
+            return [
+                'scopeType' => 'denied',
+                'valid'     => false,
+                'role'      => $dbRole,
+                'code'      => 'unsupported_role',
+                'message'   => 'Your account role does not have permission to access this resource.',
+            ];
         }
 
         if (($scope['valid'] ?? false) === true) {
@@ -241,10 +360,43 @@ class AssignmentScopeService
         return $scope;
     }
 
+    public function isGlobalScope(?array $scope): bool
+    {
+        return is_array($scope)
+            && ($scope['valid'] ?? false) === true
+            && ($scope['scopeType'] ?? '') === 'global';
+    }
+
+    public function isOrgScoped(?array $scope): bool
+    {
+        return is_array($scope)
+            && ($scope['valid'] ?? false) === true
+            && in_array((string) ($scope['scopeType'] ?? ''), ['campus', 'college'], true);
+    }
+
+    public function isSelfScope(?array $scope): bool
+    {
+        return is_array($scope)
+            && ($scope['valid'] ?? false) === true
+            && ($scope['scopeType'] ?? '') === 'self';
+    }
+
+    public function isDeniedScope(?array $scope): bool
+    {
+        return ! is_array($scope)
+            || ($scope['valid'] ?? false) !== true
+            || ($scope['scopeType'] ?? 'denied') === 'denied';
+    }
+
+    public function isAdminOrGlobalScope(?array $scope): bool
+    {
+        return $this->isGlobalScope($scope) || $this->isOrgScoped($scope);
+    }
+
     /**
-     * Apply Head Admin or Coordinator organizational scope to an alumni Query Builder.
+     * Apply organizational or self scope to an alumni Query Builder.
      * Assumes $alumniAlias is the alumni table alias, and optional $collegeAlias / $deptAlias
-     * are joined when provided.
+     * are joined when provided. Fails closed on denied/unknown scopes.
      *
      * @param array<string, mixed> $scope
      */
@@ -255,15 +407,32 @@ class AssignmentScopeService
         ?string $collegeAlias = 'c',
         ?string $deptAlias = 'd'
     ): void {
-        if (($scope['valid'] ?? false) !== true) {
+        if ($this->isDeniedScope($scope)) {
             $builder->where('1 = 0', null, false);
             return;
         }
 
-        $role = (string) ($scope['role'] ?? '');
+        $scopeType = (string) ($scope['scopeType'] ?? '');
+        if ($scopeType === 'global') {
+            return;
+        }
+
+        if ($scopeType === 'self') {
+            $email = strtolower(trim((string) ($scope['email'] ?? '')));
+            $accountId = trim((string) ($scope['account_id'] ?? ''));
+            if ($email !== '') {
+                $builder->where("LOWER(TRIM(COALESCE({$alumniAlias}.\"Email\", '')))", $email);
+            } elseif ($accountId !== '') {
+                $builder->where("{$alumniAlias}.alumni_id", $accountId);
+            } else {
+                $builder->where('1 = 0', null, false);
+            }
+            return;
+        }
+
         $campusId = (int) ($scope['campus_id'] ?? 0);
 
-        if ($role === 'coordinator') {
+        if ($scopeType === 'college' || ($scope['role'] ?? '') === 'coordinator') {
             $collegeId = (int) ($scope['college_id'] ?? 0);
 
             if ($campusId <= 0 || $collegeId <= 0) {
@@ -278,7 +447,7 @@ class AssignmentScopeService
             return;
         }
 
-        if ($role === 'head_admin') {
+        if ($scopeType === 'campus' || ($scope['role'] ?? '') === 'head_admin') {
             if ($campusId <= 0) {
                 $builder->where('1 = 0', null, false);
                 return;
@@ -292,7 +461,11 @@ class AssignmentScopeService
             } else {
                 $builder->where('1 = 0', null, false);
             }
+            return;
         }
+
+        // Fail closed for any unrecognized scopeType
+        $builder->where('1 = 0', null, false);
     }
 
     /**
@@ -303,19 +476,35 @@ class AssignmentScopeService
      */
     public function isAlumniInScope(array $alumniRow, array $scope): bool
     {
-        if (($scope['valid'] ?? false) !== true) {
+        if ($this->isDeniedScope($scope)) {
             return false;
+        }
+
+        $scopeType = (string) ($scope['scopeType'] ?? '');
+        if ($scopeType === 'global') {
+            return true;
+        }
+
+        if ($scopeType === 'self') {
+            $scopeEmail = strtolower(trim((string) ($scope['email'] ?? '')));
+            $rowEmail = strtolower(trim((string) ($alumniRow['Email'] ?? $alumniRow['email'] ?? '')));
+            if ($scopeEmail !== '' && $rowEmail !== '' && $scopeEmail === $rowEmail) {
+                return true;
+            }
+            $scopeAccountId = trim((string) ($scope['account_id'] ?? ''));
+            $rowAccountId = trim((string) ($alumniRow['alumni_id'] ?? ''));
+            return $scopeAccountId !== '' && $rowAccountId !== '' && $scopeAccountId === $rowAccountId;
         }
 
         $alumniCollegeId = (int) ($alumniRow['College_ID'] ?? $alumniRow['college_id'] ?? 0);
         $alumniDeptId = (int) ($alumniRow['Department_ID'] ?? $alumniRow['department_id'] ?? 0);
 
-        if (($scope['role'] ?? '') === 'coordinator') {
+        if ($scopeType === 'college' || ($scope['role'] ?? '') === 'coordinator') {
             return $alumniCollegeId > 0
                 && $alumniCollegeId === (int) ($scope['college_id'] ?? 0);
         }
 
-        if (($scope['role'] ?? '') === 'head_admin') {
+        if ($scopeType === 'campus' || ($scope['role'] ?? '') === 'head_admin') {
             $allowedColleges = $scope['college_ids'] ?? [];
             $allowedDepts = $scope['department_ids'] ?? [];
 
@@ -339,8 +528,12 @@ class AssignmentScopeService
      */
     public function isCollegeInScope(int $collegeId, array $scope): bool
     {
-        if (($scope['valid'] ?? false) !== true || $collegeId <= 0) {
+        if ($this->isDeniedScope($scope) || $collegeId <= 0) {
             return false;
+        }
+
+        if ($this->isGlobalScope($scope)) {
+            return true;
         }
 
         return in_array($collegeId, $scope['college_ids'] ?? [], true);
@@ -353,8 +546,12 @@ class AssignmentScopeService
      */
     public function isDepartmentInScope(int $departmentId, array $scope, ?int $collegeId = null): bool
     {
-        if (($scope['valid'] ?? false) !== true || $departmentId <= 0) {
+        if ($this->isDeniedScope($scope) || $departmentId <= 0) {
             return false;
+        }
+
+        if ($this->isGlobalScope($scope)) {
+            return true;
         }
 
         if (! in_array($departmentId, $scope['department_ids'] ?? [], true)) {
@@ -394,31 +591,6 @@ class AssignmentScopeService
             $builder->where('"College_ID"', (int) $rawCollege);
         } else {
             $builder->where('LOWER("College_Name")', strtolower($rawCollege));
-        }
-
-        if ($campusId !== null && $campusId > 0) {
-            $builder->where('"Campus_ID"', $campusId);
-        }
-
-        $row = $builder->get()->getRowArray();
-
-        return is_array($row) ? $row : null;
-    }
-
-    /**
-     * @return array<string, mixed>|null
-     */
-    private function findDepartmentRecord(string $rawDepartment, ?int $collegeId, ?int $campusId): ?array
-    {
-        $builder = $this->departmentModel->builder();
-        if (ctype_digit($rawDepartment) && (int) $rawDepartment > 0) {
-            $builder->where('"Department_ID"', (int) $rawDepartment);
-        } else {
-            $builder->where('LOWER("Department_Name")', strtolower($rawDepartment));
-        }
-
-        if ($collegeId !== null && $collegeId > 0) {
-            $builder->where('"College_ID"', $collegeId);
         }
 
         if ($campusId !== null && $campusId > 0) {

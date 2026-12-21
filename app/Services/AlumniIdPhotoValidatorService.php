@@ -572,9 +572,8 @@ PROMPT;
         }
 
         $url = sprintf(
-            'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s',
-            rawurlencode($model),
-            rawurlencode($this->apiKey)
+            'https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent',
+            rawurlencode($model)
         );
 
         $payload = [
@@ -601,7 +600,10 @@ PROMPT;
         curl_setopt_array($ch, [
             CURLOPT_POST           => true,
             CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER     => ['Content-Type: application/json'],
+            CURLOPT_HTTPHEADER     => [
+                'Content-Type: application/json',
+                'x-goog-api-key: ' . $this->apiKey,
+            ],
             CURLOPT_POSTFIELDS     => json_encode($payload),
             CURLOPT_CONNECTTIMEOUT => 8,
             CURLOPT_TIMEOUT        => 20,

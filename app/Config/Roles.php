@@ -7,18 +7,25 @@ use CodeIgniter\Config\BaseConfig;
 class Roles extends BaseConfig
 {
     /**
-     * Roles that can access the developer console.
+     * Canonical roles that can access the developer console.
      *
      * @var list<string>
      */
-    public array $developerRoles = ['developer', 'system_admin'];
+    public array $developerRoles = ['developer'];
 
     /**
-     * Roles that are redirected to the staff dashboard after login.
+     * Canonical roles that access the Head Admin / Staff console.
      *
      * @var list<string>
      */
-    public array $staffRoles = ['head_admin', 'staff'];
+    public array $staffRoles = ['head_admin'];
+
+    /**
+     * Canonical roles for college/department coordinators.
+     *
+     * @var list<string>
+     */
+    public array $coordinatorRoles = ['coordinator'];
 
     /**
      * Default role assigned during alumni signup.

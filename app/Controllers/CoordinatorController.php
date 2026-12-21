@@ -218,37 +218,46 @@ class CoordinatorController extends BaseController
             $empByRespId = [];
             if (! empty($matchingResponseIds)) {
                 $ansRows = $db->table('answers a')
-                    ->select('a.response_id, a.answer_text, c.choice_text, q.question_text')
+                    ->select('a.response_id, a.answer_text, c.choice_text, q.question_text, q.analytics_key')
                     ->join('choices c', 'c.id = a.choice_id', 'left')
                     ->join('questions q', 'q.id = a.question_id', 'left')
                     ->whereIn('a.response_id', $matchingResponseIds)
                     ->get()
                     ->getResultArray();
 
+                $ansByResp = [];
                 foreach ($ansRows as $ans) {
-                    $qText = strtolower(trim((string) ($ans['question_text'] ?? '')));
-                    $val = trim((string) ($ans['choice_text'] ?: $ans['answer_text'] ?: ''));
-                    if (str_contains($qText, 'employ') || str_contains($qText, 'status') || str_contains($qText, 'job') || str_contains($qText, 'work')) {
-                        if (stripos($val, 'unemployed') !== false) {
-                            $empByRespId[(int) $ans['response_id']] = 'Unemployed';
-                        } elseif (stripos($val, 'employed') !== false) {
-                            $empByRespId[(int) $ans['response_id']] = 'Employed';
-                        }
+                    $ansByResp[(int) $ans['response_id']][] = $ans;
+                }
+                foreach ($ansByResp as $rId => $respAnsList) {
+                    $cls = \App\Services\AnalyticsService::classifyResponseAnswers($respAnsList);
+                    if ($cls !== null) {
+                        $empByRespId[$rId] = $cls;
                     }
                 }
             }
 
             foreach ($statusByEmail as $em => $rId) {
-                $statusByEmail[$em] = $empByRespId[$rId] ?? 'Employed';
+                if (isset($empByRespId[$rId])) {
+                    $statusByEmail[$em] = $empByRespId[$rId];
+                } else {
+                    unset($statusByEmail[$em]);
+                }
             }
         }
 
-        $employedCount = 0;
+        $employedOnly = 0;
+        $selfEmployedCount = 0;
         $unemployedCount = 0;
         $notTrackedCount = 0;
+        $inactiveExcluded = 0;
         $cohortBuckets = [];
 
         foreach ($scopedAlumni as $a) {
+            if (! \App\Services\AnalyticsService::isActiveForCurrentAnalytics((string) ($a['Status'] ?? ''))) {
+                $inactiveExcluded++;
+                continue;
+            }
             $yr = trim((string) ($a['GraduationYear'] ?? '')) ?: 'Unlisted';
             if (! isset($cohortBuckets[$yr])) {
                 $cohortBuckets[$yr] = ['employed' => 0, 'unemployed' => 0, 'notTracked' => 0];
@@ -256,11 +265,14 @@ class CoordinatorController extends BaseController
 
             $em = strtolower(trim((string) ($a['Email'] ?? '')));
             if ($em !== '' && isset($statusByEmail[$em])) {
-                if ($statusByEmail[$em] === 'Unemployed') {
+                if ($statusByEmail[$em] === 'unemployed') {
                     $unemployedCount++;
                     $cohortBuckets[$yr]['unemployed']++;
+                } elseif ($statusByEmail[$em] === 'self_employed') {
+                    $selfEmployedCount++;
+                    $cohortBuckets[$yr]['employed']++;
                 } else {
-                    $employedCount++;
+                    $employedOnly++;
                     $cohortBuckets[$yr]['employed']++;
                 }
             } else {
@@ -270,15 +282,17 @@ class CoordinatorController extends BaseController
         }
 
         ksort($cohortBuckets);
-        $totalGraduates = count($scopedAlumni);
-        $tracedCount = $employedCount + $unemployedCount;
-        $tracedRate = $totalGraduates > 0 ? round(($tracedCount / $totalGraduates) * 100, 1) : 0.0;
-        $employmentRate = $tracedCount > 0 ? round(($employedCount / $tracedCount) * 100, 1) : 0.0;
-        $responseRate = $totalGraduates > 0 ? round(($tracedCount / $totalGraduates) * 100, 1) : 0.0;
+        $metrics = \App\Services\AnalyticsService::computeMetrics($employedOnly, $selfEmployedCount, $unemployedCount, $notTrackedCount, $inactiveExcluded);
+        $employedCount = $metrics['gainfullyEmployed'];
+        $totalGraduates = $metrics['totalActiveAlumni'];
+        $tracedCount = $metrics['trackedCount'];
+        $tracedRate = $metrics['trackingRate'];
+        $employmentRate = $metrics['employmentRate'];
+        $responseRate = $metrics['trackingRate'];
 
-        $pctEmployed = $totalGraduates > 0 ? round(($employedCount / $totalGraduates) * 100, 1) : 0.0;
-        $pctUnemployed = $totalGraduates > 0 ? round(($unemployedCount / $totalGraduates) * 100, 1) : 0.0;
-        $pctNotTracked = $totalGraduates > 0 ? round(($notTrackedCount / $totalGraduates) * 100, 1) : 0.0;
+        $pctEmployed = $metrics['pctEmployed'];
+        $pctUnemployed = $metrics['pctUnemployed'];
+        $pctNotTracked = $metrics['pctNotTracked'];
 
         // Payments summary scoped to the coordinator's assigned college
         $paymentModel = new \App\Models\PaymentModel();
@@ -420,6 +434,7 @@ class CoordinatorController extends BaseController
 
     public function commonJs(): ResponseInterface
     {
+        $csrf = is_file(FCPATH . 'JS/CsrfFetch.js') ? (string) file_get_contents(FCPATH . 'JS/CsrfFetch.js') : '';
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $timeAgo = is_file(FCPATH . 'JS/TimeAgo.js') ? (string) file_get_contents(FCPATH . 'JS/TimeAgo.js') : '';
@@ -427,7 +442,7 @@ class CoordinatorController extends BaseController
 
         return $this->response
             ->setHeader('Content-Type', 'application/javascript')
-            ->setBody($cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
+            ->setBody($csrf . "\n" . $cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
     }
 
     // ── Private helpers ─────────────────────────────────────────────────────
@@ -769,12 +784,13 @@ class CoordinatorController extends BaseController
 
         $scopeService = new \App\Services\AssignmentScopeService();
         $verifiedScope = $scopeService->resolveCurrentUserScope();
-        if (! is_array($verifiedScope) || ($verifiedScope['valid'] ?? false) !== true) {
+        if (! $scopeService->isOrgScoped($verifiedScope) || (int) ($verifiedScope['campus_id'] ?? 0) <= 0) {
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => (string) ($verifiedScope['message'] ?? 'Forbidden.'),
             ]);
         }
+        $verifiedCampusId = (int) $verifiedScope['campus_id'];
 
         $ctx = $this->resolveCoordinatorContext();
         $campusName = trim((string) ($verifiedScope['campus_name'] ?? 'USTP'));
@@ -833,12 +849,23 @@ class CoordinatorController extends BaseController
         $answerCountsByResponseId = [];
 
         if ($surveyId > 0) {
-            try {
-                $surveyRow = $db->table('surveys')->select('title')->where('id', $surveyId)->get(1)->getRowArray();
-                if (is_array($surveyRow) && trim((string) ($surveyRow['title'] ?? '')) !== '') {
-                    $surveyTitle = trim((string) $surveyRow['title']);
-                }
-            } catch (\Throwable) {}
+            $surveyRow = $db->table('surveys')->select('id, title, campus_id')->where('id', $surveyId)->get(1)->getRowArray();
+            if (! is_array($surveyRow)) {
+                return $this->response->setStatusCode(404)->setJSON([
+                    'success' => false,
+                    'message' => 'Selected survey was not found.',
+                ]);
+            }
+            $surveyCampusId = isset($surveyRow['campus_id']) && $surveyRow['campus_id'] !== null ? (int) $surveyRow['campus_id'] : 0;
+            if ($surveyCampusId > 0 && $surveyCampusId !== $verifiedCampusId) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'You do not have permission to export responses for this survey.',
+                ]);
+            }
+            if (trim((string) ($surveyRow['title'] ?? '')) !== '') {
+                $surveyTitle = trim((string) $surveyRow['title']);
+            }
 
             try {
                 $totalQuestions = (int) $db->table('questions')->where('survey_id', $surveyId)->countAllResults();
@@ -1174,14 +1201,14 @@ class CoordinatorController extends BaseController
 
             foreach ($group['rows'] as $i => $r) {
                 $sheet->setCellValue("A{$rowIdx}", $i + 1);
-                $sheet->setCellValueExplicit("B{$rowIdx}", $r['alumniId'], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-                $sheet->setCellValue("C{$rowIdx}", $r['fullName']);
-                $sheet->setCellValue("D{$rowIdx}", $r['email']);
-                $sheet->setCellValue("E{$rowIdx}", $r['college']);
-                $sheet->setCellValue("F{$rowIdx}", $r['department']);
-                $sheet->setCellValue("G{$rowIdx}", $r['status']);
-                $sheet->setCellValue("H{$rowIdx}", $r['completionRate'] . '%');
-                $sheet->setCellValue("I{$rowIdx}", $r['submittedAt']);
+                $sheet->setCellValueExplicit("B{$rowIdx}", \App\Services\ExportSanitizer::neutralizeFormula($r['alumniId']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit("C{$rowIdx}", \App\Services\ExportSanitizer::neutralizeFormula($r['fullName']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit("D{$rowIdx}", \App\Services\ExportSanitizer::neutralizeFormula($r['email']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit("E{$rowIdx}", \App\Services\ExportSanitizer::neutralizeFormula($r['college']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit("F{$rowIdx}", \App\Services\ExportSanitizer::neutralizeFormula($r['department']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit("G{$rowIdx}", \App\Services\ExportSanitizer::neutralizeFormula($r['status']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit("H{$rowIdx}", \App\Services\ExportSanitizer::neutralizeFormula($r['completionRate'] . '%'), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit("I{$rowIdx}", \App\Services\ExportSanitizer::neutralizeFormula($r['submittedAt']), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
 
                 $rowBg = ($i % 2 === 1) ? 'F8FAFC' : 'FFFFFF';
                 $sheet->getStyle("A{$rowIdx}:I{$rowIdx}")->applyFromArray([
@@ -1584,7 +1611,7 @@ class CoordinatorController extends BaseController
 
         $scopeService = new \App\Services\AssignmentScopeService();
         $verifiedScope = $scopeService->resolveCurrentUserScope();
-        if ($verifiedScope !== null && ($verifiedScope['valid'] ?? false) !== true) {
+        if (! $scopeService->isOrgScoped($verifiedScope)) {
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => (string) ($verifiedScope['message'] ?? 'Forbidden.'),
@@ -1603,7 +1630,7 @@ class CoordinatorController extends BaseController
 
         $db = \Config\Database::connect();
 
-        // 1. Identify the LATEST survey (preferring coordinator's campus or global surveys, newest first)
+        // 1. Identify the LATEST survey strictly within coordinator's campus or global surveys (never cross-campus)
         $latestSurvey = null;
         try {
             $surveyBuilder = $db->table('surveys')->select('id, title, campus_id, status');
@@ -1612,15 +1639,10 @@ class CoordinatorController extends BaseController
                     ->where('campus_id', $campusId)
                     ->orWhere('campus_id IS NULL', null, false)
                     ->groupEnd();
+            } else {
+                $surveyBuilder->where('1 = 0', null, false);
             }
             $latestSurvey = $surveyBuilder->orderBy('id', 'DESC')->get(1)->getRowArray();
-            if (! is_array($latestSurvey)) {
-                $latestSurvey = $db->table('surveys')
-                    ->select('id, title, campus_id, status')
-                    ->orderBy('id', 'DESC')
-                    ->get(1)
-                    ->getRowArray();
-            }
         } catch (\Throwable) {
             $latestSurvey = null;
         }
@@ -1636,9 +1658,7 @@ class CoordinatorController extends BaseController
             ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
             ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left');
 
-        if ($verifiedScope !== null) {
-            $scopeService->applyAlumniScope($alumniBuilder, $verifiedScope, 'a', 'c', 'd');
-        }
+        $scopeService->applyAlumniScope($alumniBuilder, $verifiedScope, 'a', 'c', 'd');
         if (! $isAllBatches) {
             $alumniBuilder->where('CAST(a."GraduationYear" AS TEXT)', $batchLabel);
         }
@@ -1699,52 +1719,45 @@ class CoordinatorController extends BaseController
             $empByRespId = [];
             if ($matchingResponseIds !== []) {
                 $ansRows = $db->table('answers a')
-                    ->select('a.response_id, a.answer_text, c.choice_text, q.question_text')
+                    ->select('a.response_id, a.answer_text, c.choice_text, q.question_text, q.analytics_key')
                     ->join('choices c', 'c.id = a.choice_id', 'left')
                     ->join('questions q', 'q.id = a.question_id', 'left')
                     ->whereIn('a.response_id', $matchingResponseIds)
                     ->get()
                     ->getResultArray();
 
+                $ansByResp = [];
                 foreach ($ansRows as $ans) {
-                    $qText = strtolower(trim((string) ($ans['question_text'] ?? '')));
-                    $val = strtolower(trim((string) ($ans['choice_text'] ?: $ans['answer_text'] ?: '')));
-                    if ($val === '') {
-                        continue;
-                    }
-                    if (str_contains($qText, 'employ') || str_contains($qText, 'status') || str_contains($qText, 'job') || str_contains($qText, 'work')) {
-                        if (
-                            str_contains($val, 'unemployed')
-                            || str_contains($val, 'not employed')
-                            || str_contains($val, 'never employed')
-                            || str_contains($val, 'jobless')
-                        ) {
-                            $empByRespId[(int) $ans['response_id']] = 'Unemployed';
-                        } elseif (
-                            str_contains($val, 'employed')
-                            || str_contains($val, 'self-employed')
-                            || str_contains($val, 'self employed')
-                            || str_contains($val, 'freelance')
-                            || str_contains($val, 'business owner')
-                        ) {
-                            $empByRespId[(int) $ans['response_id']] = 'Employed';
-                        }
+                    $ansByResp[(int) $ans['response_id']][] = $ans;
+                }
+                foreach ($ansByResp as $rId => $respAnsList) {
+                    $cls = \App\Services\AnalyticsService::classifyResponseAnswers($respAnsList);
+                    if ($cls !== null) {
+                        $empByRespId[$rId] = $cls;
                     }
                 }
             }
 
             foreach ($latestRespIdByEmail as $em => $rId) {
-                $statusByEmail[$em] = $empByRespId[$rId] ?? 'Employed';
+                if (isset($empByRespId[$rId])) {
+                    $statusByEmail[$em] = $empByRespId[$rId];
+                }
             }
         }
 
-        // 4. Aggregate totals & Graduation Cohort Breakdown by Batch
-        $employedCount = 0;
+        // 4. Aggregate totals & Graduation Cohort Breakdown by Batch (unified AnalyticsService formula)
+        $employedOnly = 0;
+        $selfEmployedCount = 0;
         $unemployedCount = 0;
         $notTrackedCount = 0;
+        $inactiveExcluded = 0;
         $cohortBuckets = [];
 
         foreach ($scopedAlumni as $al) {
+            if (! \App\Services\AnalyticsService::isActiveForCurrentAnalytics((string) ($al['Status'] ?? ''))) {
+                $inactiveExcluded++;
+                continue;
+            }
             $yr = trim((string) ($al['GraduationYear'] ?? '')) ?: 'Unlisted';
             if (! isset($cohortBuckets[$yr])) {
                 $cohortBuckets[$yr] = ['total' => 0, 'employed' => 0, 'unemployed' => 0, 'notTracked' => 0];
@@ -1753,11 +1766,14 @@ class CoordinatorController extends BaseController
 
             $em = strtolower(trim((string) ($al['Email'] ?? '')));
             if ($em !== '' && isset($statusByEmail[$em])) {
-                if ($statusByEmail[$em] === 'Unemployed') {
+                if ($statusByEmail[$em] === 'unemployed') {
                     $unemployedCount++;
                     $cohortBuckets[$yr]['unemployed']++;
+                } elseif ($statusByEmail[$em] === 'self_employed') {
+                    $selfEmployedCount++;
+                    $cohortBuckets[$yr]['employed']++;
                 } else {
-                    $employedCount++;
+                    $employedOnly++;
                     $cohortBuckets[$yr]['employed']++;
                 }
             } else {
@@ -1768,15 +1784,16 @@ class CoordinatorController extends BaseController
 
         ksort($cohortBuckets);
 
-        $totalGraduates = count($scopedAlumni);
-        $tracedCount = $employedCount + $unemployedCount;
-        // Employment Rate = Employed / Total Alumni in Batch (per coordinator specification)
-        $employmentRate = $totalGraduates > 0 ? round(($employedCount / $totalGraduates) * 100, 1) : 0.0;
-        $responseRate = $totalGraduates > 0 ? round(($tracedCount / $totalGraduates) * 100, 1) : 0.0;
+        $metrics = \App\Services\AnalyticsService::computeMetrics($employedOnly, $selfEmployedCount, $unemployedCount, $notTrackedCount, $inactiveExcluded);
+        $employedCount = $metrics['gainfullyEmployed'];
+        $totalGraduates = $metrics['totalActiveAlumni'];
+        $tracedCount = $metrics['trackedCount'];
+        $employmentRate = $metrics['employmentRate'];
+        $responseRate = $metrics['trackingRate'];
 
-        $pctEmp = $totalGraduates > 0 ? round(($employedCount / $totalGraduates) * 100, 1) : 0.0;
-        $pctUnemp = $totalGraduates > 0 ? round(($unemployedCount / $totalGraduates) * 100, 1) : 0.0;
-        $pctNot = $totalGraduates > 0 ? round(($notTrackedCount / $totalGraduates) * 100, 1) : 0.0;
+        $pctEmp = $metrics['pctEmployed'];
+        $pctUnemp = $metrics['pctUnemployed'];
+        $pctNot = $metrics['pctNotTracked'];
 
         $generatedAt = (new \DateTimeImmutable('now', new \DateTimeZone('Asia/Manila')))->format('F j, Y · g:i A');
         $esc = static fn ($v): string => htmlspecialchars((string) $v, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');

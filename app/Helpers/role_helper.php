@@ -12,7 +12,16 @@ if (! function_exists('role_config')) {
 if (! function_exists('normalize_role')) {
     function normalize_role(?string $role): string
     {
-        return str_replace(' ', '_', strtolower(trim((string) $role)));
+        $raw = str_replace(['-', ' '], '_', strtolower(trim((string) $role)));
+        $raw = preg_replace('/_+/', '_', $raw) ?? $raw;
+
+        return match ($raw) {
+            'developer', 'system_admin', 'sysadmin' => 'developer',
+            'head_admin', 'staff', 'admin'          => 'head_admin',
+            'coordinator', 'college_coordinator'    => 'coordinator',
+            'alumni', 'alumnus'                     => 'alumni',
+            default                                 => $raw,
+        };
     }
 }
 
@@ -84,14 +93,10 @@ if (! function_exists('login_redirect_for_role')) {
         $normalizedRole = normalize_role($role);
 
         if (is_developer_role($normalizedRole)) {
-            return base_url('developer/Dashboard.html');
+            return base_url('developer/Overview.html');
         }
 
         if ($normalizedRole === 'head_admin') {
-            return base_url('staff/Dashboard.html');
-        }
-
-        if ($normalizedRole === 'staff') {
             return base_url('staff/Dashboard.html');
         }
 
@@ -110,6 +115,10 @@ if (! function_exists('activity_user_type_for_role')) {
 
         if (is_developer_role($normalizedRole)) {
             return 'developer';
+        }
+
+        if ($normalizedRole === 'coordinator') {
+            return 'coordinator';
         }
 
         if (is_staff_role($normalizedRole)) {

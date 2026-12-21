@@ -45,8 +45,8 @@ const signupState = {
   otpSent: false,
   otpCooldownSeconds: 0,
   otpCode: '',
-  devOtp: null,
   mailSent: false,
+  privacyConsent: false,
 };
 let signupStep = 1;
 let countdownTimer = null;
@@ -459,23 +459,52 @@ async function fetchPsgcCollection(key) {
   return response.json();
 }
 
+const psgcBarangayCache = new Map();
+
+async function loadBarangaysForLocality(municipalityCode) {
+  const code = String(municipalityCode || '').trim();
+  if (!code) {
+    psgcData.barangays = [];
+    return;
+  }
+  if (psgcBarangayCache.has(code)) {
+    psgcData.barangays = psgcBarangayCache.get(code);
+    return;
+  }
+  try {
+    const response = await fetch(`https://psgc.gitlab.io/api/cities-municipalities/${encodeURIComponent(code)}/barangays.json`, { cache: 'force-cache' });
+    if (!response.ok) throw new Error('Unable to load barangays.');
+    const list = await response.json();
+    const safeList = Array.isArray(list) ? list : [];
+    psgcBarangayCache.set(code, safeList);
+    psgcData.barangays = safeList;
+  } catch (error) {
+    psgcData.barangays = [];
+    showAlert(signupAlert, 'Unable to load barangays for the selected city/municipality. Please retry.', 'error', 4000);
+  }
+}
+
 async function loadPsgcAddressData() {
   if (psgcLoaded || psgcLoading) return;
 
   psgcLoading = true;
   try {
-    const [provinces, municipalities, cities, barangays] = await Promise.all([
+    // Load only provinces, municipalities, and cities upfront (~150 KB).
+    // Barangays (~42,000 rows) are lazy-loaded per selected locality!
+    const [provinces, municipalities, cities] = await Promise.all([
       fetchPsgcCollection('provinces'),
       fetchPsgcCollection('municipalities'),
       fetchPsgcCollection('cities'),
-      fetchPsgcCollection('barangays'),
     ]);
 
     psgcData.provinces = provinces;
     psgcData.municipalities = municipalities;
     psgcData.cities = cities;
-    psgcData.barangays = barangays;
+    psgcData.barangays = [];
     psgcLoaded = true;
+    if (signupState.municipalityCode) {
+      await loadBarangaysForLocality(signupState.municipalityCode);
+    }
     syncAddressNames();
     renderStep();
   } catch (error) {
@@ -488,7 +517,12 @@ async function loadPsgcAddressData() {
 function syncSignupState() {
   Object.keys(signupState).forEach((key) => {
     const field = document.querySelector(`[data-signup-field="${key}"]`);
-    if (field) signupState[key] = field.value.trim();
+    if (!field) return;
+    if (field.type === 'checkbox') {
+      signupState[key] = Boolean(field.checked);
+    } else {
+      signupState[key] = field.value.trim();
+    }
   });
 }
 
@@ -661,7 +695,7 @@ function renderStep(errors = {}) {
             ` : ''}
           </div>
           <div class="email-input-row">
-            <input type="email" id="signupEmail" data-signup-field="email" value="${escapeHtml(signupState.email)}" placeholder="Enter your Gmail address" autocomplete="email" class="${invalidClass('email', errors)}" ${isVerified ? 'readonly style="background:#f8fafc; color:#1e293b; font-weight:600;"' : ''}>
+            <input type="email" id="signupEmail" data-signup-field="email" value="${escapeHtml(signupState.email)}" placeholder="Enter your email address (e.g. name@ustp.edu.ph)" autocomplete="email" class="${invalidClass('email', errors)}" ${isVerified ? 'readonly style="background:#f8fafc; color:#1e293b; font-weight:600;"' : ''}>
             ${isVerified ? `
               <button type="button" class="btn-edit-email" id="editEmailBtn" title="Use a different email">Change</button>
             ` : `
@@ -727,6 +761,21 @@ function renderStep(errors = {}) {
           </div>
           ${renderFieldError('confirmPassword', errors)}
           ${renderPasswordChecklist()}
+        </div>
+        <div class="form-group">
+          <div class="privacy-consent-box" style="background:#f8fafc;border:1px solid ${errors.privacyConsent ? '#dc2626' : '#cbd5e1'};border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.5;color:#334155;">
+            <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">
+              Data Privacy Notice &amp; Informed Consent (RA 10173)
+            </div>
+            <p style="margin:0 0 8px 0;">
+              In compliance with the <strong>Data Privacy Act of 2012 (Republic Act No. 10173)</strong>, USTP collects and processes your registration, contact, academic, and alumni tracer survey data solely for official graduate employability tracking, accreditation reporting, and university alumni services. Records and uploaded files are stored in encrypted cloud infrastructure (Supabase). If you later choose to request a Digital Alumni ID and upload a portrait photo, the image may be checked via Google Gemini Vision AI strictly for ID portrait quality validation.
+            </p>
+            <label for="signupPrivacyConsent" style="display:flex;align-items:flex-start;gap:9px;cursor:pointer;margin:0;color:#0f172a;font-weight:500;">
+              <input type="checkbox" id="signupPrivacyConsent" data-signup-field="privacyConsent" ${signupState.privacyConsent ? 'checked' : ''} style="margin-top:3px;width:16px;height:16px;accent-color:#1b365d;flex-shrink:0;cursor:pointer;">
+              <span>I have read and understood the Data Privacy Notice above and voluntarily give my informed consent to the collection and processing of my personal data.</span>
+            </label>
+          </div>
+          ${renderFieldError('privacyConsent', errors)}
         </div>
         <div class="wizard-actions">
           <button class="btn-back" id="signupBackBtn" type="button">Back</button>
@@ -798,8 +847,8 @@ function validateStep(step) {
     const rules = getPasswordRules();
     if (!signupState.email) {
       errors.email = 'Email address is required.';
-    } else if (!signupState.email.toLowerCase().endsWith('@gmail.com')) {
-      errors.email = 'Email address must end with @gmail.com.';
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(signupState.email.trim())) {
+      errors.email = 'Please enter a valid email address.';
     } else if (!signupState.isEmailVerified) {
       errors.email = 'Please verify your email address with the 6-digit code first.';
     }
@@ -812,6 +861,9 @@ function validateStep(step) {
       errors.confirmPassword = 'Confirm password is required.';
     } else if (!rules.match) {
       errors.confirmPassword = 'Passwords must match.';
+    }
+    if (!signupState.privacyConsent) {
+      errors.privacyConsent = 'Please accept the RA 10173 Data Privacy Notice & Informed Consent to create your account.';
     }
   }
 
@@ -890,6 +942,7 @@ async function handleSignup() {
       email: signupState.email,
       password: signupState.password,
       confirm_password: signupState.confirmPassword,
+      privacy_consent: signupState.privacyConsent ? '1' : '0',
     });
     const result = await response.json();
 
@@ -1098,13 +1151,13 @@ async function handleSendOtp() {
 
   const email = signupState.email.trim();
   if (!email) {
-    showAlert(signupAlert, 'Please enter your Gmail address first.', 'error');
+    showAlert(signupAlert, 'Please enter your email address first.', 'error');
     document.getElementById('signupEmail')?.focus();
     return;
   }
 
-  if (!email.toLowerCase().endsWith('@gmail.com')) {
-    showAlert(signupAlert, 'Email address must end with @gmail.com.', 'error');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    showAlert(signupAlert, 'Please enter a valid email address.', 'error');
     document.getElementById('signupEmail')?.focus();
     return;
   }
@@ -1138,7 +1191,6 @@ async function handleSendOtp() {
 
     signupState.otpSent = true;
     signupState.isEmailVerified = false;
-    signupState.devOtp = null;
     signupState.mailSent = true;
     startOtpCooldown(result.cooldown || 60);
 
@@ -1200,7 +1252,6 @@ async function handleVerifyOtp() {
     signupState.isEmailVerified = true;
     signupState.otpSent = false;
     signupState.otpCode = '';
-    signupState.devOtp = null;
     clearInterval(otpCooldownTimer);
     signupState.otpCooldownSeconds = 0;
     otpCooldownUntilMs = 0;
@@ -1222,7 +1273,6 @@ function handleEditEmail() {
   signupState.isEmailVerified = false;
   signupState.otpSent = false;
   signupState.otpCode = '';
-  signupState.devOtp = null;
   renderStep();
   setTimeout(() => {
     document.getElementById('signupEmail')?.focus();
@@ -1236,18 +1286,6 @@ function attachSignupStepEvents() {
   document.getElementById('verifyOtpBtn')?.addEventListener('click', handleVerifyOtp);
   document.getElementById('editEmailBtn')?.addEventListener('click', handleEditEmail);
   document.getElementById('resendOtpLink')?.addEventListener('click', handleSendOtp);
-
-  const fillDevBtn = document.getElementById('fillDevOtpBtn');
-  if (fillDevBtn) {
-    fillDevBtn.addEventListener('click', () => {
-      if (signupState.devOtp) {
-        const otpInput = document.getElementById('signupOtpCode');
-        if (otpInput) otpInput.value = signupState.devOtp;
-        signupState.otpCode = signupState.devOtp;
-        handleVerifyOtp();
-      }
-    });
-  }
 
   const otpInput = document.getElementById('signupOtpCode');
   if (otpInput) {
@@ -1315,7 +1353,10 @@ function attachSignupStepEvents() {
       if (event.target.dataset.signupField === 'municipalityCode') {
         signupState.barangayCode = '';
         syncAddressNames();
-        renderStep();
+        loadBarangaysForLocality(signupState.municipalityCode).then(() => {
+          syncAddressNames();
+          renderStep();
+        });
       }
 
       if (event.target.dataset.signupField === 'barangayCode') {
@@ -1871,12 +1912,21 @@ function initProfileCompletionModalListeners() {
 
 function setupEvents() {
   initProfileCompletionModalListeners();
-  if (loginBtn) {
+  const loginInnerForm = document.getElementById('loginInnerForm');
+  if (loginInnerForm) {
+    loginInnerForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      handleLogin();
+    });
+  } else if (loginBtn) {
     loginBtn.addEventListener('click', handleLogin);
   }
 
   tabButtons.forEach((button) => {
-    button.addEventListener('click', () => switchTab(button.dataset.target));
+    button.addEventListener('click', () => {
+      switchTab(button.dataset.target);
+      tabButtons.forEach((b) => b.setAttribute('aria-selected', b === button ? 'true' : 'false'));
+    });
   });
 
   if (openSignupLink) {
@@ -1901,6 +1951,108 @@ function setupEvents() {
   document.getElementById('loginPassword')?.addEventListener('keypress', (event) => {
     if (event.key === 'Enter') handleLogin();
   });
+
+  // Forgot / Reset Password flow via Supabase Auth
+  const forgotAlert = document.getElementById('forgotAlert');
+  const resetAlert = document.getElementById('resetAlert');
+  let recoveryAccessToken = '';
+
+  const showAuthFormOnly = (targetId, titleText, subtitleText) => {
+    forms.forEach((f) => f.classList.toggle('active', f.id === targetId));
+    tabButtons.forEach((b) => b.classList.toggle('active', b.dataset.target === targetId));
+    const heading = document.getElementById('authHeading');
+    const subheading = document.getElementById('authSubheading');
+    if (heading && titleText) heading.textContent = titleText;
+    if (subheading && subtitleText) subheading.textContent = subtitleText;
+  };
+
+  document.getElementById('openForgotPasswordLink')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    if (forgotAlert) forgotAlert.style.display = 'none';
+    showAuthFormOnly('forgotPasswordForm', 'Reset Password', 'We will email you a secure recovery link');
+    document.getElementById('forgotEmail')?.focus();
+  });
+
+  document.getElementById('backFromForgotLink')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    showAuthFormOnly('loginForm', 'Welcome Back', 'Please enter your credentials to access your account');
+  });
+
+  document.getElementById('backFromResetLink')?.addEventListener('click', (event) => {
+    event.preventDefault();
+    history.replaceState(null, '', window.location.pathname + window.location.search);
+    showAuthFormOnly('loginForm', 'Welcome Back', 'Please enter your credentials to access your account');
+  });
+
+  document.getElementById('forgotPasswordBtn')?.addEventListener('click', async () => {
+    const email = (document.getElementById('forgotEmail')?.value || '').trim();
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      showAlert(forgotAlert, 'Please enter a valid email address.', 'error');
+      return;
+    }
+    const btn = document.getElementById('forgotPasswordBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Sending...'; }
+    try {
+      const res = await postForm('auth/forgot-password', { email });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        showAlert(forgotAlert, data.message || 'Unable to process request right now.', 'error');
+      } else {
+        showAlert(forgotAlert, data.message || 'If an account exists, a reset link has been sent.', 'success', 0);
+      }
+    } catch {
+      showAlert(forgotAlert, 'Network error. Please try again.', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Send Reset Link'; }
+    }
+  });
+
+  document.getElementById('resetPasswordBtn')?.addEventListener('click', async () => {
+    const password = document.getElementById('resetNewPassword')?.value || '';
+    const confirmPassword = document.getElementById('resetConfirmPassword')?.value || '';
+    if (password.length < 8 || !/[A-Z]/.test(password) || !/\d/.test(password)) {
+      showAlert(resetAlert, 'Password must be at least 8 characters and include an uppercase letter and a number.', 'error');
+      return;
+    }
+    if (password !== confirmPassword) {
+      showAlert(resetAlert, 'Passwords do not match.', 'error');
+      return;
+    }
+    const btn = document.getElementById('resetPasswordBtn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Updating...'; }
+    try {
+      const res = await postForm('auth/reset-password', {
+        access_token: recoveryAccessToken,
+        password,
+        confirm_password: confirmPassword,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.success) {
+        showAlert(resetAlert, data.message || 'Unable to update password.', 'error');
+      } else {
+        showAlert(resetAlert, data.message || 'Password updated! Redirecting to sign in...', 'success', 0);
+        history.replaceState(null, '', window.location.pathname + window.location.search);
+        recoveryAccessToken = '';
+        setTimeout(() => {
+          showAuthFormOnly('loginForm', 'Welcome Back', 'Please enter your credentials to access your account');
+        }, 1600);
+      }
+    } catch {
+      showAlert(resetAlert, 'Network error. Please try again.', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = 'Update Password'; }
+    }
+  });
+
+  // Auto-open Reset Password form when arriving via Supabase Auth recovery link hash
+  if (window.location.hash && window.location.hash.includes('type=recovery')) {
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const token = hashParams.get('access_token') || '';
+    if (token) {
+      recoveryAccessToken = token;
+      showAuthFormOnly('resetPasswordForm', 'Set New Password', 'Complete your password recovery');
+    }
+  }
 }
 
 renderStep();

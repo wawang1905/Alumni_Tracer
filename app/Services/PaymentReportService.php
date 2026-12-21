@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
-use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
@@ -174,21 +173,21 @@ class PaymentReportService
                 $studentNumber = trim((string) ($p['student_number'] ?? ''));
                 $alumniId = trim((string) ($p['alumni_id'] ?? ''));
                 $idDisplay = $studentNumber !== '' ? $studentNumber : ($alumniId !== '' ? $alumniId : 'N/A');
-                $sheet->setCellValueExplicit("A{$currentRow}", $idDisplay, DataType::TYPE_STRING);
+                $sheet->setCellValueExplicit("A{$currentRow}", ExportSanitizer::neutralizeFormula($idDisplay), DataType::TYPE_STRING);
 
                 // 2. Full Name
                 $payerName = trim((string) ($p['payer_name'] ?? ''));
-                $sheet->setCellValue("B{$currentRow}", $payerName !== '' ? $payerName : 'N/A');
+                $sheet->setCellValueExplicit("B{$currentRow}", ExportSanitizer::neutralizeFormula($payerName !== '' ? $payerName : 'N/A'), DataType::TYPE_STRING);
 
                 // 3. Payment Purpose
                 $paymentPurpose = !empty($p['payment_purpose_name'])
                     ? $p['payment_purpose_name']
                     : $this->formatPaymentType((string) ($p['payment_type'] ?? ''));
-                $sheet->setCellValue("C{$currentRow}", $paymentPurpose);
+                $sheet->setCellValueExplicit("C{$currentRow}", ExportSanitizer::neutralizeFormula($paymentPurpose), DataType::TYPE_STRING);
 
                 // 4. Payment Method
                 $paymentMethod = $this->formatPaymentMethod((string) ($p['payment_method'] ?? ''));
-                $sheet->setCellValue("D{$currentRow}", $paymentMethod);
+                $sheet->setCellValueExplicit("D{$currentRow}", ExportSanitizer::neutralizeFormula($paymentMethod), DataType::TYPE_STRING);
 
                 // 5. Amount
                 $sheet->setCellValue("E{$currentRow}", $amountVal);
@@ -297,199 +296,6 @@ class PaymentReportService
     }
 
     /**
-     * Build the secondary "Summary" worksheet with cross-tabulation statistics.
-     */
-    private function buildSummarySheet($sheet, array $payments): void
-    {
-        $currencyFormat = '"₱"#,##0.00';
-
-        // Title
-        $sheet->setCellValue('A1', 'Payment Report - Analytical Summary');
-        $sheet->mergeCells('A1:F1');
-        $sheet->getStyle('A1')->getFont()->setSize(14)->setBold(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF1E3A8A'));
-        $sheet->getRowDimension(1)->setRowHeight(24);
-
-        $sheet->setCellValue('A2', 'Aggregated breakdowns by Payment Type, Method, Status, and College Collections.');
-        $sheet->mergeCells('A2:F2');
-        $sheet->getStyle('A2')->getFont()->setSize(10)->setItalic(true)->setColor(new \PhpOffice\PhpSpreadsheet\Style\Color('FF64748B'));
-        $sheet->getRowDimension(2)->setRowHeight(18);
-
-        // Compute Aggregates
-        $byType = [];
-        $byMethod = [];
-        $byStatus = [];
-        $byCollege = [];
-
-        foreach ($payments as $p) {
-            $type = !empty($p['payment_purpose_name'])
-                ? $p['payment_purpose_name']
-                : $this->formatPaymentType((string) ($p['payment_type'] ?? ''));
-            $method = $this->formatPaymentMethod((string) ($p['payment_method'] ?? ''));
-            $status = ucfirst(strtolower(trim((string) ($p['status'] ?? 'pending'))));
-            $college = trim((string) ($p['college_name'] ?? '')) ?: 'General / Unassigned';
-            $amt = (float) ($p['amount'] ?? 0);
-            $isVerified = strtolower(trim((string) ($p['status'] ?? ''))) === 'verified';
-
-            $byType[$type] = ($byType[$type] ?? 0) + 1;
-            $byMethod[$method] = ($byMethod[$method] ?? 0) + 1;
-            $byStatus[$status] = ($byStatus[$status] ?? 0) + 1;
-
-            if (!isset($byCollege[$college])) {
-                $byCollege[$college] = [
-                    'count' => 0,
-                    'verified_count' => 0,
-                    'verified_amount' => 0.00,
-                ];
-            }
-            $byCollege[$college]['count']++;
-            if ($isVerified) {
-                $byCollege[$college]['verified_count']++;
-                $byCollege[$college]['verified_amount'] += $amt;
-            }
-        }
-
-        // Table 1: Count by Status (Col A & B)
-        $r = 4;
-        $sheet->setCellValue("A{$r}", 'Transaction Status');
-        $sheet->setCellValue("B{$r}", 'Count');
-        $this->styleTableHeader($sheet, "A{$r}:B{$r}");
-        $r++;
-        $statusStart = $r;
-        foreach ($byStatus as $st => $cnt) {
-            $sheet->setCellValue("A{$r}", $st);
-            $sheet->setCellValue("B{$r}", $cnt);
-            $sheet->getStyle("B{$r}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $r++;
-        }
-        $this->styleTableBody($sheet, "A{$statusStart}:B" . ($r - 1));
-
-        // Table 2: Count by Payment Method (Col D & E)
-        $r2 = 4;
-        $sheet->setCellValue("D{$r2}", 'Payment Method');
-        $sheet->setCellValue("E{$r2}", 'Count');
-        $this->styleTableHeader($sheet, "D{$r2}:E{$r2}");
-        $r2++;
-        $methodStart = $r2;
-        foreach ($byMethod as $mth => $cnt) {
-            $sheet->setCellValue("D{$r2}", $mth);
-            $sheet->setCellValue("E{$r2}", $cnt);
-            $sheet->getStyle("E{$r2}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $r2++;
-        }
-        $this->styleTableBody($sheet, "D{$methodStart}:E" . ($r2 - 1));
-
-        // Table 3: Count by Payment Type (Col A & B, below status)
-        $r3 = max($r, $r2) + 2;
-        $sheet->setCellValue("A{$r3}", 'Payment Purpose / Type');
-        $sheet->setCellValue("B{$r3}", 'Count');
-        $this->styleTableHeader($sheet, "A{$r3}:B{$r3}");
-        $r3++;
-        $typeStart = $r3;
-        foreach ($byType as $tp => $cnt) {
-            $sheet->setCellValue("A{$r3}", $tp);
-            $sheet->setCellValue("B{$r3}", $cnt);
-            $sheet->getStyle("B{$r3}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $r3++;
-        }
-        $this->styleTableBody($sheet, "A{$typeStart}:B" . ($r3 - 1));
-
-        // Table 4: Collections by College (Col D, E, F, below method)
-        $r4 = max($r, $r2) + 2;
-        $sheet->setCellValue("D{$r4}", 'College Name');
-        $sheet->setCellValue("E{$r4}", 'Verified Trans.');
-        $sheet->setCellValue("F{$r4}", 'Verified Collections');
-        $this->styleTableHeader($sheet, "D{$r4}:F{$r4}");
-        $r4++;
-        $colStart = $r4;
-        foreach ($byCollege as $clg => $data) {
-            $sheet->setCellValue("D{$r4}", $clg);
-            $sheet->setCellValue("E{$r4}", $data['verified_count']);
-            $sheet->setCellValue("F{$r4}", $data['verified_amount']);
-            $sheet->getStyle("E{$r4}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $sheet->getStyle("F{$r4}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
-            $sheet->getStyle("F{$r4}")->getNumberFormat()->setFormatCode($currencyFormat);
-            $r4++;
-        }
-        $this->styleTableBody($sheet, "D{$colStart}:F" . ($r4 - 1));
-
-        // Adjust column widths on Summary Sheet
-        $sheet->getColumnDimension('A')->setWidth(30);
-        $sheet->getColumnDimension('B')->setWidth(14);
-        $sheet->getColumnDimension('C')->setWidth(6);
-        $sheet->getColumnDimension('D')->setWidth(36);
-        $sheet->getColumnDimension('E')->setWidth(18);
-        $sheet->getColumnDimension('F')->setWidth(24);
-    }
-
-    private function styleTableHeader($sheet, string $range): void
-    {
-        $sheet->getStyle($range)->applyFromArray([
-            'font' => [
-                'bold' => true,
-                'color' => ['rgb' => 'FFFFFF'],
-                'size' => 10,
-            ],
-            'fill' => [
-                'fillType' => Fill::FILL_SOLID,
-                'startColor' => ['rgb' => '1E3A8A'],
-            ],
-            'alignment' => [
-                'horizontal' => Alignment::HORIZONTAL_CENTER,
-                'vertical' => Alignment::VERTICAL_CENTER,
-            ],
-            'borders' => [
-                'allBorders' => [
-                    'borderStyle' => Border::BORDER_THIN,
-                    'color' => ['rgb' => '0F172A'],
-                ],
-            ],
-        ]);
-    }
-
-    private function styleTableBody($sheet, string $range): void
-    {
-        $sheet->getStyle($range)->applyFromArray([
-            'borders' => [
-                'allBorders' => [
-                    'borderStyle' => Border::BORDER_THIN,
-                    'color' => ['rgb' => 'CBD5E1'],
-                ],
-            ],
-            'alignment' => [
-                'vertical' => Alignment::VERTICAL_CENTER,
-            ],
-        ]);
-    }
-
-    /**
-     * Resolve and format the verifier complete name.
-     */
-    private function resolveVerifierName(array $p): string
-    {
-        if (empty($p['verified_by'])) {
-            return 'N/A';
-        }
-
-        $uaFirst = trim((string) ($p['ua_first_name'] ?? ''));
-        $uaLast = trim((string) ($p['ua_last_name'] ?? ''));
-        if ($uaFirst !== '' || $uaLast !== '') {
-            return trim("{$uaFirst} {$uaLast}");
-        }
-
-        $stFirst = trim((string) ($p['st_first_name'] ?? ''));
-        $stLast = trim((string) ($p['st_last_name'] ?? ''));
-        if ($stFirst !== '' || $stLast !== '') {
-            return trim("{$stFirst} {$stLast}");
-        }
-
-        if (!empty($p['verifier_name'])) {
-            return trim((string) $p['verifier_name']);
-        }
-
-        return 'Authorized Staff';
-    }
-
-    /**
      * Format payment type into user-friendly title.
      */
     private function formatPaymentType(string $type): string
@@ -522,42 +328,6 @@ class PaymentReportService
         ];
 
         return $map[$method] ?? ucwords(str_replace('_', ' ', $method ?: 'Cash'));
-    }
-
-    /**
-     * Format submitted_by_role nicely.
-     */
-    private function formatRecordedByRole(string $role): string
-    {
-        $clean = strtolower(trim($role));
-        if ($clean === 'head_admin' || $clean === 'admin' || $clean === 'head admin') {
-            return 'Head Admin';
-        }
-        if ($clean === 'coordinator') {
-            return 'Coordinator';
-        }
-        if ($clean === 'alumni') {
-            return 'Alumni';
-        }
-
-        return ucwords(str_replace('_', ' ', $role ?: 'System'));
-    }
-
-    /**
-     * Format date value safely into readable representation.
-     */
-    private function formatDateValue(?string $rawDate): string
-    {
-        if (!$rawDate || trim($rawDate) === '' || str_starts_with($rawDate, '0000-00-00')) {
-            return 'N/A';
-        }
-
-        $time = strtotime($rawDate);
-        if ($time === false) {
-            return (string) $rawDate;
-        }
-
-        return date('Y-m-d H:i:s', $time);
     }
 
     /**

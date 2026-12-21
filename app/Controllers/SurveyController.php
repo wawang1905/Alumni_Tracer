@@ -50,9 +50,30 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $surveys = $this->getStructuredSurveys();
+        $total = count($surveys);
+        $rawPage = $this->request->getGet('page');
+        $rawPerPage = $this->request->getGet('per_page');
+        if ($rawPage !== null || $rawPerPage !== null) {
+            $perPage = max(1, min(100, (int) ($rawPerPage ?: 20)));
+            $page = max(1, (int) ($rawPage ?: 1));
+            $offset = ($page - 1) * $perPage;
+            return $this->response->setJSON([
+                'success'    => true,
+                'data'       => array_slice($surveys, $offset, $perPage),
+                'pagination' => [
+                    'page'        => $page,
+                    'per_page'    => $perPage,
+                    'total'       => $total,
+                    'total_pages' => max(1, (int) ceil($total / $perPage)),
+                ],
+            ]);
+        }
+
         return $this->response->setJSON([
             'success' => true,
-            'data' => $this->getStructuredSurveys(),
+            'data'    => $surveys,
+            'total'   => $total,
         ]);
     }
 
@@ -72,7 +93,6 @@ class SurveyController extends BaseController
         $openDatetime = $this->normalizeSurveyDatetime($raw['open_datetime'] ?? null);
         $closeDatetime = $this->normalizeSurveyDatetime($raw['close_datetime'] ?? null);
         $scheduledFor = $this->normalizeSurveyDatetime($raw['scheduled_for'] ?? null);
-
         if ($scheduledFor !== null && strtotime($scheduledFor) <= time()) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
@@ -102,7 +122,7 @@ class SurveyController extends BaseController
 
         $this->db->transStart();
 
-        $this->surveyModel->insert([
+        $surveyInsert = [
             'title' => $title,
             'description' => $description,
             'campus_id' => $creatorCampusId > 0 ? $creatorCampusId : null,
@@ -112,7 +132,11 @@ class SurveyController extends BaseController
             'open_datetime' => $openDatetime,
             'close_datetime' => $closeDatetime,
             'survey_state' => 'not posted',
-        ]);
+        ];
+        if ($scheduledFor !== null) {
+            $surveyInsert['scheduled_for'] = $scheduledFor;
+        }
+        $this->surveyModel->insert($surveyInsert);
         $surveyId = (int) $this->surveyModel->getInsertID();
 
         $this->syncSurveyStructure($surveyId, $categories);
@@ -287,12 +311,16 @@ class SurveyController extends BaseController
 
         $this->db->transStart();
 
-        $this->surveyModel->update($surveyId, [
+        $surveyUpdate = [
             'title' => $title,
             'description' => $description,
             'open_datetime' => $openDatetime,
             'close_datetime' => $closeDatetime,
-        ]);
+        ];
+        if (array_key_exists('scheduled_for', $raw)) {
+            $surveyUpdate['scheduled_for'] = $scheduledFor;
+        }
+        $this->surveyModel->update($surveyId, $surveyUpdate);
 
         if ($categoriesProvided) {
             $this->syncSurveyStructure($surveyId, $categories);
@@ -451,9 +479,15 @@ class SurveyController extends BaseController
             $this->request
         );
 
+        $inactivityResult = null;
+        if ($status === 'closed' && $oldStatus !== 'closed') {
+            $inactivityResult = (new \App\Services\AlumniInactivityService())->processClosedSurvey($surveyId);
+        }
+
         return $this->response->setJSON([
             'success' => true,
             'message' => $status === 'closed' ? 'Survey closed to alumni responses.' : 'Survey reopened.',
+            'inactivity_tracking' => $inactivityResult,
             'data' => $this->formatSurvey(
                 is_array($updated) ? $updated : $survey,
                 $this->getCategoriesForSurvey($surveyId)
@@ -619,7 +653,10 @@ class SurveyController extends BaseController
             'category_id' => $categoryId,
             'question_text' => $text,
             'question_type' => $type,
-            'required' => filter_var($this->request->getPost('required'), FILTER_VALIDATE_BOOLEAN),
+            'required' => filter_var($raw['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'analytics_key' => isset($raw['analytics_key']) && trim((string) $raw['analytics_key']) !== ''
+                ? trim((string) $raw['analytics_key'])
+                : null,
         ]);
         $questionId = (int) $this->questionModel->getInsertID();
 
@@ -719,12 +756,19 @@ class SurveyController extends BaseController
 
         $this->db->transStart();
 
-        $this->questionModel->update($questionId, [
+        $questionUpdate = [
             'category_id' => $categoryId,
             'question_text' => $text,
             'question_type' => $type,
-            'required' => filter_var($this->request->getPost('required'), FILTER_VALIDATE_BOOLEAN),
-        ]);
+            'required' => array_key_exists('required', $raw)
+                ? filter_var($raw['required'], FILTER_VALIDATE_BOOLEAN)
+                : filter_var($question['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
+        ];
+        if (array_key_exists('analytics_key', $raw)) {
+            $cleanAnalyticsKey = trim((string) ($raw['analytics_key'] ?? ''));
+            $questionUpdate['analytics_key'] = $cleanAnalyticsKey !== '' ? $cleanAnalyticsKey : null;
+        }
+        $this->questionModel->update($questionId, $questionUpdate);
 
         $this->choiceModel->where('question_id', $questionId)->delete();
         foreach (in_array($type, ['multiple_choice', 'checkbox'], true) ? $options : [] as $option) {
@@ -789,7 +833,9 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $this->deleteSurveyAnswerImagesForQuestionIds([$questionId]);
         $this->db->transStart();
+        $this->db->table('question_logic')->where('question_id', $questionId)->delete();
         $this->db->table('answers')->where('question_id', $questionId)->delete();
         $this->choiceModel->where('question_id', $questionId)->delete();
         $this->questionModel->delete($questionId);
@@ -839,6 +885,19 @@ class SurveyController extends BaseController
             ]);
         }
 
+        if (! $isStaffProxy) {
+            $rawConsent = $raw['privacy_consent'] ?? $this->request->getPost('privacy_consent');
+            $consentAccepted = is_bool($rawConsent)
+                ? $rawConsent
+                : in_array(strtolower(trim((string) $rawConsent)), ['1', 'true', 'yes', 'on'], true);
+            if (! $consentAccepted) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'success' => false,
+                    'message' => 'Please confirm the RA 10173 Data Privacy Notice & Informed Consent before submitting your survey.',
+                ]);
+            }
+        }
+
         $questions = $this->getQuestionRecordsForSurvey($surveyId);
         if ($questions === []) {
             return $this->response->setStatusCode(422)->setJSON([
@@ -870,6 +929,22 @@ class SurveyController extends BaseController
         $questionMap = [];
         foreach ($questions as $question) {
             $questionMap[(int) $question['id']] = $question;
+        }
+
+        // Batch-load all valid choices for this survey in one query (eliminates N+1 choice lookups)
+        $validChoiceMapByQuestion = [];
+        $questionIdsForChoices = array_keys($questionMap);
+        if ($questionIdsForChoices !== []) {
+            $allChoiceRows = $this->choiceModel
+                ->whereIn('question_id', $questionIdsForChoices)
+                ->findAll();
+            foreach ($allChoiceRows as $cr) {
+                $qIdKey = (int) ($cr['question_id'] ?? 0);
+                $cIdKey = (int) ($cr['id'] ?? 0);
+                if ($qIdKey > 0 && $cIdKey > 0) {
+                    $validChoiceMapByQuestion[$qIdKey][$cIdKey] = $cr;
+                }
+            }
         }
 
         $normalizedAnswers = [];
@@ -913,10 +988,12 @@ class SurveyController extends BaseController
                     continue;
                 }
 
-                $validChoices = $this->choiceModel
-                    ->where('question_id', $questionId)
-                    ->whereIn('id', $selectedIds)
-                    ->findAll();
+                $validChoices = [];
+                foreach ($selectedIds as $sid) {
+                    if (isset($validChoiceMapByQuestion[$questionId][$sid])) {
+                        $validChoices[] = $validChoiceMapByQuestion[$questionId][$sid];
+                    }
+                }
 
                 if ($validChoices === []) {
                     $normalizedAnswers[] = [
@@ -955,10 +1032,7 @@ class SurveyController extends BaseController
                     continue;
                 }
 
-                $choice = $this->choiceModel
-                    ->where('id', $choiceId)
-                    ->where('question_id', $questionId)
-                    ->first();
+                $choice = $validChoiceMapByQuestion[$questionId][$choiceId] ?? null;
 
                 if (! is_array($choice)) {
                     $normalizedAnswers[] = [
@@ -1068,33 +1142,158 @@ class SurveyController extends BaseController
             $isStaffProxy
         );
 
-        if (! $isStaffProxy && ! $this->surveyAllowsMultipleResponses($survey) && $respondentEmail !== null) {
+        $currentBatch = $this->getSurveyCurrentBatch($survey);
+        $resubmitResponseId = 0;
+        if (! $isStaffProxy && $respondentEmail !== null) {
             $existingResponse = $this->responseModel
                 ->where('survey_id', $surveyId)
+                ->where('survey_number', $currentBatch)
                 ->where('user_email', $respondentEmail)
+                ->orderBy('id', 'DESC')
                 ->first();
 
             if (is_array($existingResponse)) {
-                return $this->response->setStatusCode(409)->setJSON([
+                $existingStatus = strtolower(trim((string) ($existingResponse['review_status'] ?? 'pending')));
+                if (in_array($existingStatus, ['rejected', 'needs_revision'], true)) {
+                    $resubmitResponseId = (int) ($existingResponse['id'] ?? 0);
+                } elseif (! $this->surveyAllowsMultipleResponses($survey)) {
+                    return $this->response->setStatusCode(409)->setJSON([
+                        'success' => false,
+                        'message' => 'You already submitted this survey for the current batch.',
+                    ]);
+                } else {
+                    // Multi-response survey in same batch: update existing cycle response cleanly under unique_response_per_batch
+                    $resubmitResponseId = (int) ($existingResponse['id'] ?? 0);
+                }
+            }
+        }
+
+        // Check conditional mandatory Proof of Employment (Company ID or Certificate of Employment)
+        // when an alumnus reports Employed or Self-Employed.
+        $reportsGainfullyEmployed = false;
+        if (! $isStaffProxy) {
+            $choiceIdsToCheck = [];
+            foreach ($normalizedAnswers as $na) {
+                if (! empty($na['choice_id'])) {
+                    $choiceIdsToCheck[] = (int) $na['choice_id'];
+                }
+            }
+            $choiceTextMap = [];
+            if ($choiceIdsToCheck !== []) {
+                $cRows = $this->choiceModel->whereIn('id', array_values(array_unique($choiceIdsToCheck)))->findAll();
+                foreach ($cRows as $cr) {
+                    $choiceTextMap[(int) $cr['id']] = (string) ($cr['choice_text'] ?? '');
+                }
+            }
+            $evalAnswers = [];
+            foreach ($normalizedAnswers as $na) {
+                $qRow = $questionMap[(int) $na['question_id']] ?? [];
+                $evalAnswers[] = [
+                    'question_text' => (string) ($qRow['question_text'] ?? ''),
+                    'analytics_key' => (string) ($qRow['analytics_key'] ?? ''),
+                    'choice_text'   => ! empty($na['choice_id']) ? ($choiceTextMap[(int) $na['choice_id']] ?? '') : '',
+                    'answer_text'   => (string) ($na['answer_text'] ?? ''),
+                ];
+            }
+            $employmentCls = \App\Services\AnalyticsService::classifyResponseAnswers($evalAnswers);
+            $reportsGainfullyEmployed = \App\Services\AnalyticsService::isGainfullyEmployed($employmentCls);
+        }
+
+        $employmentProofFile = $this->request->getFile('employment_proof');
+        $hasEmploymentProofUpload = ($employmentProofFile instanceof UploadedFile)
+            && $employmentProofFile->isValid()
+            && $employmentProofFile->getError() !== UPLOAD_ERR_NO_FILE;
+
+        if (! $isStaffProxy && $reportsGainfullyEmployed && ! $hasEmploymentProofUpload) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Proof of Employment (Company ID or Certificate of Employment in JPG, PNG, or PDF up to 5 MB) is required when reporting Employed or Self-Employed.',
+                'requires_employment_proof' => true,
+            ]);
+        }
+
+        if ($hasEmploymentProofUpload) {
+            $proofMime = strtolower((string) $employmentProofFile->getMimeType());
+            if (! in_array($proofMime, ['image/jpeg', 'image/png', 'application/pdf'], true)) {
+                return $this->response->setStatusCode(422)->setJSON([
                     'success' => false,
-                    'message' => 'You already submitted this survey.',
+                    'message' => 'Proof of Employment must be a JPG, PNG, or PDF file.',
+                ]);
+            }
+            if (($employmentProofFile->getSize() ?? 0) > 5 * 1024 * 1024) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'success' => false,
+                    'message' => 'Proof of Employment must be 5 MB or smaller.',
                 ]);
             }
         }
 
         $responseId = 0;
         $savedImagePaths = [];
+        $employmentProofStoredPath = null;
         $this->db->transStart();
 
-        $this->responseModel->insert([
-            'survey_id' => $surveyId,
-            'user_email' => $respondentEmail,
-            'submitted_at' => date('Y-m-d H:i:s'),
-            'survey_number' => 1,
-            'user_name' => $respondentName,
-            'user_id' => $respondentUserId,
-        ]);
-        $responseId = (int) $this->responseModel->getInsertID();
+        if ($resubmitResponseId > 0) {
+            $this->responseModel->update($resubmitResponseId, [
+                'submitted_at'  => date('Y-m-d H:i:s'),
+                'user_name'     => $respondentName,
+                'user_id'       => $respondentUserId,
+                'review_status' => 'pending',
+            ]);
+            $this->answerModel->where('response_id', $resubmitResponseId)->delete();
+            $responseId = $resubmitResponseId;
+        } else {
+            $this->responseModel->insert([
+                'survey_id' => $surveyId,
+                'user_email' => $respondentEmail,
+                'submitted_at' => date('Y-m-d H:i:s'),
+                'survey_number' => $currentBatch,
+                'user_name' => $respondentName,
+                'user_id' => $respondentUserId,
+                'review_status' => 'pending',
+            ]);
+            $responseId = (int) $this->responseModel->getInsertID();
+        }
+
+        if ($hasEmploymentProofUpload) {
+            $proofOriginalName = (string) $employmentProofFile->getClientName();
+            $proofStoredMime = (string) ($proofMime !== '' ? $proofMime : ($employmentProofFile->getMimeType() ?: 'application/octet-stream'));
+            $proofStoredSize = (int) ($employmentProofFile->getSize() ?? 0);
+            $proofExt = strtolower($employmentProofFile->getExtension() ?: $employmentProofFile->guessExtension() ?: 'pdf');
+            $proofStoredName = 'emp_proof_' . $responseId . '_' . bin2hex(random_bytes(6)) . '.' . $proofExt;
+            $storage = new \App\Services\SupabaseStorageService();
+            if ($storage->isConfigured()) {
+                $uploadedProofRef = $storage->uploadUploadedFile(
+                    $employmentProofFile,
+                    'employment_proof/' . $proofStoredName,
+                    false,
+                    true
+                );
+                $employmentProofStoredPath = $uploadedProofRef;
+            }
+            if ($employmentProofStoredPath === null) {
+                $proofDir = rtrim(WRITEPATH, '\\/') . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'employment_proof';
+                if (! is_dir($proofDir)) {
+                    mkdir($proofDir, 0750, true);
+                }
+                $employmentProofFile->move($proofDir, $proofStoredName, true);
+                $employmentProofStoredPath = 'uploads/employment_proof/' . $proofStoredName;
+            }
+
+            $alumniForProof = $respondentEmail !== null ? $this->alumniModel->findByEmail($respondentEmail) : null;
+            if (is_array($alumniForProof) && ! empty($alumniForProof['id'])) {
+                $filesModel = new \App\Models\AlumniFilesModel();
+                $filesModel->insert([
+                    'Alumni_ID'     => (int) $alumniForProof['id'],
+                    'File_Type'     => 'employment_proof',
+                    'Original_Name' => $proofOriginalName,
+                    'Stored_Name'   => $proofStoredName,
+                    'File_Path'     => $employmentProofStoredPath,
+                    'Mime_Type'     => $proofStoredMime,
+                    'File_Size'     => $proofStoredSize,
+                ]);
+            }
+        }
 
         foreach ($normalizedAnswers as $answer) {
             $answerImagePath = null;
@@ -1143,6 +1342,22 @@ class SurveyController extends BaseController
         }
 
         $surveyTitle = (string) ($survey['title'] ?? ('Survey #' . $surveyId));
+        if (! $isStaffProxy && $respondentEmail !== null) {
+            try {
+                if ($this->db->fieldExists('consent_accepted_at', 'alumni')) {
+                    $this->db->table('alumni')
+                        ->where('LOWER("Email")', strtolower($respondentEmail))
+                        ->where('consent_accepted_at IS NULL', null, false)
+                        ->update(['consent_accepted_at' => date('Y-m-d H:i:s')]);
+                }
+            } catch (\Throwable $e) {
+                log_message('debug', 'SurveyController::submitResponse consent stamp skipped: {msg}', ['msg' => $e->getMessage()]);
+            }
+        }
+        if (! $isStaffProxy && $respondentEmail !== null) {
+            (new \App\Services\AlumniInactivityService())->reactivateByEmail($respondentEmail);
+        }
+
         \App\Models\Activity_Model::record(
             'Survey Submitted',
             'surveys',
@@ -1182,6 +1397,15 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Forbidden. Only administrators and coordinators can list survey responses.',
+            ]);
+        }
+
         $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
@@ -1190,10 +1414,32 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $responses = $this->getStructuredResponses($surveyId);
+        $total = count($responses);
+        $rawPage = $this->request->getGet('page');
+        $rawPerPage = $this->request->getGet('per_page');
+        if ($rawPage !== null || $rawPerPage !== null) {
+            $perPage = max(1, min(200, (int) ($rawPerPage ?: 50)));
+            $page = max(1, (int) ($rawPage ?: 1));
+            $offset = ($page - 1) * $perPage;
+            return $this->response->setJSON([
+                'success'    => true,
+                'survey'     => $this->formatSurvey($survey, $this->getCategoriesForSurvey($surveyId)),
+                'responses'  => array_slice($responses, $offset, $perPage),
+                'pagination' => [
+                    'page'        => $page,
+                    'per_page'    => $perPage,
+                    'total'       => $total,
+                    'total_pages' => max(1, (int) ceil($total / $perPage)),
+                ],
+            ]);
+        }
+
         return $this->response->setJSON([
-            'success' => true,
-            'survey' => $this->formatSurvey($survey, $this->getCategoriesForSurvey($surveyId)),
-            'responses' => $this->getStructuredResponses($surveyId),
+            'success'   => true,
+            'survey'    => $this->formatSurvey($survey, $this->getCategoriesForSurvey($surveyId)),
+            'responses' => $responses,
+            'total'     => $total,
         ]);
     }
 
@@ -1206,6 +1452,15 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Forbidden. You do not have permission to view this response.',
+            ]);
+        }
+
         $response = $this->responseModel->find($responseId);
         if (! is_array($response)) {
             return $this->response->setStatusCode(404)->setJSON([
@@ -1214,14 +1469,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        if (! is_array($this->findScopedSurvey((int) ($response['survey_id'] ?? 0)))) {
-            return $this->response->setStatusCode(404)->setJSON([
-                'success' => false,
-                'message' => 'Response not found.',
-            ]);
-        }
-
-        $surveyId = (int) $response['survey_id'];
+        $surveyId = (int) ($response['survey_id'] ?? 0);
         $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
@@ -1240,7 +1488,7 @@ class SurveyController extends BaseController
 
         return $this->response->setJSON([
             'success' => true,
-            'survey' => is_array($survey) ? $this->formatSurvey($survey, $this->getCategoriesForSurvey($surveyId)) : null,
+            'survey' => $this->formatSurvey($survey, $this->getCategoriesForSurvey($surveyId)),
             'response' => $formattedResponse,
         ]);
     }
@@ -1287,14 +1535,24 @@ class SurveyController extends BaseController
 
         $raw = $this->getRequestData();
         $reviewStatus = strtolower(trim((string) ($raw['review_status'] ?? '')));
-        if (! in_array($reviewStatus, ['reviewed', 'needs_revision'], true)) {
+        // Accept legacy 'reviewed' as 'approved' while supporting full verification workflow
+        if ($reviewStatus === 'reviewed') {
+            $reviewStatus = 'approved';
+        }
+        if (! in_array($reviewStatus, ['pending', 'approved', 'rejected', 'needs_revision'], true)) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'review_status must be "reviewed" or "needs_revision".',
+                'message' => 'review_status must be "pending", "approved", "rejected", or "needs_revision".',
             ]);
         }
 
         $reviewComment = trim((string) ($raw['review_comment'] ?? ''));
+        if (in_array($reviewStatus, ['rejected', 'needs_revision'], true) && $reviewComment === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Please provide remarks explaining why this response is rejected or needs revision.',
+            ]);
+        }
         $reviewerEmail = trim((string) (session('auth_user.email') ?? ''));
         $staffRow = $reviewerEmail !== ''
             ? $this->db->table('staffs')->where('Email', $reviewerEmail)->get()->getRowArray()
@@ -1366,9 +1624,12 @@ class SurveyController extends BaseController
 
         return $this->response->setJSON([
             'success' => true,
-            'message' => $reviewStatus === 'reviewed'
-                ? 'Response marked as reviewed.'
-                : 'Response flagged as needing revision.',
+            'message' => match ($reviewStatus) {
+                'approved'       => 'Response approved successfully.',
+                'rejected'       => 'Response rejected. The alumnus may resubmit with updated documentation.',
+                'needs_revision' => 'Response flagged for revision. The alumnus may resubmit.',
+                default          => 'Response marked as pending review.',
+            },
             'response' => $formatted,
         ]);
     }
@@ -1376,7 +1637,7 @@ class SurveyController extends BaseController
     public function answerImage(int $answerId): ResponseInterface
     {
         $currentRole = strtolower(trim((string) (session('auth_user.role') ?? '')));
-        if (! session()->has('auth_user') || ! in_array($currentRole, ['head_admin', 'coordinator'], true)) {
+        if (! session()->has('auth_user')) {
             return $this->response->setStatusCode(401)->setBody('Unauthorized.');
         }
 
@@ -1385,12 +1646,27 @@ class SurveyController extends BaseController
             return $this->response->setStatusCode(404)->setBody('Image not found.');
         }
 
-        if (in_array($currentRole, ['coordinator', 'head_admin'], true)) {
-            $responseRecord = $this->responseModel->find((int) ($answer['response_id'] ?? 0));
-            $formattedResponse = is_array($responseRecord) ? $this->formatResponseRecord($responseRecord) : null;
-            if ($formattedResponse === null || $this->scopeResponsesForCurrentCoordinator([$formattedResponse]) === []) {
+        $responseRecord = $this->responseModel->find((int) ($answer['response_id'] ?? 0));
+        if (! is_array($responseRecord)) {
+            return $this->response->setStatusCode(404)->setBody('Image not found.');
+        }
+
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+
+        if ($scopeService->isSelfScope($scope)) {
+            $ownEmail = strtolower(trim((string) (session('auth_user.email') ?? '')));
+            $respEmail = strtolower(trim((string) ($responseRecord['user_email'] ?? '')));
+            if ($ownEmail === '' || $ownEmail !== $respEmail) {
                 return $this->response->setStatusCode(403)->setBody('Forbidden.');
             }
+        } elseif ($scopeService->isOrgScoped($scope)) {
+            $formattedResponse = $this->formatResponseRecord($responseRecord);
+            if ($this->scopeResponsesForCurrentCoordinator([$formattedResponse]) === []) {
+                return $this->response->setStatusCode(403)->setBody('Forbidden.');
+            }
+        } elseif (! $scopeService->isGlobalScope($scope)) {
+            return $this->response->setStatusCode(403)->setBody('Forbidden.');
         }
 
         $relativePath = trim((string) ($answer['answer_image_path'] ?? ''));
@@ -1398,12 +1674,41 @@ class SurveyController extends BaseController
             return $this->response->setStatusCode(404)->setBody('Image not found.');
         }
 
-        if ($this->isSupabaseStoragePath($relativePath)) {
-            return redirect()->to($this->buildSupabasePublicUrl($this->extractSupabaseObjectPath($relativePath)));
+        if (! $scopeService->isSelfScope($scope)) {
+            \App\Models\Activity_Model::record(
+                'Accessed Survey Answer Attachment',
+                'privacy_audit',
+                "Accessed private survey answer image #{$answerId}.",
+                [
+                    'affected_record_id' => (string) $answerId,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
         }
 
-        $absolutePath = $this->resolveSurveyAnswerImagePath($relativePath);
-        if (! is_file($absolutePath)) {
+        $storage = new \App\Services\SupabaseStorageService();
+        if ($storage->isSupabaseReference($relativePath)) {
+            $downloaded = $storage->downloadObject($relativePath);
+            if (is_array($downloaded) && $downloaded['body'] !== '') {
+                return $this->response
+                    ->setContentType($downloaded['contentType'] ?: 'application/octet-stream')
+                    ->setHeader('Cache-Control', 'private, no-store, max-age=0')
+                    ->setHeader('X-Content-Type-Options', 'nosniff')
+                    ->setHeader('Content-Disposition', 'inline')
+                    ->setBody($downloaded['body']);
+            }
+            $signedUrl = $storage->createSignedUrl($relativePath, 120);
+            if ($signedUrl !== null) {
+                return $this->response
+                    ->setHeader('Cache-Control', 'private, no-store')
+                    ->redirect($signedUrl);
+            }
+            return $this->response->setStatusCode(404)->setBody('Image file unavailable.');
+        }
+
+        $absolutePath = $storage->resolveSafeLocalPath(WRITEPATH . 'uploads', $relativePath);
+        if ($absolutePath === null || ! is_file($absolutePath)) {
             return $this->response->setStatusCode(404)->setBody('Image file not found.');
         }
 
@@ -1412,6 +1717,9 @@ class SurveyController extends BaseController
         return $this->response
             ->setContentType($file->getMimeType() ?: 'application/octet-stream')
             ->setHeader('Content-Length', (string) filesize($absolutePath))
+            ->setHeader('Cache-Control', 'private, no-store, max-age=0')
+            ->setHeader('X-Content-Type-Options', 'nosniff')
+            ->setHeader('Content-Disposition', 'inline')
             ->setBody((string) file_get_contents($absolutePath));
     }
 
@@ -1421,6 +1729,15 @@ class SurveyController extends BaseController
             return $this->response->setStatusCode(401)->setJSON([
                 'success' => false,
                 'message' => 'Unauthorized.',
+            ]);
+        }
+
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Forbidden. Only administrators and coordinators can view survey statistics.',
             ]);
         }
 
@@ -1436,13 +1753,11 @@ class SurveyController extends BaseController
         $responses = $this->getStructuredResponses($surveyId);
         $totalResponses = count($responses);
 
-        $scopeService = new \App\Services\AssignmentScopeService();
-        $scope = $scopeService->resolveCurrentUserScope();
         $activeAlumniBuilder = $this->alumniModel->builder()
             ->join('colleges c', 'c."College_ID" = alumni."College_ID"', 'left')
             ->join('departments d', 'd."Department_ID" = alumni."Department_ID"', 'left')
             ->where('LOWER(alumni."Status"::text)', 'active');
-        if ($scope !== null) {
+        if ($scopeService->isOrgScoped($scope)) {
             $scopeService->applyAlumniScope($activeAlumniBuilder, $scope, 'alumni', 'c', 'd');
         }
         $activeAlumniCount = (int) $activeAlumniBuilder->countAllResults();
@@ -1537,6 +1852,15 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $scopeService = new \App\Services\AssignmentScopeService();
+        $scope = $scopeService->resolveCurrentUserScope();
+        if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'Forbidden. Only administrators and coordinators can view batch statistics.',
+            ]);
+        }
+
         $survey = $this->findScopedSurvey($surveyId);
         if (! is_array($survey)) {
             return $this->response->setStatusCode(404)->setJSON([
@@ -1560,13 +1884,17 @@ class SurveyController extends BaseController
             }
         }
 
-        // Get responses with alumni graduation year
-        $responseRows = $this->db->table('responses r')
-            ->select('r.id, r.user_email, a.GraduationYear')
-            ->join('alumni a', 'LOWER(a."Email") = LOWER(r.user_email)', 'left')
-            ->where('r.survey_id', $surveyId)
-            ->get()
-            ->getResultArray();
+        // Get responses with alumni graduation year, strictly enforcing campus + college scope
+        $respBuilder = $this->db->table('responses r')
+            ->select('r.id, r.user_email, a."GraduationYear"')
+            ->join('alumni a', 'LOWER(a."Email") = LOWER(r.user_email)', $scopeService->isOrgScoped($scope) ? 'inner' : 'left')
+            ->join('colleges c', 'c."College_ID" = a."College_ID"', $scopeService->isOrgScoped($scope) ? 'inner' : 'left')
+            ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left')
+            ->where('r.survey_id', $surveyId);
+        if ($scopeService->isOrgScoped($scope)) {
+            $scopeService->applyAlumniScope($respBuilder, $scope, 'a', 'c', 'd');
+        }
+        $responseRows = $respBuilder->get()->getResultArray();
 
         $responseIds = array_map(static fn (array $row): int => (int) $row['id'], $responseRows);
 
@@ -1592,30 +1920,33 @@ class SurveyController extends BaseController
             }
         }
 
-        // Total alumni per batch via SQL aggregation instead of loading all alumni rows
+        // Total alumni per batch strictly within the caller's verified scope
         $batchTotals = [];
-        foreach ($this->alumniModel->getBatchSummaries() as $batchSummary) {
+        foreach ($this->alumniModel->getBatchSummaries($scope) as $batchSummary) {
             $batch = (string) ($batchSummary['GraduationYear'] ?? 'Unknown');
             $batchTotals[$batch] = (int) ($batchSummary['alumni_count'] ?? 0);
         }
 
-        // Get all registered batches from alumni_batches table (including those with 0 alumni)
-        $registeredBatches = [];
-        try {
-            $batchRows = $this->db->table('alumni_batches')
-                ->select('GraduationYear')
-                ->orderBy('GraduationYear', 'DESC')
-                ->get()
-                ->getResultArray();
-            foreach ($batchRows as $row) {
-                $year = $row['GraduationYear'] ?? null;
-                if ($year !== null) {
-                    $registeredBatches[] = (string) $year;
+        // Get registered batches scoped to caller's campus/college
+        $registeredBatches = array_keys($batchTotals);
+        if (! $scopeService->isOrgScoped($scope) || ($scope['scopeType'] ?? '') === 'campus') {
+            try {
+                $batchBuilder = $this->db->table('alumni_batches')
+                    ->select('"GraduationYear"')
+                    ->orderBy('"GraduationYear"', 'DESC');
+                if (($scope['scopeType'] ?? '') === 'campus' && (int) ($scope['campus_id'] ?? 0) > 0 && $this->db->fieldExists('campus_id', 'alumni_batches')) {
+                    $batchBuilder->where('campus_id', (int) $scope['campus_id']);
                 }
+                $batchRows = $batchBuilder->get()->getResultArray();
+                foreach ($batchRows as $row) {
+                    $year = $row['GraduationYear'] ?? null;
+                    if ($year !== null && ! in_array((string) $year, $registeredBatches, true)) {
+                        $registeredBatches[] = (string) $year;
+                    }
+                }
+            } catch (\Exception $e) {
+                // Fall back to scoped batchTotals keys
             }
-        } catch (\Exception $e) {
-            // Table might not exist, fall back to batchTotals keys
-            $registeredBatches = array_keys($batchTotals);
         }
 
         // Build batch-level statistics
@@ -1851,22 +2182,12 @@ class SurveyController extends BaseController
         return $userAccountId !== '' ? $userAccountId : null;
     }
 
+    /**
+     * Schema managed via database/migrations/ — runtime DDL removed.
+     */
     private function ensureSurveyCampusColumn(): void
     {
-        static $checked = false;
-        if ($checked) {
-            return;
-        }
-        $checked = true;
-
-        try {
-            $this->db->query(
-                'ALTER TABLE public.surveys ADD COLUMN IF NOT EXISTS campus_id bigint NULL REFERENCES public.campuses("Campus_ID") ON DELETE SET NULL ON UPDATE CASCADE'
-            );
-            $this->db->query('CREATE INDEX IF NOT EXISTS surveys_campus_id_idx ON public.surveys (campus_id)');
-        } catch (\Throwable $e) {
-            log_message('warning', 'ensureSurveyCampusColumn skipped: {msg}', ['msg' => $e->getMessage()]);
-        }
+        // No-op: public.surveys.campus_id and its index are managed via migrations.
     }
 
     /**
@@ -1881,14 +2202,15 @@ class SurveyController extends BaseController
             return ['scoped' => true, 'campusId' => 0, 'role' => ''];
         }
 
-        $role = strtolower(trim((string) ($authUser['role'] ?? '')));
-        if (in_array($role, ['developer', 'system_admin'], true)) {
-            return ['scoped' => false, 'campusId' => 0, 'role' => $role];
+        $role = normalize_role((string) ($authUser['role'] ?? ''));
+        if (is_developer_role($role)) {
+            return ['scoped' => false, 'campusId' => 0, 'role' => 'developer'];
         }
 
         if (in_array($role, ['head_admin', 'coordinator'], true)) {
-            $scope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
-            if ($scope !== null && ($scope['valid'] ?? false) === true && (int) ($scope['campus_id'] ?? 0) > 0) {
+            $scopeService = new \App\Services\AssignmentScopeService();
+            $scope = $scopeService->resolveCurrentUserScope();
+            if ($scopeService->isOrgScoped($scope) && (int) ($scope['campus_id'] ?? 0) > 0) {
                 return ['scoped' => true, 'campusId' => (int) $scope['campus_id'], 'role' => $role];
             }
             return ['scoped' => true, 'campusId' => 0, 'role' => $role];
@@ -2016,25 +2338,70 @@ class SurveyController extends BaseController
         }
 
         $responseCountBySurveyId = [];
+        $currentBatchResponseBySurvey = [];
+        $latestReviewStatusBySurvey = [];
+        $latestReviewCommentBySurvey = [];
         if ($alumniEmail !== null) {
-            $respRows = $this->responseModel->where('user_email', $alumniEmail)->findAll();
+            $respRows = $this->responseModel->where('user_email', $alumniEmail)->orderBy('id', 'DESC')->findAll();
+            $latestRespIds = [];
             foreach ($respRows as $row) {
                 $sid = (int) $row['survey_id'];
+                $sNum = max(1, (int) ($row['survey_number'] ?? 1));
+                $revStatus = strtolower(trim((string) ($row['review_status'] ?? 'pending')));
                 $responseCountBySurveyId[$sid] = ($responseCountBySurveyId[$sid] ?? 0) + 1;
+                if (! isset($latestReviewStatusBySurvey[$sid][$sNum])) {
+                    $latestReviewStatusBySurvey[$sid][$sNum] = $revStatus;
+                    $latestRespIds[] = (int) $row['id'];
+                }
+                if (! in_array($revStatus, ['rejected', 'needs_revision'], true)) {
+                    $currentBatchResponseBySurvey[$sid][$sNum] = true;
+                }
+            }
+            if ($latestRespIds !== []) {
+                try {
+                    $rrRows = $this->db->table('response_reviews')
+                        ->select('response_id, review_comment')
+                        ->whereIn('response_id', $latestRespIds)
+                        ->orderBy('reviewed_at', 'DESC')
+                        ->get()
+                        ->getResultArray();
+                    $commentByRespId = [];
+                    foreach ($rrRows as $rr) {
+                        $rid = (int) ($rr['response_id'] ?? 0);
+                        if ($rid > 0 && ! isset($commentByRespId[$rid])) {
+                            $commentByRespId[$rid] = (string) ($rr['review_comment'] ?? '');
+                        }
+                    }
+                    foreach ($respRows as $row) {
+                        $sid = (int) $row['survey_id'];
+                        $sNum = max(1, (int) ($row['survey_number'] ?? 1));
+                        if (! isset($latestReviewCommentBySurvey[$sid][$sNum]) && isset($commentByRespId[(int) $row['id']])) {
+                            $latestReviewCommentBySurvey[$sid][$sNum] = $commentByRespId[(int) $row['id']];
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    log_message('debug', 'SurveyController::getStructuredSurveys review comment lookup skipped: {msg}', ['msg' => $e->getMessage()]);
+                }
             }
         }
 
         $surveyIds = array_map(static fn (array $survey): int => (int) $survey['id'], $surveys);
         $categoriesBySurvey = $this->getCategoriesForSurveyIds($surveyIds);
 
-        return array_map(function (array $survey) use ($categoriesBySurvey, $responseCountBySurveyId, $alumniEmail): array {
+        return array_map(function (array $survey) use ($categoriesBySurvey, $responseCountBySurveyId, $currentBatchResponseBySurvey, $latestReviewStatusBySurvey, $latestReviewCommentBySurvey, $alumniEmail): array {
             $surveyId = (int) $survey['id'];
             $formatted = $this->formatSurvey($survey, $categoriesBySurvey[$surveyId] ?? []);
+            $currentBatch = $this->getSurveyCurrentBatch($survey);
             $cnt = $alumniEmail !== null ? ($responseCountBySurveyId[$surveyId] ?? 0) : 0;
-            $respondedAlready = $alumniEmail !== null && $cnt > 0;
+            $respondedAlready = $alumniEmail !== null && ! empty($currentBatchResponseBySurvey[$surveyId][$currentBatch]);
+            $revStatus = $latestReviewStatusBySurvey[$surveyId][$currentBatch] ?? null;
+            $revComment = $latestReviewCommentBySurvey[$surveyId][$currentBatch] ?? null;
 
             $formatted['responseCount'] = $cnt;
             $formatted['alreadyResponded'] = $respondedAlready;
+            $formatted['latestReviewStatus'] = $revStatus;
+            $formatted['latestReviewComment'] = $revComment;
+            $formatted['canResubmit'] = in_array((string) $revStatus, ['rejected', 'needs_revision'], true);
 
             return $formatted;
         }, $surveys);
@@ -2122,6 +2489,9 @@ class SurveyController extends BaseController
                 'text' => (string) $question['question_text'],
                 'type' => (string) $question['question_type'],
                 'required' => filter_var($question['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'analyticsKey' => isset($question['analytics_key']) && trim((string) $question['analytics_key']) !== ''
+                    ? trim((string) $question['analytics_key'])
+                    : null,
                 'categoryId' => (int) $question['category_id'],
                 'options' => array_map(static fn (array $choice): string => $choice['text'], $choices),
                 'choices' => $choices,
@@ -2341,12 +2711,13 @@ class SurveyController extends BaseController
         $scopeService = new \App\Services\AssignmentScopeService();
         $scope = $scopeService->resolveCurrentUserScope();
 
-        // Developers and Alumni are not restricted by Head Admin / Coordinator organizational scope
-        if ($scope === null) {
+        // Only verified Developer accounts have unrestricted global visibility
+        if ($scopeService->isGlobalScope($scope)) {
             return $responses;
         }
 
-        if (($scope['valid'] ?? false) !== true) {
+        // Fail closed for denied or alumni ('self') scopes on administrative response listings
+        if (! $scopeService->isOrgScoped($scope)) {
             return [];
         }
 
@@ -2455,7 +2826,28 @@ class SurveyController extends BaseController
             }
         }
 
-        return array_map(function (array $response) use ($alumniByEmail, $answersByResponseId, $latestReviewByResponseId): array {
+        // 4. Batch-load Proof of Employment existence for matched alumni (zero N+1)
+        $hasProofByAlumniId = [];
+        $matchedAlumniIds = array_values(array_unique(array_filter(array_map(
+            static fn (array $al): int => (int) ($al['id'] ?? 0),
+            array_values($alumniByEmail)
+        ))));
+        if ($matchedAlumniIds !== []) {
+            $proofRows = $this->db->table('alumni_files')
+                ->select('"Alumni_ID"')
+                ->where('File_Type', 'employment_proof')
+                ->whereIn('Alumni_ID', $matchedAlumniIds)
+                ->get()
+                ->getResultArray();
+            foreach ($proofRows as $pr) {
+                $aid = (int) ($pr['Alumni_ID'] ?? 0);
+                if ($aid > 0) {
+                    $hasProofByAlumniId[$aid] = true;
+                }
+            }
+        }
+
+        return array_map(function (array $response) use ($alumniByEmail, $answersByResponseId, $latestReviewByResponseId, $hasProofByAlumniId): array {
             $responseId = (int) $response['id'];
             $userEmailRaw = isset($response['user_email']) ? trim((string) $response['user_email']) : '';
             $userEmail = $userEmailRaw !== '' ? $userEmailRaw : null;
@@ -2518,6 +2910,10 @@ class SurveyController extends BaseController
                 'submittedAt' => (string) ($response['submitted_at'] ?? ''),
                 'reviewStatus' => $reviewStatus,
                 'latestReview' => $latestReviewFormatted,
+                'hasEmploymentProof' => $alumniId !== null && ! empty($hasProofByAlumniId[$alumniId]),
+                'employmentProofUrl' => ($alumniId !== null && ! empty($hasProofByAlumniId[$alumniId]))
+                    ? base_url('alumni/employment-proof?alumni_id=' . $alumniId)
+                    : null,
                 'answers' => array_map(function (array $answer): array {
                     $imagePath = trim((string) ($answer['answer_image_path'] ?? ''));
                     $value = $answer['choice_text'] ?? $answer['answer_text'] ?? '';
@@ -2646,6 +3042,10 @@ class SurveyController extends BaseController
 
     private function isSurveyOpenForResponses(array $survey): bool
     {
+        if ($this->getSurveyState($survey) !== 'posted') {
+            return false;
+        }
+
         $status = strtolower(trim((string) ($survey['status'] ?? 'open')));
         if (! ($status === '' || $status === 'open')) {
             return false;
@@ -2688,6 +3088,10 @@ class SurveyController extends BaseController
             return null;
         }
 
+        $choices = $this->choiceModel
+            ->where('question_id', $questionId)
+            ->orderBy('id', 'ASC')
+            ->findAll();
         $logicRows = $this->db->table('question_logic')->where('question_id', $questionId)->get()->getResultArray();
         $choiceIdToOptionIndex = [];
         foreach ($choices as $index => $c) {
@@ -3023,6 +3427,11 @@ class SurveyController extends BaseController
                     'question_text' => trim((string) ($question['text'] ?? '')),
                     'question_type' => trim((string) ($question['type'] ?? '')),
                     'required' => filter_var($question['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                    'analytics_key' => isset($question['analyticsKey']) && trim((string) $question['analyticsKey']) !== ''
+                        ? trim((string) $question['analyticsKey'])
+                        : (isset($question['analytics_key']) && trim((string) $question['analytics_key']) !== ''
+                            ? trim((string) $question['analytics_key'])
+                            : null),
                     'rating_min' => isset($question['ratingMin']) ? (int) $question['ratingMin'] : (isset($question['rating_min']) ? (int) $question['rating_min'] : null),
                     'rating_max' => isset($question['ratingMax']) ? (int) $question['ratingMax'] : (isset($question['rating_max']) ? (int) $question['rating_max'] : null),
                     'rating_min_label' => isset($question['ratingMinLabel']) ? trim((string) $question['ratingMinLabel']) : null,
@@ -3230,8 +3639,8 @@ class SurveyController extends BaseController
             return 'Survey image answers must be JPG, PNG, WEBP, or GIF files.';
         }
 
-        if (($file->getSize() ?? 0) > 50 * 1024 * 1024) {
-            return 'Survey image answers must be 50 MB or smaller.';
+        if (($file->getSize() ?? 0) > 5 * 1024 * 1024) {
+            return 'Survey image answers must be 5 MB or smaller.';
         }
 
         return null;
@@ -3239,14 +3648,14 @@ class SurveyController extends BaseController
 
     private function storeSurveyAnswerImage(UploadedFile $file, int $surveyId, int $questionId, ?string $respondentKey = null): string
     {
-        $supabaseObjectPath = $this->uploadSurveyAnswerImageToSupabase($file, $surveyId, $questionId, $respondentKey);
-        if ($supabaseObjectPath !== null) {
-            return $this->buildSupabaseStorageReference($supabaseObjectPath);
+        $supabaseRef = $this->uploadSurveyAnswerImageToSupabase($file, $surveyId, $questionId, $respondentKey);
+        if ($supabaseRef !== null) {
+            return $supabaseRef;
         }
 
         $directory = $this->getSurveyAnswerUploadDirectory();
         if (! is_dir($directory)) {
-            mkdir($directory, 0775, true);
+            mkdir($directory, 0750, true);
         }
 
         $extension = $file->getExtension() ?: $file->guessExtension() ?: 'bin';
@@ -3272,7 +3681,9 @@ class SurveyController extends BaseController
 
     private function resolveSurveyAnswerImagePath(string $relativePath): string
     {
-        return rtrim(WRITEPATH, '\\/') . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, ltrim($relativePath, '\\/'));
+        $storage = new \App\Services\SupabaseStorageService();
+        $safe = $storage->resolveSafeLocalPath(WRITEPATH . 'uploads', $relativePath);
+        return $safe ?? '';
     }
 
     private function deleteSurveyAnswerImage(?string $relativePath): void
@@ -3282,13 +3693,14 @@ class SurveyController extends BaseController
             return;
         }
 
-        if ($this->isSupabaseStoragePath($path)) {
-            $this->deleteSupabaseObject($this->extractSupabaseObjectPath($path));
+        $storage = new \App\Services\SupabaseStorageService();
+        if ($storage->isSupabaseReference($path)) {
+            $storage->deleteReference($path);
             return;
         }
 
-        $absolutePath = $this->resolveSurveyAnswerImagePath($path);
-        if (is_file($absolutePath)) {
+        $absolutePath = $storage->resolveSafeLocalPath(WRITEPATH . 'uploads', $path);
+        if ($absolutePath !== null && is_file($absolutePath)) {
             @unlink($absolutePath);
         }
     }
@@ -3314,27 +3726,13 @@ class SurveyController extends BaseController
 
     private function getSurveyAnswerImageUrl(int $answerId, ?string $knownImagePath = null): string
     {
-        if ($knownImagePath !== null) {
-            $path = trim($knownImagePath);
-        } else {
-            $answer = $this->answerModel->find($answerId);
-            if (! is_array($answer)) {
-                return base_url('surveys/answers/' . $answerId . '/image');
-            }
-
-            $path = trim((string) ($answer['answer_image_path'] ?? ''));
-        }
-
-        if ($path !== '' && $this->isSupabaseStoragePath($path)) {
-            return $this->buildSupabasePublicUrl($this->extractSupabaseObjectPath($path));
-        }
-
+        // Never expose raw public Supabase Storage URLs for private survey attachments;
+        // always serve through the authenticated & scope-checked PHP endpoint.
         return base_url('surveys/answers/' . $answerId . '/image');
     }
 
     private function uploadSurveyAnswerImageToSupabase(UploadedFile $file, int $surveyId, int $questionId, ?string $respondentKey = null): ?string
     {
-        $projectUrl = $this->getSupabaseProjectUrl();
         $storage = new \App\Services\SupabaseStorageService();
         if (! $storage->isConfigured()) {
             return null;
@@ -3351,58 +3749,7 @@ class SurveyController extends BaseController
             $extension
         );
         $objectPath = sprintf('survey_answers/%d/%d/%s', $surveyId, $questionId, $filename);
-        $uploadedRef = $storage->uploadUploadedFile($file, $objectPath, false);
 
-        if ($uploadedRef === null) {
-            return null;
-        }
-
-        return $storage->extractObjectPath($uploadedRef);
-    }
-
-    private function deleteSupabaseObject(string $objectPath): void
-    {
-        $storage = new \App\Services\SupabaseStorageService();
-        $storage->deleteReference($objectPath);
-    }
-
-    private function getSupabaseProjectUrl(): string
-    {
-        return trim((string) config('Supabase')->projectUrl);
-    }
-
-    private function getSupabaseSecretKey(): string
-    {
-        return trim((string) config('Supabase')->secretKey);
-    }
-
-    private function getSupabaseBucketName(): string
-    {
-        return trim((string) config('Supabase')->bucketName);
-    }
-
-    private function buildSupabaseStorageReference(string $objectPath): string
-    {
-        return 'supabase:' . ltrim($objectPath, '/');
-    }
-
-    private function isSupabaseStoragePath(string $path): bool
-    {
-        return str_starts_with($path, 'supabase:');
-    }
-
-    private function extractSupabaseObjectPath(string $path): string
-    {
-        return ltrim(substr($path, strlen('supabase:')), '/');
-    }
-
-    private function buildSupabasePublicUrl(string $objectPath): string
-    {
-        return rtrim($this->getSupabaseProjectUrl(), '/') . '/storage/v1/object/public/' . rawurlencode($this->getSupabaseBucketName()) . '/' . $this->encodeSupabaseObjectPath($objectPath);
-    }
-
-    private function encodeSupabaseObjectPath(string $path): string
-    {
-        return implode('/', array_map('rawurlencode', array_filter(explode('/', str_replace('\\', '/', $path)), static fn (string $segment): bool => $segment !== '')));
+        return $storage->uploadUploadedFile($file, $objectPath, false, true);
     }
 }

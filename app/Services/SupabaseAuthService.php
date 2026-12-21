@@ -259,14 +259,30 @@ class SupabaseAuthService
         $signInResult = $this->signInWithPassword($email, $plainPassword);
 
         if ($signInResult['success']) {
-            // Sync app_metadata if role or account_id changed in local DB
-            $this->ensureAppMetadataSynced($signInResult['user'] ?? [], $localUserRow);
+            $resolvedUser = is_array($signInResult['user'] ?? null) ? $signInResult['user'] : [];
+            $resolvedSession = $signInResult['session'];
+
+            // Sync app_metadata if role or account_id changed in local DB, and re-mint token so
+            // first login immediately reflects updated app_metadata claims instead of stale ones.
+            if ($this->ensureAppMetadataSynced($resolvedUser, $localUserRow)) {
+                $expectedAppMeta = $this->buildAppMetadataFromLocalUser($localUserRow);
+                $currentAppMeta = is_array($resolvedUser['app_metadata'] ?? null) ? $resolvedUser['app_metadata'] : [];
+                $resolvedUser['app_metadata'] = array_merge($currentAppMeta, $expectedAppMeta);
+
+                $freshSignIn = $this->signInWithPassword($email, $plainPassword);
+                if ($freshSignIn['success']) {
+                    $resolvedSession = $freshSignIn['session'];
+                    if (is_array($freshSignIn['user'] ?? null)) {
+                        $resolvedUser = $freshSignIn['user'];
+                    }
+                }
+            }
 
             return [
                 'success'  => true,
                 'provider' => 'supabase',
-                'session'  => $signInResult['session'],
-                'user'     => $signInResult['user'] ?? [],
+                'session'  => $resolvedSession,
+                'user'     => $resolvedUser,
             ];
         }
 
@@ -399,168 +415,32 @@ class SupabaseAuthService
             }
         }
 
-        // Fallback: Provision directly into PostgreSQL auth.users & auth.identities
-        return $this->syncUserDirectlyViaPostgres($localUserRow, $plainPassword);
+        return [
+            'success' => false,
+            'error'   => 'Supabase GoTrue Admin API sync failed. Ensure SUPABASE_SECRET_KEY / supabase.secretKey is configured; direct SQL writes to auth.* are disabled.',
+        ];
     }
 
     /**
-     * Directly provision/upsert a user into Supabase's PostgreSQL auth.users and auth.identities.
-     * This provides 100% reliable auto-sync even when external admin REST keys are restricted.
+     * Direct SQL writes to Supabase internal auth.* tables are intentionally disabled.
+     * Always manage Auth users via the official GoTrue Admin REST API (/auth/v1/admin/users).
      *
      * @param array<string, mixed> $localUserRow
      * @return array{success: bool, user?: array<string, mixed>, error?: string}
      */
     public function syncUserDirectlyViaPostgres(array $localUserRow, ?string $plainPassword = null): array
     {
-        $email = strtolower(trim((string) ($localUserRow['Email'] ?? $localUserRow['email'] ?? '')));
-        if ($email === '') {
-            return [
-                'success' => false,
-                'error'   => 'Email is required to sync user.',
-            ];
-        }
+        log_message('warning', 'Blocked deprecated direct SQL write to Supabase auth schema; configure supabase.secretKey for GoTrue Admin API.');
 
-        try {
-            $db = \Config\Database::connect();
-            $existing = $db->query('SELECT id, email FROM auth.users WHERE LOWER(email) = LOWER(?)', [$email])->getRowArray();
-
-            $appMetadata = json_encode($this->buildAppMetadataFromLocalUser($localUserRow));
-            $userMetadata = json_encode($this->buildUserMetadataFromLocalUser($localUserRow));
-
-            $rawPass = $plainPassword ?? (string) ($localUserRow['Password'] ?? '');
-
-            $computedHash = '';
-            if ($rawPass !== '') {
-                if (str_starts_with($rawPass, '$2y$')) {
-                    $computedHash = '$2a$' . substr($rawPass, 4);
-                } elseif (str_starts_with($rawPass, '$2a$')) {
-                    $computedHash = $rawPass;
-                } else {
-                    // Standard bcrypt compatible with Supabase GoTrue ($2a$ prefix, cost 10)
-                    $bcrypt = password_hash($rawPass, PASSWORD_BCRYPT, ['cost' => 10]);
-                    $computedHash = '$2a$' . substr($bcrypt, 4);
-                }
-            }
-
-            if (! empty($existing['id'])) {
-                $userId = (string) $existing['id'];
-                if ($computedHash !== '') {
-                    $db->query(
-                        'UPDATE auth.users SET encrypted_password = ?, raw_app_meta_data = ?::jsonb, raw_user_meta_data = ?::jsonb, email_confirmed_at = COALESCE(email_confirmed_at, NOW()), updated_at = NOW() WHERE id = ?::uuid',
-                        [$computedHash, $appMetadata, $userMetadata, $userId]
-                    );
-                } else {
-                    $db->query(
-                        'UPDATE auth.users SET raw_app_meta_data = ?::jsonb, raw_user_meta_data = ?::jsonb, email_confirmed_at = COALESCE(email_confirmed_at, NOW()), updated_at = NOW() WHERE id = ?::uuid',
-                        [$appMetadata, $userMetadata, $userId]
-                    );
-                }
-
-                // Ensure identity exists for this user in auth.identities
-                $identitySql = "
-                    INSERT INTO auth.identities (
-                        id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at
-                    ) VALUES (
-                        gen_random_uuid(),
-                        ?::uuid,
-                        ?::text,
-                        json_build_object('sub', ?::text, 'email', ?::text, 'email_verified', true, 'phone_verified', false)::jsonb,
-                        'email',
-                        NOW(),
-                        NOW(),
-                        NOW()
-                    ) ON CONFLICT DO NOTHING;
-                ";
-                $db->query($identitySql, [$userId, $userId, $userId, $email]);
-
-                return [
-                    'success' => true,
-                    'user'    => [
-                        'id'            => $userId,
-                        'email'         => $email,
-                        'app_metadata'  => json_decode($appMetadata, true),
-                        'user_metadata' => json_decode($userMetadata, true),
-                    ],
-                ];
-            }
-
-            if ($computedHash === '') {
-                return [
-                    'success' => false,
-                    'error'   => 'Password is required to create a new Supabase Auth user.',
-                ];
-            }
-
-            $insertSql = "
-                INSERT INTO auth.users (
-                    instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
-                    confirmation_token, recovery_token, email_change_token_new, email_change,
-                    phone_change, phone_change_token, email_change_token_current, reauthentication_token,
-                    email_change_confirm_status, is_sso_user, is_anonymous,
-                    raw_app_meta_data, raw_user_meta_data, created_at, updated_at
-                ) VALUES (
-                    '00000000-0000-0000-0000-000000000000',
-                    gen_random_uuid(),
-                    'authenticated',
-                    'authenticated',
-                    ?,
-                    ?,
-                    NOW(),
-                    '', '', '', '', '', '', '', '', 0, false, false,
-                    ?::jsonb,
-                    ?::jsonb,
-                    NOW(),
-                    NOW()
-                ) RETURNING id;
-            ";
-
-            $insertRow = $db->query($insertSql, [$email, $computedHash, $appMetadata, $userMetadata])->getRowArray();
-            $newUserId = (string) ($insertRow['id'] ?? '');
-
-            if ($newUserId === '') {
-                return [
-                    'success' => false,
-                    'error'   => 'Failed to generate new Supabase user ID.',
-                ];
-            }
-
-            $identitySql = "
-                INSERT INTO auth.identities (
-                    id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at
-                ) VALUES (
-                    gen_random_uuid(),
-                    ?::uuid,
-                    ?::text,
-                    json_build_object('sub', ?::text, 'email', ?::text, 'email_verified', true, 'phone_verified', false)::jsonb,
-                    'email',
-                    NOW(),
-                    NOW(),
-                    NOW()
-                ) ON CONFLICT DO NOTHING;
-            ";
-            $db->query($identitySql, [$newUserId, $newUserId, $newUserId, $email]);
-
-            return [
-                'success' => true,
-                'user'    => [
-                    'id'            => $newUserId,
-                    'email'         => $email,
-                    'app_metadata'  => json_decode($appMetadata, true),
-                    'user_metadata' => json_decode($userMetadata, true),
-                ],
-            ];
-        } catch (\Throwable $e) {
-            log_message('error', 'syncUserDirectlyViaPostgres failed: ' . $e->getMessage());
-
-            return [
-                'success' => false,
-                'error'   => $e->getMessage(),
-            ];
-        }
+        return [
+            'success' => false,
+            'error'   => 'Direct SQL writes to auth schema are disabled. Use Supabase GoTrue Admin API.',
+        ];
     }
 
     /**
-     * Find a Supabase Auth user by email via GET /auth/v1/admin/users
+     * Find a Supabase Auth user by email via paginated GET /auth/v1/admin/users
+     * (handles projects with more than 1,000 users).
      *
      * @return array<string, mixed>|null
      */
@@ -575,25 +455,34 @@ class SupabaseAuthService
             return null;
         }
 
-        $response = $this->request(
-            'GET',
-            '/auth/v1/admin/users?page=1&per_page=1000',
-            null,
-            $this->buildAdminHeaders()
-        );
+        $perPage = 1000;
+        $maxPages = 50;
 
-        if ($response['unreachable'] || $response['status'] < 200 || $response['status'] >= 300 || ! is_array($response['data'])) {
-            return null;
-        }
+        for ($page = 1; $page <= $maxPages; $page++) {
+            $response = $this->request(
+                'GET',
+                "/auth/v1/admin/users?page={$page}&per_page={$perPage}",
+                null,
+                $this->buildAdminHeaders()
+            );
 
-        $users = $response['data']['users'] ?? (isset($response['data'][0]) ? $response['data'] : []);
-        if (! is_array($users)) {
-            return null;
-        }
+            if ($response['unreachable'] || $response['status'] < 200 || $response['status'] >= 300 || ! is_array($response['data'])) {
+                return null;
+            }
 
-        foreach ($users as $user) {
-            if (is_array($user) && strtolower(trim((string) ($user['email'] ?? ''))) === $normalizedEmail) {
-                return $user;
+            $users = $response['data']['users'] ?? (isset($response['data'][0]) ? $response['data'] : []);
+            if (! is_array($users) || $users === []) {
+                return null;
+            }
+
+            foreach ($users as $user) {
+                if (is_array($user) && strtolower(trim((string) ($user['email'] ?? ''))) === $normalizedEmail) {
+                    return $user;
+                }
+            }
+
+            if (count($users) < $perPage) {
+                break;
             }
         }
 
@@ -601,23 +490,89 @@ class SupabaseAuthService
     }
 
     /**
-     * Delete a user from Supabase Auth by email via DELETE /auth/v1/admin/users/{id}
+     * Record a server-side session revocation timestamp for an email so active PHP sessions
+     * are immediately invalidated on their next request.
+     */
+    public function revokeLocalSessionsForEmail(string $email): void
+    {
+        $normalized = strtolower(trim($email));
+        if ($normalized === '') {
+            return;
+        }
+
+        try {
+            $key = 'auth_revoked_' . substr(hash('sha256', $normalized), 0, 32);
+            cache()->save($key, time(), 86400 * 7);
+        } catch (\Throwable) {
+            // Non-blocking if cache driver is unavailable
+        }
+    }
+
+    /**
+     * Delete a user from Supabase Auth by email via DELETE /auth/v1/admin/users/{id},
+     * revoking active sessions first.
      */
     public function adminDeleteUserByEmail(string $email): bool
     {
+        $this->revokeLocalSessionsForEmail($email);
+
         $user = $this->adminFindUserByEmail($email);
         if ($user === null || empty($user['id'])) {
             return false;
         }
 
+        $encodedId = rawurlencode((string) $user['id']);
+        // Best-effort GoTrue session logout before deletion
+        $this->request(
+            'POST',
+            '/auth/v1/admin/users/' . $encodedId . '/logout',
+            null,
+            $this->buildAdminHeaders()
+        );
+
         $response = $this->request(
             'DELETE',
-            '/auth/v1/admin/users/' . rawurlencode((string) $user['id']),
+            '/auth/v1/admin/users/' . $encodedId,
             null,
             $this->buildAdminHeaders()
         );
 
         return ! $response['unreachable'] && $response['status'] >= 200 && $response['status'] < 300;
+    }
+
+    /**
+     * Ban (lock) or unban (unlock) a user in Supabase Auth via PUT /auth/v1/admin/users/{id}.
+     */
+    public function adminSetUserBanStatus(string $email, bool $banned): bool
+    {
+        $normalizedEmail = strtolower(trim($email));
+        if ($normalizedEmail === '') {
+            return false;
+        }
+
+        if ($this->isConfigured() && $this->config->secretKey !== '') {
+            $user = $this->adminFindUserByEmail($normalizedEmail);
+            if ($user !== null && ! empty($user['id'])) {
+                $response = $this->request(
+                    'PUT',
+                    '/auth/v1/admin/users/' . rawurlencode((string) $user['id']),
+                    [
+                        'ban_duration' => $banned ? '876000h' : 'none',
+                    ],
+                    $this->buildAdminHeaders()
+                );
+
+                if (! $response['unreachable'] && $response['status'] >= 200 && $response['status'] < 300) {
+                    return true;
+                }
+            }
+        }
+
+        log_message('warning', 'SupabaseAuthService::adminSetUserBanStatus could not sync ban state via Admin API for {email}', [
+            'email' => $normalizedEmail,
+        ]);
+
+        return false;
     }
 
     /**
@@ -686,11 +641,12 @@ class SupabaseAuthService
     /**
      * @param array<string, mixed> $supabaseUser
      * @param array<string, mixed> $localUserRow
+     * @return bool True when metadata was out of sync and updated
      */
-    private function ensureAppMetadataSynced(array $supabaseUser, array $localUserRow): void
+    private function ensureAppMetadataSynced(array $supabaseUser, array $localUserRow): bool
     {
         if (empty($supabaseUser['id'])) {
-            return;
+            return false;
         }
 
         $expectedAppMeta = $this->buildAppMetadataFromLocalUser($localUserRow);
@@ -723,17 +679,13 @@ class SupabaseAuthService
             }
 
             if (! $putSuccess) {
-                try {
-                    $db = \Config\Database::connect();
-                    $db->query(
-                        'UPDATE auth.users SET raw_app_meta_data = ?::jsonb, raw_user_meta_data = ?::jsonb, updated_at = NOW() WHERE id = ?::uuid',
-                        [json_encode($mergedAppMeta), json_encode($userMeta), (string) $supabaseUser['id']]
-                    );
-                } catch (\Throwable $e) {
-                    log_message('error', 'ensureAppMetadataSynced Postgres update failed: ' . $e->getMessage());
-                }
+                log_message('warning', 'ensureAppMetadataSynced failed via GoTrue Admin API (direct SQL writes to auth schema are disabled).');
             }
+
+            return $putSuccess;
         }
+
+        return false;
     }
 
     /**
@@ -826,6 +778,81 @@ class SupabaseAuthService
             'Authorization: Bearer ' . $this->config->secretKey,
             'Content-Type: application/json',
             'Accept: application/json',
+        ];
+    }
+
+    /**
+     * Request a password recovery email via Supabase Auth (POST /auth/v1/recover).
+     *
+     * @return array{success: bool, status: int, error?: string}
+     */
+    public function sendPasswordRecovery(string $email, string $redirectTo): array
+    {
+        if (! $this->isConfigured()) {
+            return ['success' => false, 'status' => 0, 'error' => 'Supabase Auth is not configured.'];
+        }
+
+        $cleanEmail = strtolower(trim($email));
+        $response = $this->request(
+            'POST',
+            '/auth/v1/recover?redirect_to=' . rawurlencode($redirectTo),
+            ['email' => $cleanEmail],
+            $this->buildClientHeaders()
+        );
+
+        if ($response['unreachable']) {
+            return ['success' => false, 'status' => 0, 'error' => 'Password recovery service is temporarily unavailable.'];
+        }
+
+        if ($response['status'] >= 200 && $response['status'] < 300) {
+            return ['success' => true, 'status' => $response['status']];
+        }
+
+        return [
+            'success' => false,
+            'status'  => $response['status'],
+            'error'   => (string) ($response['data']['msg'] ?? $response['data']['error_description'] ?? 'Unable to send password recovery email.'),
+        ];
+    }
+
+    /**
+     * Update a user's password using a Supabase recovery access token (PUT /auth/v1/user).
+     *
+     * @return array{success: bool, status: int, email?: string, error?: string}
+     */
+    public function updatePasswordWithRecoveryToken(string $recoveryAccessToken, string $newPassword): array
+    {
+        if (! $this->isConfigured() || trim($recoveryAccessToken) === '') {
+            return ['success' => false, 'status' => 0, 'error' => 'Invalid or expired password reset link.'];
+        }
+
+        $headers = array_merge($this->buildClientHeaders(), [
+            'Authorization: Bearer ' . trim($recoveryAccessToken),
+        ]);
+
+        $response = $this->request(
+            'PUT',
+            '/auth/v1/user',
+            ['password' => $newPassword],
+            $headers
+        );
+
+        if ($response['unreachable']) {
+            return ['success' => false, 'status' => 0, 'error' => 'Password reset service is temporarily unavailable.'];
+        }
+
+        if ($response['status'] >= 200 && $response['status'] < 300 && is_array($response['data'])) {
+            return [
+                'success' => true,
+                'status'  => $response['status'],
+                'email'   => strtolower(trim((string) ($response['data']['email'] ?? ''))),
+            ];
+        }
+
+        return [
+            'success' => false,
+            'status'  => $response['status'],
+            'error'   => (string) ($response['data']['msg'] ?? $response['data']['error_description'] ?? 'Reset link is invalid or has expired.'),
         ];
     }
 

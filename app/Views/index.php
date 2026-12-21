@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="csrf-token" content="<?= esc(csrf_hash()) ?>">
   <title>GradVision - Portal Login & Registration</title>
   <link rel="icon" type="image/x-icon" href="<?= base_url('images/gradvision-logo.ico') ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="<?= base_url('CSS/Main.css') ?>?v=<?= time() ?>">
+  <link rel="stylesheet" href="<?= base_url('CSS/Main.css') ?>?v=<?= @filemtime(FCPATH . 'CSS/Main.css') ?: '20261220' ?>">
 </head>
 <body>
   <!-- Ambient background lighting effects -->
@@ -29,17 +30,17 @@
       </div>
 
       <!-- Modern Tabs -->
-      <div class="tabs">
-        <button type="button" class="tab-btn active" data-target="loginForm">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="tabs" role="tablist" aria-label="Authentication options">
+        <button type="button" class="tab-btn active" data-target="loginForm" role="tab" id="tabLogin" aria-selected="true" aria-controls="loginForm">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/>
             <polyline points="10 17 15 12 10 7"/>
             <line x1="15" y1="12" x2="3" y2="12"/>
           </svg>
           Sign In
         </button>
-        <button type="button" class="tab-btn" data-target="signupForm">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <button type="button" class="tab-btn" data-target="signupForm" role="tab" id="tabSignup" aria-selected="false" aria-controls="signupForm">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
             <circle cx="8.5" cy="7" r="4"/>
             <line x1="20" y1="8" x2="20" y2="14"/>
@@ -52,53 +53,99 @@
       <div class="forms-container">
 
         <!-- Login Form -->
-        <div class="form active" id="loginForm">
-          <div id="loginAlert" class="alert"></div>
+        <div class="form active" id="loginForm" role="tabpanel" aria-labelledby="tabLogin">
+          <div id="loginAlert" class="alert" role="alert" aria-live="polite"></div>
 
-          <div class="form-group">
-            <label for="loginIdentifier">Email or Account ID</label>
-            <div class="input-with-icon">
-              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
-                <circle cx="12" cy="7" r="4"/>
-              </svg>
-              <input type="text" id="loginIdentifier" placeholder="e.g. alumni@example.com or ALUMNI001" autocomplete="username">
-            </div>
-          </div>
-
-          <div class="form-group">
-            <label for="loginPassword">Password</label>
-            <div class="input-with-icon">
-              <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-              </svg>
-              <input type="password" id="loginPassword" placeholder="Enter your password" autocomplete="current-password">
-              <button type="button" class="password-toggle-btn" id="toggleLoginPasswordBtn" aria-label="Toggle password visibility">
-                <svg id="pwdEyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
-                  <circle cx="12" cy="12" r="3"/>
+          <form id="loginInnerForm" novalidate>
+            <div class="form-group">
+              <label for="loginIdentifier">Email or Account ID</label>
+              <div class="input-with-icon">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
                 </svg>
-              </button>
+                <input type="text" id="loginIdentifier" name="identifier" placeholder="e.g. alumni@example.com or ALUMNI001" autocomplete="username" required>
+              </div>
             </div>
-          </div>
 
-          <button class="btn-login" id="loginBtn" type="button">
-            <span>Sign In to Account</span>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <line x1="5" y1="12" x2="19" y2="12"/>
-              <polyline points="12 5 19 12 12 19"/>
-            </svg>
-          </button>
+            <div class="form-group">
+              <label for="loginPassword">Password</label>
+              <div class="input-with-icon">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                <input type="password" id="loginPassword" name="password" placeholder="Enter your password" autocomplete="current-password" required>
+                <button type="button" class="password-toggle-btn" id="toggleLoginPasswordBtn" aria-label="Toggle password visibility">
+                  <svg id="pwdEyeIcon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div style="text-align:right;margin:-6px 0 14px;">
+              <a href="#" id="openForgotPasswordLink" style="font-size:12.5px;color:#1d4ed8;text-decoration:none;font-weight:600;">Forgot password?</a>
+            </div>
+
+            <button class="btn-login" id="loginBtn" type="submit">
+              <span>Sign In to Account</span>
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"/>
+                <polyline points="12 5 19 12 12 19"/>
+              </svg>
+            </button>
+          </form>
 
           <div class="footer-links">
             <a href="#" id="openSignupLink">Need an alumni account? <strong>Register now</strong></a>
           </div>
         </div>
 
+        <!-- Forgot Password Form -->
+        <div class="form" id="forgotPasswordForm" role="tabpanel" aria-label="Forgot Password">
+          <div id="forgotAlert" class="alert" role="alert" aria-live="polite"></div>
+          <p style="font-size:13.5px;color:#475569;margin:0 0 16px;line-height:1.5;">
+            Enter your registered email address and we'll send you a password reset link.
+          </p>
+          <div class="form-group">
+            <label for="forgotEmail">Email Address</label>
+            <input type="email" id="forgotEmail" placeholder="name@ustp.edu.ph" autocomplete="email">
+          </div>
+          <button class="btn-login" id="forgotPasswordBtn" type="button">
+            <span>Send Reset Link</span>
+          </button>
+          <div class="footer-links">
+            <a href="#" id="backFromForgotLink">Remembered your password? <strong>Sign in</strong></a>
+          </div>
+        </div>
+
+        <!-- Reset Password Form (shown when returning via Supabase recovery link) -->
+        <div class="form" id="resetPasswordForm" role="tabpanel" aria-label="Reset Password">
+          <div id="resetAlert" class="alert" role="alert" aria-live="polite"></div>
+          <p style="font-size:13.5px;color:#475569;margin:0 0 16px;line-height:1.5;">
+            Create a new password for your account (at least 8 characters, 1 uppercase letter, 1 number).
+          </p>
+          <div class="form-group">
+            <label for="resetNewPassword">New Password</label>
+            <input type="password" id="resetNewPassword" placeholder="Enter new password" autocomplete="new-password">
+          </div>
+          <div class="form-group">
+            <label for="resetConfirmPassword">Confirm New Password</label>
+            <input type="password" id="resetConfirmPassword" placeholder="Confirm new password" autocomplete="new-password">
+          </div>
+          <button class="btn-login" id="resetPasswordBtn" type="button">
+            <span>Update Password</span>
+          </button>
+          <div class="footer-links">
+            <a href="#" id="backFromResetLink">Back to <strong>Sign in</strong></a>
+          </div>
+        </div>
+
         <!-- Sign Up Form (Multi-step Wizard) -->
-        <div class="form" id="signupForm">
-          <div id="signupAlert" class="alert"></div>
+        <div class="form" id="signupForm" role="tabpanel" aria-labelledby="tabSignup">
+          <div id="signupAlert" class="alert" role="alert" aria-live="polite"></div>
           <div id="signupProgress" class="signup-progress"></div>
           <div id="signupSteps"></div>
 
@@ -257,7 +304,8 @@
       }
     });
   </script>
-  <script src="<?= base_url('JS/ActionConfirm.js') ?>?v=<?= time() ?>"></script>
-  <script src="<?= base_url('JS/Main.js') ?>?v=<?= time() ?>"></script>
+  <script src="<?= base_url('JS/CsrfFetch.js') ?>?v=<?= @filemtime(FCPATH . 'JS/CsrfFetch.js') ?: '20261220' ?>"></script>
+  <script src="<?= base_url('JS/ActionConfirm.js') ?>?v=<?= @filemtime(FCPATH . 'JS/ActionConfirm.js') ?: '20261220' ?>"></script>
+  <script src="<?= base_url('JS/Main.js') ?>?v=<?= @filemtime(FCPATH . 'JS/Main.js') ?: '20261220' ?>"></script>
 </body>
 </html>

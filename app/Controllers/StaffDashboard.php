@@ -2,7 +2,7 @@
 
 namespace App\Controllers;
 
-use App\Models\Alumni_Model;
+use App\Models\AlumniModel;
 use App\Models\EventModel;
 
 class StaffDashboard extends BaseController
@@ -12,13 +12,24 @@ class StaffDashboard extends BaseController
 
     public function __construct()
     {
-        $this->alumniModel = new Alumni_Model();
+        $this->alumniModel = new AlumniModel();
         $this->eventModel = new EventModel();
     }
 
     public function index()
     {
-        return view('Dashboard');
+        $role = normalize_role((string) (session('auth_user.role') ?? ''));
+        if ($role === 'coordinator') {
+            return redirect()->to(base_url('coordinator/Dashboard.html'));
+        }
+        if ($role === 'developer') {
+            return redirect()->to(base_url('developer/Dashboard.html'));
+        }
+        if ($role === 'alumni') {
+            return redirect()->to(base_url('alumni/Main.html'));
+        }
+
+        return redirect()->to(base_url('staff/Dashboard.html'));
     }
 
     // API endpoint to get dashboard data
@@ -28,7 +39,7 @@ class StaffDashboard extends BaseController
             $scopeService = new \App\Services\AssignmentScopeService();
             $scope = $scopeService->resolveCurrentUserScope();
 
-            if ($scope !== null && ($scope['valid'] ?? false) !== true) {
+            if (! $scopeService->isAdminOrGlobalScope($scope)) {
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => (string) ($scope['message'] ?? 'Forbidden.'),
@@ -41,11 +52,12 @@ class StaffDashboard extends BaseController
                 : null;
 
             $db = \Config\Database::connect();
-            if ($scope !== null || $batchYear !== null) {
+            if ($scopeService->isOrgScoped($scope) || $batchYear !== null) {
                 $totalBuilder = $db->table('alumni')
                     ->join('colleges c', 'c."College_ID" = alumni."College_ID"', 'left')
-                    ->join('departments d', 'd."Department_ID" = alumni."Department_ID"', 'left');
-                if ($scope !== null) {
+                    ->join('departments d', 'd."Department_ID" = alumni."Department_ID"', 'left')
+                    ->where("LOWER(COALESCE(alumni.\"Status\"::text, '')) !=", 'inactive');
+                if ($scopeService->isOrgScoped($scope)) {
                     $scopeService->applyAlumniScope($totalBuilder, $scope, 'alumni', 'c', 'd');
                 }
                 if ($batchYear !== null) {
@@ -57,7 +69,7 @@ class StaffDashboard extends BaseController
                     ->join('colleges c', 'c."College_ID" = alumni."College_ID"', 'left')
                     ->join('departments d', 'd."Department_ID" = alumni."Department_ID"', 'left')
                     ->where('LOWER(alumni."Status"::text)', 'active');
-                if ($scope !== null) {
+                if ($scopeService->isOrgScoped($scope)) {
                     $scopeService->applyAlumniScope($activeBuilder, $scope, 'alumni', 'c', 'd');
                 }
                 if ($batchYear !== null) {
@@ -78,7 +90,7 @@ class StaffDashboard extends BaseController
             $data = [
                 'totalAlumni'            => $totalAlumni,
                 'activeAlumni'           => $activeAlumni,
-                'upcomingEvents'         => $this->eventModel->getUpcomingEventsCount(),
+                'upcomingEvents'         => $this->eventModel->getUpcomingEventsCount($scope),
                 'tracedGraduates'        => $tracedGraduates,
                 'employmentRate'         => $employmentRate,
                 'curriculumAlignment'    => $curriculumAlignment,
@@ -198,6 +210,7 @@ class StaffDashboard extends BaseController
         $db = \Config\Database::connect();
         $scopeService = new \App\Services\AssignmentScopeService();
 
+        $isOrgScoped = $scopeService->isOrgScoped($scope);
         $builder = $db->table('answers a')
             ->select("COALESCE(NULLIF(TRIM(ch.choice_text), ''), NULLIF(TRIM(a.answer_text), '')) AS raw_answer", false)
             ->join('questions q', 'q.id = a.question_id', 'inner')
@@ -207,9 +220,9 @@ class StaffDashboard extends BaseController
                 'alumni al',
                 '(NULLIF(TRIM(r.user_email), \'\') IS NOT NULL AND LOWER(TRIM(al."Email")) = LOWER(TRIM(r.user_email)))'
                 . ' OR (NULLIF(TRIM(r.user_email), \'\') IS NULL AND NULLIF(TRIM(r.user_id), \'\') IS NOT NULL AND TRIM(al.alumni_id::text) = TRIM(r.user_id))',
-                $scope !== null ? 'inner' : 'left'
+                $isOrgScoped ? 'inner' : 'left'
             )
-            ->join('colleges col', 'col."College_ID" = al."College_ID"', $scope !== null ? 'inner' : 'left')
+            ->join('colleges col', 'col."College_ID" = al."College_ID"', $isOrgScoped ? 'inner' : 'left')
             ->join('departments d', 'd."Department_ID" = al."Department_ID"', 'left')
             ->groupStart()
                 ->where("LOWER(REGEXP_REPLACE(TRIM(q.question_text), '\\s+', ' ', 'g')) IN ('is your job related to your degree?', 'is your job related to your degree')", null, false)
@@ -262,6 +275,7 @@ class StaffDashboard extends BaseController
         $db = \Config\Database::connect();
         $scopeService = new \App\Services\AssignmentScopeService();
 
+        $isOrgScoped = $scopeService->isOrgScoped($scope);
         $builder = $db->table('responses r')
             ->select("COUNT(DISTINCT COALESCE(NULLIF(LOWER(TRIM(al.\"Email\")), ''), NULLIF(TRIM(al.alumni_id::text), ''))) AS traced_count", false)
             ->join(
@@ -270,7 +284,7 @@ class StaffDashboard extends BaseController
                 . ' OR (NULLIF(TRIM(r.user_email), \'\') IS NULL AND NULLIF(TRIM(r.user_id), \'\') IS NOT NULL AND TRIM(al.alumni_id::text) = TRIM(r.user_id))',
                 'inner'
             )
-            ->join('colleges col', 'col."College_ID" = al."College_ID"', $scope !== null ? 'inner' : 'left')
+            ->join('colleges col', 'col."College_ID" = al."College_ID"', $isOrgScoped ? 'inner' : 'left')
             ->join('departments d', 'd."Department_ID" = al."Department_ID"', 'left');
 
         if ($scope !== null) {
@@ -304,6 +318,7 @@ class StaffDashboard extends BaseController
         $db = \Config\Database::connect();
         $scopeService = new \App\Services\AssignmentScopeService();
 
+        $isOrgScoped = $scopeService->isOrgScoped($scope);
         $builder = $db->table('answers a')
             ->select(
                 "COALESCE(NULLIF(LOWER(TRIM(al.\"Email\")), ''), NULLIF(TRIM(al.alumni_id::text), '')) AS alumni_key, "
@@ -319,8 +334,9 @@ class StaffDashboard extends BaseController
                 . ' OR (NULLIF(TRIM(r.user_email), \'\') IS NULL AND NULLIF(TRIM(r.user_id), \'\') IS NOT NULL AND TRIM(al.alumni_id::text) = TRIM(r.user_id))',
                 'inner'
             )
-            ->join('colleges col', 'col."College_ID" = al."College_ID"', $scope !== null ? 'inner' : 'left')
+            ->join('colleges col', 'col."College_ID" = al."College_ID"', $isOrgScoped ? 'inner' : 'left')
             ->join('departments d', 'd."Department_ID" = al."Department_ID"', 'left')
+            ->where("LOWER(COALESCE(al.\"Status\"::text, '')) !=", 'inactive')
             ->groupStart()
                 ->where("LOWER(REGEXP_REPLACE(TRIM(q.question_text), '\\s+', ' ', 'g')) IN ('what is your employment status?', 'what is your employment status')", null, false)
                 ->orWhere("LOWER(TRIM(COALESCE(q.analytics_key, ''))) = 'employment_status'", null, false)
@@ -345,26 +361,39 @@ class StaffDashboard extends BaseController
                 continue;
             }
 
-            $normalized = strtolower(trim((string) preg_replace('/\s+/', ' ', (string) ($row['raw_answer'] ?? ''))));
-            if ($normalized === 'employed' || $normalized === 'unemployed') {
-                $latestStatusByAlumni[$alumniKey] = $normalized;
+            $classified = \App\Services\AnalyticsService::classifyEmploymentAnswer(
+                isset($row['raw_answer']) ? (string) $row['raw_answer'] : null
+            );
+            if ($classified !== null) {
+                $latestStatusByAlumni[$alumniKey] = $classified;
             }
         }
 
-        $employedCount = 0;
+        $employedOnly = 0;
+        $selfEmployed = 0;
+        $unemployed = 0;
         foreach ($latestStatusByAlumni as $status) {
             if ($status === 'employed') {
-                $employedCount++;
+                $employedOnly++;
+            } elseif ($status === 'self_employed') {
+                $selfEmployed++;
+            } elseif ($status === 'unemployed') {
+                $unemployed++;
             }
         }
 
-        $safeTotal = max(0, $totalAlumni);
-        $employmentRate = $safeTotal > 0 ? round(($employedCount / $safeTotal) * 100, 2) : 0.0;
+        $notTracked = max(0, $totalAlumni - ($employedOnly + $selfEmployed + $unemployed));
+        $metrics = \App\Services\AnalyticsService::computeMetrics($employedOnly, $selfEmployed, $unemployed, $notTracked);
 
         return [
-            'employedCount'  => $employedCount,
-            'totalAlumni'    => $safeTotal,
-            'employmentRate' => $employmentRate,
+            'employedCount'         => $metrics['gainfullyEmployed'],
+            'employedOnlyCount'     => $metrics['employedCount'],
+            'selfEmployedCount'     => $metrics['selfEmployedCount'],
+            'unemployedCount'       => $metrics['unemployedCount'],
+            'trackedCount'          => $metrics['trackedCount'],
+            'totalAlumni'           => $metrics['totalActiveAlumni'],
+            'employmentRate'        => $metrics['employmentRate'],
+            'overallEmploymentRate' => $metrics['overallEmploymentRate'],
         ];
     }
 
@@ -388,8 +417,8 @@ class StaffDashboard extends BaseController
             ->orderBy('COALESCE(open_datetime, created_at)', 'DESC', false)
             ->orderBy('id', 'DESC');
 
-        if ($scope !== null && !empty($scope['campusId'])) {
-            $campusId = (int) $scope['campusId'];
+        if ($scope !== null && ! empty($scope['campus_id'])) {
+            $campusId = (int) $scope['campus_id'];
             $surveyBuilder->groupStart()
                 ->where('campus_id', $campusId)
                 ->orWhere('campus_id IS NULL', null, false)
@@ -450,9 +479,10 @@ class StaffDashboard extends BaseController
                 . ' OR (NULLIF(TRIM(r.user_email), \'\') IS NULL AND NULLIF(TRIM(r.user_id), \'\') IS NOT NULL AND TRIM(al.alumni_id::text) = TRIM(r.user_id))',
                 'inner'
             )
-            ->join('colleges col', 'col."College_ID" = al."College_ID"', $scope !== null ? 'inner' : 'left')
+            ->join('colleges col', 'col."College_ID" = al."College_ID"', $scopeService->isOrgScoped($scope) ? 'inner' : 'left')
             ->join('departments d', 'd."Department_ID" = al."Department_ID"', 'left')
             ->where('r.survey_id', $surveyId)
+            ->where("LOWER(COALESCE(al.\"Status\"::text, '')) !=", 'inactive')
             ->groupStart()
                 ->where("LOWER(REGEXP_REPLACE(TRIM(q.question_text), '\\s+', ' ', 'g')) IN ('what is your employment status?', 'what is your employment status')", null, false)
                 ->orWhere("LOWER(TRIM(COALESCE(q.analytics_key, ''))) = 'employment_status'", null, false)
@@ -496,10 +526,13 @@ class StaffDashboard extends BaseController
                 continue;
             }
 
-            $normalized = strtolower(trim((string) preg_replace('/\s+/', ' ', (string) ($row['raw_answer'] ?? ''))));
-            if ($normalized !== 'employed' && $normalized !== 'unemployed') {
+            $classified = \App\Services\AnalyticsService::classifyEmploymentAnswer(
+                isset($row['raw_answer']) ? (string) $row['raw_answer'] : null
+            );
+            if ($classified === null) {
                 continue;
             }
+            $normalized = \App\Services\AnalyticsService::isGainfullyEmployed($classified) ? 'employed' : 'unemployed';
 
             $seenAlumni[$alumniKey] = true;
 
@@ -656,9 +689,9 @@ class StaffDashboard extends BaseController
                 'alumni al',
                 '(NULLIF(TRIM(r.user_email), \'\') IS NOT NULL AND LOWER(TRIM(al."Email")) = LOWER(TRIM(r.user_email)))'
                 . ' OR (NULLIF(TRIM(r.user_email), \'\') IS NULL AND NULLIF(TRIM(r.user_id), \'\') IS NOT NULL AND TRIM(al.alumni_id::text) = TRIM(r.user_id))',
-                $scope !== null ? 'inner' : 'left'
+                $scopeService->isOrgScoped($scope) ? 'inner' : 'left'
             )
-            ->join('colleges col', 'col."College_ID" = al."College_ID"', $scope !== null ? 'inner' : 'left')
+            ->join('colleges col', 'col."College_ID" = al."College_ID"', $scopeService->isOrgScoped($scope) ? 'inner' : 'left')
             ->join('departments d', 'd."Department_ID" = al."Department_ID"', 'left')
             ->groupStart()
                 ->where("LOWER(REGEXP_REPLACE(TRIM(q.question_text), '\\s+', ' ', 'g')) IN ('how long did it take you to find your first job after graduation?', 'how long did it take you to find your first job after graduation')", null, false)

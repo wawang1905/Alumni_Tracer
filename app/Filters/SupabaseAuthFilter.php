@@ -36,6 +36,19 @@ class SupabaseAuthFilter implements FilterInterface
             return $this->unauthorizedResponse($request, 'Unauthorized. Please log in.');
         }
 
+        // 2b. Immediately terminate sessions revoked by account deletion or lock/deactivation
+        $authEmailNorm = strtolower(trim((string) $authUser['email']));
+        $authenticatedAt = (int) ($authUser['authenticated_at'] ?? 0);
+        try {
+            $revokedAt = cache()->get('auth_revoked_' . substr(hash('sha256', $authEmailNorm), 0, 32));
+            if (is_numeric($revokedAt) && (int) $revokedAt >= $authenticatedAt) {
+                $this->clearAuthSession();
+                return $this->unauthorizedResponse($request, 'Your session has been revoked. Please log in again.');
+            }
+        } catch (\Throwable) {
+            // Non-blocking if cache unavailable
+        }
+
         // 3. Validate and refresh the Supabase JWT session if present
         $supabaseSession = $session->get('supabase_session');
         if (is_array($supabaseSession) && ! empty($supabaseSession['access_token'])) {

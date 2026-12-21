@@ -35,33 +35,76 @@ class App extends BaseConfig
     {
         parent::__construct();
 
-        $isHttps = (
-            (! empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
-            || (! empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https')
-            || (! empty($_SERVER['HTTP_X_FORWARDED_SSL']) && strtolower((string) $_SERVER['HTTP_X_FORWARDED_SSL']) === 'on')
-            || (! empty($_SERVER['HTTP_CF_VISITOR']) && str_contains((string) $_SERVER['HTTP_CF_VISITOR'], '"scheme":"https"'))
-        );
-
-        $host = $_SERVER['HTTP_HOST'] ?? '';
-        $configuredBaseUrl = env('app.baseURL') ?? env('app_baseURL');
-
-        // Auto-detect baseURL from incoming request when no env override is set
-        if (empty($configuredBaseUrl) && $host !== '') {
-            $scheme = $isHttps ? 'https' : 'http';
-            $scriptDir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/')));
-            $basePath = rtrim($scriptDir, '/');
-            $reqUriPath = (string) parse_url((string) ($_SERVER['REQUEST_URI'] ?? ''), PHP_URL_PATH);
-            if ($basePath !== '' && stripos($reqUriPath, $basePath) === 0) {
-                $basePath = substr($reqUriPath, 0, strlen($basePath));
-            }
-            $this->baseURL = $scheme . '://' . $host . ($basePath !== '' ? $basePath . '/' : '/');
-        } elseif ($isHttps && str_starts_with($this->baseURL, 'http://')) {
-            $this->baseURL = preg_replace('/^http:/i', 'https:', $this->baseURL);
+        $configuredBaseUrl = env('app.baseURL') ?? env('app_baseURL') ?? env('RENDER_EXTERNAL_URL');
+        if (is_string($configuredBaseUrl) && trim($configuredBaseUrl) !== '') {
+            $this->baseURL = rtrim(trim($configuredBaseUrl), '/') . '/';
         }
 
-        if ($host !== '') {
-            $hostname = preg_replace('/:\d+$/', '', $host) ?? $host;
-            $this->allowedHostnames = array_values(array_unique([...$this->allowedHostnames, $hostname]));
+        // Enforce HTTPS in production
+        if (ENVIRONMENT === 'production') {
+            $this->forceGlobalSecureRequests = true;
+            $this->cookieSecure = true;
+            if (str_starts_with($this->baseURL, 'http://')) {
+                $this->baseURL = preg_replace('/^http:/i', 'https:', $this->baseURL) ?? $this->baseURL;
+            }
+        }
+
+        // Build strict host allowlist from configured baseURL + Render external hostname + explicit env allowlist
+        // (never blindly echo arbitrary $_SERVER['HTTP_HOST'] to prevent Host Header Injection)
+        $allowedHosts = $this->allowedHostnames;
+        $baseHost = parse_url($this->baseURL, PHP_URL_HOST);
+        if (is_string($baseHost) && $baseHost !== '') {
+            $allowedHosts[] = strtolower($baseHost);
+        }
+
+        $renderHost = env('RENDER_EXTERNAL_HOSTNAME');
+        if (is_string($renderHost) && trim($renderHost) !== '') {
+            $cleanRenderHost = strtolower(trim($renderHost));
+            if (preg_match('/^[a-z0-9.\-]+$/', $cleanRenderHost) === 1) {
+                $allowedHosts[] = $cleanRenderHost;
+            }
+        }
+
+        $envAllowedHosts = env('app.allowedHostnames') ?? env('APP_ALLOWED_HOSTNAMES');
+        if (is_string($envAllowedHosts) && trim($envAllowedHosts) !== '') {
+            foreach (explode(',', $envAllowedHosts) as $candidateHost) {
+                $cleanHost = strtolower(trim($candidateHost));
+                if ($cleanHost !== '' && preg_match('/^[a-z0-9.\-]+$/', $cleanHost) === 1) {
+                    $allowedHosts[] = $cleanHost;
+                }
+            }
+        }
+
+        if (ENVIRONMENT !== 'production') {
+            $allowedHosts[] = 'localhost';
+            $allowedHosts[] = '127.0.0.1';
+        }
+
+        $this->allowedHostnames = array_values(array_unique(array_filter($allowedHosts)));
+
+        // Configure trusted reverse proxy IPs explicitly from env (never wildcard '*').
+        // On Render, trust only internal RFC1918/RFC6598 proxy subnets so client IPs and
+        // X-Forwarded-Proto resolve accurately behind Render's load balancer.
+        $envProxyIps = env('app.proxyIPs') ?? env('APP_PROXY_IPS');
+        if (is_string($envProxyIps) && trim($envProxyIps) !== '') {
+            $parsedProxies = [];
+            foreach (explode(',', $envProxyIps) as $proxyCidr) {
+                $cleanProxy = trim($proxyCidr);
+                if ($cleanProxy !== '' && $cleanProxy !== '*') {
+                    $parsedProxies[$cleanProxy] = 'X-Forwarded-For';
+                }
+            }
+            $this->proxyIPs = $parsedProxies;
+        } elseif (filter_var(env('RENDER'), FILTER_VALIDATE_BOOLEAN) || trim((string) (env('RENDER_EXTERNAL_URL') ?? '')) !== '') {
+            $this->proxyIPs = [
+                '10.0.0.0/8'     => 'X-Forwarded-For',
+                '100.64.0.0/10'  => 'X-Forwarded-For',
+                '172.16.0.0/12'  => 'X-Forwarded-For',
+                '192.168.0.0/16' => 'X-Forwarded-For',
+                '127.0.0.1'      => 'X-Forwarded-For',
+            ];
+        } else {
+            $this->proxyIPs = [];
         }
     }
 
@@ -191,7 +234,7 @@ class App extends BaseConfig
      * secure, the user will be redirected to a secure version of the page
      * and the HTTP Strict Transport Security (HSTS) header will be set.
      */
-    public bool $forceGlobalSecureRequests = false;
+    public bool $forceGlobalSecureRequests = (ENVIRONMENT === 'production');
 
     /**
      * --------------------------------------------------------------------------
@@ -214,7 +257,7 @@ class App extends BaseConfig
      *
      * @var array<string, string>
      */
-    public array $proxyIPs = ['*' => 'X-Forwarded-For'];
+    public array $proxyIPs = [];
 
     /**
      * --------------------------------------------------------------------------
@@ -232,8 +275,8 @@ class App extends BaseConfig
      * @see http://www.html5rocks.com/en/tutorials/security/content-security-policy/
      * @see http://www.w3.org/TR/CSP/
      */
-    public bool $CSPEnabled = false;
+    public bool $CSPEnabled = true;
     public string $cookieDomain = '';
-    public bool $cookieSecure = false;
-public string $cookieSameSite = 'Lax';
+    public bool $cookieSecure = (ENVIRONMENT === 'production');
+    public string $cookieSameSite = 'Lax';
 }

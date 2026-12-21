@@ -6,7 +6,6 @@ use CodeIgniter\Model;
 
 class PaymentPurposeModel extends Model
 {
-    protected $DBGroup          = 'default';
     protected $table            = 'payment_purposes';
     protected $primaryKey       = 'id';
     protected $useAutoIncrement = true;

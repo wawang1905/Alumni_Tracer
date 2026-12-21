@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reports | GradVision</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="StaffCommon.css">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha512-OCzUHf1XssNh1lvCVORQPouRIBXKe3hkZKMIhVhI7bh10TcncQhQxq1E3H18Eod9kqVdkgTHYXnMRI79RwCkOw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="../JS/LineChartTheme.js"></script>
     <style>
         /* ==========================================================================
@@ -995,7 +995,7 @@
 <body>
     <div class="dashboard-container">
         <!-- Sidebar -->
-        <div class="sidebar">
+        <aside class="sidebar" aria-label="Staff Navigation">
             <div class="sidebar-header">
                 <div class="sidebar-logo-wrap">
                     <div class="sidebar-logo-icon">
@@ -1005,59 +1005,55 @@
                 </div>
                 <p>Head Admin</p>
             </div>
-            <div class="sidebar-menu">
-                <div class="menu-item" data-page="dashboard" onclick="location.href='Dashboard.html'">
+            <nav class="sidebar-menu" aria-label="Main Menu">
+                <a class="menu-item" data-page="dashboard" href="Dashboard.html">
                     <i class="fas fa-tachometer-alt"></i>
                     <span>Dashboard</span>
-                </div>
-                <div class="menu-item" data-page="alumni" onclick="location.href='AlumniManagement.html'">
+                </a>
+                <a class="menu-item" data-page="alumni" href="AlumniManagement.html">
                     <i class="fas fa-users"></i>
                     <span>Alumni Management</span>
-                </div>
-                <div class="menu-item" data-page="coordinators" onclick="location.href='Coordinators.html'">
+                </a>
+                <a class="menu-item" data-page="coordinators" href="Coordinators.html">
                     <i class="fas fa-user-tie"></i>
                     <span>Coordinators</span>
-                </div>
-                <div class="menu-item" data-page="events" onclick="location.href='Events.html'">
+                </a>
+                <a class="menu-item" data-page="events" href="Events.html">
                     <i class="fas fa-calendar-alt"></i>
                     <span>Events</span>
-                </div>
-                <div class="menu-item" data-page="news" onclick="location.href='News.html'">
+                </a>
+                <a class="menu-item" data-page="news" href="News.html">
                     <i class="fas fa-newspaper"></i>
                     <span>News</span>
-                </div>
-                <div class="menu-item" data-page="surveys" onclick="location.href='Surveys.html'">
+                </a>
+                <a class="menu-item" data-page="surveys" href="Surveys.html">
                     <i class="fas fa-file-alt"></i>
                     <span>Surveys</span>
-                </div>
-                <div class="menu-item active" data-page="reports" onclick="location.href='Reports.html'">
+                </a>
+                <a class="menu-item active" data-page="reports" href="Reports.html">
                     <i class="fas fa-chart-line"></i>
                     <span>Reports</span>
-                </div>
-                <div class="menu-item" data-page="payments" onclick="location.href='Payments.html'">
+                </a>
+                <a class="menu-item" data-page="payments" href="Payments.html">
                     <i class="fas fa-receipt"></i>
                     <span>Payments</span>
-                </div>
-                <div class="menu-item" data-page="settings" onclick="location.href='Settings.html'">
-                    <i class="fas fa-cog"></i>
-                    <span>Settings</span>
-                </div>
+                </a>
             
-            </div>
+            </nav>
             <div class="sidebar-footer">
                 <button id="staffLogoutBtn" class="sidebar-logout-btn" type="button" title="Log Out">
                     <i class="fas fa-right-from-bracket" aria-hidden="true"></i>
                     <span>Log Out</span>
                 </button>
             </div>
-        </div>
+        </aside>
 
         <!-- Main Content -->
-        <div class="main-content">
+        <main class="main-content">
             <div class="top-bar">
                 <div class="page-title" id="pageTitle">Analytics & Reports</div>
                 <div class="staff-info">
-                    <span class="staff-name">Sarah Johnson</span>
+                    <span class="staff-name">Head Admin</span>
                     <div class="staff-avatar">
                         <i class="fas fa-user"></i>
                     </div>
@@ -1490,7 +1486,7 @@
                     </div>
                 </section>
             </div>
-        </div>
+        </main>
     </div>
 
     <!-- Right-Side Response Inspector Drawer -->
@@ -1742,7 +1738,7 @@
                         </label>
 
                         <label class="wizard-format-card" id="wizardFormatCardCsv">
-                            <input type="radio" name="wizardFormat" value="csv" onchange="wizardOnFormatSelect('csv')">
+                            <input type="radio" name="wizardFormat" value="xlsx" onchange="wizardOnFormatSelect('xlsx')">
                             <div class="wizard-format-inner">
                                 <div class="format-icon is-csv"><i class="fas fa-file-excel"></i></div>
                                 <h4>Excel (.xlsx)</h4>
@@ -2006,7 +2002,7 @@
                 box.innerHTML = chips.map(ch => `
                     <span class="rh-chip">
                         <span>${esc(ch.label)}</span>
-                        <button type="button" onclick="clearSingleReportFilter('${ch.key}')" aria-label="Remove filter">&times;</button>
+                        <button type="button" data-rh-action="clear-filter" data-rh-key="${esc(ch.key)}" aria-label="Remove filter">&times;</button>
                     </span>
                 `).join('');
             }
@@ -2070,7 +2066,7 @@
                         colBody.innerHTML = '<tr><td colspan="6" class="rh-empty"><i class="fas fa-building-columns"></i>No college records match the active filters.</td></tr>';
                     } else {
                         colBody.innerHTML = colleges.map(c => `
-                            <tr class="is-clickable" onclick="quickFilterByCollege('${esc(c.college).replace(/'/g, "\\'")}')">
+                            <tr class="is-clickable" data-rh-action="filter-college" data-rh-college="${esc(c.college)}">
                                 <td><strong>${esc(c.collegeAbbr)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(c.college)}</div></td>
                                 <td class="rh-num"><strong>${fmtNum(c.total)}</strong></td>
                                 <td class="rh-num" style="color:#047857;font-weight:700;">${fmtNum(c.employed)}</td>
@@ -2094,7 +2090,7 @@
                         batchBody.innerHTML = '<tr><td colspan="6" class="rh-empty"><i class="fas fa-layer-group"></i>No graduation batch records found.</td></tr>';
                     } else {
                         batchBody.innerHTML = batches.map(b => `
-                            <tr class="is-clickable" onclick="quickFilterByBatch('${esc(b.batch).replace(/'/g, "\\'")}')">
+                            <tr class="is-clickable" data-rh-action="filter-batch" data-rh-batch="${esc(b.batch)}">
                                 <td><span class="rh-pill is-abbr">Batch ${esc(b.batch)}</span></td>
                                 <td class="rh-num"><strong>${fmtNum(b.total)}</strong></td>
                                 <td class="rh-num">${fmtNum(b.tracked)}</td>
@@ -2126,7 +2122,7 @@
                         progBody.innerHTML = '<tr><td colspan="8" class="rh-empty"><i class="fas fa-graduation-cap"></i>No programs match the selected filters.</td></tr>';
                     } else {
                         progBody.innerHTML = programs.map(p => `
-                            <tr class="is-clickable" onclick="quickFilterByCourse('${esc(p.programName).replace(/'/g, "\\'")}', '${esc(p.college).replace(/'/g, "\\'")}')">
+                            <tr class="is-clickable" data-rh-action="filter-course" data-rh-course="${esc(p.programName)}" data-rh-college="${esc(p.college)}">
                                 <td><strong>${esc(p.programAbbr)}</strong> — ${esc(p.programName)}</td>
                                 <td><span class="rh-pill is-not-tracked">${esc(p.collegeAbbr || p.college || '—')}</span></td>
                                 <td class="rh-num"><strong>${fmtNum(p.total)}</strong></td>
@@ -2291,7 +2287,7 @@
                         state.selectedGraphCategory = 'all';
                     }
                     pillBox.innerHTML = pillItems.map(p => `
-                        <button type="button" class="rh-cat-pill ${state.selectedGraphCategory === p.id ? 'is-active' : ''}" onclick="selectGraphCategory('${esc(p.id)}')">
+                        <button type="button" class="rh-cat-pill ${state.selectedGraphCategory === p.id ? 'is-active' : ''}" data-rh-action="select-graph-cat" data-rh-cat="${esc(p.id)}">
                             ${esc(p.name)}
                         </button>
                     `).join('');
@@ -2810,6 +2806,23 @@
                 document.getElementById('rhSearchInput')?.addEventListener('input', () => {
                     clearTimeout(state.searchDebounce);
                     state.searchDebounce = setTimeout(() => loadLiveReportsData(false), 280);
+                });
+
+                document.addEventListener('click', (event) => {
+                    const el = event.target.closest('[data-rh-action]');
+                    if (!el) return;
+                    const action = el.getAttribute('data-rh-action');
+                    if (action === 'clear-filter') {
+                        clearSingleReportFilter(el.getAttribute('data-rh-key') || '');
+                    } else if (action === 'filter-college') {
+                        quickFilterByCollege(el.getAttribute('data-rh-college') || '');
+                    } else if (action === 'filter-batch') {
+                        quickFilterByBatch(el.getAttribute('data-rh-batch') || '');
+                    } else if (action === 'filter-course') {
+                        quickFilterByCourse(el.getAttribute('data-rh-course') || '', el.getAttribute('data-rh-college') || '');
+                    } else if (action === 'select-graph-cat') {
+                        selectGraphCategory(el.getAttribute('data-rh-cat') || 'all');
+                    }
                 });
 
                 loadLiveReportsData(false);

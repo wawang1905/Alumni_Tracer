@@ -21,6 +21,8 @@ class HighRiskDeleteService
 {
     public const SESSION_GRANT_KEY = 'high_risk_delete_grant';
     public const GRANT_TTL_SECONDS = 180; // 3 minutes
+    private const MAX_PASSWORD_ATTEMPTS = 5;
+    private const LOCKOUT_SECONDS = 300; // 5 minutes
 
     /**
      * Resolve and validate that the current session belongs strictly to an authenticated Head Admin.
@@ -78,6 +80,25 @@ class HighRiskDeleteService
 
         $email = strtolower(trim((string) ($authUser['email'] ?? '')));
         $userId = (int) ($authUser['id'] ?? $authUser['ID'] ?? 0);
+        $clientIp = $request ? trim((string) $request->getIPAddress()) : 'unknown';
+        $rateKey = 'hrd_rl_' . substr(hash('sha256', $clientIp . '|' . $email), 0, 32);
+
+        $bucket = null;
+        try {
+            $bucket = cache()->get($rateKey);
+        } catch (\Throwable) {
+            $bucket = null;
+        }
+        $now = time();
+        if (is_array($bucket) && (int) ($bucket['locked_until'] ?? 0) > $now) {
+            $remaining = (int) $bucket['locked_until'] - $now;
+            $this->logAttempt($authUser, $recordType, $recordId, $recordName, 'failed_password_verification', "Rate limited ({$remaining}s remaining).", $request);
+            return [
+                'ok'      => false,
+                'status'  => 429,
+                'message' => "Too many failed password verification attempts. Please wait {$remaining} seconds before trying again.",
+            ];
+        }
 
         $accountModel = new UserAccountModel();
         $account = null;
@@ -90,8 +111,35 @@ class HighRiskDeleteService
 
         $storedHash = is_array($account) ? (string) ($account['Password'] ?? '') : '';
         if (! $this->passwordMatches($plainPassword, $storedHash)) {
+            $attempts = (is_array($bucket) && ($now - (int) ($bucket['window_start'] ?? 0)) < self::LOCKOUT_SECONDS)
+                ? ((int) ($bucket['attempts'] ?? 0) + 1)
+                : 1;
+            $newBucket = [
+                'attempts'     => $attempts,
+                'window_start' => is_array($bucket) && $attempts > 1 ? (int) ($bucket['window_start'] ?? $now) : $now,
+                'locked_until' => $attempts >= self::MAX_PASSWORD_ATTEMPTS ? ($now + self::LOCKOUT_SECONDS) : 0,
+            ];
+            try {
+                cache()->save($rateKey, $newBucket, self::LOCKOUT_SECONDS);
+            } catch (\Throwable) {
+                // Non-blocking
+            }
+
             $this->logAttempt($authUser, $recordType, $recordId, $recordName, 'failed_password_verification', 'Incorrect password entered.', $request);
+            if ($newBucket['locked_until'] > $now) {
+                return [
+                    'ok'      => false,
+                    'status'  => 429,
+                    'message' => 'Too many failed password verification attempts. Please wait 5 minutes before trying again.',
+                ];
+            }
             return ['ok' => false, 'status' => 401, 'message' => 'Incorrect password. Please try again.'];
+        }
+
+        try {
+            cache()->delete($rateKey);
+        } catch (\Throwable) {
+            // Non-blocking
         }
 
         $token = bin2hex(random_bytes(24));
@@ -164,6 +212,9 @@ class HighRiskDeleteService
             ];
         }
 
+        // Atomically consume the one-time grant immediately upon successful verification
+        session()->remove(self::SESSION_GRANT_KEY);
+
         return ['ok' => true];
     }
 
@@ -228,11 +279,11 @@ class HighRiskDeleteService
         if ($storedPassword === '') {
             return false;
         }
-        if (str_starts_with($storedPassword, '$2y$') || str_starts_with($storedPassword, '$argon2')) {
-            if (password_verify($plainPassword, $storedPassword)) {
-                return true;
-            }
+        // Strictly reject pass-the-hash attempts against hashed credentials
+        if (UserAccountModel::isHashedPassword($storedPassword)) {
+            return password_verify($plainPassword, $storedPassword);
         }
+
         return hash_equals($storedPassword, $plainPassword);
     }
 }

@@ -54,4 +54,21 @@ class AlumniFilesModel extends Model
 
         return is_array($row) ? $row : null;
     }
+
+    /**
+     * Returns the most-recently uploaded Proof of Employment row for an alumni
+     * (Company ID or Certificate of Employment), or null if none exists.
+     */
+    public function getActiveEmploymentProof(int $alumniId): ?array
+    {
+        $row = $this->builder()
+            ->where('Alumni_ID', $alumniId)
+            ->where('File_Type', 'employment_proof')
+            ->orderBy('Uploaded_At', 'DESC')
+            ->limit(1)
+            ->get()
+            ->getRowArray();
+
+        return is_array($row) ? $row : null;
+    }
 }

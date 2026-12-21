@@ -669,7 +669,7 @@ class BatchStructureImportService
                 if ($firstName === '' || $lastName === '') {
                     continue;
                 }
-                if ($alumniModel->findDuplicateProfile($firstName, $lastName, null, $collegeId, $dId)) {
+                if ($alumniModel->findDuplicateProfile($firstName, $lastName, null, $collegeId, $dId, $graduationYear)) {
                     $summary['alumni_reused']++;
                     continue;
                 }

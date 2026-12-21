@@ -15,6 +15,8 @@ $routes->post('auth/verify-otp', 'Auth::verifyEmailOtp');
 $routes->get('auth/otp-status', 'Auth::getOtpStatus');
 $routes->post('auth/signup', 'Auth::signup');
 $routes->post('auth/login', 'Auth::login');
+$routes->post('auth/forgot-password', 'Auth::forgotPassword');
+$routes->post('auth/reset-password', 'Auth::resetPassword');
 $routes->post('auth/logout', 'Auth::logout');
 $routes->get('auth/session', 'Auth::sessionStatus');
 $routes->post('auth/refresh', 'Auth::refreshSession');
@@ -22,14 +24,6 @@ $routes->post('auth/refresh', 'Auth::refreshSession');
 // ── Authenticated Routes (All Logged-In Roles) ──────────────────────────────
 $routes->group('', ['filter' => 'auth'], static function (RouteCollection $routes): void {
     $routes->get('auth/me', 'Auth::me');
-
-    // Activity Feed & Logging
-    $routes->get('activity/recent', 'Activity::getRecent');
-    $routes->get('activity/stats', 'Activity::getStats');
-    $routes->get('activity/list', 'Activity::getActivities');
-    $routes->post('activity/log', 'Activity::log');
-    $routes->post('activity/delete', 'Activity::delete');
-    $routes->get('activity/export', 'Activity::export');
 
     // Events Read Endpoints (Alumni, Coordinator, Staff)
     $routes->get('events/list', 'EventController::list');
@@ -42,17 +36,15 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->get('alumni/news', 'AlumniController::news');
     $routes->get('news/list', 'NewsController::list');
 
-    // Survey Read & Participation Endpoints
+    // Survey List & Participation Endpoints (All Authenticated Roles)
     $routes->get('surveys/list', 'SurveyController::list');
     $routes->post('surveys/(:num)/responses', 'SurveyController::submitResponse/$1');
-    $routes->get('surveys/(:num)/responses', 'SurveyController::listResponses/$1');
-    $routes->get('surveys/responses/(:num)', 'SurveyController::getResponse/$1');
-    $routes->get('surveys/(:num)/statistics', 'SurveyController::statistics/$1');
-    $routes->get('surveys/(:num)/batch-statistics', 'SurveyController::batchStatistics/$1');
 
-    // Shared Profile Picture Viewer (supports ?alumni_id= for Staff/Coordinator & own session for Alumni)
+    // Shared Private Media Viewers (enforces strict session/scope/ownership checks in controllers)
     $routes->get('alumni/profile-picture', 'AlumniController::serveProfilePicture');
     $routes->get('alumni/id-picture', 'AlumniController::serveAlumniIdPicture');
+    $routes->get('alumni/employment-proof', 'AlumniController::serveEmploymentProof');
+    $routes->get('surveys/answers/(:num)/image', 'SurveyController::answerImage/$1');
 
     // Shared CSS/JS Assets for Authenticated Views
     $routes->get('staff/StaffCommon.css', 'StaffController::commonCss');
@@ -63,6 +55,23 @@ $routes->group('', ['filter' => 'auth'], static function (RouteCollection $route
     $routes->get('developer/DeveloperCommon.js', 'DeveloperController::commonJs');
     $routes->get('alumni/AlumniCommon.css', 'AlumniController::commonCss');
     $routes->get('alumni/AlumniCommon.js', 'AlumniController::commonJs');
+});
+
+// ── Admin, Coordinator & Developer Protected Routes (Non-Alumni) ────────────
+$routes->group('', ['filter' => 'role:staff,coordinator,developer'], static function (RouteCollection $routes): void {
+    // Activity Feed & Logging (Strictly Admin/Coordinator/Developer — scoped in SQL)
+    $routes->get('activity/recent', 'Activity::getRecent');
+    $routes->get('activity/stats', 'Activity::getStats');
+    $routes->get('activity/list', 'Activity::getActivities');
+    $routes->post('activity/log', 'Activity::log');
+    $routes->post('activity/delete', 'Activity::delete');
+    $routes->get('activity/export', 'Activity::export');
+
+    // Survey Responses & Analytics Endpoints (Strictly Admin/Coordinator/Developer)
+    $routes->get('surveys/(:num)/responses', 'SurveyController::listResponses/$1');
+    $routes->get('surveys/responses/(:num)', 'SurveyController::getResponse/$1');
+    $routes->get('surveys/(:num)/statistics', 'SurveyController::statistics/$1');
+    $routes->get('surveys/(:num)/batch-statistics', 'SurveyController::batchStatistics/$1');
 });
 
 // ── Staff & Coordinator Shared Protected Routes ─────────────────────────────
@@ -89,9 +98,8 @@ $routes->group('', ['filter' => 'role:staff,coordinator'], static function (Rout
     $routes->put('events/update/(:num)', 'EventController::update/$1');
     $routes->delete('events/delete/(:num)', 'EventController::delete/$1');
 
-    // Survey Response Review & Answer Images
+    // Survey Response Review
     $routes->post('surveys/responses/(:num)/review', 'SurveyController::reviewResponse/$1');
-    $routes->get('surveys/answers/(:num)/image', 'SurveyController::answerImage/$1');
 });
 
 // ── Staff / Head Admin Protected Routes ─────────────────────────────────────
@@ -105,7 +113,6 @@ $routes->group('', ['filter' => 'role:staff'], static function (RouteCollection 
     $routes->get('staff/Events.html', 'StaffController::events');
     $routes->get('staff/News.html', 'StaffController::news');
     $routes->get('staff/Reports.html', 'StaffController::reports');
-    $routes->get('staff/Settings.html', 'StaffController::settings');
     $routes->get('staff/Survey.html', 'StaffController::surveys');
     $routes->get('staff/Surveys.html', 'StaffController::surveys');
     $routes->get('staff/SurveyCreate.html', 'StaffController::surveyCreate');
@@ -195,7 +202,6 @@ $routes->group('', ['filter' => 'role:developer'], static function (RouteCollect
     $routes->get('developer/Dashboard.html', 'DeveloperController::dashboard');
     $routes->get('developer/Overview.html', 'DeveloperController::overview');
     $routes->get('developer/UserManagement.html', 'DeveloperController::userManagement');
-    $routes->get('developer/SystemSettings.html', 'DeveloperController::systemSettings');
     $routes->get('developer/SchoolInfo.html', 'DeveloperController::schoolInfo');
     $routes->get('developer/BackupRestore.html', 'DeveloperController::backupRestore');
     $routes->get('developer/SystemMonitoring.html', 'DeveloperController::systemMonitoring');
@@ -206,10 +212,6 @@ $routes->group('', ['filter' => 'role:developer'], static function (RouteCollect
     $routes->post('developer/monitoring/errors/(:num)/resolve', 'DeveloperController::monitoringResolveError/$1');
     $routes->get('developer/monitoring/export/activities', 'DeveloperController::exportMonitoringActivities');
     $routes->get('developer/monitoring/export/errors', 'DeveloperController::exportMonitoringErrors');
-    $routes->get('developer/Announcements.html', 'DeveloperController::announcements');
-    $routes->get('developer/EmailSMS.html', 'DeveloperController::emailSMS');
-    $routes->get('developer/SurveyTemplates.html', 'DeveloperController::surveyTemplates');
-    $routes->get('developer/Maintenance.html', 'DeveloperController::maintenance');
     $routes->get('developer/overview-data', 'DeveloperController::overviewData');
     $routes->get('developer/users', 'DeveloperController::users');
     $routes->post('developer/users', 'DeveloperController::saveUser');

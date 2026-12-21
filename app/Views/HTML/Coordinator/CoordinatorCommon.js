@@ -719,8 +719,16 @@ function resetCoordinatorResponseFilters() {
     renderCoordinatorSurveyResponses();
 }
 
+function neutralizeCsvFormula(value) {
+    const str = String(value ?? '');
+    if (str !== '' && (/^[\t\r\n]*[=+\-@]/.test(str) || /^[\t\r\n]/.test(str))) {
+        return `'${str}`;
+    }
+    return str;
+}
+
 function downloadCoordinatorCsv(filename, rows) {
-    const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const csv = rows.map((row) => row.map((value) => `"${neutralizeCsvFormula(value).replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
     link.href = url;
@@ -990,10 +998,13 @@ function renderCoordinatorResponseDetail(active, survey) {
 
     const questionList = document.getElementById('detailQuestionList');
     const answers = Array.isArray(active.answers) ? active.answers : [];
+    const proofCardHtml = active.employmentProofUrl
+        ? `<article style="border-left:4px solid #1b365d;background:#f8fafc;"><b><i class="fas fa-id-badge" aria-hidden="true"></i></b><div><h4>Proof of Employment (Private Attachment)</h4><p><a href="${escapeCoordinatorHtml(active.employmentProofUrl)}" target="_blank" rel="noopener noreferrer" style="color:#1d4ed8;font-weight:600;text-decoration:underline;">View Company ID / Certificate of Employment</a></p></div></article>`
+        : '';
     if (questionList) {
-        questionList.innerHTML = answers.length ? answers.map((answer, index) => `
-            <article><b>${index + 1}</b><div><h4>${escapeCoordinatorHtml(answer.questionText || `Question ${index + 1}`)}</h4><p><span>Answer</span> ${answer.imageUrl ? `<a href="${escapeCoordinatorHtml(answer.imageUrl)}" target="_blank" rel="noopener">View uploaded image</a>` : escapeCoordinatorHtml(answer.value || 'No answer')}</p></div></article>
-        `).join('') : '<article><div><h4>No saved answers were found for this response.</h4></div></article>';
+        questionList.innerHTML = proofCardHtml + (answers.length ? answers.map((answer, index) => `
+            <article><b>${index + 1}</b><div><h4>${escapeCoordinatorHtml(answer.questionText || `Question ${index + 1}`)}</h4><p><span>Answer</span> ${answer.imageUrl ? `<a href="${escapeCoordinatorHtml(answer.imageUrl)}" target="_blank" rel="noopener noreferrer">View uploaded image</a>` : escapeCoordinatorHtml(answer.value || 'No answer')}</p></div></article>
+        `).join('') : '<article><div><h4>No saved answers were found for this response.</h4></div></article>');
     }
     const statusElement = document.getElementById('detailResponseStatus');
     if (statusElement) statusElement.className = rate >= 100 ? 'completed' : 'progress';
@@ -1054,14 +1065,19 @@ function renderCoordinatorReviewBanner(reviewStatus, latestReview) {
 
     if (banner) {
         banner.hidden = false;
-        banner.className = `review-banner review-banner--${reviewStatus === 'reviewed' ? 'reviewed' : 'revision'}`;
+        const isApproved = reviewStatus === 'approved' || reviewStatus === 'reviewed';
+        banner.className = `review-banner review-banner--${isApproved ? 'reviewed' : 'revision'}`;
     }
     if (icon) {
-        icon.className = reviewStatus === 'reviewed'
-            ? 'fas fa-circle-check' : 'fas fa-triangle-exclamation';
+        const isApproved = reviewStatus === 'approved' || reviewStatus === 'reviewed';
+        icon.className = isApproved
+            ? 'fas fa-circle-check'
+            : (reviewStatus === 'rejected' ? 'fas fa-circle-xmark' : 'fas fa-triangle-exclamation');
     }
     if (statusEl) {
-        statusEl.textContent = reviewStatus === 'reviewed' ? 'Reviewed' : 'Needs Revision';
+        statusEl.textContent = reviewStatus === 'approved' || reviewStatus === 'reviewed'
+            ? 'Approved'
+            : (reviewStatus === 'rejected' ? 'Rejected' : 'Needs Revision');
     }
     if (metaEl && latestReview) {
         const when = latestReview.reviewedAt ? formatCoordinatorDateTime(latestReview.reviewedAt) : '';
@@ -1072,11 +1088,12 @@ function renderCoordinatorReviewBanner(reviewStatus, latestReview) {
         metaEl.textContent = '';
     }
     if (btnLabel) {
-        btnLabel.textContent = reviewStatus === 'reviewed' ? 'Re-review' : 'Re-review';
+        btnLabel.textContent = 'Re-review';
     }
     if (btn) {
+        const isApproved = reviewStatus === 'approved' || reviewStatus === 'reviewed';
         btn.classList.remove('review-btn--reviewed', 'review-btn--revision');
-        btn.classList.add(reviewStatus === 'reviewed' ? 'review-btn--reviewed' : 'review-btn--revision');
+        btn.classList.add(isApproved ? 'review-btn--reviewed' : 'review-btn--revision');
     }
 }
 
@@ -1086,9 +1103,11 @@ function openCoordinatorReviewModal(currentStatus) {
     // Pre-select current status if already reviewed
     const radioReviewed = document.getElementById('reviewRadioReviewed');
     const radioRevision = document.getElementById('reviewRadioRevision');
+    const radioRejected = document.getElementById('reviewRadioRejected');
     const textarea = document.getElementById('reviewCommentTextarea');
-    if (radioReviewed) radioReviewed.checked = currentStatus === 'reviewed';
+    if (radioReviewed) radioReviewed.checked = currentStatus === 'approved' || currentStatus === 'reviewed';
     if (radioRevision) radioRevision.checked = currentStatus === 'needs_revision';
+    if (radioRejected) radioRejected.checked = currentStatus === 'rejected';
     if (textarea) textarea.value = '';
     overlay.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -1126,7 +1145,14 @@ async function submitCoordinatorReview() {
     }
     const reviewStatus = selected.value;
     const comment = (document.getElementById('reviewCommentTextarea')?.value || '').trim();
-    const decisionLabel = reviewStatus === 'reviewed' ? 'Approved / Reviewed' : 'Needs Revision';
+    if ((reviewStatus === 'rejected' || reviewStatus === 'needs_revision') && !comment) {
+        alert('Please enter remarks explaining why this response is rejected or needs revision.');
+        document.getElementById('reviewCommentTextarea')?.focus();
+        return;
+    }
+    const decisionLabel = (reviewStatus === 'approved' || reviewStatus === 'reviewed')
+        ? 'Approved'
+        : (reviewStatus === 'rejected' ? 'Rejected' : 'Needs Revision');
 
     const ac = await ensureCoordinatorActionConfirm();
     if (ac) {
@@ -1166,9 +1192,13 @@ async function submitCoordinatorReview() {
 
 document.addEventListener('DOMContentLoaded', () => {
     document.getElementById('openReviewModalBtn')?.addEventListener('click', () => {
-        const currentStatus = document.getElementById('detailReviewBanner')?.hidden === false
-            ? (document.getElementById('reviewBannerStatus')?.textContent === 'Reviewed' ? 'reviewed' : 'needs_revision')
-            : 'pending';
+        let currentStatus = 'pending';
+        if (document.getElementById('detailReviewBanner')?.hidden === false) {
+            const label = (document.getElementById('reviewBannerStatus')?.textContent || '').trim().toLowerCase();
+            if (label === 'approved' || label === 'reviewed') currentStatus = 'approved';
+            else if (label === 'rejected') currentStatus = 'rejected';
+            else currentStatus = 'needs_revision';
+        }
         openCoordinatorReviewModal(currentStatus);
     });
     document.getElementById('closeReviewModalBtn')?.addEventListener('click', closeCoordinatorReviewModal);

@@ -14,11 +14,18 @@ class QuestionModel extends Model
         'question_text',
         'question_type',
         'required',
+        'question_order',
         'analytics_key',
         'rating_min',
         'rating_max',
         'rating_min_label',
         'rating_max_label',
+    ];
+
+    protected $validationRules = [
+        'category_id'   => 'required|integer',
+        'question_text' => 'required|min_length[1]|max_length[1000]',
+        'question_type' => 'required|in_list[text,multiple_choice,checkbox,rating,image]',
     ];
 
     protected $beforeInsert = ['castBooleans'];

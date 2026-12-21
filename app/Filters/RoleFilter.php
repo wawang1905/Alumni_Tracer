@@ -46,8 +46,9 @@ class RoleFilter implements FilterInterface
         // Revalidate Head Admin and Coordinator assignments on every protected request
         // so assignment revocations or changes take effect immediately.
         if (! is_developer_role($userRole) && ($userRole === 'coordinator' || is_staff_role($userRole))) {
-            $scope = (new \App\Services\AssignmentScopeService())->resolveCurrentUserScope();
-            if ($scope !== null && ($scope['valid'] ?? false) !== true) {
+            $scopeService = new \App\Services\AssignmentScopeService();
+            $scope = $scopeService->resolveCurrentUserScope();
+            if ($scopeService->isDeniedScope($scope)) {
                 session()->remove('auth_user');
                 session()->remove('supabase_session');
 
@@ -78,7 +79,8 @@ class RoleFilter implements FilterInterface
     }
 
     /**
-     * Expand role group aliases ('staff', 'coordinator', 'developer', 'alumni') into concrete role values.
+     * Expand canonical role aliases ('head_admin'/'staff', 'coordinator', 'developer', 'alumni')
+     * into canonical role names.
      *
      * @param list<string> $arguments
      * @return list<string>
@@ -94,14 +96,14 @@ class RoleFilter implements FilterInterface
             }
 
             switch ($group) {
-                case 'staff':
-                    $expanded = array_merge($expanded, staff_roles(), ['head_admin', 'staff', 'admin']);
+                case 'head_admin':
+                    $expanded = array_merge($expanded, staff_roles(), ['head_admin']);
                     break;
                 case 'coordinator':
-                    $expanded = array_merge($expanded, ['coordinator', 'head_admin', 'staff', 'admin']);
+                    $expanded[] = 'coordinator';
                     break;
                 case 'developer':
-                    $expanded = array_merge($expanded, developer_roles(), ['developer', 'system_admin']);
+                    $expanded = array_merge($expanded, developer_roles(), ['developer']);
                     break;
                 case 'alumni':
                     $expanded[] = 'alumni';

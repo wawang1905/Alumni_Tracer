@@ -16,5 +16,6 @@ class ResponseModel extends Model
         'survey_number',
         'user_name',
         'user_id',
+        'review_status',
     ];
 }

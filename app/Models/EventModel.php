@@ -64,6 +64,10 @@ class EventModel extends Model
         }
 
         $type = (string) ($viewerScope['type'] ?? '');
+        if ($type === 'denied') {
+            $builder->where('1 = 0', null, false);
+            return $builder;
+        }
         $campusId = (int) ($viewerScope['campus_id'] ?? 0);
         $collegeId = (int) ($viewerScope['college_id'] ?? 0);
         $departmentId = (int) ($viewerScope['department_id'] ?? 0);
@@ -182,37 +186,22 @@ class EventModel extends Model
     }
 
     /**
-     * Recompute live timestamp-based status for fetched rows and lazily sync any
-     * drifted status back to the database so Supabase stays accurate.
+     * Derive live timestamp-based status purely in memory during GET reads
+     * (eliminates N+1 UPDATE write queries on read requests).
      *
      * @param array<int, array<string, mixed>> $rows
      * @return array<int, array<string, mixed>>
      */
     public function hydrateAutoStatuses(array $rows): array
     {
-        $db = null;
         foreach ($rows as &$row) {
             $stored = trim((string) ($row['status'] ?? $row['Status'] ?? ''));
-            $computed = self::computeEventStatus(
+            $row['status'] = self::computeEventStatus(
                 (string) ($row['date'] ?? $row['Date'] ?? ''),
                 (string) ($row['time'] ?? ''),
                 $stored,
                 isset($row['time_end']) ? (string) $row['time_end'] : null
             );
-
-            $row['status'] = $computed;
-
-            $id = (int) ($row['id'] ?? 0);
-            if ($id > 0 && strcasecmp($stored, $computed) !== 0) {
-                try {
-                    $db ??= \Config\Database::connect();
-                    $db->table('events')
-                        ->where('id', $id)
-                        ->update(['Status' => $computed]);
-                } catch (\Throwable) {
-                    // Non-fatal: still return accurate computed status
-                }
-            }
         }
         unset($row);
 
@@ -313,16 +302,38 @@ class EventModel extends Model
 
     public function getEventsByStatus($status, ?array $viewerScope = null)
     {
-        $all = $this->getAllEventsOrdered($viewerScope);
         $target = strtolower(trim((string) $status));
+        $builder = $this->baseSelect($viewerScope);
 
-        return array_values(array_filter($all, static function (array $ev) use ($target): bool {
-            $st = strtolower((string) ($ev['status'] ?? ''));
-            if ($target === 'active') {
-                return in_array($st, ['upcoming', 'ongoing'], true);
-            }
-            return $st === $target;
-        }));
+        if ($target === 'cancelled') {
+            $rows = $builder->where("LOWER(COALESCE(events.\"Status\", ''))", 'cancelled')
+                ->orderBy('events."Date"', 'DESC')
+                ->orderBy('events.time', 'DESC')
+                ->findAll();
+            return $this->hydrateAutoStatuses($rows);
+        }
+
+        if ($target === 'upcoming' || $target === 'active') {
+            $rows = $this->applyUpcomingFilter($builder)
+                ->orderBy('events."Date"', 'ASC')
+                ->orderBy('events.time', 'ASC')
+                ->findAll();
+            $hydrated = $this->hydrateAutoStatuses($rows);
+            return $target === 'upcoming'
+                ? array_values(array_filter($hydrated, static fn (array $ev): bool => strtolower((string) ($ev['status'] ?? '')) === 'upcoming'))
+                : $hydrated;
+        }
+
+        if ($target === 'completed') {
+            $rows = $this->applyPastFilter($builder)
+                ->orderBy('events."Date"', 'DESC')
+                ->orderBy('events.time', 'DESC')
+                ->findAll();
+            return $this->hydrateAutoStatuses($rows);
+        }
+
+        $all = $this->getAllEventsOrdered($viewerScope);
+        return array_values(array_filter($all, static fn (array $ev): bool => strtolower((string) ($ev['status'] ?? '')) === $target));
     }
 
     public function searchEvents($keyword, int $limit = 200, ?array $viewerScope = null)

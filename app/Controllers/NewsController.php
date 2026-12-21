@@ -10,6 +10,7 @@ use CodeIgniter\HTTP\ResponseInterface;
 class NewsController extends BaseController
 {
     public const MAX_IMAGES = 10;
+    public const MAX_IMAGE_BYTES = 5_242_880; // 5 MB per image
 
     private NewsModel $newsModel;
     private SupabaseStorageService $storage;
@@ -58,10 +59,10 @@ class NewsController extends BaseController
         }
 
         $linkUrl = trim((string) $this->request->getPost('link_url'));
-        if ($linkUrl !== '' && ! filter_var($linkUrl, FILTER_VALIDATE_URL)) {
+        if ($linkUrl !== '' && ! $this->isSafeHttpUrl($linkUrl)) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Please enter a valid link URL.',
+                'message' => 'Please enter a valid http:// or https:// link URL.',
             ]);
         }
 
@@ -151,10 +152,10 @@ class NewsController extends BaseController
             ]);
         }
 
-        if ($linkUrl !== '' && ! filter_var($linkUrl, FILTER_VALIDATE_URL)) {
+        if ($linkUrl !== '' && ! $this->isSafeHttpUrl($linkUrl)) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
-                'message' => 'Please enter a valid link URL.',
+                'message' => 'Please enter a valid http:// or https:// link URL.',
             ]);
         }
 
@@ -276,11 +277,14 @@ class NewsController extends BaseController
             }
         }
 
+        $rawLinkUrl = trim((string) ($item['link_url'] ?? ''));
+        $safeLinkUrl = ($rawLinkUrl !== '' && $this->isSafeHttpUrl($rawLinkUrl)) ? $rawLinkUrl : '';
+
         return [
             'id' => (int) ($item['id'] ?? 0),
             'title' => (string) ($item['title'] ?? ''),
             'content' => (string) ($item['content'] ?? ''),
-            'link_url' => (string) ($item['link_url'] ?? ''),
+            'link_url' => $safeLinkUrl,
             'image_url' => $urls[0] ?? null,
             'image_urls' => $urls,
             'image_paths' => $validPaths,
@@ -336,12 +340,30 @@ class NewsController extends BaseController
             ];
         }
 
+        if ($image->getSize() > self::MAX_IMAGE_BYTES) {
+            return [
+                'ok' => false,
+                'status' => 422,
+                'message' => 'Each image must be 5 MB or smaller.',
+            ];
+        }
+
         $allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
         if (! in_array($image->getMimeType(), $allowedMimeTypes, true)) {
             return [
                 'ok' => false,
                 'status' => 422,
                 'message' => 'Only JPG, PNG, WEBP, and GIF images are allowed.',
+            ];
+        }
+
+        $tmpPath = $image->getTempName();
+        $imgInfo = ($tmpPath !== '' && is_file($tmpPath)) ? @getimagesize($tmpPath) : false;
+        if ($imgInfo === false || empty($imgInfo[0]) || empty($imgInfo[1])) {
+            return [
+                'ok' => false,
+                'status' => 422,
+                'message' => 'Uploaded file is not a valid image.',
             ];
         }
 
@@ -395,6 +417,17 @@ class NewsController extends BaseController
                 @unlink($imageFile);
             }
         }
+    }
+
+    private function isSafeHttpUrl(string $url): bool
+    {
+        if (strlen($url) > 2048 || ! filter_var($url, FILTER_VALIDATE_URL)) {
+            return false;
+        }
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        $host = trim((string) parse_url($url, PHP_URL_HOST));
+
+        return in_array($scheme, ['http', 'https'], true) && $host !== '';
     }
 
     private function isStaffAuthorized(): bool

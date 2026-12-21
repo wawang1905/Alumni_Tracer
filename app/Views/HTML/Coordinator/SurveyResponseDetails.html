@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Response Details | Coordinator | GradVision</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="CoordinatorCommon.css?v=20261205">
     <!-- Coordinator sidebar state pre-applied before paint to prevent transition flash -->
     <script>
@@ -112,11 +112,11 @@
                 <label class="review-field-label" for="reviewStatusSelect">Review Decision <span class="required-star">*</span></label>
                 <div class="review-status-options">
                     <label class="review-option" id="reviewOptionReviewed">
-                        <input type="radio" name="reviewStatus" value="reviewed" id="reviewRadioReviewed">
+                        <input type="radio" name="reviewStatus" value="approved" id="reviewRadioReviewed">
                         <span class="review-option-inner">
                             <i class="fas fa-circle-check"></i>
-                            <strong>Mark as Reviewed</strong>
-                            <small>This response has been reviewed and accepted.</small>
+                            <strong>Approve</strong>
+                            <small>This response and proof of employment are verified and accepted.</small>
                         </span>
                     </label>
                     <label class="review-option" id="reviewOptionRevision">
@@ -124,11 +124,19 @@
                         <span class="review-option-inner">
                             <i class="fas fa-triangle-exclamation"></i>
                             <strong>Needs Revision</strong>
-                            <small>This response requires changes or follow-up.</small>
+                            <small>Request updated details or clearer documentation (alumnus can resubmit).</small>
+                        </span>
+                    </label>
+                    <label class="review-option" id="reviewOptionRejected">
+                        <input type="radio" name="reviewStatus" value="rejected" id="reviewRadioRejected">
+                        <span class="review-option-inner">
+                            <i class="fas fa-circle-xmark"></i>
+                            <strong>Reject</strong>
+                            <small>Submission is invalid or proof could not be verified (alumnus can resubmit).</small>
                         </span>
                     </label>
                 </div>
-                <label class="review-field-label" for="reviewCommentTextarea">Comment <span class="review-optional">(optional)</span></label>
+                <label class="review-field-label" for="reviewCommentTextarea">Remarks <span class="review-optional">(required for Needs Revision / Reject)</span></label>
                 <textarea id="reviewCommentTextarea" class="review-textarea" placeholder="Add a comment or note for this review…" rows="3"></textarea>
             </div>
             <div class="review-modal-foot">

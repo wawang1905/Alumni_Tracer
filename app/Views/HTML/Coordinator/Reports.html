@@ -8,9 +8,9 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="CoordinatorCommon.css?v=20261206b">
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha512-OCzUHf1XssNh1lvCVORQPouRIBXKe3hkZKMIhVhI7bh10TcncQhQxq1E3H18Eod9kqVdkgTHYXnMRI79RwCkOw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="../JS/LineChartTheme.js"></script>
     <style>
         /* ==========================================================================
@@ -1680,7 +1680,7 @@
                 box.innerHTML = chips.map(ch => `
                     <span class="cr-chip">
                         <span>${esc(ch.label)}</span>
-                        <button type="button" onclick="clearSingleCoordFilter('${ch.key}')" aria-label="Remove filter">&times;</button>
+                        <button type="button" data-cr-action="clear-filter" data-cr-key="${esc(ch.key)}" aria-label="Remove filter">&times;</button>
                     </span>
                 `).join('');
             }
@@ -1752,7 +1752,7 @@
                         deptBody.innerHTML = '<tr><td colspan="6" class="cr-empty"><i class="fas fa-graduation-cap"></i>No department records match the active filters.</td></tr>';
                     } else {
                         deptBody.innerHTML = programs.map(p => `
-                            <tr class="is-clickable" onclick="quickFilterCoordDept('${esc(p.programName).replace(/'/g, "\\'")}')">
+                            <tr class="is-clickable" data-cr-action="filter-dept" data-cr-dept="${esc(p.programName)}">
                                 <td><strong>${esc(p.programAbbr)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(p.programName)}</div></td>
                                 <td class="cr-num"><strong>${fmtNum(p.total)}</strong></td>
                                 <td class="cr-num" style="color:#047857;font-weight:700;">${fmtNum(p.employedCount)}</td>
@@ -1776,7 +1776,7 @@
                         batchBody.innerHTML = '<tr><td colspan="6" class="cr-empty"><i class="fas fa-layer-group"></i>No graduation batch records found.</td></tr>';
                     } else {
                         batchBody.innerHTML = batches.map(b => `
-                            <tr class="is-clickable" onclick="quickFilterCoordBatch('${esc(b.batch).replace(/'/g, "\\'")}')">
+                            <tr class="is-clickable" data-cr-action="filter-batch" data-cr-batch="${esc(b.batch)}">
                                 <td><span class="cr-pill is-abbr">Batch ${esc(b.batch)}</span></td>
                                 <td class="cr-num"><strong>${fmtNum(b.total)}</strong></td>
                                 <td class="cr-num">${fmtNum(b.tracked)}</td>
@@ -1939,7 +1939,7 @@
                         state.selectedGraphCategory = 'all';
                     }
                     pillBox.innerHTML = pillItems.map(p => `
-                        <button type="button" class="cr-cat-pill ${state.selectedGraphCategory === p.id ? 'is-active' : ''}" onclick="selectCoordGraphCategory('${esc(p.id)}')">
+                        <button type="button" class="cr-cat-pill ${state.selectedGraphCategory === p.id ? 'is-active' : ''}" data-cr-action="select-graph-cat" data-cr-cat="${esc(p.id)}">
                             ${esc(p.name)}
                         </button>
                     `).join('');
@@ -2613,6 +2613,21 @@
 
                 document.getElementById('crExportSurveySelect')?.addEventListener('change', updateCoordExportSurveyPreview);
                 document.getElementById('coordGenerateReportBtn')?.addEventListener('click', triggerCoordReportDownload);
+
+                document.addEventListener('click', (event) => {
+                    const el = event.target.closest('[data-cr-action]');
+                    if (!el) return;
+                    const action = el.getAttribute('data-cr-action');
+                    if (action === 'clear-filter') {
+                        clearSingleCoordFilter(el.getAttribute('data-cr-key') || '');
+                    } else if (action === 'filter-dept') {
+                        quickFilterCoordDept(el.getAttribute('data-cr-dept') || '');
+                    } else if (action === 'filter-batch') {
+                        quickFilterCoordBatch(el.getAttribute('data-cr-batch') || '');
+                    } else if (action === 'select-graph-cat') {
+                        selectCoordGraphCategory(el.getAttribute('data-cr-cat') || 'all');
+                    }
+                });
 
                 loadLiveCoordReports(false);
             }

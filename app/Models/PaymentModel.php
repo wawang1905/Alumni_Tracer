@@ -6,7 +6,6 @@ use CodeIgniter\Model;
 
 class PaymentModel extends Model
 {
-    protected $DBGroup = 'default';
     protected $table = 'payments';
     protected $primaryKey = 'id';
     protected $useAutoIncrement = true;
@@ -43,6 +42,13 @@ class PaymentModel extends Model
     protected $dateFormat = 'datetime';
     protected $createdField = 'created_at';
     protected $updatedField = 'updated_at';
+
+    protected $validationRules = [
+        'payer_name'     => 'required|max_length[200]',
+        'amount'         => 'required|numeric|greater_than_equal_to[0]',
+        'payment_method' => 'required|max_length[50]',
+        'status'         => 'permit_empty|in_list[pending,verified,rejected,refunded]',
+    ];
 
     /**
      * Get payments with optional filters
@@ -164,14 +170,15 @@ class PaymentModel extends Model
             }
         }
 
-        // Date filters (strictly validated YYYY-MM-DD)
+        // Date filters (strictly validated YYYY-MM-DD, sargable range predicates)
         $dateFrom = $this->normalizeIsoDate($filters['date_from'] ?? null);
         if ($dateFrom !== null) {
-            $builder->where('DATE(p.created_at) >=', $dateFrom);
+            $builder->where('p.created_at >=', $dateFrom . ' 00:00:00');
         }
         $dateTo = $this->normalizeIsoDate($filters['date_to'] ?? null);
         if ($dateTo !== null) {
-            $builder->where('DATE(p.created_at) <=', $dateTo);
+            $nextDay = date('Y-m-d', strtotime($dateTo . ' +1 day'));
+            $builder->where('p.created_at <', $nextDay . ' 00:00:00');
         }
 
         $builder->orderBy('p.created_at', 'DESC');
@@ -226,16 +233,17 @@ class PaymentModel extends Model
         $builder->join('user_accounts ua', 'ua.id = p.verified_by', 'left');
         $builder->join('staffs st', 'st.Staff_ID = p.verified_by', 'left');
 
-        // Date Range: From
+        // Date Range: From (sargable timestamp bound)
         $dateFrom = $this->normalizeIsoDate($filters['date_from'] ?? null);
         if ($dateFrom !== null) {
-            $builder->where('DATE(p.created_at) >=', $dateFrom);
+            $builder->where('p.created_at >=', $dateFrom . ' 00:00:00');
         }
 
-        // Date Range: To
+        // Date Range: To (sargable exclusive upper bound)
         $dateTo = $this->normalizeIsoDate($filters['date_to'] ?? null);
         if ($dateTo !== null) {
-            $builder->where('DATE(p.created_at) <=', $dateTo);
+            $nextDay = date('Y-m-d', strtotime($dateTo . ' +1 day'));
+            $builder->where('p.created_at <', $nextDay . ' 00:00:00');
         }
 
         // Campus Filter
@@ -351,74 +359,49 @@ class PaymentModel extends Model
             $builder->groupEnd();
         }
 
-        $allPayments = $builder->get()->getResultArray();
-
-        $totalRevenue = 0.00;
-        $pendingRevenue = 0.00;
-        $pendingCount = 0;
-        $verifiedCount = 0;
-        $rejectedCount = 0;
-        $alumniIdCount = 0;
-        $eventsCount = 0;
-        $membershipsCount = 0;
-        $servicesCount = 0;
-
-        foreach ($allPayments as $payment) {
-            $amt = (float) $payment['amount'];
-            $st = $payment['status'];
-            $type = !empty($payment['purpose_code']) ? $payment['purpose_code'] : $payment['payment_type'];
-
-            if ($st === 'verified') {
-                $totalRevenue += $amt;
-                $verifiedCount++;
-            } elseif ($st === 'pending') {
-                $pendingRevenue += $amt;
-                $pendingCount++;
-            } elseif ($st === 'rejected') {
-                $rejectedCount++;
-            }
-
-            if ($type === 'alumni_id') {
-                $alumniIdCount++;
-            } elseif ($type === 'event_fee') {
-                $eventsCount++;
-            } elseif ($type === 'membership') {
-                $membershipsCount++;
-            } else {
-                $servicesCount++;
-            }
-        }
+        $builder->select("
+            COALESCE(SUM(CASE WHEN p.status = 'verified' THEN p.amount ELSE 0 END), 0) AS total_revenue,
+            COALESCE(SUM(CASE WHEN p.status = 'pending' THEN p.amount ELSE 0 END), 0) AS pending_revenue,
+            COUNT(*)::int AS total_transactions,
+            SUM(CASE WHEN p.status = 'verified' THEN 1 ELSE 0 END)::int AS verified_count,
+            SUM(CASE WHEN p.status = 'pending' THEN 1 ELSE 0 END)::int AS pending_count,
+            SUM(CASE WHEN p.status = 'rejected' THEN 1 ELSE 0 END)::int AS rejected_count,
+            SUM(CASE WHEN COALESCE(NULLIF(pp.code, ''), p.payment_type::text) = 'alumni_id' THEN 1 ELSE 0 END)::int AS alumni_id_count,
+            SUM(CASE WHEN COALESCE(NULLIF(pp.code, ''), p.payment_type::text) = 'event_fee' THEN 1 ELSE 0 END)::int AS events_count,
+            SUM(CASE WHEN COALESCE(NULLIF(pp.code, ''), p.payment_type::text) = 'membership' THEN 1 ELSE 0 END)::int AS memberships_count,
+            SUM(CASE WHEN COALESCE(NULLIF(pp.code, ''), p.payment_type::text) NOT IN ('alumni_id', 'event_fee', 'membership') THEN 1 ELSE 0 END)::int AS services_count
+        ", false);
+        $agg = $builder->get()->getRowArray() ?? [];
 
         return [
-            'total_revenue' => $totalRevenue,
-            'pending_revenue' => $pendingRevenue,
-            'total_transactions' => count($allPayments),
-            'verified_count' => $verifiedCount,
-            'pending_count' => $pendingCount,
-            'rejected_count' => $rejectedCount,
-            'alumni_id_count' => $alumniIdCount,
-            'events_count' => $eventsCount,
-            'memberships_count' => $membershipsCount,
-            'services_count' => $servicesCount,
+            'total_revenue'      => (float) ($agg['total_revenue'] ?? 0),
+            'pending_revenue'    => (float) ($agg['pending_revenue'] ?? 0),
+            'total_transactions' => (int) ($agg['total_transactions'] ?? 0),
+            'verified_count'     => (int) ($agg['verified_count'] ?? 0),
+            'pending_count'      => (int) ($agg['pending_count'] ?? 0),
+            'rejected_count'     => (int) ($agg['rejected_count'] ?? 0),
+            'alumni_id_count'    => (int) ($agg['alumni_id_count'] ?? 0),
+            'events_count'       => (int) ($agg['events_count'] ?? 0),
+            'memberships_count'  => (int) ($agg['memberships_count'] ?? 0),
+            'services_count'     => (int) ($agg['services_count'] ?? 0),
         ];
     }
 
     /**
-     * Generate unique transaction reference
+     * Generate cryptographically unique transaction reference with collision retry.
      */
     public function generateTransactionRef(): string
     {
         $year = date('Y');
-        $random = mt_rand(10000, 99999);
-        $ref = "TXN-{$year}-{$random}";
-
-        // Ensure uniqueness
-        while ($this->where('transaction_ref', $ref)->countAllResults() > 0) {
-            $random = mt_rand(10000, 99999);
-            $ref = "TXN-{$year}-{$random}";
+        for ($attempt = 0; $attempt < 10; $attempt++) {
+            $suffix = strtoupper(bin2hex(random_bytes(4)));
+            $ref = "TXN-{$year}-{$suffix}";
+            if ($this->where('transaction_ref', $ref)->countAllResults() === 0) {
+                return $ref;
+            }
         }
 
-        return $ref;
+        return 'TXN-' . $year . '-' . strtoupper(bin2hex(random_bytes(6)));
     }
 
     private function normalizeIsoDate(mixed $input): ?string
