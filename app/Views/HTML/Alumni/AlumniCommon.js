@@ -599,12 +599,16 @@ function setAlumniIdPromptFeedback(message, type = 'error', issues = []) {
         return;
     }
     el.className = 'alumni-id-prompt-feedback is-' + type;
+    el.setAttribute('role', type === 'error' ? 'alert' : 'status');
     const cleanIssues = Array.isArray(issues) ? issues.filter((i) => String(i || '').trim() !== '') : [];
     const issuesHtml = cleanIssues.length > 0
         ? `<ul class="alumni-id-prompt-issues">${cleanIssues.map((i) => `<li>${escapeHtml(i)}</li>`).join('')}</ul>`
         : '';
     el.innerHTML = `<div class="alumni-id-prompt-fb-msg">${escapeHtml(message)}</div>${issuesHtml}`;
     el.hidden = false;
+    if (typeof el.scrollIntoView === 'function') {
+        el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
 }
 
 function openAlumniIdPhotoPrompt(isUpdateMode = false) {
@@ -1425,20 +1429,28 @@ function getPostCategory(item) {
     return { slug: 'campus', label: 'Campus News', icon: 'fa-university' };
 }
 
-function showAlumniToast(message) {
+function showAlumniToast(message, type = 'info') {
     let toast = document.getElementById('alumniToast');
     if (!toast) {
         toast = document.createElement('div');
         toast.id = 'alumniToast';
-        toast.className = 'alumni-toast';
         document.body.appendChild(toast);
     }
-    toast.textContent = message;
-    toast.classList.add('show');
+    const kind = type === 'error' ? 'is-error' : (type === 'success' ? 'is-success' : '');
+    toast.className = 'alumni-toast' + (kind ? ' ' + kind : '');
+    toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+    toast.setAttribute('aria-live', type === 'error' ? 'assertive' : 'polite');
+    const iconCls = type === 'error'
+        ? 'fa-circle-exclamation'
+        : (type === 'success' ? 'fa-circle-check' : 'fa-circle-info');
+    toast.innerHTML = `<i class="fas ${iconCls}" aria-hidden="true"></i><span>${escapeHtml(message)}</span>`;
+    // Always append to body so toast renders above modals, headers, sidebars, and cards
+    document.body.appendChild(toast);
+    requestAnimationFrame(() => toast.classList.add('show'));
     clearTimeout(toast._timeout);
     toast._timeout = setTimeout(() => {
         toast.classList.remove('show');
-    }, 3200);
+    }, type === 'error' ? 5000 : 3200);
 }
 
 function setupImageLightbox() {
@@ -2917,10 +2929,11 @@ function showSurveySectionValidationError(message) {
         banner = document.createElement('div');
         banner.id = 'surveySectionValidationError';
         banner.setAttribute('role', 'alert');
-        banner.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:14px;padding:10px 14px;border-radius:10px;background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;font-size:13px;font-weight:600;';
+        banner.style.cssText = 'position:sticky;top:12px;z-index:1500;display:flex;align-items:center;gap:8px;margin-bottom:14px;padding:10px 14px;border-radius:10px;background:#fef2f2;border:1.5px solid #f87171;color:#b91c1c;font-size:13px;font-weight:600;box-shadow:0 10px 26px rgba(185,28,28,0.16);';
         host.parentElement?.insertBefore(banner, host);
     }
     banner.innerHTML = `<i class="fas fa-circle-exclamation" aria-hidden="true"></i><span>${escapeHtml(message)}</span>`;
+    showAlumniToast(message, 'error');
 }
 
 function validateCategoryAnswers(surveyId, category) {

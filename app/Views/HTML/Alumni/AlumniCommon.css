@@ -3798,29 +3798,49 @@ a.survey-respond-btn {
     transform: scale(1.1);
 }
 
-/* Floating Toast */
+/* Floating Toast — always above modals, headers, sidebars, and cards */
 .alumni-toast {
     position: fixed;
-    bottom: 28px;
-    right: 28px;
-    z-index: 99999;
+    top: 20px;
+    left: 50%;
+    z-index: 2147483000;
+    max-width: min(560px, calc(100vw - 32px));
     background: #0a2240;
     color: #ffffff;
-    padding: 12px 20px;
-    border-radius: 999px;
+    padding: 13px 20px;
+    border-radius: 14px;
     font-size: 13.5px;
     font-weight: 700;
-    box-shadow: 0 10px 30px rgba(10, 34, 64, 0.3);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    line-height: 1.45;
+    box-shadow: 0 18px 42px rgba(10, 34, 64, 0.34);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    display: flex;
+    align-items: center;
+    gap: 10px;
     opacity: 0;
-    transform: translateY(16px);
+    transform: translate(-50%, -14px);
     pointer-events: none;
-    transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1), transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1), transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.alumni-toast.is-error {
+    background: #fef2f2;
+    color: #991b1b;
+    border: 1.5px solid #f87171;
+    box-shadow: 0 18px 42px rgba(153, 27, 27, 0.26);
+}
+
+.alumni-toast.is-success {
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1.5px solid #34d399;
+    box-shadow: 0 18px 42px rgba(6, 95, 70, 0.22);
 }
 
 .alumni-toast.show {
     opacity: 1;
-    transform: translateY(0);
+    transform: translate(-50%, 0);
+    pointer-events: auto;
 }
 
 /* ==========================================================================
@@ -3982,10 +4002,10 @@ a.survey-respond-btn {
     }
 
     .alumni-toast {
-        left: 20px;
-        right: 20px;
-        bottom: 20px;
-        text-align: center;
+        top: 14px;
+        left: 50%;
+        width: calc(100vw - 24px);
+        max-width: calc(100vw - 24px);
     }
 }
 
@@ -5877,17 +5897,24 @@ select.minimal-input:disabled {
     color: rgba(255, 255, 255, 0.84);
 }
 
-/* Feedback Banner */
+/* Feedback Banner — fixed floating layer above summary cards, headers, sidebars, and modals */
 .ap-feedback-banner {
-    margin: 14px 0 0;
-    padding: 12px 16px;
-    border-radius: 12px;
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2147483000;
+    width: min(560px, calc(100vw - 32px));
+    margin: 0;
+    padding: 13px 16px;
+    border-radius: 14px;
     display: flex;
     align-items: center;
     gap: 10px;
     font-size: 13.5px;
     font-weight: 600;
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+    line-height: 1.45;
+    box-shadow: 0 18px 42px rgba(15, 23, 42, 0.24);
 }
 
 .ap-feedback-banner[hidden] {
@@ -5896,14 +5923,27 @@ select.minimal-input:disabled {
 
 .ap-feedback-banner.is-success {
     background: #ecfdf5;
-    border: 1px solid #a7f3d0;
+    border: 1.5px solid #34d399;
     color: #065f46;
 }
 
 .ap-feedback-banner.is-error {
     background: #fef2f2;
-    border: 1px solid #fecaca;
+    border: 1.5px solid #f87171;
     color: #991b1b;
+    box-shadow: 0 18px 42px rgba(153, 27, 27, 0.24);
+}
+
+#alumniProfileLoadError {
+    position: relative;
+    z-index: 25;
+}
+
+#surveySectionValidationError {
+    position: sticky;
+    top: 12px;
+    z-index: 1500;
+    box-shadow: 0 10px 26px rgba(185, 28, 28, 0.16);
 }
 
 .ap-feedback-close {
@@ -7945,6 +7985,8 @@ select.minimal-input:disabled {
 }
 
 .alumni-id-prompt-feedback {
+    position: relative;
+    z-index: 25;
     margin: 0 auto 12px;
     padding: 9px 12px;
     border-radius: 10px;

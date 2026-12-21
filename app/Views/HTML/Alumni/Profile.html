@@ -6,7 +6,7 @@
     <title>My Profile - USTP Alumni Tracer</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="AlumniCommon.css?v=20261204z">
+    <link rel="stylesheet" href="AlumniCommon.css?v=20261221b">
     <script>
         (function() {
             if (localStorage.getItem('alumniSidebarCollapsed') === 'true') {
@@ -533,7 +533,7 @@
         </main>
     </div>
 
-    <script src="AlumniCommon.js?v=20261221a"></script>
+    <script src="AlumniCommon.js?v=20261221b"></script>
     <script>
         let isEditingPersonal = false;
         let originalPersonalData = {};
@@ -554,9 +554,16 @@
             const textEl = document.getElementById('profileFeedbackText');
             const iconEl = document.getElementById('profileFeedbackIcon');
             if (!banner || !textEl) return;
-            banner.className = 'ap-feedback-banner is-' + (type === 'error' ? 'error' : 'success');
+            // Portal banner directly to document.body so no parent stacking context or card can cover it
+            if (banner.parentElement !== document.body) {
+                document.body.appendChild(banner);
+            }
+            const isErr = type === 'error';
+            banner.className = 'ap-feedback-banner is-' + (isErr ? 'error' : 'success');
+            banner.setAttribute('role', isErr ? 'alert' : 'status');
+            banner.setAttribute('aria-live', isErr ? 'assertive' : 'polite');
             if (iconEl) {
-                iconEl.className = type === 'error' ? 'fas fa-circle-exclamation' : 'fas fa-circle-check';
+                iconEl.className = isErr ? 'fas fa-circle-exclamation' : 'fas fa-circle-check';
             }
             textEl.textContent = message;
             banner.hidden = false;

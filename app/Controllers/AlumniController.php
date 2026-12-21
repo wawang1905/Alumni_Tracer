@@ -56,6 +56,7 @@ class AlumniController extends BaseController
         $css = file_get_contents(APPPATH . 'Views/HTML/Alumni/AlumniCommon.css');
 
         return $this->response
+            ->setHeader('Cache-Control', 'no-cache, must-revalidate')
             ->setContentType('text/css')
             ->setBody($css === false ? '' : $css);
     }
