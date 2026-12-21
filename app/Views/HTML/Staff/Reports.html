@@ -20,74 +20,69 @@
             padding-bottom: 32px;
         }
 
-        /* Hero Banner */
+        /* Clean Executive Header */
         .rh-hero {
-            background: linear-gradient(135deg, #0b1f3a 0%, #163761 62%, #1d4a7f 100%);
-            border-radius: 16px;
-            padding: 22px 26px;
-            color: #ffffff;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-top: 3px solid #1e4a76;
+            border-radius: 14px;
+            padding: 20px 24px;
+            color: #0f172a;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
-            box-shadow: 0 12px 28px rgba(11, 31, 58, 0.16);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .rh-hero::after {
-            content: '';
-            position: absolute;
-            right: -40px;
-            top: -50px;
-            width: 240px;
-            height: 240px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(245, 158, 11, 0.22) 0%, rgba(245, 158, 11, 0) 70%);
-            pointer-events: none;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
         }
 
         .rh-hero-copy {
-            position: relative;
-            z-index: 1;
-            max-width: 660px;
+            max-width: 680px;
+        }
+
+        .rh-hero-meta-row {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 6px;
         }
 
         .rh-hero-eyebrow {
             display: inline-flex;
             align-items: center;
-            gap: 7px;
-            font-size: 11px;
+            gap: 6px;
+            font-size: 11.5px;
             font-weight: 700;
-            letter-spacing: 0.7px;
-            text-transform: uppercase;
-            color: #fcd34d;
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(252, 211, 77, 0.3);
+            color: #1e4a76;
+            background: #eff6ff;
+            border: 1px solid #dbeafe;
             padding: 4px 10px;
             border-radius: 999px;
-            margin-bottom: 8px;
+        }
+
+        .rh-updated-pill {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 500;
         }
 
         .rh-hero h1 {
-            margin: 0 0 6px;
-            font-size: 22px;
+            margin: 0 0 4px;
+            font-size: 21px;
             font-weight: 800;
-            color: #ffffff;
+            color: #0f172a;
             letter-spacing: -0.02em;
         }
 
         .rh-hero p {
             margin: 0;
             font-size: 13.5px;
-            color: rgba(255, 255, 255, 0.84);
-            line-height: 1.45;
+            color: #475569;
+            line-height: 1.5;
         }
 
         .rh-hero-actions {
-            position: relative;
-            z-index: 1;
             display: flex;
             align-items: center;
             gap: 10px;
@@ -96,9 +91,9 @@
 
         .rh-btn {
             height: 40px;
-            padding: 0 16px;
+            padding: 0 18px;
             border-radius: 10px;
-            font-size: 13px;
+            font-size: 13.5px;
             font-weight: 700;
             font-family: inherit;
             display: inline-flex;
@@ -110,33 +105,34 @@
         }
 
         .rh-btn-gold {
-            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-            color: #0b1f3a;
-            box-shadow: 0 6px 16px rgba(245, 158, 11, 0.3);
+            background: #1e4a76;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(30, 74, 118, 0.22);
         }
 
         .rh-btn-gold:hover {
+            background: #163759;
             transform: translateY(-1px);
-            filter: brightness(1.05);
         }
 
         .rh-btn-ghost {
-            background: rgba(255, 255, 255, 0.12);
-            color: #ffffff;
-            border-color: rgba(255, 255, 255, 0.24);
+            background: #f8fafc;
+            color: #334155;
+            border-color: #cbd5e1;
         }
 
         .rh-btn-ghost:hover {
-            background: rgba(255, 255, 255, 0.2);
+            background: #f1f5f9;
+            color: #0f172a;
         }
 
-        /* Filter & Search Bar */
+        /* Simple Progressive Filter Bar */
         .rh-filter-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 14px;
             padding: 16px 18px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
             display: flex;
             flex-direction: column;
             gap: 12px;
@@ -144,16 +140,65 @@
 
         .rh-filter-top-row {
             display: grid;
-            grid-template-columns: minmax(220px, 1.5fr) minmax(200px, 1.2fr) minmax(150px, 0.9fr) minmax(150px, 0.9fr) auto;
+            grid-template-columns: minmax(210px, 1.3fr) minmax(200px, 1.25fr) minmax(150px, 0.9fr) minmax(135px, 0.75fr) auto auto;
             gap: 10px;
             align-items: end;
         }
 
         .rh-filter-bottom-row {
             display: grid;
-            grid-template-columns: repeat(4, minmax(140px, 1fr)) auto;
+            grid-template-columns: repeat(4, minmax(150px, 1fr));
             gap: 10px;
             align-items: end;
+            padding-top: 12px;
+            border-top: 1px dashed #e2e8f0;
+        }
+
+        .rh-filter-bottom-row[hidden] {
+            display: none !important;
+        }
+
+        .rh-more-filters-btn {
+            height: 38px;
+            padding: 0 13px;
+            border-radius: 9px;
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 12.5px;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+
+        .rh-more-filters-btn:hover,
+        .rh-more-filters-btn.is-open {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1e4a76;
+        }
+
+        .rh-filter-count-dot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #1e4a76;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .rh-filter-count-dot[hidden] {
+            display: none !important;
         }
 
         .rh-field {
@@ -858,9 +903,10 @@
         }
 
         .rh-drawer-head {
-            padding: 20px 22px;
-            background: linear-gradient(135deg, #0b1f3a 0%, #1e4a76 100%);
-            color: #ffffff;
+            padding: 18px 22px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            color: #0f172a;
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
@@ -871,27 +917,33 @@
             margin: 0 0 4px;
             font-size: 17px;
             font-weight: 800;
-            color: #ffffff;
+            color: #0f172a;
         }
 
         .rh-drawer-head p {
             margin: 0;
             font-size: 12.5px;
-            color: rgba(255, 255, 255, 0.85);
+            color: #64748b;
         }
 
         .rh-drawer-close {
             width: 34px;
             height: 34px;
             border-radius: 9px;
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            background: rgba(255, 255, 255, 0.12);
-            color: #ffffff;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
             font-size: 18px;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
+            transition: all 0.15s ease;
+        }
+
+        .rh-drawer-close:hover {
+            background: #f1f5f9;
+            color: #0f172a;
         }
 
         .rh-drawer-body {
@@ -963,6 +1015,250 @@
             color: #0f172a;
         }
 
+        /* Quick Download Report Modal */
+        .rh-export-modal {
+            position: fixed;
+            inset: 0;
+            z-index: 2500;
+            background: rgba(15, 23, 42, 0.55);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 16px;
+        }
+
+        .rh-export-modal[hidden] {
+            display: none !important;
+        }
+
+        .rh-export-dialog {
+            width: min(620px, 96vw);
+            max-height: 92vh;
+            background: #ffffff;
+            border-radius: 16px;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .rh-export-head {
+            padding: 18px 22px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        .rh-export-head h3 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .rh-export-head h3 i {
+            color: #1e4a76;
+        }
+
+        .rh-export-head p {
+            margin: 3px 0 0;
+            font-size: 12.5px;
+            color: #64748b;
+        }
+
+        .rh-export-close {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
+            font-size: 18px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .rh-export-close:hover {
+            background: #f1f5f9;
+            color: #0f172a;
+        }
+
+        .rh-export-body {
+            padding: 20px 22px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+            background: #f8fafc;
+        }
+
+        .rh-step-lbl {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #1e293b;
+            margin-bottom: 8px;
+        }
+
+        .rh-step-num {
+            width: 22px;
+            height: 22px;
+            border-radius: 999px;
+            background: #1e4a76;
+            color: #ffffff;
+            font-size: 11.5px;
+            font-weight: 800;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .rh-type-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .rh-type-card {
+            position: relative;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 12px;
+            padding: 14px 12px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .rh-type-card input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .rh-type-card:hover {
+            border-color: #93c5fd;
+        }
+
+        .rh-type-card.is-selected {
+            border-color: #1e4a76;
+            background: #eff6ff;
+            box-shadow: 0 0 0 2px rgba(30, 74, 118, 0.14);
+        }
+
+        .rh-type-ico {
+            width: 34px;
+            height: 34px;
+            border-radius: 9px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 15px;
+            background: #e2e8f0;
+            color: #1e4a76;
+        }
+
+        .rh-type-card.is-selected .rh-type-ico {
+            background: #1e4a76;
+            color: #ffffff;
+        }
+
+        .rh-type-card strong {
+            font-size: 13px;
+            color: #0f172a;
+        }
+
+        .rh-type-card small {
+            font-size: 11.5px;
+            color: #64748b;
+            line-height: 1.4;
+        }
+
+        .rh-format-row {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 10px;
+        }
+
+        .rh-format-pill {
+            position: relative;
+            background: #ffffff;
+            border: 1.5px solid #cbd5e1;
+            border-radius: 10px;
+            padding: 11px 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 700;
+            color: #334155;
+            transition: all 0.15s ease;
+        }
+
+        .rh-format-pill input {
+            position: absolute;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .rh-format-pill.is-selected {
+            border-color: #1e4a76;
+            background: #eff6ff;
+            color: #1e4a76;
+        }
+
+        .rh-export-foot {
+            padding: 14px 22px;
+            background: #ffffff;
+            border-top: 1px solid #e2e8f0;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .rh-advanced-link {
+            border: none;
+            background: none;
+            color: #1e4a76;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            padding: 4px 0;
+            text-decoration: underline;
+            font-family: inherit;
+        }
+
+        .rh-advanced-link:hover {
+            color: #0f172a;
+        }
+
+        .rh-export-status {
+            font-size: 12.5px;
+            color: #475569;
+            margin-top: -6px;
+        }
+
+        .rh-export-status.is-error { color: #dc2626; font-weight: 600; }
+        .rh-export-status.is-success { color: #047857; font-weight: 600; }
+
         @media (max-width: 1200px) {
             .rh-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
             .rh-filter-top-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -972,7 +1268,9 @@
 
         @media (max-width: 900px) {
             .rh-grid-2,
-            .rh-q-charts-grid { grid-template-columns: 1fr; }
+            .rh-q-charts-grid,
+            .rh-type-grid,
+            .rh-format-row { grid-template-columns: 1fr; }
             .rh-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
 
@@ -1062,15 +1360,18 @@
 
             <!-- Reports Hub Page -->
             <div id="reportsHub">
-                <!-- Executive Hero -->
+                <!-- Clean Simple Header -->
                 <section class="rh-hero">
                     <div class="rh-hero-copy">
-                        <div class="rh-hero-eyebrow">
-                            <i class="fas fa-chart-line" aria-hidden="true"></i>
-                            <span id="rhActiveSurveyBadge">Live Institutional Reports</span>
+                        <div class="rh-hero-meta-row">
+                            <span class="rh-hero-eyebrow">
+                                <i class="fas fa-clipboard-list" aria-hidden="true"></i>
+                                <span id="rhActiveSurveyBadge">Alumni Reports</span>
+                            </span>
+                            <span class="rh-updated-pill" id="rhLastUpdatedLabel">Up to date</span>
                         </div>
-                        <h1>Alumni Tracer, Graphs &amp; Raw Data Reports</h1>
-                        <p>Inspect live employment status, program tracking, interactive survey charts, and raw respondent records directly in your workspace — no export required.</p>
+                        <h1>Alumni Reports</h1>
+                        <p>Check graduate employment summaries, search individual alumni, view charts, or download a ready-to-print report.</p>
                     </div>
                     <div class="rh-hero-actions">
                         <button type="button" class="rh-btn rh-btn-ghost" id="rhRefreshBtn">
@@ -1078,27 +1379,27 @@
                             <span>Refresh</span>
                         </button>
                         <button type="button" class="rh-btn rh-btn-gold" onclick="openExportFromReportsHub()">
-                            <i class="fas fa-file-export" aria-hidden="true"></i>
-                            <span>Export Report</span>
+                            <i class="fas fa-download" aria-hidden="true"></i>
+                            <span>Download Report</span>
                         </button>
                     </div>
                 </section>
 
-                <!-- Unified Filter & Search Bar -->
+                <!-- Simple 1-Row Filter Bar + Collapsible Extra Filters -->
                 <section class="rh-filter-card" aria-label="Report filters">
                     <div class="rh-filter-top-row">
                         <div class="rh-field">
-                            <label for="rhSearchInput">Search Alumni / Employer / ID</label>
-                            <div class="rh-input-wrap">
-                                <i class="fas fa-search" aria-hidden="true"></i>
-                                <input type="search" id="rhSearchInput" class="rh-input" placeholder="Search name, alumni ID, email, college, course…" autocomplete="off">
-                            </div>
-                        </div>
-                        <div class="rh-field">
-                            <label for="rhSurveySelect">Tracer Survey</label>
+                            <label for="rhSurveySelect">Choose Survey</label>
                             <select id="rhSurveySelect" class="rh-select">
                                 <option value="">Loading surveys…</option>
                             </select>
+                        </div>
+                        <div class="rh-field">
+                            <label for="rhSearchInput">Find a Graduate</label>
+                            <div class="rh-input-wrap">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <input type="search" id="rhSearchInput" class="rh-input" placeholder="Search by name, ID, email, or employer…" autocomplete="off">
+                            </div>
                         </div>
                         <div class="rh-field">
                             <label for="rhCollegeSelect">College</label>
@@ -1107,22 +1408,27 @@
                             </select>
                         </div>
                         <div class="rh-field">
-                            <label for="rhCourseSelect">Department / Course</label>
-                            <select id="rhCourseSelect" class="rh-select">
-                                <option value="">All Courses</option>
+                            <label for="rhBatchSelect">Batch Year</label>
+                            <select id="rhBatchSelect" class="rh-select">
+                                <option value="">All Batches</option>
                             </select>
                         </div>
-                        <button type="button" class="rh-clear-btn" onclick="resetReportsHubFilters()" title="Reset all filters">
-                            <i class="fas fa-filter-circle-xmark" aria-hidden="true"></i>
-                            <span>Clear</span>
+                        <button type="button" class="rh-more-filters-btn" id="rhMoreFiltersBtn" onclick="toggleAdvancedReportFilters()" aria-expanded="false" aria-controls="rhAdvancedFilters">
+                            <i class="fas fa-sliders" aria-hidden="true"></i>
+                            <span>More Filters</span>
+                            <span class="rh-filter-count-dot" id="rhMoreFiltersBadge" hidden>0</span>
+                        </button>
+                        <button type="button" class="rh-clear-btn" id="rhClearFiltersBtn" onclick="resetReportsHubFilters()" title="Clear all filters">
+                            <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                            <span>Reset</span>
                         </button>
                     </div>
 
-                    <div class="rh-filter-bottom-row">
+                    <div class="rh-filter-bottom-row" id="rhAdvancedFilters" hidden>
                         <div class="rh-field">
-                            <label for="rhBatchSelect">Graduation Batch</label>
-                            <select id="rhBatchSelect" class="rh-select">
-                                <option value="">All Batches</option>
+                            <label for="rhCourseSelect">Course / Department</label>
+                            <select id="rhCourseSelect" class="rh-select">
+                                <option value="">All Courses</option>
                             </select>
                         </div>
                         <div class="rh-field">
@@ -1131,30 +1437,27 @@
                                 <option value="all">All Statuses</option>
                                 <option value="Employed">Employed</option>
                                 <option value="Unemployed">Unemployed</option>
-                                <option value="Not Tracked">Not Tracked</option>
+                                <option value="Not Tracked">Not Yet Answered</option>
                             </select>
                         </div>
                         <div class="rh-field">
-                            <label for="rhDateFrom">Response From</label>
+                            <label for="rhDateFrom">Answered From</label>
                             <input type="date" id="rhDateFrom" class="rh-input">
                         </div>
                         <div class="rh-field">
-                            <label for="rhDateTo">Response To</label>
+                            <label for="rhDateTo">Answered To</label>
                             <input type="date" id="rhDateTo" class="rh-input">
-                        </div>
-                        <div style="font-size: 12px; color: #64748b; text-align: right; padding-bottom: 8px; white-space: nowrap;" id="rhLastUpdatedLabel">
-                            Live data
                         </div>
                     </div>
 
                     <div class="rh-active-chips" id="rhActiveChips"></div>
                 </section>
 
-                <!-- Executive KPI Strip -->
-                <section class="rh-kpi-grid" aria-label="Executive metrics">
+                <!-- Clear Plain-English Summary Numbers -->
+                <section class="rh-kpi-grid" aria-label="Report summary numbers">
                     <div class="rh-kpi-card">
                         <div class="rh-kpi-top">
-                            <span class="rh-kpi-label">Total Alumni</span>
+                            <span class="rh-kpi-label">Total Graduates</span>
                             <span class="rh-kpi-icon"><i class="fas fa-users"></i></span>
                         </div>
                         <div class="rh-kpi-val" id="rhKpiTotalAlumni">—</div>
@@ -1162,11 +1465,11 @@
                     </div>
                     <div class="rh-kpi-card is-blue">
                         <div class="rh-kpi-top">
-                            <span class="rh-kpi-label">Tracked Alumni</span>
+                            <span class="rh-kpi-label">Answered Survey</span>
                             <span class="rh-kpi-icon"><i class="fas fa-clipboard-check"></i></span>
                         </div>
                         <div class="rh-kpi-val" id="rhKpiTracked">—</div>
-                        <div class="rh-kpi-sub" id="rhKpiTrackingRate">0.0% tracking rate</div>
+                        <div class="rh-kpi-sub" id="rhKpiTrackingRate">0.0% responded</div>
                     </div>
                     <div class="rh-kpi-card is-emerald">
                         <div class="rh-kpi-top">
@@ -1182,11 +1485,11 @@
                             <span class="rh-kpi-icon"><i class="fas fa-user-clock"></i></span>
                         </div>
                         <div class="rh-kpi-val" id="rhKpiUnemployed">—</div>
-                        <div class="rh-kpi-sub" id="rhKpiUnemployedShare">0.0% of tracked</div>
+                        <div class="rh-kpi-sub" id="rhKpiUnemployedShare">0.0% of respondents</div>
                     </div>
                     <div class="rh-kpi-card is-slate">
                         <div class="rh-kpi-top">
-                            <span class="rh-kpi-label">Not Tracked</span>
+                            <span class="rh-kpi-label">Not Yet Answered</span>
                             <span class="rh-kpi-icon"><i class="fas fa-user-slash"></i></span>
                         </div>
                         <div class="rh-kpi-val" id="rhKpiNotTracked">—</div>
@@ -1194,33 +1497,38 @@
                     </div>
                 </section>
 
-                <!-- 3-Report Segmented Switcher -->
+                <!-- 4 Simple, Easy-to-Navigate Tabs -->
                 <div class="rh-tabs-bar">
                     <div class="rh-tabs" role="tablist" aria-label="Report Views">
                         <button type="button" class="rh-tab-btn is-active" data-report-tab="tracer" role="tab" aria-selected="true" onclick="switchReportsTab('tracer')">
-                            <i class="fas fa-user-graduate" aria-hidden="true"></i>
-                            <span>Alumni Tracer Report</span>
+                            <i class="fas fa-table-columns" aria-hidden="true"></i>
+                            <span>Overview</span>
                             <span class="rh-tab-badge" id="rhBadgeTracer">0</span>
+                        </button>
+                        <button type="button" class="rh-tab-btn" data-report-tab="roster" role="tab" aria-selected="false" onclick="switchReportsTab('roster')">
+                            <i class="fas fa-address-book" aria-hidden="true"></i>
+                            <span>Alumni List</span>
+                            <span class="rh-tab-badge" id="rhBadgeRoster">0</span>
                         </button>
                         <button type="button" class="rh-tab-btn" data-report-tab="graphs" role="tab" aria-selected="false" onclick="switchReportsTab('graphs')">
                             <i class="fas fa-chart-column" aria-hidden="true"></i>
-                            <span>Graphs &amp; Visuals</span>
+                            <span>Charts</span>
                             <span class="rh-tab-badge" id="rhBadgeGraphs">0</span>
                         </button>
                         <button type="button" class="rh-tab-btn" data-report-tab="raw" role="tab" aria-selected="false" onclick="switchReportsTab('raw')">
-                            <i class="fas fa-table-list" aria-hidden="true"></i>
-                            <span>Raw Data &amp; Counts</span>
+                            <i class="fas fa-list-check" aria-hidden="true"></i>
+                            <span>Survey Answers</span>
                             <span class="rh-tab-badge" id="rhBadgeRaw">0</span>
                         </button>
                     </div>
                     <div class="rh-tab-meta" id="rhTabContextNote">
                         <i class="fas fa-circle-info" aria-hidden="true"></i>
-                        <span>All filters apply live across all 3 reports</span>
+                        <span>Filters above update all tabs automatically</span>
                     </div>
                 </div>
 
                 <!-- ===========================================================
-                     TAB 1: ALUMNI TRACER REPORT
+                     TAB 1: OVERVIEW (BY COLLEGE, BATCH & PROGRAM)
                      =========================================================== -->
                 <section id="rhPanelTracer" class="rh-tab-panel is-active" role="tabpanel">
                     <div class="rh-grid-2">
@@ -1228,8 +1536,8 @@
                         <div class="rh-card">
                             <div class="rh-card-head">
                                 <div>
-                                    <h3><i class="fas fa-building-columns"></i> Employment by College</h3>
-                                    <p class="rh-card-sub">Click a college row to filter all 3 reports by that college</p>
+                                    <h3><i class="fas fa-building-columns"></i> Summary by College</h3>
+                                    <p class="rh-card-sub">Click any college to filter the whole report</p>
                                 </div>
                             </div>
                             <div class="rh-table-scroll">
@@ -1237,10 +1545,10 @@
                                     <thead>
                                         <tr>
                                             <th>College</th>
-                                            <th class="rh-num">Alumni</th>
-                                            <th class="rh-num">Emp</th>
-                                            <th class="rh-num">Unemp</th>
-                                            <th class="rh-num">NT</th>
+                                            <th class="rh-num">Graduates</th>
+                                            <th class="rh-num">Employed</th>
+                                            <th class="rh-num">Unemployed</th>
+                                            <th class="rh-num">Not Answered</th>
                                             <th>Employment Rate</th>
                                         </tr>
                                     </thead>
@@ -1255,8 +1563,8 @@
                         <div class="rh-card">
                             <div class="rh-card-head">
                                 <div>
-                                    <h3><i class="fas fa-layer-group"></i> Graduation Batch Performance</h3>
-                                    <p class="rh-card-sub">Click a batch row to filter by graduation year</p>
+                                    <h3><i class="fas fa-layer-group"></i> Summary by Graduation Year</h3>
+                                    <p class="rh-card-sub">Click any batch year to filter by that class</p>
                                 </div>
                             </div>
                             <div class="rh-table-scroll">
@@ -1264,15 +1572,15 @@
                                     <thead>
                                         <tr>
                                             <th>Batch</th>
-                                            <th class="rh-num">Alumni</th>
-                                            <th class="rh-num">Tracked</th>
-                                            <th class="rh-num">Emp</th>
-                                            <th>Tracking Rate</th>
-                                            <th>Emp. Rate</th>
+                                            <th class="rh-num">Graduates</th>
+                                            <th class="rh-num">Answered</th>
+                                            <th class="rh-num">Employed</th>
+                                            <th>Response Rate</th>
+                                            <th>Employment Rate</th>
                                         </tr>
                                     </thead>
                                     <tbody id="rhBatchSummaryBody">
-                                        <tr><td colspan="6" class="rh-empty">Loading batch performance…</td></tr>
+                                        <tr><td colspan="6" class="rh-empty">Loading graduation batch summary…</td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -1283,8 +1591,8 @@
                     <div class="rh-card">
                         <div class="rh-card-head">
                             <div>
-                                <h3><i class="fas fa-graduation-cap"></i> Program / Department Tracer Summary</h3>
-                                <p class="rh-card-sub">Employment &amp; tracking breakdown per degree program (click a program to filter)</p>
+                                <h3><i class="fas fa-graduation-cap"></i> Summary by Course / Program</h3>
+                                <p class="rh-card-sub">Click any course row to view only graduates from that program</p>
                             </div>
                             <span class="rh-pill is-abbr" id="rhProgramsCountPill">0 Programs</span>
                         </div>
@@ -1292,13 +1600,13 @@
                             <table class="rh-table">
                                 <thead>
                                     <tr>
-                                        <th>Program / Course</th>
+                                        <th>Course / Program</th>
                                         <th>College</th>
-                                        <th class="rh-num">Total</th>
+                                        <th class="rh-num">Graduates</th>
                                         <th class="rh-num">Employed</th>
                                         <th class="rh-num">Unemployed</th>
-                                        <th class="rh-num">Not Tracked</th>
-                                        <th>Tracking Rate</th>
+                                        <th class="rh-num">Not Answered</th>
+                                        <th>Response Rate</th>
                                         <th>Employment Rate</th>
                                     </tr>
                                 </thead>
@@ -1308,13 +1616,17 @@
                             </table>
                         </div>
                     </div>
+                </section>
 
-                    <!-- Full Alumni Tracer Roster -->
+                <!-- ===========================================================
+                     TAB 2: ALUMNI LIST (DEDICATED SEARCHABLE GRADUATE DIRECTORY)
+                     =========================================================== -->
+                <section id="rhPanelRoster" class="rh-tab-panel" role="tabpanel">
                     <div class="rh-card">
                         <div class="rh-card-head">
                             <div>
-                                <h3><i class="fas fa-address-book"></i> Detailed Alumni Tracer Roster</h3>
-                                <p class="rh-card-sub">Graduate-level employment status, employer / company, and supporting document</p>
+                                <h3><i class="fas fa-address-book"></i> Graduate Employment List</h3>
+                                <p class="rh-card-sub">See each graduate's employment status, workplace, and uploaded proof document</p>
                             </div>
                             <span class="rh-pill is-not-tracked" id="rhRosterCountPill">0 Graduates</span>
                         </div>
@@ -1326,13 +1638,13 @@
                                         <th>Alumni ID</th>
                                         <th>Batch</th>
                                         <th>Program</th>
-                                        <th>Status</th>
-                                        <th>Employment / Company</th>
-                                        <th>Supporting Doc</th>
+                                        <th>Employment Status</th>
+                                        <th>Workplace / Company</th>
+                                        <th>Proof Document</th>
                                     </tr>
                                 </thead>
                                 <tbody id="rhRosterTableBody">
-                                    <tr><td colspan="7" class="rh-empty">Loading alumni roster…</td></tr>
+                                    <tr><td colspan="7" class="rh-empty">Loading alumni list…</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -1341,7 +1653,7 @@
                 </section>
 
                 <!-- ===========================================================
-                     TAB 2: GRAPHS & VISUAL ANALYTICS
+                     TAB 3: CHARTS & VISUALS
                      =========================================================== -->
                 <section id="rhPanelGraphs" class="rh-tab-panel" role="tabpanel">
                     <!-- Institutional Overview Charts -->
@@ -1349,8 +1661,8 @@
                         <div class="rh-card">
                             <div class="rh-card-head">
                                 <div>
-                                    <h3><i class="fas fa-chart-pie"></i> Employment Breakdown</h3>
-                                    <p class="rh-card-sub">Employed vs. Unemployed vs. Not Tracked</p>
+                                    <h3><i class="fas fa-chart-pie"></i> Employment Summary</h3>
+                                    <p class="rh-card-sub">Employed, Unemployed, and Not Yet Answered</p>
                                 </div>
                             </div>
                             <div class="rh-card-body">
@@ -1363,8 +1675,8 @@
                         <div class="rh-card">
                             <div class="rh-card-head">
                                 <div>
-                                    <h3><i class="fas fa-chart-bar"></i> Batch Tracking &amp; Employment</h3>
-                                    <p class="rh-card-sub">Alumni distribution across graduation years</p>
+                                    <h3><i class="fas fa-chart-bar"></i> Graduates by Batch Year</h3>
+                                    <p class="rh-card-sub">Employment counts across graduation years</p>
                                 </div>
                             </div>
                             <div class="rh-card-body">
@@ -1378,7 +1690,7 @@
                             <div class="rh-card-head">
                                 <div>
                                     <h3><i class="fas fa-building-columns"></i> Employment Rate by College</h3>
-                                    <p class="rh-card-sub">Percentage of tracked alumni employed</p>
+                                    <p class="rh-card-sub">Percentage of respondents currently employed</p>
                                 </div>
                             </div>
                             <div class="rh-card-body">
@@ -1393,17 +1705,17 @@
                     <div class="rh-card">
                         <div class="rh-card-head">
                             <div>
-                                <h3><i class="fas fa-square-poll-vertical"></i> Survey Question Visual Charts</h3>
-                                <p class="rh-card-sub">Filter by survey section or search questions to inspect answer distributions and college breakdowns</p>
+                                <h3><i class="fas fa-square-poll-vertical"></i> Charts for Each Survey Question</h3>
+                                <p class="rh-card-sub">Pick a survey section or search a question to view its chart</p>
                             </div>
                             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                                 <div class="rh-input-wrap" style="width: 220px;">
                                     <i class="fas fa-search"></i>
-                                    <input type="search" id="rhGraphQuestionSearch" class="rh-input" placeholder="Filter questions…" oninput="renderGraphsTab()" autocomplete="off">
+                                    <input type="search" id="rhGraphQuestionSearch" class="rh-input" placeholder="Find a question…" oninput="renderGraphsTab()" autocomplete="off">
                                 </div>
                                 <div class="rh-sub-switch" aria-label="Chart Type">
-                                    <button type="button" class="rh-sub-btn is-active" data-chart-mode="bar" onclick="setGlobalQuestionChartMode('bar')"><i class="fas fa-chart-bar"></i> Bar</button>
-                                    <button type="button" class="rh-sub-btn" data-chart-mode="doughnut" onclick="setGlobalQuestionChartMode('doughnut')"><i class="fas fa-chart-pie"></i> Pie</button>
+                                    <button type="button" class="rh-sub-btn is-active" data-chart-mode="bar" onclick="setGlobalQuestionChartMode('bar')"><i class="fas fa-chart-bar"></i> Bar Chart</button>
+                                    <button type="button" class="rh-sub-btn" data-chart-mode="doughnut" onclick="setGlobalQuestionChartMode('doughnut')"><i class="fas fa-chart-pie"></i> Pie Chart</button>
                                 </div>
                             </div>
                         </div>
@@ -1421,22 +1733,22 @@
                 </section>
 
                 <!-- ===========================================================
-                     TAB 3: RAW DATA & COUNTS
+                     TAB 4: SURVEY ANSWERS (BY GRADUATE & ANSWER TOTALS)
                      =========================================================== -->
                 <section id="rhPanelRaw" class="rh-tab-panel" role="tabpanel">
                     <div class="rh-card">
                         <div class="rh-card-head">
                             <div>
-                                <h3><i class="fas fa-database"></i> Raw Survey Data &amp; Answer Counts</h3>
-                                <p class="rh-card-sub">Switch between individual respondent records (click any row for full answers) and the exact raw count tallies</p>
+                                <h3><i class="fas fa-list-check"></i> Survey Answers</h3>
+                                <p class="rh-card-sub">Click any graduate to read all their answers, or view the totals for every question</p>
                             </div>
                             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                                 <select id="rhRawCategoryFilter" class="rh-select" style="width: 210px;" onchange="renderRawDataTab()">
-                                    <option value="">All Question Sections</option>
+                                    <option value="">All Survey Sections</option>
                                 </select>
                                 <div class="rh-sub-switch" role="tablist">
-                                    <button type="button" class="rh-sub-btn is-active" data-raw-mode="responses" onclick="switchRawDataMode('responses')">Individual Responses</button>
-                                    <button type="button" class="rh-sub-btn" data-raw-mode="counts" onclick="switchRawDataMode('counts')">Raw Count Tallies</button>
+                                    <button type="button" class="rh-sub-btn is-active" data-raw-mode="responses" onclick="switchRawDataMode('responses')">By Graduate</button>
+                                    <button type="button" class="rh-sub-btn" data-raw-mode="counts" onclick="switchRawDataMode('counts')">Answer Totals</button>
                                 </div>
                             </div>
                         </div>
@@ -1447,23 +1759,23 @@
                                 <table class="rh-table">
                                     <thead id="rhRawResponsesHead">
                                         <tr>
-                                            <th>Respondent</th>
+                                            <th>Graduate</th>
                                             <th>Alumni ID</th>
                                             <th>Batch</th>
                                             <th>College</th>
                                             <th>Course</th>
-                                            <th>Submitted</th>
+                                            <th>Date Answered</th>
                                         </tr>
                                     </thead>
                                     <tbody id="rhRawResponsesBody">
-                                        <tr><td colspan="6" class="rh-empty">Loading individual responses…</td></tr>
+                                        <tr><td colspan="6" class="rh-empty">Loading survey answers…</td></tr>
                                     </tbody>
                                 </table>
                             </div>
                             <div class="rh-pagination" id="rhRawPagination"></div>
                         </div>
 
-                        <!-- Sub-view B: Raw Count Tallies -->
+                        <!-- Sub-view B: Answer Totals -->
                         <div id="rhRawCountsView" hidden>
                             <div class="rh-table-scroll" style="max-height: 620px;">
                                 <table class="rh-table">
@@ -1471,14 +1783,14 @@
                                         <tr>
                                             <th>Section</th>
                                             <th>Question</th>
-                                            <th>Answer / Choice</th>
-                                            <th class="rh-num">Count</th>
-                                            <th class="rh-num">Share</th>
-                                            <th>College Breakdown</th>
+                                            <th>Answer Choice</th>
+                                            <th class="rh-num">Responses</th>
+                                            <th class="rh-num">Percentage</th>
+                                            <th>By College</th>
                                         </tr>
                                     </thead>
                                     <tbody id="rhRawCountsBody">
-                                        <tr><td colspan="6" class="rh-empty">Loading raw counts…</td></tr>
+                                        <tr><td colspan="6" class="rh-empty">Loading answer totals…</td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -1487,6 +1799,86 @@
                 </section>
             </div>
         </main>
+    </div>
+
+    <!-- Simple 1-Step Download Report Modal -->
+    <div id="rhQuickExportModal" class="rh-export-modal" hidden role="dialog" aria-modal="true" aria-labelledby="rhQuickExportTitle" onclick="if (event.target === this) closeQuickExportModal()">
+        <div class="rh-export-dialog">
+            <div class="rh-export-head">
+                <div>
+                    <h3 id="rhQuickExportTitle"><i class="fas fa-download"></i> Download Report</h3>
+                    <p id="rhQuickExportSub">Uses the survey and filters currently selected on this page</p>
+                </div>
+                <button type="button" class="rh-export-close" onclick="closeQuickExportModal()" aria-label="Close">&times;</button>
+            </div>
+            <div class="rh-export-body">
+                <div>
+                    <div class="rh-step-lbl"><span class="rh-step-num">1</span> Choose Survey</div>
+                    <select id="rhQuickExportSurvey" class="rh-select" aria-label="Select survey to download">
+                        <option value="">Loading surveys…</option>
+                    </select>
+                </div>
+
+                <div>
+                    <div class="rh-step-lbl"><span class="rh-step-num">2</span> Choose What to Include</div>
+                    <div class="rh-type-grid" id="rhQuickReportTypeGrid">
+                        <label class="rh-type-card is-selected" data-quick-type="alumni_tracer">
+                            <input type="radio" name="rhQuickReportType" value="alumni_tracer" checked>
+                            <span class="rh-type-ico"><i class="fas fa-users"></i></span>
+                            <strong>Graduate List &amp; Summary</strong>
+                            <small>Employment counts, rates, and list of graduates.</small>
+                        </label>
+                        <label class="rh-type-card" data-quick-type="graphs">
+                            <input type="radio" name="rhQuickReportType" value="graphs">
+                            <span class="rh-type-ico"><i class="fas fa-chart-pie"></i></span>
+                            <strong>Charts &amp; Graphs</strong>
+                            <small>Visual charts for survey results and colleges.</small>
+                        </label>
+                        <label class="rh-type-card" data-quick-type="raw_numbers">
+                            <input type="radio" name="rhQuickReportType" value="raw_numbers">
+                            <span class="rh-type-ico"><i class="fas fa-list-ol"></i></span>
+                            <strong>Question Answer Totals</strong>
+                            <small>Count and percentage for every survey question.</small>
+                        </label>
+                    </div>
+                </div>
+
+                <div>
+                    <div class="rh-step-lbl"><span class="rh-step-num">3</span> Choose File Type</div>
+                    <div class="rh-format-row" id="rhQuickFormatRow">
+                        <label class="rh-format-pill is-selected" data-quick-format="pdf">
+                            <input type="radio" name="rhQuickReportFormat" value="pdf" checked>
+                            <i class="fas fa-file-pdf" style="color:#dc2626;"></i>
+                            <span>PDF (Print)</span>
+                        </label>
+                        <label class="rh-format-pill" data-quick-format="docx">
+                            <input type="radio" name="rhQuickReportFormat" value="docx">
+                            <i class="fas fa-file-word" style="color:#2563eb;"></i>
+                            <span>Word</span>
+                        </label>
+                        <label class="rh-format-pill" data-quick-format="xlsx">
+                            <input type="radio" name="rhQuickReportFormat" value="xlsx">
+                            <i class="fas fa-file-excel" style="color:#059669;"></i>
+                            <span>Excel</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div id="rhQuickExportStatus" class="rh-export-status">Ready to download your report.</div>
+            </div>
+            <div class="rh-export-foot">
+                <button type="button" class="rh-advanced-link" onclick="openAdvancedReportWizard()">
+                    Need specific questions only? Open Advanced Options &rarr;
+                </button>
+                <div style="display:flex;gap:8px;">
+                    <button type="button" class="rh-clear-btn" onclick="closeQuickExportModal()">Cancel</button>
+                    <button type="button" id="rhQuickDownloadBtn" class="rh-btn rh-btn-gold" style="height:38px;" onclick="triggerQuickReportDownload()">
+                        <i class="fas fa-download" aria-hidden="true"></i>
+                        <span>Download Now</span>
+                    </button>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Right-Side Response Inspector Drawer -->
@@ -1936,6 +2328,19 @@
                     }
                 }
 
+                const quickSurveySel = document.getElementById('rhQuickExportSurvey');
+                if (quickSurveySel) {
+                    const prevQ = quickSurveySel.value || activeSurveyId;
+                    quickSurveySel.innerHTML = surveys.length
+                        ? surveys.map(s => `<option value="${s.id}">${esc(s.title)} (${fmtNum(s.response_count)} responses)</option>`).join('')
+                        : '<option value="">No surveys available</option>';
+                    if (activeSurveyId && Array.from(quickSurveySel.options).some(o => o.value === activeSurveyId)) {
+                        quickSurveySel.value = activeSurveyId;
+                    } else if (prevQ && Array.from(quickSurveySel.options).some(o => o.value === prevQ)) {
+                        quickSurveySel.value = prevQ;
+                    }
+                }
+
                 const opts = payload.filter_options || {};
                 state.allCourses = opts.courses || [];
 
@@ -1988,17 +2393,33 @@
 
             function renderActiveFilterChips() {
                 const box = document.getElementById('rhActiveChips');
-                if (!box) return;
                 const f = getCurrentFilters();
                 const chips = [];
                 if (f.search_query) chips.push({ key: 'search', label: `Search: "${f.search_query}"` });
                 if (f.college) chips.push({ key: 'college', label: `College: ${f.college}` });
                 if (f.course) chips.push({ key: 'course', label: `Course: ${f.course}` });
                 if (f.graduation_year) chips.push({ key: 'batch', label: `Batch: ${f.graduation_year}` });
-                if (f.employment_status && f.employment_status !== 'all') chips.push({ key: 'employment', label: `Status: ${f.employment_status}` });
+                if (f.employment_status && f.employment_status !== 'all') {
+                    const statusLbl = f.employment_status === 'Not Tracked' ? 'Not Yet Answered' : f.employment_status;
+                    chips.push({ key: 'employment', label: `Status: ${statusLbl}` });
+                }
                 if (f.date_from) chips.push({ key: 'dateFrom', label: `From: ${f.date_from}` });
                 if (f.date_to) chips.push({ key: 'dateTo', label: `To: ${f.date_to}` });
 
+                // Update "More Filters" count badge for hidden/advanced fields
+                const extraCount = [
+                    Boolean(f.course),
+                    Boolean(f.employment_status && f.employment_status !== 'all'),
+                    Boolean(f.date_from),
+                    Boolean(f.date_to),
+                ].filter(Boolean).length;
+                const badgeEl = document.getElementById('rhMoreFiltersBadge');
+                if (badgeEl) {
+                    badgeEl.textContent = String(extraCount);
+                    badgeEl.hidden = extraCount === 0;
+                }
+
+                if (!box) return;
                 box.innerHTML = chips.map(ch => `
                     <span class="rh-chip">
                         <span>${esc(ch.label)}</span>
@@ -2018,21 +2439,23 @@
                 document.getElementById('rhKpiScopeSub').textContent = `${fmtNum(s.colleges_count)} colleges · ${fmtNum(s.programs_count)} programs`;
 
                 document.getElementById('rhKpiTracked').textContent = fmtNum(s.tracked_count);
-                document.getElementById('rhKpiTrackingRate').textContent = `${fmtPct(s.tracking_rate)} tracking rate`;
+                document.getElementById('rhKpiTrackingRate').textContent = `${fmtPct(s.tracking_rate)} responded`;
 
                 document.getElementById('rhKpiEmployed').textContent = fmtNum(s.employed_count);
                 document.getElementById('rhKpiEmploymentRate').textContent = `${fmtPct(s.employment_rate)} employment rate`;
 
                 const unempShare = s.tracked_count > 0 ? ((s.unemployed_count / s.tracked_count) * 100) : 0;
                 document.getElementById('rhKpiUnemployed').textContent = fmtNum(s.unemployed_count);
-                document.getElementById('rhKpiUnemployedShare').textContent = `${fmtPct(unempShare)} of tracked`;
+                document.getElementById('rhKpiUnemployedShare').textContent = `${fmtPct(unempShare)} of respondents`;
 
                 document.getElementById('rhKpiNotTracked').textContent = fmtNum(s.not_tracked_count);
                 document.getElementById('rhKpiResponsesCount').textContent = `${fmtNum(s.response_count)} survey responses`;
 
                 // Tab count badges
                 const qCount = (payload.raw_data?.questions || []).length;
-                document.getElementById('rhBadgeTracer').textContent = fmtNum(s.total_alumni);
+                document.getElementById('rhBadgeTracer').textContent = fmtNum(s.colleges_count || 0);
+                const rosterBadge = document.getElementById('rhBadgeRoster');
+                if (rosterBadge) rosterBadge.textContent = fmtNum(s.total_alumni);
                 document.getElementById('rhBadgeGraphs').textContent = fmtNum(qCount);
                 document.getElementById('rhBadgeRaw').textContent = fmtNum(s.response_count);
 
@@ -2158,19 +2581,20 @@
                 const rosterBody = document.getElementById('rhRosterTableBody');
                 if (rosterBody) {
                     if (!slice.length) {
-                        rosterBody.innerHTML = '<tr><td colspan="7" class="rh-empty"><i class="fas fa-users-slash"></i>No alumni records match the current filters.</td></tr>';
+                        rosterBody.innerHTML = '<tr><td colspan="7" class="rh-empty"><i class="fas fa-users-slash"></i>No graduates match your current filters.</td></tr>';
                     } else {
                         rosterBody.innerHTML = slice.map(g => {
                             const statusCls = g.status === 'Employed'
                                 ? 'is-employed'
                                 : (g.status === 'Unemployed' ? 'is-unemployed' : 'is-not-tracked');
+                            const statusLabel = g.status === 'Not Tracked' ? 'Not Answered' : (g.status || 'Not Answered');
                             return `
                                 <tr>
                                     <td><strong>${esc(g.name)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(g.email || '—')}</div></td>
                                     <td><code style="font-size:12px;">${esc(g.alumniId || '—')}</code></td>
                                     <td>${esc(g.batch || '—')}</td>
                                     <td><strong>${esc(g.programAbbr)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(g.collegeAbbr)}</div></td>
-                                    <td><span class="rh-pill ${statusCls}">${esc(g.status)}</span></td>
+                                    <td><span class="rh-pill ${statusCls}">${esc(statusLabel)}</span></td>
                                     <td>${esc(g.employment || '—')}</td>
                                     <td>${g.supportingDoc ? `<span class="rh-pill is-abbr"><i class="fas fa-paperclip"></i> ${esc(g.supportingDoc)}</span>` : '<span style="color:#94a3b8;">—</span>'}</td>
                                 </tr>
@@ -2198,7 +2622,7 @@
                     state.charts.employment = new Chart(empCanvas.getContext('2d'), {
                         type: 'doughnut',
                         data: {
-                            labels: ['Employed', 'Unemployed', 'Not Tracked'],
+                            labels: ['Employed', 'Unemployed', 'Not Yet Answered'],
                             datasets: [{
                                 data: [summary.employed_count || 0, summary.unemployed_count || 0, summary.not_tracked_count || 0],
                                 backgroundColor: ['#10b981', '#ef4444', '#94a3b8'],
@@ -2229,7 +2653,7 @@
                             datasets: [
                                 { label: 'Employed', data: batches.map(b => b.employed), backgroundColor: '#10b981', borderRadius: 4 },
                                 { label: 'Unemployed', data: batches.map(b => b.unemployed), backgroundColor: '#ef4444', borderRadius: 4 },
-                                { label: 'Not Tracked', data: batches.map(b => b.notTracked), backgroundColor: '#cbd5e1', borderRadius: 4 },
+                                { label: 'Not Yet Answered', data: batches.map(b => b.notTracked), backgroundColor: '#cbd5e1', borderRadius: 4 },
                             ],
                         },
                         options: {
@@ -2326,7 +2750,7 @@
                                     <span class="rh-q-cat-tag">${esc(catName)}</span>
                                     <h4 class="rh-q-title">${esc(q.text)}</h4>
                                 </div>
-                                <span class="rh-pill is-abbr">${fmtNum(totalResp)} ans</span>
+                                <span class="rh-pill is-abbr">${fmtNum(totalResp)} answers</span>
                             </div>
                             <div class="rh-q-chart-body">
                                 ${choices.length ? `
@@ -2436,11 +2860,11 @@
                 if (headEl) {
                     headEl.innerHTML = `
                         <tr>
-                            <th>Respondent</th>
+                            <th>Graduate</th>
                             <th>Alumni ID</th>
                             <th>Batch</th>
                             <th>College / Course</th>
-                            <th>Submitted</th>
+                            <th>Date Submitted</th>
                             ${previewQuestions.map(q => `<th title="${esc(q.text)}">${esc(q.text.length > 28 ? q.text.slice(0, 26) + '…' : q.text)}</th>`).join('')}
                         </tr>
                     `;
@@ -2454,7 +2878,7 @@
 
                 if (bodyEl) {
                     if (!slice.length) {
-                        bodyEl.innerHTML = `<tr><td colspan="${colSpan}" class="rh-empty"><i class="fas fa-inbox"></i>No individual survey responses match the active filters.</td></tr>`;
+                        bodyEl.innerHTML = `<tr><td colspan="${colSpan}" class="rh-empty"><i class="fas fa-inbox"></i>No survey answers match your current filters.</td></tr>`;
                     } else {
                         bodyEl.innerHTML = slice.map((r, i) => {
                             const globalIdx = start + i;
@@ -2481,7 +2905,7 @@
                     renderRawDataTab();
                 });
 
-                // Sub-view B: Raw Count Tallies
+                // Sub-view B: Answer Totals
                 const countsBody = document.getElementById('rhRawCountsBody');
                 if (countsBody) {
                     const rows = [];
@@ -2523,7 +2947,7 @@
 
                     countsBody.innerHTML = rows.length
                         ? rows.join('')
-                        : '<tr><td colspan="6" class="rh-empty"><i class="fas fa-calculator"></i>No raw tally data available.</td></tr>';
+                        : '<tr><td colspan="6" class="rh-empty"><i class="fas fa-calculator"></i>No answer totals to show for the selected filters.</td></tr>';
                 }
             }
 
@@ -2639,6 +3063,7 @@
                     btn.setAttribute('aria-selected', active ? 'true' : 'false');
                 });
                 document.getElementById('rhPanelTracer')?.classList.toggle('is-active', tab === 'tracer');
+                document.getElementById('rhPanelRoster')?.classList.toggle('is-active', tab === 'roster');
                 document.getElementById('rhPanelGraphs')?.classList.toggle('is-active', tab === 'graphs');
                 document.getElementById('rhPanelRaw')?.classList.toggle('is-active', tab === 'raw');
 
@@ -2646,6 +3071,18 @@
                     setTimeout(() => renderGraphsTab(), 20);
                 } else if (tab === 'raw') {
                     renderRawDataTab();
+                }
+            };
+
+            window.toggleAdvancedReportFilters = () => {
+                const panel = document.getElementById('rhAdvancedFilters');
+                const btn = document.getElementById('rhMoreFiltersBtn');
+                if (!panel) return;
+                const willOpen = panel.hidden;
+                panel.hidden = !willOpen;
+                if (btn) {
+                    btn.classList.toggle('is-open', willOpen);
+                    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
                 }
             };
 
@@ -2727,10 +3164,128 @@
                 loadLiveReportsData();
             };
 
+            function setQuickExportStatus(msg, tone = '') {
+                const el = document.getElementById('rhQuickExportStatus');
+                if (!el) return;
+                el.textContent = msg;
+                el.classList.remove('is-error', 'is-success');
+                if (tone === 'error') el.classList.add('is-error');
+                if (tone === 'success') el.classList.add('is-success');
+            }
+
             window.openExportFromReportsHub = () => {
-                const surveyId = document.getElementById('rhSurveySelect')?.value || null;
+                const modal = document.getElementById('rhQuickExportModal');
+                if (!modal) {
+                    const surveyId = document.getElementById('rhSurveySelect')?.value || null;
+                    if (typeof openReportWizardModal === 'function') openReportWizardModal(surveyId);
+                    return;
+                }
+                const mainSurveyId = document.getElementById('rhSurveySelect')?.value || '';
+                const quickSurveySel = document.getElementById('rhQuickExportSurvey');
+                if (quickSurveySel && mainSurveyId && Array.from(quickSurveySel.options).some(o => o.value === mainSurveyId)) {
+                    quickSurveySel.value = mainSurveyId;
+                }
+                const matchedType = state.activeTab === 'graphs'
+                    ? 'graphs'
+                    : (state.activeTab === 'raw' ? 'raw_numbers' : 'alumni_tracer');
+                document.querySelectorAll('#rhQuickReportTypeGrid .rh-type-card').forEach(card => {
+                    const isMatch = card.dataset.type === matchedType;
+                    card.classList.toggle('is-selected', isMatch);
+                    const radio = card.querySelector('input[type="radio"]');
+                    if (radio) radio.checked = isMatch;
+                });
+                const f = getCurrentFilters();
+                const scopeParts = [];
+                if (f.college) scopeParts.push(f.college);
+                if (f.course) scopeParts.push(f.course);
+                if (f.graduation_year) scopeParts.push(`Batch ${f.graduation_year}`);
+                if (f.employment_status && f.employment_status !== 'all') {
+                    scopeParts.push(f.employment_status === 'Not Tracked' ? 'Not Yet Answered' : f.employment_status);
+                }
+                const subEl = document.getElementById('rhQuickExportSub');
+                if (subEl) {
+                    subEl.textContent = scopeParts.length
+                        ? `Current filters: ${scopeParts.join(' · ')}`
+                        : 'Includes all colleges and graduation batches (uses your active page filters)';
+                }
+                setQuickExportStatus('Ready to download your report.');
+                modal.hidden = false;
+            };
+
+            window.closeQuickExportModal = () => {
+                const modal = document.getElementById('rhQuickExportModal');
+                if (modal) modal.hidden = true;
+            };
+
+            window.openAdvancedReportWizard = () => {
+                closeQuickExportModal();
+                const surveyId = document.getElementById('rhQuickExportSurvey')?.value || document.getElementById('rhSurveySelect')?.value || null;
                 if (typeof openReportWizardModal === 'function') {
                     openReportWizardModal(surveyId);
+                }
+            };
+
+            window.triggerQuickReportDownload = async () => {
+                const surveyId = Number(document.getElementById('rhQuickExportSurvey')?.value || document.getElementById('rhSurveySelect')?.value || 0);
+                if (!surveyId) {
+                    setQuickExportStatus('Please choose a survey first.', 'error');
+                    return;
+                }
+                const reportType = document.querySelector('input[name="rhQuickReportType"]:checked')?.value || 'alumni_tracer';
+                const format = document.querySelector('input[name="rhQuickReportFormat"]:checked')?.value || 'pdf';
+                const btn = document.getElementById('rhQuickDownloadBtn');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Preparing file…</span>';
+                }
+                setQuickExportStatus('Creating your report file. Please wait…');
+                try {
+                    const filters = getCurrentFilters();
+                    filters.survey_id = surveyId;
+                    const genUrl = typeof getGenerateReportUrl === 'function'
+                        ? getGenerateReportUrl()
+                        : new URL('../reports/generate', window.location.href).toString();
+                    const response = await fetch(genUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        credentials: 'include',
+                        body: JSON.stringify({
+                            survey_id: surveyId,
+                            report_type: reportType,
+                            selected_questions: [],
+                            filters,
+                            format,
+                        }),
+                    });
+                    if (!response.ok) {
+                        let errMsg = 'Could not create the report right now.';
+                        try {
+                            const errJson = await response.json();
+                            if (errJson && errJson.message) errMsg = errJson.message;
+                        } catch (_) {}
+                        throw new Error(errMsg);
+                    }
+                    const blob = await response.blob();
+                    const disposition = response.headers.get('Content-Disposition') || '';
+                    const match = disposition.match(/filename="?([^"]+)"?/i);
+                    const ext = format === 'xlsx' ? 'xlsx' : (format === 'docx' ? 'docx' : 'pdf');
+                    const filename = match ? match[1] : `Alumni_Report_${reportType}.${ext}`;
+                    const dlUrl = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = dlUrl;
+                    a.download = filename;
+                    document.body.appendChild(a);
+                    a.click();
+                    a.remove();
+                    window.URL.revokeObjectURL(dlUrl);
+                    setQuickExportStatus(`Downloaded: ${filename}`, 'success');
+                } catch (err) {
+                    setQuickExportStatus(err?.message || 'Unable to download report. Please try again.', 'error');
+                } finally {
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i><span>Download Now</span>';
+                    }
                 }
             };
 
@@ -2786,11 +3341,31 @@
             };
 
             document.addEventListener('keydown', (e) => {
-                if (e.key === 'Escape') closeResponseInspectorDrawer();
+                if (e.key === 'Escape') {
+                    closeResponseInspectorDrawer();
+                    closeQuickExportModal();
+                }
             });
 
             // Wire filter & button listeners
             function bootstrapReportsHub() {
+                document.querySelectorAll('#rhQuickReportTypeGrid .rh-type-card').forEach(card => {
+                    card.addEventListener('click', () => {
+                        document.querySelectorAll('#rhQuickReportTypeGrid .rh-type-card').forEach(c => c.classList.remove('is-selected'));
+                        card.classList.add('is-selected');
+                        const radio = card.querySelector('input[type="radio"]');
+                        if (radio) radio.checked = true;
+                    });
+                });
+                document.querySelectorAll('#rhQuickFormatRow .rh-format-pill').forEach(pill => {
+                    pill.addEventListener('click', () => {
+                        document.querySelectorAll('#rhQuickFormatRow .rh-format-pill').forEach(p => p.classList.remove('is-selected'));
+                        pill.classList.add('is-selected');
+                        const radio = pill.querySelector('input[type="radio"]');
+                        if (radio) radio.checked = true;
+                    });
+                });
+
                 document.getElementById('rhRefreshBtn')?.addEventListener('click', () => loadLiveReportsData(true));
                 document.getElementById('rhSurveySelect')?.addEventListener('change', () => {
                     state.selectedGraphCategory = 'all';

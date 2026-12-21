@@ -23,37 +23,23 @@
             padding: 20px 24px 36px;
         }
 
-        /* Hero Banner */
+        /* Clean Executive Header */
         .cr-hero {
-            background: linear-gradient(135deg, #0b1f3a 0%, #163761 62%, #1d4a7f 100%);
-            border-radius: 16px;
-            padding: 22px 26px;
-            color: #ffffff;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-top: 3px solid #1e4a76;
+            border-radius: 14px;
+            padding: 20px 24px;
+            color: #0f172a;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 16px;
-            box-shadow: 0 12px 28px rgba(11, 31, 58, 0.16);
-            position: relative;
-            overflow: hidden;
-        }
-
-        .cr-hero::after {
-            content: '';
-            position: absolute;
-            right: -40px;
-            top: -50px;
-            width: 240px;
-            height: 240px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(245, 158, 11, 0.24) 0%, rgba(245, 158, 11, 0) 70%);
-            pointer-events: none;
+            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
         }
 
         .cr-hero-copy {
-            position: relative;
-            z-index: 1;
             max-width: 680px;
         }
 
@@ -62,47 +48,50 @@
             flex-wrap: wrap;
             align-items: center;
             gap: 8px;
-            margin-bottom: 8px;
+            margin-bottom: 6px;
         }
 
         .cr-hero-pill {
             display: inline-flex;
             align-items: center;
-            gap: 7px;
-            font-size: 11px;
+            gap: 6px;
+            font-size: 11.5px;
             font-weight: 700;
-            letter-spacing: 0.55px;
-            text-transform: uppercase;
-            color: #fcd34d;
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(252, 211, 77, 0.3);
+            color: #1e4a76;
+            background: #eff6ff;
+            border: 1px solid #dbeafe;
             padding: 4px 10px;
             border-radius: 999px;
         }
 
         .cr-hero-pill.is-scope {
-            color: #e0f2fe;
-            border-color: rgba(224, 242, 254, 0.28);
+            color: #065f46;
+            background: #ecfdf5;
+            border-color: #a7f3d0;
+        }
+
+        .cr-updated-pill {
+            font-size: 12px;
+            color: #64748b;
+            font-weight: 500;
         }
 
         .cr-hero h1 {
-            margin: 0 0 6px;
-            font-size: 22px;
+            margin: 0 0 4px;
+            font-size: 21px;
             font-weight: 800;
-            color: #ffffff;
+            color: #0f172a;
             letter-spacing: -0.02em;
         }
 
         .cr-hero p {
             margin: 0;
             font-size: 13.5px;
-            color: rgba(255, 255, 255, 0.86);
-            line-height: 1.45;
+            color: #475569;
+            line-height: 1.5;
         }
 
         .cr-hero-actions {
-            position: relative;
-            z-index: 1;
             display: flex;
             align-items: center;
             gap: 10px;
@@ -111,9 +100,9 @@
 
         .cr-btn {
             height: 40px;
-            padding: 0 16px;
+            padding: 0 18px;
             border-radius: 10px;
-            font-size: 13px;
+            font-size: 13.5px;
             font-weight: 700;
             font-family: inherit;
             display: inline-flex;
@@ -125,33 +114,34 @@
         }
 
         .cr-btn-gold {
-            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-            color: #0b1f3a;
-            box-shadow: 0 6px 16px rgba(245, 158, 11, 0.3);
+            background: #1e4a76;
+            color: #ffffff;
+            box-shadow: 0 4px 12px rgba(30, 74, 118, 0.22);
         }
 
         .cr-btn-gold:hover {
+            background: #163759;
             transform: translateY(-1px);
-            filter: brightness(1.05);
         }
 
         .cr-btn-ghost {
-            background: rgba(255, 255, 255, 0.12);
-            color: #ffffff;
-            border-color: rgba(255, 255, 255, 0.24);
+            background: #f8fafc;
+            color: #334155;
+            border-color: #cbd5e1;
         }
 
         .cr-btn-ghost:hover {
-            background: rgba(255, 255, 255, 0.2);
+            background: #f1f5f9;
+            color: #0f172a;
         }
 
-        /* Filter & Search Bar */
+        /* Simple Progressive Filter Bar */
         .cr-filter-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
             border-radius: 14px;
             padding: 16px 18px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
             display: flex;
             flex-direction: column;
             gap: 12px;
@@ -159,16 +149,65 @@
 
         .cr-filter-top-row {
             display: grid;
-            grid-template-columns: minmax(220px, 1.5fr) minmax(200px, 1.25fr) minmax(170px, 1fr) minmax(140px, 0.85fr) auto;
+            grid-template-columns: minmax(210px, 1.3fr) minmax(200px, 1.25fr) minmax(160px, 0.95fr) minmax(135px, 0.75fr) auto auto;
             gap: 10px;
             align-items: end;
         }
 
         .cr-filter-bottom-row {
             display: grid;
-            grid-template-columns: repeat(4, minmax(140px, 1fr)) auto;
+            grid-template-columns: repeat(4, minmax(150px, 1fr));
             gap: 10px;
             align-items: end;
+            padding-top: 12px;
+            border-top: 1px dashed #e2e8f0;
+        }
+
+        .cr-filter-bottom-row[hidden] {
+            display: none !important;
+        }
+
+        .cr-more-filters-btn {
+            height: 38px;
+            padding: 0 13px;
+            border-radius: 9px;
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: #334155;
+            font-size: 12.5px;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            transition: all 0.15s ease;
+        }
+
+        .cr-more-filters-btn:hover,
+        .cr-more-filters-btn.is-open {
+            background: #eff6ff;
+            border-color: #93c5fd;
+            color: #1e4a76;
+        }
+
+        .cr-filter-count-dot {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 18px;
+            height: 18px;
+            padding: 0 5px;
+            border-radius: 999px;
+            background: #1e4a76;
+            color: #ffffff;
+            font-size: 11px;
+            font-weight: 800;
+        }
+
+        .cr-filter-count-dot[hidden] {
+            display: none !important;
         }
 
         .cr-f-field {
@@ -805,30 +844,37 @@
         }
 
         .cr-drawer-head {
-            padding: 20px 22px;
-            background: linear-gradient(135deg, #0b1f3a 0%, #1e4a76 100%);
-            color: #ffffff;
+            padding: 18px 22px;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            color: #0f172a;
             display: flex;
             align-items: flex-start;
             justify-content: space-between;
             gap: 12px;
         }
 
-        .cr-drawer-head h3 { margin: 0 0 4px; font-size: 17px; font-weight: 800; color: #ffffff; }
-        .cr-drawer-head p { margin: 0; font-size: 12.5px; color: rgba(255, 255, 255, 0.85); }
+        .cr-drawer-head h3 { margin: 0 0 4px; font-size: 17px; font-weight: 800; color: #0f172a; }
+        .cr-drawer-head p { margin: 0; font-size: 12.5px; color: #64748b; }
 
         .cr-drawer-close {
             width: 34px;
             height: 34px;
             border-radius: 9px;
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            background: rgba(255, 255, 255, 0.12);
-            color: #ffffff;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #475569;
             font-size: 18px;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
+            transition: all 0.15s ease;
+        }
+
+        .cr-drawer-close:hover {
+            background: #f1f5f9;
+            color: #0f172a;
         }
 
         .cr-drawer-body {
@@ -914,16 +960,26 @@
 
         .cr-export-head {
             padding: 18px 22px;
-            background: linear-gradient(135deg, #0b1f3a 0%, #1e4a76 100%);
-            color: #ffffff;
+            background: #ffffff;
+            border-bottom: 1px solid #e2e8f0;
+            color: #0f172a;
             display: flex;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
         }
 
-        .cr-export-head h3 { margin: 0; font-size: 17px; font-weight: 800; }
-        .cr-export-head p { margin: 3px 0 0; font-size: 12.5px; color: rgba(255, 255, 255, 0.85); }
+        .cr-export-head h3 {
+            margin: 0;
+            font-size: 17px;
+            font-weight: 800;
+            color: #0f172a;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .cr-export-head h3 i { color: #1e4a76; }
+        .cr-export-head p { margin: 3px 0 0; font-size: 12.5px; color: #64748b; }
 
         .cr-export-body {
             padding: 20px 22px;
@@ -1021,21 +1077,22 @@
             </header>
 
             <div class="cr-hub">
-                <!-- College-Scoped Executive Hero -->
+                <!-- Clean College Reports Header -->
                 <section class="cr-hero">
                     <div class="cr-hero-copy">
                         <div class="cr-hero-badges">
                             <span class="cr-hero-pill is-scope">
                                 <i class="fas fa-lock" aria-hidden="true"></i>
-                                <span id="crScopeBadge">Assigned College Scope</span>
+                                <span id="crScopeBadge">Assigned College</span>
                             </span>
                             <span class="cr-hero-pill">
-                                <i class="fas fa-chart-line" aria-hidden="true"></i>
-                                <span id="crActiveSurveyBadge">Live College Reports</span>
+                                <i class="fas fa-file-lines" aria-hidden="true"></i>
+                                <span id="crActiveSurveyBadge">All College Reports</span>
                             </span>
+                            <span class="cr-updated-pill" id="crLastUpdatedLabel">Up to date</span>
                         </div>
-                        <h1>College Alumni Tracer, Graphs &amp; Raw Data</h1>
-                        <p>View live employment rates, department and batch tracking, interactive survey charts, and raw respondent records for your college — no export required.</p>
+                        <h1>College Reports</h1>
+                        <p>View employment summaries, graduate lists, charts, and survey answers for your assigned college.</p>
                     </div>
                     <div class="cr-hero-actions">
                         <button type="button" class="cr-btn cr-btn-ghost" id="crRefreshBtn">
@@ -1043,54 +1100,59 @@
                             <span>Refresh</span>
                         </button>
                         <button type="button" class="cr-btn cr-btn-gold" onclick="openCoordExportModal()">
-                            <i class="fas fa-file-export" aria-hidden="true"></i>
-                            <span>Export Report</span>
+                            <i class="fas fa-download" aria-hidden="true"></i>
+                            <span>Download Report</span>
                         </button>
                     </div>
                 </section>
 
-                <!-- Unified Filter & Search Bar (Locked to Coordinator's College) -->
+                <!-- Simple Progressive Filter Bar (Locked to Coordinator's College) -->
                 <section class="cr-filter-card" aria-label="College report filters">
                     <div class="cr-filter-top-row">
                         <div class="cr-f-field">
-                            <label for="crSearchInput">Search Alumni / Employer / ID</label>
-                            <div class="cr-input-wrap">
-                                <i class="fas fa-search" aria-hidden="true"></i>
-                                <input type="search" id="crSearchInput" class="cr-input" placeholder="Search name, alumni ID, email, department…" autocomplete="off">
-                            </div>
-                        </div>
-                        <div class="cr-f-field">
-                            <label for="crSurveySelect">Select Survey to View</label>
+                            <label for="crSurveySelect">Choose Survey</label>
                             <select id="crSurveySelect" class="cr-select">
                                 <option value="">Loading surveys…</option>
                             </select>
                         </div>
                         <div class="cr-f-field">
+                            <label for="crSearchInput">Find a Graduate</label>
+                            <div class="cr-input-wrap">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <input type="search" id="crSearchInput" class="cr-input" placeholder="Name, ID, or workplace…" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="cr-f-field">
                             <label for="crDeptSelect">Department / Course</label>
                             <select id="crDeptSelect" class="cr-select">
-                                <option value="">All Departments in College</option>
+                                <option value="">All Departments</option>
                             </select>
                         </div>
                         <div class="cr-f-field">
-                            <label for="crBatchSelect">Graduation Batch</label>
+                            <label for="crBatchSelect">Batch Year</label>
                             <select id="crBatchSelect" class="cr-select">
-                                <option value="">All Batches</option>
+                                <option value="">All Years</option>
                             </select>
                         </div>
+                        <button type="button" class="cr-more-filters-btn" id="crMoreFiltersBtn" aria-expanded="false" aria-controls="crAdvancedFilters" onclick="toggleCoordAdvancedFilters()">
+                            <i class="fas fa-sliders" aria-hidden="true"></i>
+                            <span>More Filters</span>
+                            <span class="cr-filter-count-dot" id="crMoreFiltersBadge" hidden>0</span>
+                        </button>
                         <button type="button" class="cr-clear-btn" onclick="resetCoordReportFilters()" title="Reset all filters">
-                            <i class="fas fa-filter-circle-xmark" aria-hidden="true"></i>
-                            <span>Clear</span>
+                            <i class="fas fa-rotate-left" aria-hidden="true"></i>
+                            <span>Reset</span>
                         </button>
                     </div>
 
-                    <div class="cr-filter-bottom-row">
+                    <div class="cr-filter-bottom-row" id="crAdvancedFilters" hidden>
                         <div class="cr-f-field">
                             <label for="crEmploymentSelect">Employment Status</label>
                             <select id="crEmploymentSelect" class="cr-select">
-                                <option value="all">All Employment Statuses</option>
+                                <option value="all">All Statuses</option>
                                 <option value="Employed">Employed</option>
                                 <option value="Unemployed">Unemployed</option>
-                                <option value="Not Tracked">Not Tracked</option>
+                                <option value="Not Tracked">Not Yet Answered</option>
                             </select>
                         </div>
                         <div class="cr-f-field">
@@ -1103,26 +1165,23 @@
                             </select>
                         </div>
                         <div class="cr-f-field">
-                            <label for="crDateFrom">Submitted From</label>
+                            <label for="crDateFrom">Answered From</label>
                             <input type="date" id="crDateFrom" class="cr-input">
                         </div>
                         <div class="cr-f-field">
-                            <label for="crDateTo">Submitted To</label>
+                            <label for="crDateTo">Answered To</label>
                             <input type="date" id="crDateTo" class="cr-input">
-                        </div>
-                        <div style="font-size: 12px; color: #64748b; text-align: right; padding-bottom: 8px; white-space: nowrap;" id="crLastUpdatedLabel">
-                            Live college data
                         </div>
                     </div>
 
                     <div class="cr-active-chips" id="crActiveChips"></div>
                 </section>
 
-                <!-- 5-Card College KPI Strip -->
-                <section class="cr-kpi-grid-5" aria-label="College report metrics">
+                <!-- 5-Card College Summary Strip -->
+                <section class="cr-kpi-grid-5" aria-label="College report summary">
                     <div class="cr-kpi-tile">
                         <div class="cr-kpi-top">
-                            <span class="cr-kpi-lbl">College Alumni</span>
+                            <span class="cr-kpi-lbl">College Graduates</span>
                             <span class="cr-kpi-ico"><i class="fas fa-user-graduate"></i></span>
                         </div>
                         <div class="cr-kpi-val" id="crKpiTotalAlumni">—</div>
@@ -1130,11 +1189,11 @@
                     </div>
                     <div class="cr-kpi-tile is-blue">
                         <div class="cr-kpi-top">
-                            <span class="cr-kpi-lbl">Tracked Alumni</span>
+                            <span class="cr-kpi-lbl">Answered Survey</span>
                             <span class="cr-kpi-ico"><i class="fas fa-clipboard-check"></i></span>
                         </div>
                         <div class="cr-kpi-val" id="crKpiTracked">—</div>
-                        <div class="cr-kpi-hint" id="crKpiTrackingRate">0.0% tracking rate</div>
+                        <div class="cr-kpi-hint" id="crKpiTrackingRate">0.0% response rate</div>
                     </div>
                     <div class="cr-kpi-tile is-emerald">
                         <div class="cr-kpi-top">
@@ -1150,54 +1209,59 @@
                             <span class="cr-kpi-ico"><i class="fas fa-user-clock"></i></span>
                         </div>
                         <div class="cr-kpi-val" id="crKpiUnemployed">—</div>
-                        <div class="cr-kpi-hint" id="crKpiUnemployedShare">0.0% of tracked</div>
+                        <div class="cr-kpi-hint" id="crKpiUnemployedShare">0.0% of respondents</div>
                     </div>
                     <div class="cr-kpi-tile is-slate">
                         <div class="cr-kpi-top">
-                            <span class="cr-kpi-lbl">Not Tracked</span>
+                            <span class="cr-kpi-lbl">Not Yet Answered</span>
                             <span class="cr-kpi-ico"><i class="fas fa-user-slash"></i></span>
                         </div>
                         <div class="cr-kpi-val" id="crKpiNotTracked">—</div>
-                        <div class="cr-kpi-hint" id="crKpiResponsesCount">0 survey responses</div>
+                        <div class="cr-kpi-hint" id="crKpiResponsesCount">0 submitted forms</div>
                     </div>
                 </section>
 
-                <!-- 3-Report Segmented Switcher -->
+                <!-- 4-View Simple Tab Switcher -->
                 <div class="cr-tabs-bar">
-                    <div class="cr-tabs" role="tablist" aria-label="Coordinator Report Views">
+                    <div class="cr-tabs" role="tablist" aria-label="College Report Sections">
                         <button type="button" class="cr-tab-btn is-active" data-cr-tab="tracer" role="tab" aria-selected="true" onclick="switchCoordReportsTab('tracer')">
-                            <i class="fas fa-user-graduate" aria-hidden="true"></i>
-                            <span>Alumni Tracer Report</span>
+                            <i class="fas fa-table-cells-large" aria-hidden="true"></i>
+                            <span>Overview</span>
                             <span class="cr-tab-badge" id="crBadgeTracer">0</span>
+                        </button>
+                        <button type="button" class="cr-tab-btn" data-cr-tab="roster" role="tab" aria-selected="false" onclick="switchCoordReportsTab('roster')">
+                            <i class="fas fa-users" aria-hidden="true"></i>
+                            <span>Alumni List</span>
+                            <span class="cr-tab-badge" id="crBadgeRoster">0</span>
                         </button>
                         <button type="button" class="cr-tab-btn" data-cr-tab="graphs" role="tab" aria-selected="false" onclick="switchCoordReportsTab('graphs')">
                             <i class="fas fa-chart-column" aria-hidden="true"></i>
-                            <span>Graphs &amp; Visuals</span>
+                            <span>Charts</span>
                             <span class="cr-tab-badge" id="crBadgeGraphs">0</span>
                         </button>
                         <button type="button" class="cr-tab-btn" data-cr-tab="raw" role="tab" aria-selected="false" onclick="switchCoordReportsTab('raw')">
-                            <i class="fas fa-table-list" aria-hidden="true"></i>
-                            <span>Raw Data &amp; Counts</span>
+                            <i class="fas fa-list-check" aria-hidden="true"></i>
+                            <span>Survey Answers</span>
                             <span class="cr-tab-badge" id="crBadgeRaw">0</span>
                         </button>
                     </div>
                     <div class="cr-tab-meta">
                         <i class="fas fa-shield-halved" aria-hidden="true"></i>
-                        <span>Strictly scoped to your assigned college</span>
+                        <span>Showing your assigned college only</span>
                     </div>
                 </div>
 
                 <!-- ===========================================================
-                     TAB 1: ALUMNI TRACER REPORT (COLLEGE-SCOPED)
+                     TAB 1: OVERVIEW (SUMMARY TABLES)
                      =========================================================== -->
                 <section id="crPanelTracer" class="cr-tab-panel is-active" role="tabpanel">
                     <div class="cr-grid-2">
-                        <!-- Department / Course Summary -->
+                        <!-- Summary by Department / Course -->
                         <div class="cr-card">
                             <div class="cr-card-head">
                                 <div>
-                                    <h3><i class="fas fa-graduation-cap"></i> Employment by Department / Course</h3>
-                                    <p class="cr-card-sub">Click a department row to filter all 3 reports</p>
+                                    <h3><i class="fas fa-graduation-cap"></i> Summary by Department / Course</h3>
+                                    <p class="cr-card-sub">Click any row to filter reports by that department</p>
                                 </div>
                                 <span class="cr-pill is-abbr" id="crProgramsCountPill">0 Programs</span>
                             </div>
@@ -1205,59 +1269,63 @@
                                 <table class="cr-table">
                                     <thead>
                                         <tr>
-                                            <th>Department / Program</th>
-                                            <th class="cr-num">Alumni</th>
-                                            <th class="cr-num">Emp</th>
-                                            <th class="cr-num">Unemp</th>
-                                            <th class="cr-num">NT</th>
-                                            <th>Emp. Rate</th>
+                                            <th>Department / Course</th>
+                                            <th class="cr-num">Graduates</th>
+                                            <th class="cr-num">Employed</th>
+                                            <th class="cr-num">Unemployed</th>
+                                            <th class="cr-num">Not Answered</th>
+                                            <th>Employment Rate</th>
                                         </tr>
                                     </thead>
                                     <tbody id="crDeptSummaryBody">
-                                        <tr><td colspan="6" class="cr-empty">Loading department breakdown…</td></tr>
+                                        <tr><td colspan="6" class="cr-empty">Loading department summary…</td></tr>
                                     </tbody>
                                 </table>
                             </div>
                         </div>
 
-                        <!-- Graduation Batch Performance -->
+                        <!-- Summary by Graduation Year -->
                         <div class="cr-card">
                             <div class="cr-card-head">
                                 <div>
-                                    <h3><i class="fas fa-layer-group"></i> Graduation Batch Performance</h3>
-                                    <p class="cr-card-sub">Click a batch row to filter by graduation year</p>
+                                    <h3><i class="fas fa-layer-group"></i> Summary by Graduation Year</h3>
+                                    <p class="cr-card-sub">Click any batch row to filter by graduation year</p>
                                 </div>
                             </div>
                             <div class="cr-table-scroll">
                                 <table class="cr-table">
                                     <thead>
                                         <tr>
-                                            <th>Batch</th>
-                                            <th class="cr-num">Alumni</th>
-                                            <th class="cr-num">Tracked</th>
-                                            <th class="cr-num">Emp</th>
-                                            <th>Tracking Rate</th>
-                                            <th>Emp. Rate</th>
+                                            <th>Batch Year</th>
+                                            <th class="cr-num">Graduates</th>
+                                            <th class="cr-num">Answered</th>
+                                            <th class="cr-num">Employed</th>
+                                            <th>Response Rate</th>
+                                            <th>Employment Rate</th>
                                         </tr>
                                     </thead>
                                     <tbody id="crBatchSummaryBody">
-                                        <tr><td colspan="6" class="cr-empty">Loading batch performance…</td></tr>
+                                        <tr><td colspan="6" class="cr-empty">Loading batch summary…</td></tr>
                                     </tbody>
                                 </table>
                             </div>
                         </div>
                     </div>
+                </section>
 
-                    <!-- Detailed College Alumni Tracer Roster -->
+                <!-- ===========================================================
+                     TAB 2: ALUMNI LIST (DEDICATED GRADUATE TABLE)
+                     =========================================================== -->
+                <section id="crPanelRoster" class="cr-tab-panel" role="tabpanel">
                     <div class="cr-card">
                         <div class="cr-card-head">
                             <div>
-                                <h3><i class="fas fa-address-book"></i> Detailed College Alumni Tracer Roster</h3>
-                                <p class="cr-card-sub">Graduate-level employment status, employer / company, and supporting document</p>
+                                <h3><i class="fas fa-address-book"></i> Graduate Employment List</h3>
+                                <p class="cr-card-sub">Searchable list of graduates in your college with employment status and workplace</p>
                             </div>
                             <span class="cr-pill is-not-tracked" id="crRosterCountPill">0 Graduates</span>
                         </div>
-                        <div class="cr-table-scroll">
+                        <div class="cr-table-scroll" style="max-height: 580px;">
                             <table class="cr-table">
                                 <thead>
                                     <tr>
@@ -1265,13 +1333,13 @@
                                         <th>Alumni ID</th>
                                         <th>Batch</th>
                                         <th>Department / Course</th>
-                                        <th>Status</th>
-                                        <th>Employment / Company</th>
-                                        <th>Supporting Doc</th>
+                                        <th>Employment Status</th>
+                                        <th>Workplace / Company</th>
+                                        <th>Proof Document</th>
                                     </tr>
                                 </thead>
                                 <tbody id="crRosterTableBody">
-                                    <tr><td colspan="7" class="cr-empty">Loading alumni roster…</td></tr>
+                                    <tr><td colspan="7" class="cr-empty">Loading graduate list…</td></tr>
                                 </tbody>
                             </table>
                         </div>
@@ -1280,15 +1348,15 @@
                 </section>
 
                 <!-- ===========================================================
-                     TAB 2: GRAPHS & VISUAL ANALYTICS (COLLEGE-SCOPED)
+                     TAB 3: CHARTS & VISUALS
                      =========================================================== -->
                 <section id="crPanelGraphs" class="cr-tab-panel" role="tabpanel">
                     <div class="cr-grid-3">
                         <div class="cr-card">
                             <div class="cr-card-head">
                                 <div>
-                                    <h3><i class="fas fa-chart-pie"></i> Employment Breakdown</h3>
-                                    <p class="cr-card-sub">Employed vs. Unemployed vs. Not Tracked</p>
+                                    <h3><i class="fas fa-chart-pie"></i> Employment Summary</h3>
+                                    <p class="cr-card-sub">Employed, Unemployed, and Not Yet Answered</p>
                                 </div>
                             </div>
                             <div class="cr-card-body">
@@ -1301,8 +1369,8 @@
                         <div class="cr-card">
                             <div class="cr-card-head">
                                 <div>
-                                    <h3><i class="fas fa-chart-bar"></i> Batch Tracking &amp; Employment</h3>
-                                    <p class="cr-card-sub">Alumni distribution across graduation years</p>
+                                    <h3><i class="fas fa-chart-bar"></i> Graduates by Batch Year</h3>
+                                    <p class="cr-card-sub">Number of graduates across recent batch years</p>
                                 </div>
                             </div>
                             <div class="cr-card-body">
@@ -1316,7 +1384,7 @@
                             <div class="cr-card-head">
                                 <div>
                                     <h3><i class="fas fa-network-wired"></i> Employment Rate by Department</h3>
-                                    <p class="cr-card-sub">Percentage of tracked alumni employed per program</p>
+                                    <p class="cr-card-sub">Share of respondents employed in each department</p>
                                 </div>
                             </div>
                             <div class="cr-card-body">
@@ -1330,17 +1398,17 @@
                     <div class="cr-card">
                         <div class="cr-card-head">
                             <div>
-                                <h3><i class="fas fa-square-poll-vertical"></i> Survey Question Visual Charts</h3>
-                                <p class="cr-card-sub">Filter by survey section or search questions to inspect college answer distributions and department breakdowns</p>
+                                <h3><i class="fas fa-square-poll-vertical"></i> Charts for Each Survey Question</h3>
+                                <p class="cr-card-sub">Pick a survey section or search for a question to see how graduates answered</p>
                             </div>
                             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                                 <div class="cr-input-wrap" style="width: 220px;">
                                     <i class="fas fa-search"></i>
-                                    <input type="search" id="crGraphQuestionSearch" class="cr-input" placeholder="Filter questions…" oninput="renderCoordGraphsTab()" autocomplete="off">
+                                    <input type="search" id="crGraphQuestionSearch" class="cr-input" placeholder="Search questions…" oninput="renderCoordGraphsTab()" autocomplete="off">
                                 </div>
                                 <div class="cr-sub-switch" aria-label="Chart Type">
-                                    <button type="button" class="cr-sub-btn is-active" data-cr-chart-mode="bar" onclick="setCoordQuestionChartMode('bar')"><i class="fas fa-chart-bar"></i> Bar</button>
-                                    <button type="button" class="cr-sub-btn" data-cr-chart-mode="doughnut" onclick="setCoordQuestionChartMode('doughnut')"><i class="fas fa-chart-pie"></i> Pie</button>
+                                    <button type="button" class="cr-sub-btn is-active" data-cr-chart-mode="bar" onclick="setCoordQuestionChartMode('bar')"><i class="fas fa-chart-bar"></i> Bar Chart</button>
+                                    <button type="button" class="cr-sub-btn" data-cr-chart-mode="doughnut" onclick="setCoordQuestionChartMode('doughnut')"><i class="fas fa-chart-pie"></i> Pie Chart</button>
                                 </div>
                             </div>
                         </div>
@@ -1358,49 +1426,49 @@
                 </section>
 
                 <!-- ===========================================================
-                     TAB 3: RAW DATA & COUNTS (COLLEGE-SCOPED)
+                     TAB 4: SURVEY ANSWERS
                      =========================================================== -->
                 <section id="crPanelRaw" class="cr-tab-panel" role="tabpanel">
                     <div class="cr-card">
                         <div class="cr-card-head">
                             <div>
-                                <h3><i class="fas fa-database"></i> Raw Survey Data &amp; Answer Counts</h3>
-                                <p class="cr-card-sub">Click any individual response row to inspect all answers, or switch to Raw Count Tallies</p>
+                                <h3><i class="fas fa-list-check"></i> Survey Answers</h3>
+                                <p class="cr-card-sub">Click any graduate to read their full survey answers, or view total counts per question</p>
                             </div>
                             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                                 <select id="crRawCategoryFilter" class="cr-select" style="width: 210px;" onchange="renderCoordRawTab()">
-                                    <option value="">All Question Sections</option>
+                                    <option value="">All Survey Sections</option>
                                 </select>
                                 <div class="cr-sub-switch" role="tablist">
-                                    <button type="button" class="cr-sub-btn is-active" data-cr-raw-mode="responses" onclick="switchCoordRawMode('responses')">Individual Responses</button>
-                                    <button type="button" class="cr-sub-btn" data-cr-raw-mode="counts" onclick="switchCoordRawMode('counts')">Raw Count Tallies</button>
+                                    <button type="button" class="cr-sub-btn is-active" data-cr-raw-mode="responses" onclick="switchCoordRawMode('responses')">By Graduate</button>
+                                    <button type="button" class="cr-sub-btn" data-cr-raw-mode="counts" onclick="switchCoordRawMode('counts')">Answer Totals</button>
                                 </div>
                             </div>
                         </div>
 
-                        <!-- Sub-view A: Individual Responses -->
+                        <!-- Sub-view A: By Graduate -->
                         <div id="crRawResponsesView">
                             <div class="cr-table-scroll">
                                 <table class="cr-table">
                                     <thead id="crRawResponsesHead">
                                         <tr>
-                                            <th>Respondent</th>
+                                            <th>Graduate</th>
                                             <th>Alumni ID</th>
                                             <th>Batch</th>
                                             <th>Department</th>
                                             <th>Review</th>
-                                            <th>Submitted</th>
+                                            <th>Date Submitted</th>
                                         </tr>
                                     </thead>
                                     <tbody id="crRawResponsesBody">
-                                        <tr><td colspan="6" class="cr-empty">Loading individual responses…</td></tr>
+                                        <tr><td colspan="6" class="cr-empty">Loading survey answers…</td></tr>
                                     </tbody>
                                 </table>
                             </div>
                             <div class="cr-pagination" id="crRawPagination"></div>
                         </div>
 
-                        <!-- Sub-view B: Raw Count Tallies -->
+                        <!-- Sub-view B: Answer Totals -->
                         <div id="crRawCountsView" hidden>
                             <div class="cr-table-scroll" style="max-height: 620px;">
                                 <table class="cr-table">
@@ -1408,14 +1476,14 @@
                                         <tr>
                                             <th>Section</th>
                                             <th>Question</th>
-                                            <th>Answer / Choice</th>
-                                            <th class="cr-num">Count</th>
-                                            <th class="cr-num">Share</th>
-                                            <th>Department Breakdown</th>
+                                            <th>Answer Choice</th>
+                                            <th class="cr-num">Answers</th>
+                                            <th class="cr-num">Percent</th>
+                                            <th>By Department</th>
                                         </tr>
                                     </thead>
                                     <tbody id="crRawCountsBody">
-                                        <tr><td colspan="6" class="cr-empty">Loading raw counts…</td></tr>
+                                        <tr><td colspan="6" class="cr-empty">Loading answer totals…</td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -1431,95 +1499,95 @@
         <aside class="cr-drawer">
             <div class="cr-drawer-head">
                 <div>
-                    <h3 id="crDrawerTitle">Respondent Details</h3>
+                    <h3 id="crDrawerTitle">Graduate's Survey Answers</h3>
                     <p id="crDrawerSub">—</p>
                 </div>
-                <button type="button" class="cr-drawer-close" onclick="closeCoordResponseDrawer()" aria-label="Close inspector">&times;</button>
+                <button type="button" class="cr-drawer-close" onclick="closeCoordResponseDrawer()" aria-label="Close details">&times;</button>
             </div>
             <div class="cr-drawer-body" id="crDrawerBody"></div>
             <div class="cr-drawer-foot">
                 <button type="button" class="cr-clear-btn" onclick="closeCoordResponseDrawer()">Close</button>
                 <a id="crDrawerOpenFullLink" href="SurveyResponses.html" class="cr-btn cr-btn-gold" style="text-decoration:none;height:36px;font-size:12.5px;">
                     <i class="fas fa-up-right-from-square" aria-hidden="true"></i>
-                    <span>Review Response Details</span>
+                    <span>Open Full Review</span>
                 </a>
             </div>
         </aside>
     </div>
 
-    <!-- Coordinator Export Report Modal (Uses Active Filters) -->
+    <!-- Simple 1-Step Download College Report Modal (Uses Active Filters) -->
     <div id="crExportModal" class="cr-export-modal" hidden role="dialog" aria-modal="true" aria-labelledby="crExportModalTitle" onclick="if (event.target === this) closeCoordExportModal()">
         <div class="cr-export-dialog">
             <div class="cr-export-head">
                 <div>
-                    <h3 id="crExportModalTitle"><i class="fas fa-file-export"></i> Export College Report</h3>
-                    <p id="crExportScopeSub">Applies your currently selected survey &amp; filters</p>
+                    <h3 id="crExportModalTitle"><i class="fas fa-download"></i> Download College Report</h3>
+                    <p id="crExportScopeSub">Uses your currently selected survey and filters</p>
                 </div>
-                <button type="button" class="cr-drawer-close" onclick="closeCoordExportModal()" aria-label="Close export modal">&times;</button>
+                <button type="button" class="cr-drawer-close" onclick="closeCoordExportModal()" aria-label="Close download modal">&times;</button>
             </div>
             <div class="cr-export-body">
                 <div>
-                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>1</span> Select Survey to Export</div>
+                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>1</span> Choose Survey</div>
                     <div style="display: flex; flex-direction: column; gap: 6px;">
-                        <select id="crExportSurveySelect" class="cr-select" aria-label="Select survey to export">
+                        <select id="crExportSurveySelect" class="cr-select" aria-label="Choose survey to download">
                             <option value="">Loading surveys…</option>
                         </select>
-                        <small id="crExportSurveyHint" style="font-size: 12px; color: #64748b;">Choose any survey in your campus to export its college-scoped report.</small>
+                        <small id="crExportSurveyHint" style="font-size: 12px; color: #64748b;">Pick any survey to download its report for your assigned college.</small>
                     </div>
                 </div>
 
                 <div>
-                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>2</span> Choose Report Style</div>
+                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>2</span> Choose Report Content</div>
                     <div class="cr-type-grid" id="coordReportTypeGrid">
                         <label class="cr-type-card is-selected" data-type="alumni_tracer">
                             <input type="radio" name="coordReportType" value="alumni_tracer" checked>
-                            <span class="cr-type-icon is-navy"><i class="fas fa-table-list"></i></span>
-                            <strong>Alumni Tracer</strong>
-                            <small>Graduate roster with E / UE / NT counts &amp; Grand Total %.</small>
+                            <span class="cr-type-icon is-navy"><i class="fas fa-users"></i></span>
+                            <strong>Graduate List &amp; Summary</strong>
+                            <small>Names, employment status, and department totals.</small>
                         </label>
                         <label class="cr-type-card" data-type="graphs">
                             <input type="radio" name="coordReportType" value="graphs">
                             <span class="cr-type-icon is-green"><i class="fas fa-chart-pie"></i></span>
-                            <strong>Visual Graphs</strong>
-                            <small>Distribution charts &amp; department visual breakdown.</small>
+                            <strong>Charts &amp; Graphs</strong>
+                            <small>Visual charts for employment and each question.</small>
                         </label>
                         <label class="cr-type-card" data-type="raw_numbers">
                             <input type="radio" name="coordReportType" value="raw_numbers">
-                            <span class="cr-type-icon is-gold"><i class="fas fa-hashtag"></i></span>
-                            <strong>Raw Numbers</strong>
-                            <small>Question-by-question choice counts &amp; frequencies.</small>
+                            <span class="cr-type-icon is-gold"><i class="fas fa-list-ol"></i></span>
+                            <strong>Question Answer Totals</strong>
+                            <small>Counts and percentages for every answer choice.</small>
                         </label>
                     </div>
                 </div>
 
                 <div>
-                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>3</span> Choose File Format</div>
+                    <div class="cr-section-label" style="margin-bottom: 10px;"><span>3</span> Choose File Type</div>
                     <div class="cr-format-row" id="coordFormatRow">
                         <label class="cr-format-pill is-selected" data-format="pdf">
                             <input type="radio" name="coordReportFormat" value="pdf" checked>
                             <i class="fas fa-file-pdf"></i>
-                            <span>PDF Document</span>
+                            <span>PDF (Print)</span>
                         </label>
                         <label class="cr-format-pill" data-format="docx">
                             <input type="radio" name="coordReportFormat" value="docx">
                             <i class="fas fa-file-word"></i>
-                            <span>Word (DOCX)</span>
+                            <span>Word</span>
                         </label>
                         <label class="cr-format-pill" data-format="xlsx">
                             <input type="radio" name="coordReportFormat" value="xlsx">
                             <i class="fas fa-file-excel"></i>
-                            <span>Excel (XLSX)</span>
+                            <span>Excel</span>
                         </label>
                     </div>
                 </div>
             </div>
             <div class="cr-export-foot">
-                <span id="coordReportStatus" class="cr-status-msg">Ready to export your college report.</span>
+                <span id="coordReportStatus" class="cr-status-msg">Ready to download your college report.</span>
                 <div style="display:flex;gap:8px;">
                     <button type="button" class="cr-clear-btn" onclick="closeCoordExportModal()">Cancel</button>
                     <button type="button" id="coordGenerateReportBtn" class="cr-generate-btn">
                         <i class="fas fa-download" aria-hidden="true"></i>
-                        <span>Generate &amp; Download</span>
+                        <span>Download Now</span>
                     </button>
                 </div>
             </div>
@@ -1610,10 +1678,10 @@
                 const activeSurveyId = payload.selected_survey ? String(payload.selected_survey.id) : '';
                 const surveyOptionsHtml = surveys.length
                     ? surveys.map(s => {
-                        const statusTag = s.status ? ` [${String(s.status).toUpperCase()}]` : '';
-                        return `<option value="${s.id}">${esc(s.title)}${esc(statusTag)} — ${fmtNum(s.response_count)} in college</option>`;
+                        const cnt = Number(s.response_count || 0);
+                        return `<option value="${s.id}">${esc(s.title)} (${fmtNum(cnt)} ${cnt === 1 ? 'response' : 'responses'})</option>`;
                     }).join('')
-                    : '<option value="">No surveys available</option>';
+                    : '<option value="">No surveys yet</option>';
 
                 if (surveySel) {
                     const prev = surveySel.value || activeSurveyId;
@@ -1638,7 +1706,7 @@
                 const opts = payload.filter_options || {};
                 if (deptSel) {
                     const prevDept = deptSel.value;
-                    deptSel.innerHTML = '<option value="">All Departments in College</option>' +
+                    deptSel.innerHTML = '<option value="">All Departments</option>' +
                         (opts.courses || []).map(c => `<option value="${esc(c.name)}">${esc(c.abbr)} — ${esc(c.name)}</option>`).join('');
                     if (prevDept && Array.from(deptSel.options).some(o => o.value === prevDept)) {
                         deptSel.value = prevDept;
@@ -1647,7 +1715,7 @@
 
                 if (batchSel) {
                     const prevBatch = batchSel.value;
-                    batchSel.innerHTML = '<option value="">All Batches</option>' +
+                    batchSel.innerHTML = '<option value="">All Years</option>' +
                         (opts.batches || []).map(b => `<option value="${esc(b)}">Batch ${esc(b)}</option>`).join('');
                     if (prevBatch && Array.from(batchSel.options).some(o => o.value === prevBatch)) {
                         batchSel.value = prevBatch;
@@ -1656,7 +1724,7 @@
 
                 if (rawCatSel) {
                     const prevCat = rawCatSel.value;
-                    rawCatSel.innerHTML = '<option value="">All Question Sections</option>' +
+                    rawCatSel.innerHTML = '<option value="">All Survey Sections</option>' +
                         (opts.categories || []).map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
                     if (prevCat && Array.from(rawCatSel.options).some(o => o.value === prevCat)) {
                         rawCatSel.value = prevCat;
@@ -1666,17 +1734,32 @@
 
             function renderActiveChips() {
                 const box = document.getElementById('crActiveChips');
-                if (!box) return;
                 const f = getCurrentFilters();
                 const chips = [];
                 if (f.search_query) chips.push({ key: 'search', label: `Search: "${f.search_query}"` });
-                if (f.course) chips.push({ key: 'dept', label: `Dept: ${f.course}` });
+                if (f.course) chips.push({ key: 'dept', label: `Department: ${f.course}` });
                 if (f.graduation_year) chips.push({ key: 'batch', label: `Batch: ${f.graduation_year}` });
-                if (f.employment_status && f.employment_status !== 'all') chips.push({ key: 'employment', label: `Employment: ${f.employment_status}` });
+                if (f.employment_status && f.employment_status !== 'all') {
+                    const empLabel = f.employment_status === 'Not Tracked' ? 'Not Yet Answered' : f.employment_status;
+                    chips.push({ key: 'employment', label: `Status: ${empLabel}` });
+                }
                 if (f.review_status && f.review_status !== 'all') chips.push({ key: 'review', label: `Review: ${f.review_status.replace('_', ' ')}` });
                 if (f.date_from) chips.push({ key: 'dateFrom', label: `From: ${f.date_from}` });
                 if (f.date_to) chips.push({ key: 'dateTo', label: `To: ${f.date_to}` });
 
+                const advCount = [
+                    f.employment_status && f.employment_status !== 'all',
+                    f.review_status && f.review_status !== 'all',
+                    Boolean(f.date_from),
+                    Boolean(f.date_to),
+                ].filter(Boolean).length;
+                const badgeEl = document.getElementById('crMoreFiltersBadge');
+                if (badgeEl) {
+                    badgeEl.textContent = String(advCount);
+                    badgeEl.hidden = advCount === 0;
+                }
+
+                if (!box) return;
                 box.innerHTML = chips.map(ch => `
                     <span class="cr-chip">
                         <span>${esc(ch.label)}</span>
@@ -1697,26 +1780,29 @@
 
                 const survey = payload.selected_survey;
                 const survEl = document.getElementById('crActiveSurveyBadge');
-                if (survEl) survEl.textContent = survey ? `Survey: ${survey.title}` : 'Live College Reports';
+                if (survEl) survEl.textContent = survey ? survey.title : 'All College Reports';
 
                 document.getElementById('crKpiTotalAlumni').textContent = fmtNum(s.total_alumni);
                 document.getElementById('crKpiScopeSub').textContent = `${fmtNum(s.programs_count)} department${s.programs_count === 1 ? '' : 's'} · ${fmtNum(s.batches_count)} batch${s.batches_count === 1 ? '' : 'es'}`;
 
                 document.getElementById('crKpiTracked').textContent = fmtNum(s.tracked_count);
-                document.getElementById('crKpiTrackingRate').textContent = `${fmtPct(s.tracking_rate)} tracking rate`;
+                document.getElementById('crKpiTrackingRate').textContent = `${fmtPct(s.tracking_rate)} response rate`;
 
                 document.getElementById('crKpiEmployed').textContent = fmtNum(s.employed_count);
                 document.getElementById('crKpiEmploymentRate').textContent = `${fmtPct(s.employment_rate)} employment rate`;
 
                 const unempShare = s.tracked_count > 0 ? ((s.unemployed_count / s.tracked_count) * 100) : 0;
                 document.getElementById('crKpiUnemployed').textContent = fmtNum(s.unemployed_count);
-                document.getElementById('crKpiUnemployedShare').textContent = `${fmtPct(unempShare)} of tracked`;
+                document.getElementById('crKpiUnemployedShare').textContent = `${fmtPct(unempShare)} of respondents`;
 
                 document.getElementById('crKpiNotTracked').textContent = fmtNum(s.not_tracked_count);
-                document.getElementById('crKpiResponsesCount').textContent = `${fmtNum(s.response_count)} survey responses`;
+                document.getElementById('crKpiResponsesCount').textContent = `${fmtNum(s.response_count)} submitted forms`;
 
                 const qCount = (payload.raw_data?.questions || []).length;
-                document.getElementById('crBadgeTracer').textContent = fmtNum(s.total_alumni);
+                const bTracer = document.getElementById('crBadgeTracer');
+                if (bTracer) bTracer.textContent = fmtNum(s.programs_count || (payload.alumni_tracer?.program_groups || []).length);
+                const bRoster = document.getElementById('crBadgeRoster');
+                if (bRoster) bRoster.textContent = fmtNum(s.total_alumni);
                 document.getElementById('crBadgeGraphs').textContent = fmtNum(qCount);
                 document.getElementById('crBadgeRaw').textContent = fmtNum(s.response_count);
 
@@ -1810,19 +1896,20 @@
                 const rosterBody = document.getElementById('crRosterTableBody');
                 if (rosterBody) {
                     if (!slice.length) {
-                        rosterBody.innerHTML = '<tr><td colspan="7" class="cr-empty"><i class="fas fa-users-slash"></i>No alumni records match the current filters.</td></tr>';
+                        rosterBody.innerHTML = '<tr><td colspan="7" class="cr-empty"><i class="fas fa-users-slash"></i>No graduates match your current filters.</td></tr>';
                     } else {
                         rosterBody.innerHTML = slice.map(g => {
                             const statusCls = g.status === 'Employed'
                                 ? 'is-employed'
                                 : (g.status === 'Unemployed' ? 'is-unemployed' : 'is-not-tracked');
+                            const statusLabel = g.status === 'Not Tracked' ? 'Not Answered' : (g.status || 'Not Answered');
                             return `
                                 <tr>
                                     <td><strong>${esc(g.name)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(g.email || '—')}</div></td>
                                     <td><code style="font-size:12px;">${esc(g.alumniId || '—')}</code></td>
                                     <td>${esc(g.batch || '—')}</td>
                                     <td><strong>${esc(g.programAbbr)}</strong><div style="font-size:11.5px;color:#64748b;">${esc(g.programName)}</div></td>
-                                    <td><span class="cr-pill ${statusCls}">${esc(g.status)}</span></td>
+                                    <td><span class="cr-pill ${statusCls}">${esc(statusLabel)}</span></td>
                                     <td>${esc(g.employment || '—')}</td>
                                     <td>${g.supportingDoc ? `<span class="cr-pill is-abbr"><i class="fas fa-paperclip"></i> ${esc(g.supportingDoc)}</span>` : '<span style="color:#94a3b8;">—</span>'}</td>
                                 </tr>
@@ -1850,7 +1937,7 @@
                     state.charts.employment = new Chart(empCanvas.getContext('2d'), {
                         type: 'doughnut',
                         data: {
-                            labels: ['Employed', 'Unemployed', 'Not Tracked'],
+                            labels: ['Employed', 'Unemployed', 'Not Yet Answered'],
                             datasets: [{
                                 data: [summary.employed_count || 0, summary.unemployed_count || 0, summary.not_tracked_count || 0],
                                 backgroundColor: ['#10b981', '#ef4444', '#94a3b8'],
@@ -1881,7 +1968,7 @@
                             datasets: [
                                 { label: 'Employed', data: batches.map(b => b.employed), backgroundColor: '#10b981', borderRadius: 4 },
                                 { label: 'Unemployed', data: batches.map(b => b.unemployed), backgroundColor: '#ef4444', borderRadius: 4 },
-                                { label: 'Not Tracked', data: batches.map(b => b.notTracked), backgroundColor: '#cbd5e1', borderRadius: 4 },
+                                { label: 'Not Yet Answered', data: batches.map(b => b.notTracked), backgroundColor: '#cbd5e1', borderRadius: 4 },
                             ],
                         },
                         options: {
@@ -1978,7 +2065,7 @@
                                     <span class="cr-q-cat-tag">${esc(catName)}</span>
                                     <h4 class="cr-q-title">${esc(q.text)}</h4>
                                 </div>
-                                <span class="cr-pill is-abbr">${fmtNum(totalResp)} ans</span>
+                                <span class="cr-pill is-abbr">${fmtNum(totalResp)} answers</span>
                             </div>
                             <div class="cr-q-chart-body">
                                 ${choices.length ? `
@@ -2087,12 +2174,12 @@
                 if (headEl) {
                     headEl.innerHTML = `
                         <tr>
-                            <th>Respondent</th>
+                            <th>Graduate</th>
                             <th>Alumni ID</th>
                             <th>Batch</th>
                             <th>Department</th>
                             <th>Review</th>
-                            <th>Submitted</th>
+                            <th>Date Submitted</th>
                             ${previewQuestions.map(q => `<th title="${esc(q.text)}">${esc(q.text.length > 26 ? q.text.slice(0, 24) + '…' : q.text)}</th>`).join('')}
                         </tr>
                     `;
@@ -2106,7 +2193,7 @@
 
                 if (bodyEl) {
                     if (!slice.length) {
-                        bodyEl.innerHTML = `<tr><td colspan="${colSpan}" class="cr-empty"><i class="fas fa-inbox"></i>No individual survey responses match the active filters.</td></tr>`;
+                        bodyEl.innerHTML = `<tr><td colspan="${colSpan}" class="cr-empty"><i class="fas fa-inbox"></i>No survey answers match your current filters.</td></tr>`;
                     } else {
                         bodyEl.innerHTML = slice.map((r, i) => {
                             const globalIdx = start + i;
@@ -2134,7 +2221,7 @@
                     renderCoordRawTab();
                 });
 
-                // Sub-view B: Raw Count Tallies (Department Breakdown)
+                // Sub-view B: Answer Totals (Department Breakdown)
                 const countsBody = document.getElementById('crRawCountsBody');
                 if (countsBody) {
                     const rows = [];
@@ -2176,7 +2263,7 @@
 
                     countsBody.innerHTML = rows.length
                         ? rows.join('')
-                        : '<tr><td colspan="6" class="cr-empty"><i class="fas fa-calculator"></i>No raw tally data available.</td></tr>';
+                        : '<tr><td colspan="6" class="cr-empty"><i class="fas fa-calculator"></i>No answer totals to show for the selected filters.</td></tr>';
                 }
             }
 
@@ -2316,10 +2403,10 @@
                         const d = await res.json().catch(() => ({}));
                         sub.textContent = `${col} · ${fmtNum(d.count || 0)} matching alumni under current filters`;
                     } else {
-                        sub.textContent = `${col} · Ready to export`;
+                        sub.textContent = `${col} · Ready to download`;
                     }
                 } catch (_) {
-                    sub.textContent = `${col} · Ready to export`;
+                    sub.textContent = `${col} · Ready to download`;
                 }
             }
 
@@ -2342,9 +2429,9 @@
                 state.isGenerating = true;
                 if (btn) {
                     btn.disabled = true;
-                    btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Generating…</span>';
+                    btn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Preparing file…</span>';
                 }
-                setExportStatus('Generating college-scoped report. Please wait…');
+                setExportStatus('Creating your college report. Please wait…');
 
                 try {
                     const filters = getCurrentFilters();
@@ -2386,14 +2473,14 @@
                     a.remove();
                     window.URL.revokeObjectURL(downloadUrl);
 
-                    setExportStatus(`Report downloaded: ${filename}`, 'success');
+                    setExportStatus(`Downloaded: ${filename}`, 'success');
                 } catch (err) {
-                    setExportStatus(err.message || 'Failed to generate report.', 'error');
+                    setExportStatus(err.message || 'Unable to download report. Please try again.', 'error');
                 } finally {
                     state.isGenerating = false;
                     if (btn) {
                         btn.disabled = false;
-                        btn.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i><span>Generate &amp; Download</span>';
+                        btn.innerHTML = '<i class="fas fa-download" aria-hidden="true"></i><span>Download Now</span>';
                     }
                 }
             }
@@ -2409,6 +2496,7 @@
                     btn.setAttribute('aria-selected', active ? 'true' : 'false');
                 });
                 document.getElementById('crPanelTracer')?.classList.toggle('is-active', tab === 'tracer');
+                document.getElementById('crPanelRoster')?.classList.toggle('is-active', tab === 'roster');
                 document.getElementById('crPanelGraphs')?.classList.toggle('is-active', tab === 'graphs');
                 document.getElementById('crPanelRaw')?.classList.toggle('is-active', tab === 'raw');
 
@@ -2416,6 +2504,18 @@
                     setTimeout(() => renderCoordGraphsTab(), 20);
                 } else if (tab === 'raw') {
                     renderCoordRawTab();
+                }
+            };
+
+            window.toggleCoordAdvancedFilters = () => {
+                const panel = document.getElementById('crAdvancedFilters');
+                const btn = document.getElementById('crMoreFiltersBtn');
+                if (!panel) return;
+                const willOpen = panel.hidden;
+                panel.hidden = !willOpen;
+                if (btn) {
+                    btn.classList.toggle('is-open', willOpen);
+                    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
                 }
             };
 
@@ -2496,7 +2596,7 @@
                     exportSurveySel.value = currentSurveyVal;
                 }
 
-                setExportStatus('Ready to export your college report.');
+                setExportStatus('Ready to download your college report.');
                 document.getElementById('crExportModal').hidden = false;
                 updateCoordExportSurveyPreview();
             };
