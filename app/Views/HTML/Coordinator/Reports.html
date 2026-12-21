@@ -14,29 +14,26 @@
     <script src="../JS/LineChartTheme.js"></script>
     <style>
         /* ==========================================================================
-           Coordinator Live Reports Hub — USTP Navy & Gold College-Scoped Design
+           Coordinator Live Reports Hub — Minimalist Clean Layout
            ========================================================================== */
         .cr-hub {
             display: flex;
             flex-direction: column;
-            gap: 18px;
-            padding: 20px 24px 36px;
+            gap: 14px;
+            padding: 16px 22px 28px;
         }
 
-        /* Clean Executive Header */
+        /* Minimal Page Header */
         .cr-hero {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-top: 3px solid #1e4a76;
-            border-radius: 14px;
-            padding: 20px 24px;
+            background: transparent;
+            border: none;
+            padding: 2px 2px 4px;
             color: #0f172a;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 16px;
-            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+            gap: 12px;
         }
 
         .cr-hero-copy {
@@ -48,196 +45,171 @@
             flex-wrap: wrap;
             align-items: center;
             gap: 8px;
-            margin-bottom: 6px;
+            margin-top: 4px;
         }
 
         .cr-hero-pill {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
             font-size: 11.5px;
-            font-weight: 700;
+            font-weight: 600;
             color: #1e4a76;
-            background: #eff6ff;
-            border: 1px solid #dbeafe;
-            padding: 4px 10px;
+            background: #f1f5f9;
+            padding: 2px 9px;
             border-radius: 999px;
         }
 
         .cr-hero-pill.is-scope {
             color: #065f46;
             background: #ecfdf5;
-            border-color: #a7f3d0;
         }
 
         .cr-updated-pill {
-            font-size: 12px;
-            color: #64748b;
+            font-size: 11.5px;
+            color: #94a3b8;
             font-weight: 500;
         }
 
         .cr-hero h1 {
-            margin: 0 0 4px;
-            font-size: 21px;
+            margin: 0;
+            font-size: 20px;
             font-weight: 800;
             color: #0f172a;
             letter-spacing: -0.02em;
+            line-height: 1.25;
         }
 
         .cr-hero p {
-            margin: 0;
-            font-size: 13.5px;
-            color: #475569;
-            line-height: 1.5;
+            margin: 2px 0 0;
+            font-size: 13px;
+            color: #64748b;
+            line-height: 1.4;
         }
 
         .cr-hero-actions {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             flex-wrap: wrap;
         }
 
         .cr-btn {
-            height: 40px;
-            padding: 0 18px;
-            border-radius: 10px;
-            font-size: 13.5px;
-            font-weight: 700;
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
             font-family: inherit;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
             cursor: pointer;
             border: 1px solid transparent;
-            transition: all 0.16s ease;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
 
         .cr-btn-gold {
             background: #1e4a76;
             color: #ffffff;
-            box-shadow: 0 4px 12px rgba(30, 74, 118, 0.22);
         }
 
         .cr-btn-gold:hover {
             background: #163759;
-            transform: translateY(-1px);
         }
 
         .cr-btn-ghost {
-            background: #f8fafc;
+            background: #ffffff;
             color: #334155;
-            border-color: #cbd5e1;
+            border-color: #d1d5db;
         }
 
         .cr-btn-ghost:hover {
-            background: #f1f5f9;
+            background: #f8fafc;
+            border-color: #94a3b8;
             color: #0f172a;
         }
 
-        /* Categorized Filter Bar (Grouped by Use) */
+        /* Minimal Categorized Filter Bar */
         .cr-filter-card {
             background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 16px 18px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .cr-filter-bar-head {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-        }
-
-        .cr-filter-bar-title {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 13px;
-            font-weight: 800;
-            color: #0f172a;
-        }
-
-        .cr-filter-bar-title i {
-            color: #1e4a76;
-        }
-
-        .cr-filter-bar-sub {
-            font-size: 12px;
-            font-weight: 500;
-            color: #64748b;
-        }
-
-        .cr-filter-row-primary {
-            display: grid;
-            grid-template-columns: minmax(240px, 1fr) minmax(260px, 1.15fr);
-            gap: 12px;
-        }
-
-        .cr-filter-row-secondary {
-            display: grid;
-            grid-template-columns: minmax(280px, 1.15fr) minmax(280px, 1fr);
-            gap: 12px;
-        }
-
-        .cr-filter-group {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
             padding: 12px 14px;
             display: flex;
             flex-direction: column;
             gap: 10px;
+        }
+
+        .cr-filter-row-primary {
+            display: grid;
+            grid-template-columns: minmax(220px, 1fr) minmax(240px, 1.35fr) auto;
+            gap: 12px;
+            align-items: end;
+        }
+
+        .cr-filter-divider {
+            height: 1px;
+            background: #f1f5f9;
+        }
+
+        .cr-filter-row-secondary {
+            display: grid;
+            grid-template-columns: minmax(260px, 1.1fr) minmax(260px, 1fr);
+            gap: 0;
+            align-items: end;
+        }
+
+        .cr-filter-zone {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
             min-width: 0;
         }
 
-        .cr-filter-group-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
+        .cr-filter-zone.is-left {
+            padding-right: 14px;
+            border-right: 1px solid #e5e7eb;
         }
 
-        .cr-filter-group-title {
+        .cr-filter-zone.is-right {
+            padding-left: 14px;
+        }
+
+        .cr-filter-zone-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #64748b;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            font-size: 11.5px;
-            font-weight: 800;
-            color: #1e4a76;
-            letter-spacing: 0.2px;
+            gap: 5px;
         }
 
-        .cr-filter-group-hint {
-            font-size: 11px;
-            color: #64748b;
-            font-weight: 500;
+        .cr-filter-zone-label i {
+            font-size: 10px;
+            color: #94a3b8;
         }
 
-        .cr-filter-group-grid-2 {
+        .cr-filter-inline-2 {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 10px;
+            gap: 8px;
         }
 
         .cr-f-field {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 5px;
             min-width: 0;
         }
 
         .cr-f-field label {
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.45px;
+            letter-spacing: 0.5px;
             color: #64748b;
         }
 
@@ -249,51 +221,51 @@
 
         .cr-input-wrap i {
             position: absolute;
-            left: 11px;
+            left: 10px;
             color: #94a3b8;
-            font-size: 13px;
+            font-size: 12px;
             pointer-events: none;
         }
 
         .cr-input,
         .cr-select {
             width: 100%;
-            height: 38px;
-            padding: 0 11px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 9px;
+            height: 34px;
+            padding: 0 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 7px;
             background: #ffffff;
             color: #0f172a;
-            font-size: 13px;
+            font-size: 12.5px;
             font-family: inherit;
             transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
 
         .cr-input-wrap .cr-input {
-            padding-left: 34px;
+            padding-left: 30px;
         }
 
         .cr-input:focus,
         .cr-select:focus {
             outline: none;
             border-color: #1e4a76;
-            box-shadow: 0 0 0 3px rgba(30, 74, 118, 0.12);
+            box-shadow: 0 0 0 2px rgba(30, 74, 118, 0.1);
         }
 
         .cr-clear-btn {
-            height: 38px;
-            padding: 0 14px;
-            border-radius: 9px;
-            border: 1.5px solid #e2e8f0;
-            background: #f8fafc;
-            color: #475569;
-            font-size: 12.5px;
+            height: 34px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #64748b;
+            font-size: 12px;
             font-weight: 600;
             font-family: inherit;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
             white-space: nowrap;
             transition: all 0.15s ease;
         }
@@ -301,7 +273,6 @@
         .cr-clear-btn:hover {
             background: #f1f5f9;
             color: #0f172a;
-            border-color: #cbd5e1;
         }
 
         .cr-active-chips {
@@ -318,12 +289,12 @@
         .cr-chip {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
+            gap: 5px;
+            padding: 2px 9px;
             border-radius: 999px;
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            color: #1e3a8a;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            color: #334155;
             font-size: 11.5px;
             font-weight: 600;
         }
@@ -331,167 +302,165 @@
         .cr-chip button {
             border: none;
             background: none;
-            color: #1e3a8a;
+            color: #64748b;
             cursor: pointer;
             padding: 0;
             font-size: 12px;
             line-height: 1;
         }
 
-        /* Executive KPI Strip */
+        .cr-chip button:hover { color: #0f172a; }
+
+        /* Minimal Unified KPI Strip */
         .cr-kpi-grid-5 {
             display: grid;
             grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 14px;
-        }
-
-        .cr-kpi-tile {
             background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 16px 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-            position: relative;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
             overflow: hidden;
         }
 
-        .cr-kpi-tile::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: #1e4a76;
+        .cr-kpi-tile {
+            background: transparent;
+            border: none;
+            border-right: 1px solid #f1f5f9;
+            border-radius: 0;
+            padding: 13px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            position: relative;
         }
 
-        .cr-kpi-tile.is-emerald::before { background: #10b981; }
-        .cr-kpi-tile.is-blue::before { background: #2563eb; }
-        .cr-kpi-tile.is-amber::before { background: #f59e0b; }
-        .cr-kpi-tile.is-slate::before { background: #64748b; }
+        .cr-kpi-tile:last-child {
+            border-right: none;
+        }
 
         .cr-kpi-top {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 8px;
+            gap: 7px;
         }
 
         .cr-kpi-lbl {
-            font-size: 11.5px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.45px;
+            font-size: 11px;
+            font-weight: 600;
             color: #64748b;
+            letter-spacing: 0.1px;
         }
 
         .cr-kpi-ico {
-            width: 32px;
-            height: 32px;
-            border-radius: 9px;
-            background: #f1f5f9;
-            color: #1e4a76;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 14px;
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: #1e4a76;
+            flex-shrink: 0;
+            order: -1;
         }
 
-        .cr-kpi-tile.is-emerald .cr-kpi-ico { background: #ecfdf5; color: #059669; }
-        .cr-kpi-tile.is-blue .cr-kpi-ico { background: #eff6ff; color: #2563eb; }
-        .cr-kpi-tile.is-amber .cr-kpi-ico { background: #fffbeb; color: #d97706; }
-        .cr-kpi-tile.is-slate .cr-kpi-ico { background: #f1f5f9; color: #475569; }
+        .cr-kpi-ico i {
+            display: none;
+        }
+
+        .cr-kpi-tile.is-emerald .cr-kpi-ico { background: #10b981; }
+        .cr-kpi-tile.is-blue .cr-kpi-ico { background: #2563eb; }
+        .cr-kpi-tile.is-amber .cr-kpi-ico { background: #f59e0b; }
+        .cr-kpi-tile.is-slate .cr-kpi-ico { background: #94a3b8; }
 
         .cr-kpi-val {
-            font-size: 26px;
+            font-size: 22px;
             font-weight: 800;
             color: #0f172a;
-            line-height: 1.1;
+            line-height: 1.15;
             letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
         }
 
         .cr-kpi-hint {
-            font-size: 12px;
-            color: #64748b;
+            font-size: 11.5px;
+            color: #94a3b8;
             font-weight: 500;
         }
 
-        /* 3-Report Segmented Switcher */
+        /* Minimal Underline Tabs */
         .cr-tabs-bar {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 8px 10px;
+            gap: 10px;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            border-radius: 0;
+            padding: 0;
         }
 
         .cr-tabs {
             display: inline-flex;
             flex-wrap: wrap;
-            gap: 6px;
-            background: #f1f5f9;
-            padding: 4px;
-            border-radius: 11px;
+            gap: 4px;
+            background: transparent;
+            padding: 0;
+            border-radius: 0;
         }
 
         .cr-tab-btn {
             border: none;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -1px;
             background: transparent;
-            color: #475569;
+            color: #64748b;
             font-family: inherit;
             font-size: 13px;
-            font-weight: 700;
-            padding: 9px 16px;
-            border-radius: 8px;
+            font-weight: 600;
+            padding: 9px 14px;
+            border-radius: 0;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
-            transition: all 0.16s ease;
+            gap: 7px;
+            transition: color 0.15s ease, border-color 0.15s ease;
         }
 
         .cr-tab-btn:hover { color: #0f172a; }
 
         .cr-tab-btn.is-active {
-            background: #0b1f3a;
-            color: #ffffff;
-            box-shadow: 0 4px 12px rgba(11, 31, 58, 0.18);
+            background: transparent;
+            color: #1e4a76;
+            font-weight: 700;
+            border-bottom-color: #1e4a76;
+            box-shadow: none;
         }
 
         .cr-tab-badge {
             font-size: 11px;
-            font-weight: 700;
-            padding: 2px 7px;
+            font-weight: 600;
+            padding: 1px 7px;
             border-radius: 999px;
-            background: rgba(15, 23, 42, 0.08);
-            color: inherit;
+            background: #f1f5f9;
+            color: #64748b;
         }
 
         .cr-tab-btn.is-active .cr-tab-badge {
-            background: rgba(252, 211, 77, 0.22);
-            color: #fcd34d;
+            background: #eff6ff;
+            color: #1e4a76;
         }
 
         .cr-tab-meta {
-            font-size: 12.5px;
-            color: #64748b;
-            padding-right: 8px;
+            font-size: 12px;
+            color: #94a3b8;
+            padding: 0 2px 6px;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
 
         .cr-tab-panel {
             display: none;
             flex-direction: column;
-            gap: 18px;
+            gap: 14px;
         }
 
         .cr-tab-panel.is-active {
@@ -501,21 +470,21 @@
         /* Section Cards & Tables */
         .cr-card {
             background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            box-shadow: none;
             overflow: hidden;
         }
 
         .cr-card-head {
-            padding: 15px 20px;
+            padding: 13px 16px;
             border-bottom: 1px solid #f1f5f9;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
-            background: #fafcff;
+            gap: 10px;
+            background: #ffffff;
         }
 
         .cr-card-head h3 {
@@ -1017,10 +986,13 @@
             flex-wrap: wrap;
         }
 
-        @media (max-width: 1200px) {
+        @media (max-width: 1100px) {
             .cr-kpi-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-            .cr-filter-row-primary,
-            .cr-filter-row-secondary { grid-template-columns: 1fr; }
+            .cr-kpi-tile { border-bottom: 1px solid #f1f5f9; }
+            .cr-filter-row-primary { grid-template-columns: 1fr 1fr auto; }
+            .cr-filter-row-secondary { grid-template-columns: 1fr; gap: 10px; }
+            .cr-filter-zone.is-left { padding-right: 0; border-right: none; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; }
+            .cr-filter-zone.is-right { padding-left: 0; }
             .cr-grid-3 { grid-template-columns: 1fr; }
         }
 
@@ -1031,9 +1003,10 @@
             .cr-kpi-grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
         }
 
-        @media (max-width: 600px) {
+        @media (max-width: 640px) {
             .cr-kpi-grid-5,
-            .cr-filter-group-grid-2 { grid-template-columns: 1fr; }
+            .cr-filter-row-primary,
+            .cr-filter-inline-2 { grid-template-columns: 1fr; }
         }
     </style>
     <script>
@@ -1092,9 +1065,10 @@
             </header>
 
             <div class="cr-hub">
-                <!-- Clean College Reports Header -->
+                <!-- Minimal College Reports Header -->
                 <section class="cr-hero">
                     <div class="cr-hero-copy">
+                        <h1>College Reports</h1>
                         <div class="cr-hero-badges">
                             <span class="cr-hero-pill is-scope">
                                 <i class="fas fa-lock" aria-hidden="true"></i>
@@ -1106,8 +1080,6 @@
                             </span>
                             <span class="cr-updated-pill" id="crLastUpdatedLabel">Up to date</span>
                         </div>
-                        <h1>College Reports</h1>
-                        <p>View employment summaries, graduate lists, charts, and survey answers for your assigned college.</p>
                     </div>
                     <div class="cr-hero-actions">
                         <button type="button" class="cr-btn cr-btn-ghost" id="crRefreshBtn">
@@ -1121,97 +1093,60 @@
                     </div>
                 </section>
 
-                <!-- Categorized Filter Bar (Grouped by Use, Locked to Coordinator's College) -->
+                <!-- Minimal Categorized Filter Bar (Locked to Coordinator's College) -->
                 <section class="cr-filter-card" aria-label="College report filters">
-                    <div class="cr-filter-bar-head">
-                        <div class="cr-filter-bar-title">
-                            <i class="fas fa-filter" aria-hidden="true"></i>
-                            <span>Filter College Report</span>
-                            <span class="cr-filter-bar-sub">&middot; Organized by what you want to narrow down</span>
+                    <!-- Row 1: Source & Search -->
+                    <div class="cr-filter-row-primary">
+                        <div class="cr-f-field">
+                            <label for="crSurveySelect">Source &middot; Tracer Survey</label>
+                            <select id="crSurveySelect" class="cr-select" aria-label="Tracer Survey">
+                                <option value="">Loading surveys…</option>
+                            </select>
+                        </div>
+                        <div class="cr-f-field">
+                            <label for="crSearchInput">Search &middot; Graduate, ID, or Employer</label>
+                            <div class="cr-input-wrap">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <input type="search" id="crSearchInput" class="cr-input" placeholder="Search name, Alumni ID, email, or employer…" autocomplete="off">
+                            </div>
                         </div>
                         <button type="button" class="cr-clear-btn" onclick="resetCoordReportFilters()" title="Reset all filters">
                             <i class="fas fa-rotate-left" aria-hidden="true"></i>
-                            <span>Reset Filters</span>
+                            <span>Reset</span>
                         </button>
                     </div>
 
-                    <!-- Row 1: Report Source + Quick Search -->
-                    <div class="cr-filter-row-primary">
-                        <div class="cr-filter-group">
-                            <div class="cr-filter-group-head">
-                                <span class="cr-filter-group-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Report Source</span>
-                                <span class="cr-filter-group-hint">Choose which survey to view</span>
-                            </div>
-                            <div class="cr-f-field">
-                                <label for="crSurveySelect">Tracer Survey</label>
-                                <select id="crSurveySelect" class="cr-select">
-                                    <option value="">Loading surveys…</option>
+                    <div class="cr-filter-divider" aria-hidden="true"></div>
+
+                    <!-- Row 2: Academic | Status -->
+                    <div class="cr-filter-row-secondary">
+                        <div class="cr-filter-zone is-left">
+                            <span class="cr-filter-zone-label"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Academic</span>
+                            <div class="cr-filter-inline-2">
+                                <select id="crDeptSelect" class="cr-select" aria-label="Department or Course">
+                                    <option value="">All Departments</option>
+                                </select>
+                                <select id="crBatchSelect" class="cr-select" aria-label="Graduation Batch">
+                                    <option value="">All Batches</option>
                                 </select>
                             </div>
                         </div>
 
-                        <div class="cr-filter-group">
-                            <div class="cr-filter-group-head">
-                                <span class="cr-filter-group-title"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> Quick Search</span>
-                                <span class="cr-filter-group-hint">Look up a graduate or workplace</span>
-                            </div>
-                            <div class="cr-f-field">
-                                <label for="crSearchInput">Search Graduate / Employer / ID</label>
-                                <div class="cr-input-wrap">
-                                    <i class="fas fa-search" aria-hidden="true"></i>
-                                    <input type="search" id="crSearchInput" class="cr-input" placeholder="Type name, Alumni ID, email, or company…" autocomplete="off">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Row 2: Academic Program & Batch + Graduate & Review Status -->
-                    <div class="cr-filter-row-secondary">
-                        <div class="cr-filter-group">
-                            <div class="cr-filter-group-head">
-                                <span class="cr-filter-group-title"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Academic Program &amp; Batch</span>
-                                <span class="cr-filter-group-hint">Filter by department or graduation year</span>
-                            </div>
-                            <div class="cr-filter-group-grid-2">
-                                <div class="cr-f-field">
-                                    <label for="crDeptSelect">Department / Course</label>
-                                    <select id="crDeptSelect" class="cr-select">
-                                        <option value="">All Departments</option>
-                                    </select>
-                                </div>
-                                <div class="cr-f-field">
-                                    <label for="crBatchSelect">Graduation Batch</label>
-                                    <select id="crBatchSelect" class="cr-select">
-                                        <option value="">All Batches</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="cr-filter-group">
-                            <div class="cr-filter-group-head">
-                                <span class="cr-filter-group-title"><i class="fas fa-briefcase" aria-hidden="true"></i> Employment &amp; Review Status</span>
-                                <span class="cr-filter-group-hint">Filter by work status or review progress</span>
-                            </div>
-                            <div class="cr-filter-group-grid-2">
-                                <div class="cr-f-field">
-                                    <label for="crEmploymentSelect">Employment Status</label>
-                                    <select id="crEmploymentSelect" class="cr-select">
-                                        <option value="all">All Statuses</option>
-                                        <option value="Employed">Employed</option>
-                                        <option value="Unemployed">Unemployed</option>
-                                        <option value="Not Tracked">Not Yet Answered</option>
-                                    </select>
-                                </div>
-                                <div class="cr-f-field">
-                                    <label for="crReviewSelect">Review Status</label>
-                                    <select id="crReviewSelect" class="cr-select">
-                                        <option value="all">All Review Statuses</option>
-                                        <option value="reviewed">Reviewed</option>
-                                        <option value="pending">Pending</option>
-                                        <option value="needs_revision">Needs Revision</option>
-                                    </select>
-                                </div>
+                        <div class="cr-filter-zone is-right">
+                            <span class="cr-filter-zone-label"><i class="fas fa-briefcase" aria-hidden="true"></i> Status</span>
+                            <div class="cr-filter-inline-2">
+                                <select id="crEmploymentSelect" class="cr-select" aria-label="Employment Status">
+                                    <option value="all">All Employment Statuses</option>
+                                    <option value="Employed">Employed</option>
+                                    <option value="Unemployed">Unemployed</option>
+                                    <option value="Not Tracked">Not Yet Answered</option>
+                                </select>
+                                <select id="crReviewSelect" class="cr-select" aria-label="Review Status">
+                                    <option value="all">All Review Statuses</option>
+                                    <option value="reviewed">Reviewed</option>
+                                    <option value="pending">Pending</option>
+                                    <option value="needs_revision">Needs Revision</option>
+                                </select>
                             </div>
                         </div>
                     </div>

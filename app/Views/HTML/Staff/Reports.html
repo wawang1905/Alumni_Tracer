@@ -11,29 +11,26 @@
     <script src="../JS/LineChartTheme.js"></script>
     <style>
         /* ==========================================================================
-           Head Admin Reports Hub — USTP Navy & Gold Executive Design
+           Head Admin Reports Hub — Minimalist Clean Layout
            ========================================================================== */
         #reportsHub {
             display: flex;
             flex-direction: column;
-            gap: 18px;
-            padding-bottom: 32px;
+            gap: 14px;
+            padding-bottom: 28px;
         }
 
-        /* Clean Executive Header */
+        /* Minimal Page Header */
         .rh-hero {
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-top: 3px solid #1e4a76;
-            border-radius: 14px;
-            padding: 20px 24px;
+            background: transparent;
+            border: none;
+            padding: 2px 2px 4px;
             color: #0f172a;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 16px;
-            box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+            gap: 12px;
         }
 
         .rh-hero-copy {
@@ -44,191 +41,167 @@
             display: flex;
             align-items: center;
             flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 6px;
+            gap: 8px;
+            margin-top: 4px;
         }
 
         .rh-hero-eyebrow {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
             font-size: 11.5px;
-            font-weight: 700;
+            font-weight: 600;
             color: #1e4a76;
-            background: #eff6ff;
-            border: 1px solid #dbeafe;
-            padding: 4px 10px;
+            background: #f1f5f9;
+            padding: 2px 9px;
             border-radius: 999px;
         }
 
         .rh-updated-pill {
-            font-size: 12px;
-            color: #64748b;
+            font-size: 11.5px;
+            color: #94a3b8;
             font-weight: 500;
         }
 
         .rh-hero h1 {
-            margin: 0 0 4px;
-            font-size: 21px;
+            margin: 0;
+            font-size: 20px;
             font-weight: 800;
             color: #0f172a;
             letter-spacing: -0.02em;
+            line-height: 1.25;
         }
 
         .rh-hero p {
-            margin: 0;
-            font-size: 13.5px;
-            color: #475569;
-            line-height: 1.5;
+            margin: 2px 0 0;
+            font-size: 13px;
+            color: #64748b;
+            line-height: 1.4;
         }
 
         .rh-hero-actions {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             flex-wrap: wrap;
         }
 
         .rh-btn {
-            height: 40px;
-            padding: 0 18px;
-            border-radius: 10px;
-            font-size: 13.5px;
-            font-weight: 700;
+            height: 36px;
+            padding: 0 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 600;
             font-family: inherit;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
             cursor: pointer;
             border: 1px solid transparent;
-            transition: all 0.16s ease;
+            transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
         }
 
         .rh-btn-gold {
             background: #1e4a76;
             color: #ffffff;
-            box-shadow: 0 4px 12px rgba(30, 74, 118, 0.22);
         }
 
         .rh-btn-gold:hover {
             background: #163759;
-            transform: translateY(-1px);
         }
 
         .rh-btn-ghost {
-            background: #f8fafc;
+            background: #ffffff;
             color: #334155;
-            border-color: #cbd5e1;
+            border-color: #d1d5db;
         }
 
         .rh-btn-ghost:hover {
-            background: #f1f5f9;
+            background: #f8fafc;
+            border-color: #94a3b8;
             color: #0f172a;
         }
 
-        /* Categorized Filter Bar (Grouped by Use) */
+        /* Minimal Categorized Filter Bar */
         .rh-filter-card {
             background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 16px 18px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .rh-filter-bar-head {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-        }
-
-        .rh-filter-bar-title {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 13px;
-            font-weight: 800;
-            color: #0f172a;
-        }
-
-        .rh-filter-bar-title i {
-            color: #1e4a76;
-        }
-
-        .rh-filter-bar-sub {
-            font-size: 12px;
-            font-weight: 500;
-            color: #64748b;
-        }
-
-        .rh-filter-row-primary {
-            display: grid;
-            grid-template-columns: minmax(240px, 1fr) minmax(260px, 1.15fr);
-            gap: 12px;
-        }
-
-        .rh-filter-row-secondary {
-            display: grid;
-            grid-template-columns: minmax(420px, 2.35fr) minmax(190px, 1fr);
-            gap: 12px;
-        }
-
-        .rh-filter-group {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-radius: 12px;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
             padding: 12px 14px;
             display: flex;
             flex-direction: column;
             gap: 10px;
+        }
+
+        .rh-filter-row-primary {
+            display: grid;
+            grid-template-columns: minmax(220px, 1fr) minmax(240px, 1.35fr) auto;
+            gap: 12px;
+            align-items: end;
+        }
+
+        .rh-filter-divider {
+            height: 1px;
+            background: #f1f5f9;
+        }
+
+        .rh-filter-row-secondary {
+            display: grid;
+            grid-template-columns: minmax(380px, 2.5fr) minmax(175px, 1fr);
+            gap: 0;
+            align-items: end;
+        }
+
+        .rh-filter-zone {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
             min-width: 0;
         }
 
-        .rh-filter-group-head {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
+        .rh-filter-zone.is-left {
+            padding-right: 14px;
+            border-right: 1px solid #e5e7eb;
         }
 
-        .rh-filter-group-title {
+        .rh-filter-zone.is-right {
+            padding-left: 14px;
+        }
+
+        .rh-filter-zone-label {
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #64748b;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            font-size: 11.5px;
-            font-weight: 800;
-            color: #1e4a76;
-            letter-spacing: 0.2px;
+            gap: 5px;
         }
 
-        .rh-filter-group-hint {
-            font-size: 11px;
-            color: #64748b;
-            font-weight: 500;
+        .rh-filter-zone-label i {
+            font-size: 10px;
+            color: #94a3b8;
         }
 
-        .rh-filter-group-grid-3 {
+        .rh-filter-inline-3 {
             display: grid;
             grid-template-columns: repeat(3, minmax(0, 1fr));
-            gap: 10px;
+            gap: 8px;
         }
 
         .rh-field {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 5px;
             min-width: 0;
         }
 
         .rh-field label {
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.45px;
+            letter-spacing: 0.5px;
             color: #64748b;
         }
 
@@ -240,50 +213,51 @@
 
         .rh-input-wrap i {
             position: absolute;
-            left: 11px;
+            left: 10px;
             color: #94a3b8;
-            font-size: 13px;
+            font-size: 12px;
             pointer-events: none;
         }
 
         .rh-input,
         .rh-select {
             width: 100%;
-            height: 38px;
-            padding: 0 11px;
-            border: 1.5px solid #cbd5e1;
-            border-radius: 9px;
+            height: 34px;
+            padding: 0 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 7px;
             background: #ffffff;
             color: #0f172a;
-            font-size: 13px;
+            font-size: 12.5px;
             font-family: inherit;
             transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
 
         .rh-input-wrap .rh-input {
-            padding-left: 34px;
+            padding-left: 30px;
         }
 
         .rh-input:focus,
         .rh-select:focus {
             outline: none;
             border-color: #1e4a76;
-            box-shadow: 0 0 0 3px rgba(30, 74, 118, 0.12);
+            box-shadow: 0 0 0 2px rgba(30, 74, 118, 0.1);
         }
 
         .rh-clear-btn {
-            height: 38px;
-            padding: 0 14px;
-            border-radius: 9px;
-            border: 1.5px solid #e2e8f0;
-            background: #f8fafc;
-            color: #475569;
-            font-size: 12.5px;
+            height: 34px;
+            padding: 0 11px;
+            border-radius: 7px;
+            border: 1px solid transparent;
+            background: transparent;
+            color: #64748b;
+            font-size: 12px;
             font-weight: 600;
+            font-family: inherit;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
             white-space: nowrap;
             transition: all 0.15s ease;
         }
@@ -291,7 +265,6 @@
         .rh-clear-btn:hover {
             background: #f1f5f9;
             color: #0f172a;
-            border-color: #cbd5e1;
         }
 
         .rh-active-chips {
@@ -308,12 +281,12 @@
         .rh-chip {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
-            padding: 4px 10px;
+            gap: 5px;
+            padding: 2px 9px;
             border-radius: 999px;
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            color: #1e3a8a;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            color: #334155;
             font-size: 11.5px;
             font-weight: 600;
         }
@@ -321,130 +294,126 @@
         .rh-chip button {
             border: none;
             background: none;
-            color: #1e3a8a;
+            color: #64748b;
             cursor: pointer;
             padding: 0;
             font-size: 12px;
             line-height: 1;
         }
 
-        /* Executive KPI Strip */
+        .rh-chip button:hover { color: #0f172a; }
+
+        /* Minimal Unified KPI Strip */
         .rh-kpi-grid {
             display: grid;
             grid-template-columns: repeat(5, minmax(0, 1fr));
-            gap: 14px;
-        }
-
-        .rh-kpi-card {
             background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 16px 18px;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-            position: relative;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
             overflow: hidden;
         }
 
-        .rh-kpi-card::before {
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 0;
-            right: 0;
-            height: 3px;
-            background: #1e4a76;
+        .rh-kpi-card {
+            background: transparent;
+            border: none;
+            border-right: 1px solid #f1f5f9;
+            border-radius: 0;
+            padding: 13px 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+            position: relative;
         }
 
-        .rh-kpi-card.is-emerald::before { background: #10b981; }
-        .rh-kpi-card.is-blue::before { background: #2563eb; }
-        .rh-kpi-card.is-amber::before { background: #f59e0b; }
-        .rh-kpi-card.is-slate::before { background: #64748b; }
+        .rh-kpi-card:last-child {
+            border-right: none;
+        }
 
         .rh-kpi-top {
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 8px;
+            gap: 7px;
         }
 
         .rh-kpi-label {
-            font-size: 11.5px;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.45px;
+            font-size: 11px;
+            font-weight: 600;
             color: #64748b;
+            letter-spacing: 0.1px;
         }
 
         .rh-kpi-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 9px;
-            background: #f1f5f9;
-            color: #1e4a76;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 14px;
+            width: 7px;
+            height: 7px;
+            border-radius: 999px;
+            background: #1e4a76;
+            flex-shrink: 0;
+            order: -1;
         }
 
-        .rh-kpi-card.is-emerald .rh-kpi-icon { background: #ecfdf5; color: #059669; }
-        .rh-kpi-card.is-blue .rh-kpi-icon { background: #eff6ff; color: #2563eb; }
-        .rh-kpi-card.is-amber .rh-kpi-icon { background: #fffbeb; color: #d97706; }
-        .rh-kpi-card.is-slate .rh-kpi-icon { background: #f1f5f9; color: #475569; }
+        .rh-kpi-icon i {
+            display: none;
+        }
+
+        .rh-kpi-card.is-emerald .rh-kpi-icon { background: #10b981; }
+        .rh-kpi-card.is-blue .rh-kpi-icon { background: #2563eb; }
+        .rh-kpi-card.is-amber .rh-kpi-icon { background: #f59e0b; }
+        .rh-kpi-card.is-slate .rh-kpi-icon { background: #94a3b8; }
 
         .rh-kpi-val {
-            font-size: 26px;
+            font-size: 22px;
             font-weight: 800;
             color: #0f172a;
-            line-height: 1.1;
+            line-height: 1.15;
             letter-spacing: -0.02em;
+            font-variant-numeric: tabular-nums;
         }
 
         .rh-kpi-sub {
-            font-size: 12px;
-            color: #64748b;
+            font-size: 11.5px;
+            color: #94a3b8;
             font-weight: 500;
         }
 
-        /* 3-Report Segmented Switcher */
+        /* Minimal Underline Tabs */
         .rh-tabs-bar {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            padding: 8px 10px;
+            gap: 10px;
+            background: transparent;
+            border: none;
+            border-bottom: 1px solid #e2e8f0;
+            border-radius: 0;
+            padding: 0;
         }
 
         .rh-tabs {
             display: inline-flex;
             flex-wrap: wrap;
-            gap: 6px;
-            background: #f1f5f9;
-            padding: 4px;
-            border-radius: 11px;
+            gap: 4px;
+            background: transparent;
+            padding: 0;
+            border-radius: 0;
         }
 
         .rh-tab-btn {
             border: none;
+            border-bottom: 2px solid transparent;
+            margin-bottom: -1px;
             background: transparent;
-            color: #475569;
+            color: #64748b;
             font-family: inherit;
             font-size: 13px;
-            font-weight: 700;
-            padding: 9px 16px;
-            border-radius: 8px;
+            font-weight: 600;
+            padding: 9px 14px;
+            border-radius: 0;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
-            transition: all 0.16s ease;
+            gap: 7px;
+            transition: color 0.15s ease, border-color 0.15s ease;
         }
 
         .rh-tab-btn:hover {
@@ -452,38 +421,40 @@
         }
 
         .rh-tab-btn.is-active {
-            background: #0b1f3a;
-            color: #ffffff;
-            box-shadow: 0 4px 12px rgba(11, 31, 58, 0.18);
+            background: transparent;
+            color: #1e4a76;
+            font-weight: 700;
+            border-bottom-color: #1e4a76;
+            box-shadow: none;
         }
 
         .rh-tab-badge {
             font-size: 11px;
-            font-weight: 700;
-            padding: 2px 7px;
+            font-weight: 600;
+            padding: 1px 7px;
             border-radius: 999px;
-            background: rgba(15, 23, 42, 0.08);
-            color: inherit;
+            background: #f1f5f9;
+            color: #64748b;
         }
 
         .rh-tab-btn.is-active .rh-tab-badge {
-            background: rgba(252, 211, 77, 0.22);
-            color: #fcd34d;
+            background: #eff6ff;
+            color: #1e4a76;
         }
 
         .rh-tab-meta {
-            font-size: 12.5px;
-            color: #64748b;
-            padding-right: 8px;
+            font-size: 12px;
+            color: #94a3b8;
+            padding: 0 2px 6px;
             display: flex;
             align-items: center;
-            gap: 8px;
+            gap: 6px;
         }
 
         .rh-tab-panel {
             display: none;
             flex-direction: column;
-            gap: 18px;
+            gap: 14px;
         }
 
         .rh-tab-panel.is-active {
@@ -493,21 +464,21 @@
         /* Section Cards & Tables */
         .rh-card {
             background: #ffffff;
-            border: 1px solid #e2e8f0;
-            border-radius: 14px;
-            box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            box-shadow: none;
             overflow: hidden;
         }
 
         .rh-card-head {
-            padding: 15px 20px;
+            padding: 13px 16px;
             border-bottom: 1px solid #f1f5f9;
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 12px;
-            background: #fafcff;
+            gap: 10px;
+            background: #ffffff;
         }
 
         .rh-card-head h3 {
@@ -1275,10 +1246,13 @@
         .rh-export-status.is-error { color: #dc2626; font-weight: 600; }
         .rh-export-status.is-success { color: #047857; font-weight: 600; }
 
-        @media (max-width: 1200px) {
+        @media (max-width: 1100px) {
             .rh-kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-            .rh-filter-row-primary,
-            .rh-filter-row-secondary { grid-template-columns: 1fr; }
+            .rh-kpi-card { border-bottom: 1px solid #f1f5f9; }
+            .rh-filter-row-primary { grid-template-columns: 1fr 1fr auto; }
+            .rh-filter-row-secondary { grid-template-columns: 1fr; gap: 10px; }
+            .rh-filter-zone.is-left { padding-right: 0; border-right: none; padding-bottom: 10px; border-bottom: 1px solid #f1f5f9; }
+            .rh-filter-zone.is-right { padding-left: 0; }
             .rh-grid-3 { grid-template-columns: 1fr; }
         }
 
@@ -1292,7 +1266,8 @@
 
         @media (max-width: 680px) {
             .rh-kpi-grid,
-            .rh-filter-group-grid-3 { grid-template-columns: 1fr; }
+            .rh-filter-row-primary,
+            .rh-filter-inline-3 { grid-template-columns: 1fr; }
         }
     </style>
     <!-- Sidebar state pre-applied before paint to prevent transition flash -->
@@ -1375,9 +1350,10 @@
 
             <!-- Reports Hub Page -->
             <div id="reportsHub">
-                <!-- Clean Simple Header -->
+                <!-- Minimal Page Header -->
                 <section class="rh-hero">
                     <div class="rh-hero-copy">
+                        <h1>Alumni Reports</h1>
                         <div class="rh-hero-meta-row">
                             <span class="rh-hero-eyebrow">
                                 <i class="fas fa-clipboard-list" aria-hidden="true"></i>
@@ -1385,8 +1361,6 @@
                             </span>
                             <span class="rh-updated-pill" id="rhLastUpdatedLabel">Up to date</span>
                         </div>
-                        <h1>Alumni Reports</h1>
-                        <p>Check graduate employment summaries, search individual alumni, view charts, or download a ready-to-print report.</p>
                     </div>
                     <div class="rh-hero-actions">
                         <button type="button" class="rh-btn rh-btn-ghost" id="rhRefreshBtn">
@@ -1400,93 +1374,56 @@
                     </div>
                 </section>
 
-                <!-- Categorized Filter Bar (Grouped by Use) -->
+                <!-- Minimal Categorized Filter Bar -->
                 <section class="rh-filter-card" aria-label="Report filters">
-                    <div class="rh-filter-bar-head">
-                        <div class="rh-filter-bar-title">
-                            <i class="fas fa-filter" aria-hidden="true"></i>
-                            <span>Filter Report</span>
-                            <span class="rh-filter-bar-sub">&middot; Organized by what you want to narrow down</span>
+                    <!-- Row 1: Source & Search -->
+                    <div class="rh-filter-row-primary">
+                        <div class="rh-field">
+                            <label for="rhSurveySelect">Source &middot; Tracer Survey</label>
+                            <select id="rhSurveySelect" class="rh-select" aria-label="Tracer Survey">
+                                <option value="">Loading surveys…</option>
+                            </select>
+                        </div>
+                        <div class="rh-field">
+                            <label for="rhSearchInput">Search &middot; Graduate, ID, or Employer</label>
+                            <div class="rh-input-wrap">
+                                <i class="fas fa-search" aria-hidden="true"></i>
+                                <input type="search" id="rhSearchInput" class="rh-input" placeholder="Search name, Alumni ID, email, or employer…" autocomplete="off">
+                            </div>
                         </div>
                         <button type="button" class="rh-clear-btn" id="rhClearFiltersBtn" onclick="resetReportsHubFilters()" title="Reset all filters">
                             <i class="fas fa-rotate-left" aria-hidden="true"></i>
-                            <span>Reset Filters</span>
+                            <span>Reset</span>
                         </button>
                     </div>
 
-                    <!-- Row 1: Report Source + Quick Search -->
-                    <div class="rh-filter-row-primary">
-                        <div class="rh-filter-group">
-                            <div class="rh-filter-group-head">
-                                <span class="rh-filter-group-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Report Source</span>
-                                <span class="rh-filter-group-hint">Choose which survey to view</span>
-                            </div>
-                            <div class="rh-field">
-                                <label for="rhSurveySelect">Tracer Survey</label>
-                                <select id="rhSurveySelect" class="rh-select">
-                                    <option value="">Loading surveys…</option>
-                                </select>
-                            </div>
-                        </div>
+                    <div class="rh-filter-divider" aria-hidden="true"></div>
 
-                        <div class="rh-filter-group">
-                            <div class="rh-filter-group-head">
-                                <span class="rh-filter-group-title"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> Quick Search</span>
-                                <span class="rh-filter-group-hint">Look up a graduate or workplace</span>
-                            </div>
-                            <div class="rh-field">
-                                <label for="rhSearchInput">Search Graduate / Employer / ID</label>
-                                <div class="rh-input-wrap">
-                                    <i class="fas fa-search" aria-hidden="true"></i>
-                                    <input type="search" id="rhSearchInput" class="rh-input" placeholder="Type name, Alumni ID, email, or company…" autocomplete="off">
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Row 2: Academic Program & Batch + Employment Outcome -->
+                    <!-- Row 2: Academic | Status -->
                     <div class="rh-filter-row-secondary">
-                        <div class="rh-filter-group">
-                            <div class="rh-filter-group-head">
-                                <span class="rh-filter-group-title"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Academic Program &amp; Batch</span>
-                                <span class="rh-filter-group-hint">Filter by college, course, or graduation year</span>
-                            </div>
-                            <div class="rh-filter-group-grid-3">
-                                <div class="rh-field">
-                                    <label for="rhCollegeSelect">College</label>
-                                    <select id="rhCollegeSelect" class="rh-select">
-                                        <option value="">All Colleges</option>
-                                    </select>
-                                </div>
-                                <div class="rh-field">
-                                    <label for="rhCourseSelect">Department / Course</label>
-                                    <select id="rhCourseSelect" class="rh-select">
-                                        <option value="">All Courses</option>
-                                    </select>
-                                </div>
-                                <div class="rh-field">
-                                    <label for="rhBatchSelect">Graduation Batch</label>
-                                    <select id="rhBatchSelect" class="rh-select">
-                                        <option value="">All Batches</option>
-                                    </select>
-                                </div>
+                        <div class="rh-filter-zone is-left">
+                            <span class="rh-filter-zone-label"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Academic</span>
+                            <div class="rh-filter-inline-3">
+                                <select id="rhCollegeSelect" class="rh-select" aria-label="College">
+                                    <option value="">All Colleges</option>
+                                </select>
+                                <select id="rhCourseSelect" class="rh-select" aria-label="Department or Course">
+                                    <option value="">All Courses</option>
+                                </select>
+                                <select id="rhBatchSelect" class="rh-select" aria-label="Graduation Batch">
+                                    <option value="">All Batches</option>
+                                </select>
                             </div>
                         </div>
 
-                        <div class="rh-filter-group">
-                            <div class="rh-filter-group-head">
-                                <span class="rh-filter-group-title"><i class="fas fa-briefcase" aria-hidden="true"></i> Employment Outcome</span>
-                                <span class="rh-filter-group-hint">Filter by work status</span>
-                            </div>
-                            <div class="rh-field">
-                                <label for="rhEmploymentSelect">Employment Status</label>
-                                <select id="rhEmploymentSelect" class="rh-select">
-                                    <option value="all">All Statuses</option>
-                                    <option value="Employed">Employed</option>
-                                    <option value="Unemployed">Unemployed</option>
-                                    <option value="Not Tracked">Not Yet Answered</option>
-                                </select>
-                            </div>
+                        <div class="rh-filter-zone is-right">
+                            <span class="rh-filter-zone-label"><i class="fas fa-briefcase" aria-hidden="true"></i> Status</span>
+                            <select id="rhEmploymentSelect" class="rh-select" aria-label="Employment Status">
+                                <option value="all">All Employment Statuses</option>
+                                <option value="Employed">Employed</option>
+                                <option value="Unemployed">Unemployed</option>
+                                <option value="Not Tracked">Not Yet Answered</option>
+                            </select>
                         </div>
                     </div>
 
