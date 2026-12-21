@@ -135,7 +135,7 @@
             color: #0f172a;
         }
 
-        /* Simple Progressive Filter Bar */
+        /* Categorized Filter Bar (Grouped by Use) */
         .cr-filter-card {
             background: #ffffff;
             border: 1px solid #e2e8f0;
@@ -147,67 +147,83 @@
             gap: 12px;
         }
 
-        .cr-filter-top-row {
-            display: grid;
-            grid-template-columns: minmax(210px, 1.3fr) minmax(200px, 1.25fr) minmax(160px, 0.95fr) minmax(135px, 0.75fr) auto auto;
-            gap: 10px;
-            align-items: end;
-        }
-
-        .cr-filter-bottom-row {
-            display: grid;
-            grid-template-columns: repeat(4, minmax(150px, 1fr));
-            gap: 10px;
-            align-items: end;
-            padding-top: 12px;
-            border-top: 1px dashed #e2e8f0;
-        }
-
-        .cr-filter-bottom-row[hidden] {
-            display: none !important;
-        }
-
-        .cr-more-filters-btn {
-            height: 38px;
-            padding: 0 13px;
-            border-radius: 9px;
-            border: 1.5px solid #cbd5e1;
-            background: #ffffff;
-            color: #334155;
-            font-size: 12.5px;
-            font-weight: 700;
-            font-family: inherit;
-            cursor: pointer;
-            display: inline-flex;
+        .cr-filter-bar-head {
+            display: flex;
+            flex-wrap: wrap;
             align-items: center;
-            gap: 6px;
-            white-space: nowrap;
-            transition: all 0.15s ease;
+            justify-content: space-between;
+            gap: 10px;
         }
 
-        .cr-more-filters-btn:hover,
-        .cr-more-filters-btn.is-open {
-            background: #eff6ff;
-            border-color: #93c5fd;
+        .cr-filter-bar-title {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-weight: 800;
+            color: #0f172a;
+        }
+
+        .cr-filter-bar-title i {
             color: #1e4a76;
         }
 
-        .cr-filter-count-dot {
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            min-width: 18px;
-            height: 18px;
-            padding: 0 5px;
-            border-radius: 999px;
-            background: #1e4a76;
-            color: #ffffff;
-            font-size: 11px;
-            font-weight: 800;
+        .cr-filter-bar-sub {
+            font-size: 12px;
+            font-weight: 500;
+            color: #64748b;
         }
 
-        .cr-filter-count-dot[hidden] {
-            display: none !important;
+        .cr-filter-row-primary {
+            display: grid;
+            grid-template-columns: minmax(240px, 1fr) minmax(260px, 1.15fr);
+            gap: 12px;
+        }
+
+        .cr-filter-row-secondary {
+            display: grid;
+            grid-template-columns: minmax(280px, 1.15fr) minmax(280px, 1fr);
+            gap: 12px;
+        }
+
+        .cr-filter-group {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 12px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-width: 0;
+        }
+
+        .cr-filter-group-head {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .cr-filter-group-title {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 11.5px;
+            font-weight: 800;
+            color: #1e4a76;
+            letter-spacing: 0.2px;
+        }
+
+        .cr-filter-group-hint {
+            font-size: 11px;
+            color: #64748b;
+            font-weight: 500;
+        }
+
+        .cr-filter-group-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
         }
 
         .cr-f-field {
@@ -1003,8 +1019,8 @@
 
         @media (max-width: 1200px) {
             .cr-kpi-grid-5 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-            .cr-filter-top-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-            .cr-filter-bottom-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .cr-filter-row-primary,
+            .cr-filter-row-secondary { grid-template-columns: 1fr; }
             .cr-grid-3 { grid-template-columns: 1fr; }
         }
 
@@ -1017,8 +1033,7 @@
 
         @media (max-width: 600px) {
             .cr-kpi-grid-5,
-            .cr-filter-top-row,
-            .cr-filter-bottom-row { grid-template-columns: 1fr; }
+            .cr-filter-group-grid-2 { grid-template-columns: 1fr; }
         }
     </style>
     <script>
@@ -1106,71 +1121,98 @@
                     </div>
                 </section>
 
-                <!-- Simple Progressive Filter Bar (Locked to Coordinator's College) -->
+                <!-- Categorized Filter Bar (Grouped by Use, Locked to Coordinator's College) -->
                 <section class="cr-filter-card" aria-label="College report filters">
-                    <div class="cr-filter-top-row">
-                        <div class="cr-f-field">
-                            <label for="crSurveySelect">Choose Survey</label>
-                            <select id="crSurveySelect" class="cr-select">
-                                <option value="">Loading surveys…</option>
-                            </select>
+                    <div class="cr-filter-bar-head">
+                        <div class="cr-filter-bar-title">
+                            <i class="fas fa-filter" aria-hidden="true"></i>
+                            <span>Filter College Report</span>
+                            <span class="cr-filter-bar-sub">&middot; Organized by what you want to narrow down</span>
                         </div>
-                        <div class="cr-f-field">
-                            <label for="crSearchInput">Find a Graduate</label>
-                            <div class="cr-input-wrap">
-                                <i class="fas fa-search" aria-hidden="true"></i>
-                                <input type="search" id="crSearchInput" class="cr-input" placeholder="Name, ID, or workplace…" autocomplete="off">
-                            </div>
-                        </div>
-                        <div class="cr-f-field">
-                            <label for="crDeptSelect">Department / Course</label>
-                            <select id="crDeptSelect" class="cr-select">
-                                <option value="">All Departments</option>
-                            </select>
-                        </div>
-                        <div class="cr-f-field">
-                            <label for="crBatchSelect">Batch Year</label>
-                            <select id="crBatchSelect" class="cr-select">
-                                <option value="">All Years</option>
-                            </select>
-                        </div>
-                        <button type="button" class="cr-more-filters-btn" id="crMoreFiltersBtn" aria-expanded="false" aria-controls="crAdvancedFilters" onclick="toggleCoordAdvancedFilters()">
-                            <i class="fas fa-sliders" aria-hidden="true"></i>
-                            <span>More Filters</span>
-                            <span class="cr-filter-count-dot" id="crMoreFiltersBadge" hidden>0</span>
-                        </button>
                         <button type="button" class="cr-clear-btn" onclick="resetCoordReportFilters()" title="Reset all filters">
                             <i class="fas fa-rotate-left" aria-hidden="true"></i>
-                            <span>Reset</span>
+                            <span>Reset Filters</span>
                         </button>
                     </div>
 
-                    <div class="cr-filter-bottom-row" id="crAdvancedFilters" hidden>
-                        <div class="cr-f-field">
-                            <label for="crEmploymentSelect">Employment Status</label>
-                            <select id="crEmploymentSelect" class="cr-select">
-                                <option value="all">All Statuses</option>
-                                <option value="Employed">Employed</option>
-                                <option value="Unemployed">Unemployed</option>
-                                <option value="Not Tracked">Not Yet Answered</option>
-                            </select>
+                    <!-- Row 1: Report Source + Quick Search -->
+                    <div class="cr-filter-row-primary">
+                        <div class="cr-filter-group">
+                            <div class="cr-filter-group-head">
+                                <span class="cr-filter-group-title"><i class="fas fa-clipboard-list" aria-hidden="true"></i> Report Source</span>
+                                <span class="cr-filter-group-hint">Choose which survey to view</span>
+                            </div>
+                            <div class="cr-f-field">
+                                <label for="crSurveySelect">Tracer Survey</label>
+                                <select id="crSurveySelect" class="cr-select">
+                                    <option value="">Loading surveys…</option>
+                                </select>
+                            </div>
                         </div>
-                        <div class="cr-f-field">
-                            <label for="crReviewSelect">Review Status</label>
-                            <select id="crReviewSelect" class="cr-select">
-                                <option value="all">All Review Statuses</option>
-                                <option value="reviewed">Reviewed</option>
-                                <option value="pending">Pending</option>
-                                <option value="needs_revision">Needs Revision</option>
-                            </select>
+
+                        <div class="cr-filter-group">
+                            <div class="cr-filter-group-head">
+                                <span class="cr-filter-group-title"><i class="fas fa-magnifying-glass" aria-hidden="true"></i> Quick Search</span>
+                                <span class="cr-filter-group-hint">Look up a graduate or workplace</span>
+                            </div>
+                            <div class="cr-f-field">
+                                <label for="crSearchInput">Search Graduate / Employer / ID</label>
+                                <div class="cr-input-wrap">
+                                    <i class="fas fa-search" aria-hidden="true"></i>
+                                    <input type="search" id="crSearchInput" class="cr-input" placeholder="Type name, Alumni ID, email, or company…" autocomplete="off">
+                                </div>
+                            </div>
                         </div>
-                        <div class="cr-f-field">
-                            <label for="crDateFrom">Answered From</label>
-                            <input type="date" id="crDateFrom" class="cr-input">
+                    </div>
+
+                    <!-- Row 2: Academic Program & Batch + Graduate & Review Status -->
+                    <div class="cr-filter-row-secondary">
+                        <div class="cr-filter-group">
+                            <div class="cr-filter-group-head">
+                                <span class="cr-filter-group-title"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Academic Program &amp; Batch</span>
+                                <span class="cr-filter-group-hint">Filter by department or graduation year</span>
+                            </div>
+                            <div class="cr-filter-group-grid-2">
+                                <div class="cr-f-field">
+                                    <label for="crDeptSelect">Department / Course</label>
+                                    <select id="crDeptSelect" class="cr-select">
+                                        <option value="">All Departments</option>
+                                    </select>
+                                </div>
+                                <div class="cr-f-field">
+                                    <label for="crBatchSelect">Graduation Batch</label>
+                                    <select id="crBatchSelect" class="cr-select">
+                                        <option value="">All Batches</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
-                        <div class="cr-f-field">
-                            <label for="crDateTo">Answered To</label>
-                            <input type="date" id="crDateTo" class="cr-input">
+
+                        <div class="cr-filter-group">
+                            <div class="cr-filter-group-head">
+                                <span class="cr-filter-group-title"><i class="fas fa-briefcase" aria-hidden="true"></i> Employment &amp; Review Status</span>
+                                <span class="cr-filter-group-hint">Filter by work status or review progress</span>
+                            </div>
+                            <div class="cr-filter-group-grid-2">
+                                <div class="cr-f-field">
+                                    <label for="crEmploymentSelect">Employment Status</label>
+                                    <select id="crEmploymentSelect" class="cr-select">
+                                        <option value="all">All Statuses</option>
+                                        <option value="Employed">Employed</option>
+                                        <option value="Unemployed">Unemployed</option>
+                                        <option value="Not Tracked">Not Yet Answered</option>
+                                    </select>
+                                </div>
+                                <div class="cr-f-field">
+                                    <label for="crReviewSelect">Review Status</label>
+                                    <select id="crReviewSelect" class="cr-select">
+                                        <option value="all">All Review Statuses</option>
+                                        <option value="reviewed">Reviewed</option>
+                                        <option value="pending">Pending</option>
+                                        <option value="needs_revision">Needs Revision</option>
+                                    </select>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -1661,8 +1703,8 @@
                     graduation_year: document.getElementById('crBatchSelect')?.value || '',
                     employment_status: document.getElementById('crEmploymentSelect')?.value || 'all',
                     review_status: document.getElementById('crReviewSelect')?.value || 'all',
-                    date_from: document.getElementById('crDateFrom')?.value || '',
-                    date_to: document.getElementById('crDateTo')?.value || '',
+                    date_from: '',
+                    date_to: '',
                     search_query: (document.getElementById('crSearchInput')?.value || '').trim(),
                 };
             }
@@ -1744,20 +1786,6 @@
                     chips.push({ key: 'employment', label: `Status: ${empLabel}` });
                 }
                 if (f.review_status && f.review_status !== 'all') chips.push({ key: 'review', label: `Review: ${f.review_status.replace('_', ' ')}` });
-                if (f.date_from) chips.push({ key: 'dateFrom', label: `From: ${f.date_from}` });
-                if (f.date_to) chips.push({ key: 'dateTo', label: `To: ${f.date_to}` });
-
-                const advCount = [
-                    f.employment_status && f.employment_status !== 'all',
-                    f.review_status && f.review_status !== 'all',
-                    Boolean(f.date_from),
-                    Boolean(f.date_to),
-                ].filter(Boolean).length;
-                const badgeEl = document.getElementById('crMoreFiltersBadge');
-                if (badgeEl) {
-                    badgeEl.textContent = String(advCount);
-                    badgeEl.hidden = advCount === 0;
-                }
 
                 if (!box) return;
                 box.innerHTML = chips.map(ch => `
@@ -2385,7 +2413,7 @@
 
                 const matchedSurvey = (state.data?.surveys || []).find(s => Number(s.id) === surveyId);
                 if (hint && matchedSurvey) {
-                    hint.textContent = `Selected survey has ${fmtNum(matchedSurvey.response_count)} college response${matchedSurvey.response_count === 1 ? '' : 's'}. Active department, batch, review, and date filters will apply.`;
+                    hint.textContent = `Selected survey has ${fmtNum(matchedSurvey.response_count)} college response${matchedSurvey.response_count === 1 ? '' : 's'}. Active department, batch, employment, and review filters will apply.`;
                 }
                 if (!surveyId || !sub) return;
 
@@ -2507,18 +2535,6 @@
                 }
             };
 
-            window.toggleCoordAdvancedFilters = () => {
-                const panel = document.getElementById('crAdvancedFilters');
-                const btn = document.getElementById('crMoreFiltersBtn');
-                if (!panel) return;
-                const willOpen = panel.hidden;
-                panel.hidden = !willOpen;
-                if (btn) {
-                    btn.classList.toggle('is-open', willOpen);
-                    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
-                }
-            };
-
             window.switchCoordRawMode = (mode) => {
                 state.rawMode = mode;
                 document.querySelectorAll('[data-cr-raw-mode]').forEach(btn => {
@@ -2563,8 +2579,6 @@
                 if (key === 'batch') document.getElementById('crBatchSelect').value = '';
                 if (key === 'employment') document.getElementById('crEmploymentSelect').value = 'all';
                 if (key === 'review') document.getElementById('crReviewSelect').value = 'all';
-                if (key === 'dateFrom') document.getElementById('crDateFrom').value = '';
-                if (key === 'dateTo') document.getElementById('crDateTo').value = '';
                 loadLiveCoordReports();
             };
 
@@ -2574,8 +2588,6 @@
                 document.getElementById('crBatchSelect').value = '';
                 document.getElementById('crEmploymentSelect').value = 'all';
                 document.getElementById('crReviewSelect').value = 'all';
-                document.getElementById('crDateFrom').value = '';
-                document.getElementById('crDateTo').value = '';
                 loadLiveCoordReports();
             };
 
@@ -2672,19 +2684,12 @@
             function bootstrapCoordReportsHub() {
                 document.getElementById('crRefreshBtn')?.addEventListener('click', () => loadLiveCoordReports(true));
 
-                const dateFromEl = document.getElementById('crDateFrom');
-                const dateToEl = document.getElementById('crDateTo');
-                if (window.EventDateTimePicker) {
-                    window.EventDateTimePicker.enhanceDateInput(dateFromEl, { placeholder: 'Start date' });
-                    window.EventDateTimePicker.enhanceDateInput(dateToEl, { placeholder: 'End date' });
-                }
-
                 document.getElementById('crSurveySelect')?.addEventListener('change', () => {
                     state.selectedGraphCategory = 'all';
                     loadLiveCoordReports(false);
                 });
 
-                ['crDeptSelect', 'crBatchSelect', 'crEmploymentSelect', 'crReviewSelect', 'crDateFrom', 'crDateTo'].forEach(id => {
+                ['crDeptSelect', 'crBatchSelect', 'crEmploymentSelect', 'crReviewSelect'].forEach(id => {
                     document.getElementById(id)?.addEventListener('change', () => loadLiveCoordReports(false));
                 });
 
