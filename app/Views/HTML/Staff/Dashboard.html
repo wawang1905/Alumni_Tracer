@@ -6,7 +6,7 @@
     <title>GradVision - Head Admin</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="StaffCommon.css">
+    <link rel="stylesheet" href="StaffCommon.css?v=20261221b">
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha512-OCzUHf1XssNh1lvCVORQPouRIBXKe3hkZKMIhVhI7bh10TcncQhQxq1E3H18Eod9kqVdkgTHYXnMRI79RwCkOw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="../JS/LineChartTheme.js"></script>
     <!-- Sidebar state pre-applied before paint to prevent transition flash -->
@@ -228,6 +228,84 @@
                         <div id="courseDistributionChart" class="chart-shell"></div>
                     </div>
                 </div>
+
+                <!-- Workforce Sector & Gender Demographic Analytics -->
+                <div class="dashboard-breakdown-grid dashboard-workforce-grid">
+                    <div class="section-card chart-card">
+                        <div class="section-header">
+                            <div class="chart-header-title">
+                                <h3>Public vs. Private Sector</h3>
+                                <span class="chart-header-subtitle">Organization sector breakdown among employed alumni</span>
+                            </div>
+                            <div class="chart-header-controls">
+                                <span class="chart-scope-badge" data-dashboard-batch-badge>All Batches</span>
+                            </div>
+                        </div>
+                        <div class="chart-shell workforce-chart-body">
+                            <div id="sectorChartContainer" class="workforce-donut-layout">
+                                <div class="workforce-donut-wrap">
+                                    <canvas id="sectorDistributionChart" aria-label="Public vs. Private Sector Chart"></canvas>
+                                    <div class="workforce-donut-center">
+                                        <span class="workforce-donut-val" id="sectorCenterTotal">0</span>
+                                        <span class="workforce-donut-lbl">Responses</span>
+                                    </div>
+                                </div>
+                                <div id="sectorDistributionLegend" class="workforce-legend-stack"></div>
+                            </div>
+                            <div id="sectorEmptyState" class="workforce-empty-state" hidden>
+                                <i class="fas fa-building-columns" aria-hidden="true"></i>
+                                <p>No public/private sector responses recorded yet for this batch scope.</p>
+                                <span>Sector analytics populate automatically from the pre-made Employment Information survey questions.</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="section-card chart-card">
+                        <div class="section-header">
+                            <div class="chart-header-title">
+                                <h3>Gender Distribution &amp; Employment Parity</h3>
+                                <span class="chart-header-subtitle">Active graduates and employability breakdown by sex</span>
+                            </div>
+                            <div class="chart-header-controls">
+                                <span class="chart-scope-badge" data-dashboard-batch-badge>All Batches</span>
+                            </div>
+                        </div>
+                        <div class="chart-shell workforce-chart-body">
+                            <div id="genderChartContainer" class="workforce-bar-wrap">
+                                <canvas id="genderAnalyticsChart" aria-label="Gender Distribution and Employment Parity Chart"></canvas>
+                            </div>
+                            <div id="genderSummaryPills" class="workforce-gender-pills"></div>
+                            <div id="genderEmptyState" class="workforce-empty-state" hidden>
+                                <i class="fas fa-venus-mars" aria-hidden="true"></i>
+                                <p>No active graduate records available for this batch scope.</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Full-Width Ranked Industry Sector Distribution -->
+                <div class="section-card chart-card dashboard-industry-card">
+                    <div class="section-header">
+                        <div class="chart-header-title">
+                            <h3>Industry Sector Distribution</h3>
+                            <span class="chart-header-subtitle">Employment concentration ranked across standardized CHED / PSIC industry sectors</span>
+                        </div>
+                        <div class="chart-header-controls">
+                            <span class="chart-scope-badge" id="industryTotalBadge">0 Respondents</span>
+                            <span class="chart-scope-badge" data-dashboard-batch-badge>All Batches</span>
+                        </div>
+                    </div>
+                    <div class="chart-shell workforce-chart-body">
+                        <div id="industryChartContainer" class="workforce-industry-wrap">
+                            <canvas id="industryDistributionChart" aria-label="Industry Sector Distribution Chart"></canvas>
+                        </div>
+                        <div id="industryEmptyState" class="workforce-empty-state" hidden>
+                            <i class="fas fa-industry" aria-hidden="true"></i>
+                            <p>No industry sector responses recorded yet for this batch scope.</p>
+                            <span>Create or publish a survey with the pre-made Employment Information questions to track alumni industries.</span>
+                        </div>
+                    </div>
+                </div>
             </div>
         </main>
     </div>
@@ -294,7 +372,7 @@
     </div>
 
 </body>
-<script src="StaffCommon.js?v=20261221a"></script>
+<script src="StaffCommon.js?v=20261221b"></script>
 
 </html>
 

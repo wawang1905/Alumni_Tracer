@@ -6582,3 +6582,130 @@ body.survey-responses-page .sr-table thead th {
 #dashExportBatchModal .sr-export-confirm-btn:hover {
     background: #0c1f3d;
 }
+
+
+/* ============================================================================
+ * College Sector, Industry & Gender Demographic Analytics (Coordinator)
+ * ============================================================================ */
+.coord-workforce-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: 20px;
+}
+
+.coord-industry-section {
+    margin-top: 20px;
+    margin-bottom: 20px;
+}
+
+.coord-donut-layout[hidden],
+.coord-bar-wrap[hidden],
+.coord-industry-wrap[hidden],
+.coord-empty-state[hidden] {
+    display: none !important;
+}
+
+.coord-bar-wrap {
+    position: relative;
+    width: 100%;
+    height: 215px;
+}
+
+.coord-gender-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.coord-gender-pill {
+    flex: 1 1 135px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.coord-gender-pill.pill-male {
+    border-left: 3.5px solid #2563eb;
+}
+
+.coord-gender-pill.pill-female {
+    border-left: 3.5px solid #059669;
+}
+
+.coord-gender-pill.pill-neutral {
+    border-left: 3.5px solid #94a3b8;
+}
+
+.coord-gender-pill .cgp-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.coord-gender-pill .cgp-count {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.coord-gender-pill .cgp-count small {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.coord-gender-pill .cgp-rate {
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f766e;
+}
+
+.coord-industry-wrap {
+    position: relative;
+    width: 100%;
+    min-height: 240px;
+}
+
+.coord-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 36px 20px;
+    border-radius: 12px;
+    border: 1px dashed #cbd5e1;
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.coord-empty-state i {
+    font-size: 26px;
+    color: #94a3b8;
+    margin-bottom: 10px;
+}
+
+.coord-empty-state p {
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #334155;
+}
+
+.coord-empty-state span {
+    font-size: 12.5px;
+    max-width: 440px;
+    line-height: 1.45;
+}
+
+@media (max-width: 960px) {
+    .coord-workforce-grid {
+        grid-template-columns: 1fr;
+    }
+}

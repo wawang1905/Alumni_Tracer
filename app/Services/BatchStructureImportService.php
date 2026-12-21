@@ -114,6 +114,7 @@ class BatchStructureImportService
         $deptAbbrIdx = $this->findColumnIndex($headers, ['department abbreviation', 'department abbr', 'department code', 'dept abbreviation', 'dept abbr', 'departmentabbreviation']);
         $firstNameIdx = $this->findColumnIndex($headers, ['first name', 'firstname', 'given name']);
         $lastNameIdx = $this->findColumnIndex($headers, ['last name', 'lastname', 'surname', 'family name']);
+        $sexIdx = $this->findColumnIndex($headers, ['sex', 'gender']);
 
         if ($colNameIdx === null) {
             return [
@@ -170,6 +171,7 @@ class BatchStructureImportService
             $deptAbbr = $deptAbbrIdx !== null ? trim((string) ($row[$deptAbbrIdx] ?? '')) : '';
             $firstName = $firstNameIdx !== null ? trim((string) ($row[$firstNameIdx] ?? '')) : '';
             $lastName = $lastNameIdx !== null ? trim((string) ($row[$lastNameIdx] ?? '')) : '';
+            $normalizedSex = $sexIdx !== null ? AnalyticsService::normalizeOptionalSexInput((string) ($row[$sexIdx] ?? '')) : null;
             $hasAlumniName = ($firstName !== '' && $lastName !== '');
 
             $errors = [];
@@ -276,6 +278,7 @@ class BatchStructureImportService
                     'departmentKey' => $dKey,
                     'firstName'     => $firstName,
                     'lastName'      => $lastName,
+                    'sex'           => $normalizedSex,
                 ];
                 $counts['alumni_rows']++;
             }
@@ -427,7 +430,7 @@ class BatchStructureImportService
                     $summary['alumni_reused']++;
                     continue;
                 }
-                $alumniModel->insert([
+                $alumniInsert = [
                     'alumni_id'      => null,
                     'FirstName'      => $firstName,
                     'LastName'       => $lastName,
@@ -436,7 +439,11 @@ class BatchStructureImportService
                     'Status'         => 'pending',
                     'College_ID'     => $cId,
                     'Department_ID'  => $dId > 0 ? $dId : null,
-                ]);
+                ];
+                if (! empty($aItem['sex'])) {
+                    $alumniInsert['sex'] = $aItem['sex'];
+                }
+                $alumniModel->insert($alumniInsert);
                 $summary['alumni_created']++;
             }
 
@@ -466,6 +473,7 @@ class BatchStructureImportService
         $deptAbbrIdx = $this->findColumnIndex($headers, ['department abbreviation', 'department abbr', 'department code', 'abbreviation', 'abbr', 'code', 'departmentabbreviation']);
         $firstNameIdx = $this->findColumnIndex($headers, ['first name', 'firstname', 'given name']);
         $lastNameIdx = $this->findColumnIndex($headers, ['last name', 'lastname', 'surname', 'family name']);
+        $sexIdx = $this->findColumnIndex($headers, ['sex', 'gender']);
 
         if ($deptNameIdx === null) {
             return [
@@ -507,6 +515,7 @@ class BatchStructureImportService
             $deptAbbr = $deptAbbrIdx !== null ? trim((string) ($row[$deptAbbrIdx] ?? '')) : '';
             $firstName = $firstNameIdx !== null ? trim((string) ($row[$firstNameIdx] ?? '')) : '';
             $lastName = $lastNameIdx !== null ? trim((string) ($row[$lastNameIdx] ?? '')) : '';
+            $normalizedSex = $sexIdx !== null ? AnalyticsService::normalizeOptionalSexInput((string) ($row[$sexIdx] ?? '')) : null;
             $hasAlumniName = ($firstName !== '' && $lastName !== '');
 
             $errors = [];
@@ -572,6 +581,7 @@ class BatchStructureImportService
                     'departmentKey' => $dKey,
                     'firstName'     => $firstName,
                     'lastName'      => $lastName,
+                    'sex'           => $normalizedSex,
                 ];
                 $counts['alumni_rows']++;
             }
@@ -673,7 +683,7 @@ class BatchStructureImportService
                     $summary['alumni_reused']++;
                     continue;
                 }
-                $alumniModel->insert([
+                $alumniInsert = [
                     'alumni_id'      => null,
                     'FirstName'      => $firstName,
                     'LastName'       => $lastName,
@@ -682,7 +692,11 @@ class BatchStructureImportService
                     'Status'         => 'pending',
                     'College_ID'     => $collegeId,
                     'Department_ID'  => $dId,
-                ]);
+                ];
+                if (! empty($aItem['sex'])) {
+                    $alumniInsert['sex'] = $aItem['sex'];
+                }
+                $alumniModel->insert($alumniInsert);
                 $summary['alumni_created']++;
             }
 

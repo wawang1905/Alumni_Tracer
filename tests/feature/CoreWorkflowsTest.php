@@ -646,6 +646,258 @@ final class CoreWorkflowsTest extends PostgresFeatureTestCase
         $this->assertSame('employment_status', (string) ($savedQ['analytics_key'] ?? ''), 'Survey wizard create must preserve analytics_key');
     }
 
+    public function testSectorIndustryAndGenderAnalyticsParityAndIsolation(): void
+    {
+        $campusA = $this->seedCampus('Campus A Sector');
+        $collegeA = $this->seedCollege($campusA, 'College of Computing', 'CC');
+        $deptA = $this->seedDepartment($campusA, $collegeA, 'BSIT', 'BSIT');
+
+        $campusB = $this->seedCampus('Campus B Sector');
+        $collegeB = $this->seedCollege($campusB, 'College of Agriculture', 'CA');
+        $deptB = $this->seedDepartment($campusB, $collegeB, 'BSA', 'BSA');
+
+        $headAEmail = 'head.sector.a@ustp.edu.ph';
+        $headAId = $this->seedUserAccount([
+            'First_Name' => 'Head',
+            'Last_Name'  => 'SectorA',
+            'Email'      => $headAEmail,
+            'Role'       => 'head_admin',
+            'Campus'     => $campusA,
+        ]);
+        $this->seedStaff($campusA, ['Email' => $headAEmail, 'Role' => 'Head Admin']);
+        $headASession = $this->authSession([
+            'id'     => $headAId,
+            'email'  => $headAEmail,
+            'role'   => 'head_admin',
+            'campus' => (string) $campusA,
+        ]);
+
+        $coordAEmail = 'coord.sector.a@ustp.edu.ph';
+        $coordAId = $this->seedUserAccount([
+            'First_Name' => 'Coord',
+            'Last_Name'  => 'SectorA',
+            'Email'      => $coordAEmail,
+            'Role'       => 'coordinator',
+            'Campus'     => $campusA,
+            'College'    => 'College of Computing',
+        ]);
+        $this->seedStaff($campusA, [
+            'College_ID' => $collegeA,
+            'Email'      => $coordAEmail,
+            'Role'       => 'Coordinator',
+        ]);
+        $coordASession = $this->authSession([
+            'id'      => $coordAId,
+            'email'   => $coordAEmail,
+            'role'    => 'coordinator',
+            'campus'  => (string) $campusA,
+            'college' => 'College of Computing',
+        ]);
+
+        // 1. Create survey with pre-made Employment Status, Employment Sector, and Industry Sector questions
+        $createRes = $this->callWithCsrf('POST', 'surveys/create', [
+            'title'          => '2026 Sector & Gender Tracer Survey',
+            'description'    => 'Verifies employment_sector, industry_sector, and gender analytics',
+            'open_datetime'  => date('Y-m-d H:i:s', strtotime('+1 hour')),
+            'close_datetime' => date('Y-m-d H:i:s', strtotime('+30 days')),
+            'categories'     => [
+                [
+                    'name'      => 'Employment Status',
+                    'questions' => [
+                        [
+                            'text'         => 'What is your employment status?',
+                            'type'         => 'multiple_choice',
+                            'required'     => true,
+                            'analyticsKey' => 'employment_status',
+                            'options'      => ['Employed', 'Self-Employed', 'Unemployed'],
+                        ],
+                    ],
+                ],
+                [
+                    'name'      => 'Employment Information',
+                    'questions' => [
+                        [
+                            'text'         => 'What sector or type of organization are you employed in?',
+                            'type'         => 'multiple_choice',
+                            'required'     => true,
+                            'analyticsKey' => 'employment_sector',
+                            'options'      => ['Public / Government', 'Private Sector', 'Self-Employed / Own Business', 'NGO / Non-Profit'],
+                        ],
+                        [
+                            // Intentionally omit analyticsKey to verify automatic server-side inference!
+                            'text'     => 'Which industry sector does your current work belong to?',
+                            'type'     => 'multiple_choice',
+                            'required' => true,
+                            'options'  => [
+                                'Information Technology & BPO',
+                                'Education & Academe',
+                                'Agriculture, Forestry & Fisheries',
+                                'Healthcare & Medical Services',
+                                'Other Industry',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ], $headASession);
+
+        $this->assertContains($this->statusOf($createRes), [200, 201], $this->rawBodyOf($createRes));
+        $surveyId = (int) ($this->jsonOf($createRes)['data']['id'] ?? 0);
+        $this->assertGreaterThan(0, $surveyId);
+
+        // Publish survey so Coordinator PDF export picks it up as latest posted survey
+        $this->db->table('surveys')->where('id', $surveyId)->update([
+            'survey_state'  => 'posted',
+            'status'        => 'open',
+            'open_datetime' => date('Y-m-d H:i:s', strtotime('-14 days')),
+        ]);
+
+        // Load persisted questions and verify analytics_key + delete lock (403)
+        $qRows = $this->db->table('questions q')
+            ->select('q.id, q.question_text, q.analytics_key')
+            ->join('categories c', 'c.id = q.category_id')
+            ->where('c.survey_id', $surveyId)
+            ->get()
+            ->getResultArray();
+
+        $qByKey = [];
+        foreach ($qRows as $qr) {
+            $qByKey[(string) ($qr['analytics_key'] ?? '')] = (int) $qr['id'];
+        }
+        $this->assertArrayHasKey('employment_status', $qByKey);
+        $this->assertArrayHasKey('employment_sector', $qByKey, 'employment_sector analytics_key must persist');
+        $this->assertArrayHasKey('industry_sector', $qByKey, 'industry_sector analytics_key must be inferred and persisted');
+
+        $delSector = $this->callWithCsrf('DELETE', 'surveys/questions/' . $qByKey['employment_sector'], [], $headASession);
+        $this->assertSame(403, $this->statusOf($delSector), 'Deleting pre-made employment_sector question must be blocked (403)');
+        $delIndustry = $this->callWithCsrf('DELETE', 'surveys/questions/' . $qByKey['industry_sector'], [], $headASession);
+        $this->assertSame(403, $this->statusOf($delIndustry), 'Deleting pre-made industry_sector question must be blocked (403)');
+
+        // Build choice lookup [question_id][choice_text] => choice_id
+        $choiceMap = [];
+        $allChoices = $this->db->table('choices')
+            ->whereIn('question_id', array_values($qByKey))
+            ->get()
+            ->getResultArray();
+        foreach ($allChoices as $ch) {
+            $choiceMap[(int) $ch['question_id']][(string) $ch['choice_text']] = (int) $ch['id'];
+        }
+
+        // 2. Seed alumni in Campus A (4 active + 1 inactive) and Campus B (1 active)
+        $this->seedAlumni($collegeA, $deptA, ['alumni_id' => '20245001', 'FirstName' => 'Mark',  'Email' => 'a_male@ustp.edu.ph',         'Status' => 'active',   'sex' => 'Male',   'GraduationYear' => '2024']);
+        $this->seedAlumni($collegeA, $deptA, ['alumni_id' => '20245002', 'FirstName' => 'Maria', 'Email' => 'a_female_emp@ustp.edu.ph',   'Status' => 'active',   'sex' => 'Female', 'GraduationYear' => '2024']);
+        $this->seedAlumni($collegeA, $deptA, ['alumni_id' => '20245003', 'FirstName' => 'Liza',  'Email' => 'a_female_unemp@ustp.edu.ph', 'Status' => 'active',   'sex' => 'Female', 'GraduationYear' => '2024']);
+        $this->seedAlumni($collegeA, $deptA, ['alumni_id' => '20245004', 'FirstName' => 'Alex',  'Email' => 'a_unspec@ustp.edu.ph',       'Status' => 'active',   'sex' => null,     'GraduationYear' => '2024']);
+        $this->seedAlumni($collegeA, $deptA, ['alumni_id' => '20245005', 'FirstName' => 'Carl',  'Email' => 'a_inactive@ustp.edu.ph',     'Status' => 'inactive', 'sex' => 'Male',   'GraduationYear' => '2024']);
+        $this->seedAlumni($collegeB, $deptB, ['alumni_id' => '20245006', 'FirstName' => 'Ben',   'Email' => 'b_male@ustp.edu.ph',         'Status' => 'active',   'sex' => 'Male',   'GraduationYear' => '2024']);
+
+        $seedMultiAnswerResponse = function (string $email, string $empChoice, ?string $sectorChoice, ?string $industryChoice) use ($surveyId, $qByKey, $choiceMap): void {
+            $this->db->table('responses')->insert([
+                'survey_id'     => $surveyId,
+                'user_id'       => null,
+                'user_name'     => $email,
+                'user_email'    => $email,
+                'submitted_at'  => date('Y-m-d H:i:s'),
+                'review_status' => 'approved',
+            ]);
+            $respId = (int) $this->db->insertID();
+            $this->db->table('answers')->insert([
+                'response_id' => $respId,
+                'question_id' => $qByKey['employment_status'],
+                'choice_id'   => $choiceMap[$qByKey['employment_status']][$empChoice],
+                'answer_text' => $empChoice,
+            ]);
+            if ($sectorChoice !== null) {
+                $this->db->table('answers')->insert([
+                    'response_id' => $respId,
+                    'question_id' => $qByKey['employment_sector'],
+                    'choice_id'   => $choiceMap[$qByKey['employment_sector']][$sectorChoice],
+                    'answer_text' => $sectorChoice,
+                ]);
+            }
+            if ($industryChoice !== null) {
+                $this->db->table('answers')->insert([
+                    'response_id' => $respId,
+                    'question_id' => $qByKey['industry_sector'],
+                    'choice_id'   => $choiceMap[$qByKey['industry_sector']][$industryChoice],
+                    'answer_text' => $industryChoice,
+                ]);
+            }
+        };
+
+        $seedMultiAnswerResponse('a_male@ustp.edu.ph',         'Employed',   'Private Sector',      'Information Technology & BPO');
+        $seedMultiAnswerResponse('a_female_emp@ustp.edu.ph',   'Employed',   'Public / Government', 'Education & Academe');
+        $seedMultiAnswerResponse('a_female_unemp@ustp.edu.ph', 'Unemployed', null,                  null);
+        $seedMultiAnswerResponse('a_inactive@ustp.edu.ph',     'Employed',   'Private Sector',      'Healthcare & Medical Services');
+        $seedMultiAnswerResponse('b_male@ustp.edu.ph',         'Employed',   'NGO / Non-Profit',    'Agriculture, Forestry & Fisheries');
+
+        // 3. Query Head Admin Dashboard, Coordinator Dashboard, and Live Report Hub
+        $staffRes = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->withSession($headASession)
+            ->get('staff/getDashboardData');
+        $this->assertSame(200, $this->statusOf($staffRes), $this->rawBodyOf($staffRes));
+        $staffJson = $this->jsonOf($staffRes);
+
+        $coordRes = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->withSession($coordASession)
+            ->get('coordinator/dashboard-data');
+        $this->assertSame(200, $this->statusOf($coordRes), $this->rawBodyOf($coordRes));
+        $coordJson = $this->jsonOf($coordRes);
+
+        $liveRes = $this->callWithCsrf('POST', 'reports/live-data', [
+            'survey_id' => $surveyId,
+        ], $headASession);
+        $this->assertSame(200, $this->statusOf($liveRes), $this->rawBodyOf($liveRes));
+        $liveJson = $this->jsonOf($liveRes);
+
+        // Verify exact mathematical parity and inactive/cross-campus exclusion across ALL 3 surfaces
+        foreach (['StaffDashboard' => $staffJson, 'CoordinatorDashboard' => $coordJson, 'LiveReports' => $liveJson] as $surface => $payload) {
+            $g = $payload['genderAnalytics'] ?? [];
+            $this->assertSame(4, (int) ($g['totalActive'] ?? -1), "{$surface}: totalActive must exclude inactive and Campus B alumni");
+            $this->assertSame(1, (int) ($g['maleCount'] ?? -1), "{$surface}: maleCount must be 1");
+            $this->assertSame(2, (int) ($g['femaleCount'] ?? -1), "{$surface}: femaleCount must be 2");
+            $this->assertSame(1, (int) ($g['unspecifiedCount'] ?? -1), "{$surface}: unspecifiedCount must be 1");
+
+            $groupsByLabel = [];
+            foreach (($g['groups'] ?? []) as $grp) {
+                $groupsByLabel[(string) ($grp['label'] ?? '')] = $grp;
+            }
+            $this->assertSame(100.0, (float) ($groupsByLabel['Male']['employmentRate'] ?? -1), "{$surface}: Male employmentRate must be 100.0%");
+            $this->assertSame(50.0, (float) ($groupsByLabel['Female']['employmentRate'] ?? -1), "{$surface}: Female employmentRate must be 50.0%");
+            $this->assertSame(1, (int) ($groupsByLabel['Unspecified']['notTracked'] ?? -1), "{$surface}: Unspecified notTracked must be 1");
+
+            $s = $payload['sectorAnalytics'] ?? [];
+            $this->assertSame(2, (int) ($s['totalAnswered'] ?? -1), "{$surface}: sector totalAnswered must be 2 (excluding inactive and Campus B)");
+            $this->assertSame(1, (int) ($s['publicCount'] ?? -1), "{$surface}: publicCount must be 1");
+            $this->assertSame(1, (int) ($s['privateCount'] ?? -1), "{$surface}: privateCount must be 1");
+            $this->assertSame(0, (int) ($s['ngoCount'] ?? -1), "{$surface}: Campus B NGO must not leak into Campus A/College A");
+            $this->assertSame(50.0, (float) ($s['publicPct'] ?? -1), "{$surface}: publicPct must be 50.0%");
+            $this->assertSame(50.0, (float) ($s['privatePct'] ?? -1), "{$surface}: privatePct must be 50.0%");
+
+            $ind = $payload['industryAnalytics'] ?? [];
+            $this->assertSame(2, (int) ($ind['totalAnswered'] ?? -1), "{$surface}: industry totalAnswered must be 2");
+            $indLabels = array_column($ind['items'] ?? [], 'label');
+            $this->assertContains('Information Technology & BPO', $indLabels, "{$surface}: IT & BPO must be present");
+            $this->assertContains('Education & Academe', $indLabels, "{$surface}: Education & Academe must be present");
+            $this->assertNotContains('Healthcare & Medical Services', $indLabels, "{$surface}: inactive alumnus industry must be excluded");
+            $this->assertNotContains('Agriculture, Forestry & Fisheries', $indLabels, "{$surface}: Campus B industry must be excluded");
+        }
+
+        // Exact structural equality between Head Admin and Coordinator when scoped to the same college/campus
+        $this->assertSame($staffJson['genderAnalytics'], $coordJson['genderAnalytics']);
+        $this->assertSame($staffJson['sectorAnalytics'], $coordJson['sectorAnalytics']);
+        $this->assertSame($staffJson['industryAnalytics'], $coordJson['industryAnalytics']);
+
+        // 4. Verify Coordinator Executive Summary PDF renders cleanly with the new analytics tables
+        $pdfRes = $this->callWithCsrf('POST', 'coordinator/dashboard-summary/export', [
+            'batch' => 'all',
+        ], $coordASession);
+        $this->assertSame(200, $this->statusOf($pdfRes), $this->rawBodyOf($pdfRes));
+        $pdfBytes = $this->rawBodyOf($pdfRes);
+        $this->assertStringStartsWith('%PDF-', $pdfBytes, 'Coordinator Executive Summary PDF must return a valid PDF binary');
+        $this->assertGreaterThan(1000, strlen($pdfBytes));
+    }
+
     /**
      * Invoke SurveyController::submitResponse() with a real PDF TestUploadedFile for Proof of Employment.
      *

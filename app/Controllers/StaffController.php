@@ -381,6 +381,11 @@ class StaffController extends BaseController
             $employedTotal = 0;
             $unemployedTotal = 0;
             $notTrackedTotal = 0;
+            $liveGenderRecords = [];
+            $liveEmploymentByKey = [];
+            $liveSectorCounts = [];
+            $liveIndustryCounts = [];
+            $liveAlumniSeq = 0;
 
             foreach ($programGroups as $grp) {
                 $grads = is_array($grp['graduates'] ?? null) ? $grp['graduates'] : [];
@@ -396,6 +401,32 @@ class StaffController extends BaseController
                     }
                     $keptGrads[] = $g;
                     $totalAlumni++;
+                    $liveAlumniSeq++;
+                    $liveKey = 'lr:' . $liveAlumniSeq;
+                    $liveGenderRecords[] = [
+                        'key' => $liveKey,
+                        'sex' => isset($g['sex']) ? (string) $g['sex'] : null,
+                    ];
+                    $clsVal = isset($g['classification']) ? (string) $g['classification'] : '';
+                    if ($clsVal !== '') {
+                        $liveEmploymentByKey[$liveKey] = $clsVal;
+                    } elseif ($st === 'Self-Employed') {
+                        $liveEmploymentByKey[$liveKey] = 'self_employed';
+                    } elseif ($st === 'Employed') {
+                        $liveEmploymentByKey[$liveKey] = 'employed';
+                    } elseif ($st === 'Unemployed') {
+                        $liveEmploymentByKey[$liveKey] = 'unemployed';
+                    }
+                    if ($st !== 'Unemployed') {
+                        $sKey = trim((string) ($g['sectorKey'] ?? ''));
+                        if ($sKey !== '') {
+                            $liveSectorCounts[$sKey] = ($liveSectorCounts[$sKey] ?? 0) + 1;
+                        }
+                        $indLbl = trim((string) ($g['industry'] ?? ''));
+                        if ($indLbl !== '') {
+                            $liveIndustryCounts[$indLbl] = ($liveIndustryCounts[$indLbl] ?? 0) + 1;
+                        }
+                    }
                     if ($st === 'Employed' || $st === 'Self-Employed') {
                         $pEmp++;
                         $employedTotal++;
@@ -451,6 +482,7 @@ class StaffController extends BaseController
                         'name'          => (string) ($g['name'] ?? ''),
                         'alumniId'      => (string) ($g['alumniId'] ?? ''),
                         'email'         => (string) ($g['email'] ?? ''),
+                        'sex'           => \App\Services\AnalyticsService::normalizeGender(isset($g['sex']) ? (string) $g['sex'] : null),
                         'batch'         => $gBatch,
                         'college'       => $gCollege,
                         'collegeAbbr'   => $gCollegeAbbr,
@@ -458,6 +490,8 @@ class StaffController extends BaseController
                         'programAbbr'   => (string) ($grp['programAbbr'] ?? ''),
                         'status'        => $st,
                         'employment'    => (string) ($g['employment'] ?? ''),
+                        'sector'        => (string) ($g['sectorLabel'] ?? ''),
+                        'industry'      => (string) ($g['industry'] ?? ''),
                         'supportingDoc' => (string) ($g['supportingDoc'] ?? ''),
                     ];
                 }
@@ -611,6 +645,9 @@ class StaffController extends BaseController
                     'questions' => $selectedQuestions,
                     'responses' => $matchingResponses,
                 ],
+                'genderAnalytics'   => \App\Services\AnalyticsService::buildGenderAnalytics($liveGenderRecords, $liveEmploymentByKey),
+                'sectorAnalytics'   => \App\Services\AnalyticsService::buildSectorAnalytics($liveSectorCounts),
+                'industryAnalytics' => \App\Services\AnalyticsService::buildIndustryAnalytics($liveIndustryCounts, 10),
             ]);
         } catch (\Throwable $e) {
             log_message('error', 'StaffController::liveReportData failed: {msg}', ['msg' => $e->getMessage()]);
@@ -1027,16 +1064,28 @@ class StaffController extends BaseController
             ? ($filters['answer_filters'] ?? $filters['answerFilters'])
             : [];
 
-        // 3. Pre-fetch answers for this survey's responses
-        $responseIds = array_map(static fn ($r) => (int) $r['id'], $responseRows);
+        // 3. Pre-fetch answers ONCE for this survey via indexed JOIN (avoids O(K^2) CI4 whereIn bind expansion)
+        $responseIdSet = [];
+        foreach ($responseRows as $r) {
+            $responseIdSet[(int) $r['id']] = true;
+        }
         $answerRows = [];
-        if (! empty($responseIds)) {
-            $answerRows = $db->table('answers a')
-                ->select('a.id, a.response_id, a.question_id, a.choice_id, a.answer_text, a.answer_image_path, c.choice_text')
-                ->join('choices c', 'c.id = a.choice_id', 'left')
-                ->whereIn('a.response_id', $responseIds)
-                ->get()
-                ->getResultArray();
+        if ($responseIdSet !== []) {
+            if (! isset($this->surveyAnswersCache[$surveyId])) {
+                $this->surveyAnswersCache[$surveyId] = $db->table('answers a')
+                    ->select('a.id, a.response_id, a.question_id, a.choice_id, a.answer_text, a.answer_image_path, c.choice_text, q.question_text, q.analytics_key')
+                    ->join('responses r_ans', 'r_ans.id = a.response_id', 'inner')
+                    ->join('choices c', 'c.id = a.choice_id', 'left')
+                    ->join('questions q', 'q.id = a.question_id', 'left')
+                    ->where('r_ans.survey_id', $surveyId)
+                    ->get()
+                    ->getResultArray();
+            }
+            foreach ($this->surveyAnswersCache[$surveyId] as $ansRow) {
+                if (isset($responseIdSet[(int) ($ansRow['response_id'] ?? 0)])) {
+                    $answerRows[] = $ansRow;
+                }
+            }
         }
 
         $answersByResponseId = [];
@@ -1464,17 +1513,37 @@ class StaffController extends BaseController
             ];
         }
 
-        // 2. Fetch all raw answer rows for matching responses
+        // 2. Fetch all raw answer rows for matching responses (reuse request cache when available)
         $matchingResponseIds = array_values(array_filter(array_map('intval', array_column($matchingResponses, 'id'))));
         $rawAnswers = [];
         if (! empty($matchingResponseIds)) {
-            $rawAnswers = $db->table('answers a')
-                ->select('a.response_id, a.question_id, a.choice_id, a.answer_text, c.choice_text')
-                ->join('choices c', 'c.id = a.choice_id', 'left')
-                ->whereIn('a.response_id', $matchingResponseIds)
-                ->whereIn('a.question_id', $selectedQIds)
-                ->get()
-                ->getResultArray();
+            $matchingIdSet = array_fill_keys($matchingResponseIds, true);
+            $selectedQIdSet = array_fill_keys($selectedQIds, true);
+            $reusedFromCache = false;
+            foreach ($this->surveyAnswersCache as $cachedRows) {
+                foreach ($cachedRows as $cr) {
+                    $crRespId = (int) ($cr['response_id'] ?? 0);
+                    $crQId = (int) ($cr['question_id'] ?? 0);
+                    if (isset($matchingIdSet[$crRespId]) && isset($selectedQIdSet[$crQId])) {
+                        $rawAnswers[] = $cr;
+                        $reusedFromCache = true;
+                    }
+                }
+                if ($reusedFromCache) {
+                    break;
+                }
+            }
+            if (! $reusedFromCache) {
+                $respIdSql = implode(',', $matchingResponseIds);
+                $qIdSql = implode(',', $selectedQIds);
+                $rawAnswers = $db->table('answers a')
+                    ->select('a.response_id, a.question_id, a.choice_id, a.answer_text, c.choice_text')
+                    ->join('choices c', 'c.id = a.choice_id', 'left')
+                    ->where("a.response_id = ANY(ARRAY[{$respIdSql}]::int[])", null, false)
+                    ->where("a.question_id = ANY(ARRAY[{$qIdSql}]::int[])", null, false)
+                    ->get()
+                    ->getResultArray();
+            }
         }
 
         $defaultColKey = (string) array_key_first($hierarchy);
@@ -4188,13 +4257,24 @@ class StaffController extends BaseController
         $responseIds = array_values(array_filter(array_map(static fn (array $r): int => (int) ($r['id'] ?? 0), $responseRows)));
         $answersByResp = [];
         if (! empty($responseIds)) {
-            $answerRows = $db->table('answers a')
-                ->select('a.response_id, a.question_id, a.choice_id, a.answer_text, a.answer_image_path, c.choice_text, q.question_text, q.analytics_key')
-                ->join('choices c', 'c.id = a.choice_id', 'left')
-                ->join('questions q', 'q.id = a.question_id', 'left')
-                ->whereIn('a.response_id', $responseIds)
-                ->get()
-                ->getResultArray();
+            $respIdSet = array_fill_keys($responseIds, true);
+            if ($surveyId > 0 && isset($this->surveyAnswersCache[$surveyId])) {
+                $answerRows = [];
+                foreach ($this->surveyAnswersCache[$surveyId] as $cachedAns) {
+                    if (isset($respIdSet[(int) ($cachedAns['response_id'] ?? 0)])) {
+                        $answerRows[] = $cachedAns;
+                    }
+                }
+            } else {
+                $respIdSql = implode(',', $responseIds);
+                $answerRows = $db->table('answers a')
+                    ->select('a.response_id, a.question_id, a.choice_id, a.answer_text, a.answer_image_path, c.choice_text, q.question_text, q.analytics_key')
+                    ->join('choices c', 'c.id = a.choice_id', 'left')
+                    ->join('questions q', 'q.id = a.question_id', 'left')
+                    ->where("a.response_id = ANY(ARRAY[{$respIdSql}]::int[])", null, false)
+                    ->get()
+                    ->getResultArray();
+            }
 
             foreach ($answerRows as $ans) {
                 $rId = (int) ($ans['response_id'] ?? 0);
@@ -4264,14 +4344,18 @@ class StaffController extends BaseController
             }
 
             $resolvedEmploymentName = $exactEmploymentName !== '' ? $exactEmploymentName : $employmentName;
-            $classifiedStatus = \App\Services\AnalyticsService::classifyResponseAnswers($respAnswers);
+            $dims = \App\Services\AnalyticsService::classifyResponseDimensions($respAnswers);
+            $classifiedStatus = $dims['employment'];
             $isGainfullyEmp = \App\Services\AnalyticsService::isGainfullyEmployed($classifiedStatus);
 
             $info = [
-                'status' => \App\Services\AnalyticsService::displayStatus($classifiedStatus),
+                'status'         => \App\Services\AnalyticsService::displayStatus($classifiedStatus),
                 'classification' => $classifiedStatus,
-                'employment' => $isGainfullyEmp ? $resolvedEmploymentName : '',
-                'supportingDoc' => $supportingDoc,
+                'employment'     => $isGainfullyEmp ? $resolvedEmploymentName : '',
+                'sectorKey'      => is_array($dims['sector'] ?? null) ? (string) ($dims['sector']['key'] ?? '') : '',
+                'sectorLabel'    => is_array($dims['sector'] ?? null) ? (string) ($dims['sector']['label'] ?? '') : '',
+                'industry'       => is_string($dims['industry'] ?? null) ? $dims['industry'] : '',
+                'supportingDoc'  => $supportingDoc,
             ];
 
             $emailKey = strtolower(trim((string) ($resp['user_email'] ?? '')));
@@ -4288,7 +4372,7 @@ class StaffController extends BaseController
         // Fetch alumni joined with colleges and departments, strictly scoped to the logged-in user's campus/college/department
         $suffixSelect = \App\Models\AlumniModel::hasSuffixColumn() ? 'alumni.suffix, ' : '';
         $alumniBuilder = $db->table('alumni')
-            ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, ' . $suffixSelect . 'alumni.Email, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, c.College_Name AS College, c.Abbreviation AS College_Abbr, d.Department_Name AS Course, d.Abbreviation AS Course_Abbr')
+            ->select('alumni.id, alumni.alumni_id, alumni.FirstName, alumni.LastName, ' . $suffixSelect . 'alumni.Email, alumni.sex, alumni.GraduationYear, alumni.Status, alumni.College_ID, alumni.Department_ID, c.College_Name AS College, c.Abbreviation AS College_Abbr, d.Department_Name AS Course, d.Abbreviation AS Course_Abbr')
             ->join('colleges c', 'c.College_ID = alumni.College_ID', 'left')
             ->join('departments d', 'd.Department_ID = alumni.Department_ID', 'left')
             ->where("LOWER(COALESCE(alumni.\"Status\"::text, '')) !=", 'inactive');
@@ -4376,15 +4460,20 @@ class StaffController extends BaseController
 
             $gradStatus = $matchedInfo['status'] ?? 'Not Tracked';
             $groupsByProgram[$programName]['graduates'][] = [
-                'name' => $formattedName,
-                'alumniId' => $alumniRecordId,
-                'email' => $email,
-                'batch' => $gradYear,
-                'college' => $college !== '' ? $college : 'Unassigned College',
-                'collegeAbbr' => $collegeAbbr !== '' ? $collegeAbbr : ($college !== '' ? $college : 'N/A'),
-                'status' => $gradStatus,
-                'employment' => $matchedInfo['employment'] ?? '',
-                'supportingDoc' => $matchedInfo['supportingDoc'] ?? '',
+                'name'           => $formattedName,
+                'alumniId'       => $alumniRecordId,
+                'email'          => $email,
+                'sex'            => isset($al['sex']) ? (string) $al['sex'] : null,
+                'batch'          => $gradYear,
+                'college'        => $college !== '' ? $college : 'Unassigned College',
+                'collegeAbbr'    => $collegeAbbr !== '' ? $collegeAbbr : ($college !== '' ? $college : 'N/A'),
+                'status'         => $gradStatus,
+                'classification' => $matchedInfo['classification'] ?? null,
+                'employment'     => $matchedInfo['employment'] ?? '',
+                'sectorKey'      => $matchedInfo['sectorKey'] ?? '',
+                'sectorLabel'    => $matchedInfo['sectorLabel'] ?? '',
+                'industry'       => $matchedInfo['industry'] ?? '',
+                'supportingDoc'  => $matchedInfo['supportingDoc'] ?? '',
             ];
         }
 
@@ -5004,23 +5093,6 @@ class StaffController extends BaseController
                     $sheet->setCellValueExplicit("D{$currentRow}", \App\Services\ExportSanitizer::neutralizeFormula((string) ($grad['status'] ?? 'Not Tracked')), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                     $sheet->setCellValueExplicit("G{$currentRow}", \App\Services\ExportSanitizer::neutralizeFormula((string) ($grad['employment'] ?? '')), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
                     $sheet->setCellValueExplicit("H{$currentRow}", \App\Services\ExportSanitizer::neutralizeFormula((string) ($grad['supportingDoc'] ?? '')), \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
-
-                    $sheet->getStyle("B{$currentRow}")->getAlignment()
-                        ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
-                        ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
-                    $sheet->getStyle("C{$currentRow}")->getAlignment()
-                        ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT)
-                        ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
-                    $sheet->getStyle("D{$currentRow}:F{$currentRow}")->getAlignment()
-                        ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
-                        ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
-                    $sheet->getStyle("G{$currentRow}:H{$currentRow}")->getAlignment()
-                        ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT)
-                        ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
-
-                    $sheet->getStyle("B{$currentRow}:G{$currentRow}")->getBorders()->getAllBorders()->applyFromArray($thinBlackBorder);
-                    $sheet->getStyle("H{$currentRow}")->getBorders()->getAllBorders()->applyFromArray($thinGreyBorder);
-                    $sheet->getStyle("H{$currentRow}")->getBorders()->getRight()->applyFromArray($thinBlackBorder);
                     $sheet->getRowDimension($currentRow)->setRowHeight(15, 'px');
 
                     $currentRow++;
@@ -5028,6 +5100,23 @@ class StaffController extends BaseController
                 $endRow = $currentRow - 1;
 
                 if ($endRow >= $startRow) {
+                    // Range-level styling once per program block (eliminates O(N) per-cell style cloning overhead)
+                    $sheet->getStyle("B{$startRow}:B{$endRow}")->getAlignment()
+                        ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
+                        ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+                    $sheet->getStyle("C{$startRow}:C{$endRow}")->getAlignment()
+                        ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT)
+                        ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+                    $sheet->getStyle("D{$startRow}:F{$endRow}")->getAlignment()
+                        ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_CENTER)
+                        ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+                    $sheet->getStyle("G{$startRow}:H{$endRow}")->getAlignment()
+                        ->setHorizontal(\PhpOffice\PhpSpreadsheet\Style\Alignment::HORIZONTAL_LEFT)
+                        ->setVertical(\PhpOffice\PhpSpreadsheet\Style\Alignment::VERTICAL_CENTER);
+                    $sheet->getStyle("B{$startRow}:G{$endRow}")->getBorders()->getAllBorders()->applyFromArray($thinBlackBorder);
+                    $sheet->getStyle("H{$startRow}:H{$endRow}")->getBorders()->getAllBorders()->applyFromArray($thinGreyBorder);
+                    $sheet->getStyle("H{$startRow}:H{$endRow}")->getBorders()->getRight()->applyFromArray($thinBlackBorder);
+
                     if ($endRow > $startRow) {
                         $sheet->mergeCells("A{$startRow}:A{$endRow}");
                     }
@@ -5152,6 +5241,9 @@ class StaffController extends BaseController
 
         return $filepath;
     }
+
+    /** @var array<int, array<int, array<string, mixed>>> Request-scoped answer cache keyed by survey_id */
+    private array $surveyAnswersCache = [];
 
     private function getInstitutionHeaderName(): string
     {
@@ -8996,21 +9088,26 @@ class StaffController extends BaseController
                 ],
             ], 'success');
 
-            // Clean output buffers to prevent corrupting the binary XLSX file
-            while (ob_get_level() > 0) {
-                ob_end_clean();
+            $stream = fopen('php://temp', 'r+');
+            if ($stream === false) {
+                throw new \RuntimeException('Unable to open temporary stream for Excel export.');
             }
-
-            // Send XLSX headers
-            header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
-            header('Content-Disposition: attachment; filename="' . $filename . '"');
-            header('Cache-Control: max-age=0, no-cache, no-store, must-revalidate');
-            header('Pragma: public');
-            header('Expires: 0');
-
             $writer = new \PhpOffice\PhpSpreadsheet\Writer\Xlsx($spreadsheet);
-            $writer->save('php://output');
-            exit;
+            $writer->save($stream);
+            rewind($stream);
+            $xlsxBinary = (string) stream_get_contents($stream);
+            fclose($stream);
+
+            $safeFilename = preg_replace('/[^A-Za-z0-9._-]/', '_', (string) $filename) ?: 'payment_report.xlsx';
+
+            return $this->response
+                ->setStatusCode(200)
+                ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+                ->setHeader('Content-Disposition', 'attachment; filename="' . $safeFilename . '"')
+                ->setHeader('Cache-Control', 'max-age=0, no-cache, no-store, must-revalidate')
+                ->setHeader('Pragma', 'public')
+                ->setHeader('Expires', '0')
+                ->setBody($xlsxBinary);
         } catch (\Throwable $e) {
             $errMsg = 'Error exporting payment Excel report: ' . $e->getMessage();
             $this->logPaymentMonitoringActivity('export_payment_report', [

@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261206c">
+    <link rel="stylesheet" href="CoordinatorCommon.css?v=20261221b">
     <!-- Chart.js CDN & Shared Line Graph Theme -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha512-OCzUHf1XssNh1lvCVORQPouRIBXKe3hkZKMIhVhI7bh10TcncQhQxq1E3H18Eod9kqVdkgTHYXnMRI79RwCkOw==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
     <script src="../JS/LineChartTheme.js"></script>
@@ -228,6 +228,81 @@
                     </article>
                 </section>
 
+                <!-- College Sector, Industry & Gender Demographic Analytics -->
+                <section class="coord-charts-grid coord-workforce-grid">
+                    <!-- Chart 3: College Public vs. Private Sector -->
+                    <article class="coord-chart-card">
+                        <div class="coord-chart-header">
+                            <div class="coord-chart-title-wrap">
+                                <h3><i class="fas fa-building-columns"></i> College Public vs. Private Sector</h3>
+                                <p>Organization sector share among employed alumni in your college</p>
+                            </div>
+                            <span class="coord-chart-badge" id="coordSectorTotalBadge">0 Responses</span>
+                        </div>
+                        <div class="coord-chart-body">
+                            <div id="coordSectorChartContainer" class="coord-donut-layout">
+                                <div class="coord-donut-canvas-wrap">
+                                    <canvas id="coordSectorChart" aria-label="College Public vs. Private Sector Chart"></canvas>
+                                    <div class="coord-donut-center-metric">
+                                        <span class="coord-donut-pct" id="coordSectorCenterVal">0</span>
+                                        <span class="coord-donut-sub">Responses</span>
+                                    </div>
+                                </div>
+                                <div id="coordSectorLegend" class="coord-legend-stack"></div>
+                            </div>
+                            <div id="coordSectorEmptyState" class="coord-empty-state" hidden>
+                                <i class="fas fa-building-columns" aria-hidden="true"></i>
+                                <p>No public/private sector responses recorded yet for this college.</p>
+                                <span>Populates automatically when alumni submit surveys containing the pre-made Employment Information questions.</span>
+                            </div>
+                        </div>
+                    </article>
+
+                    <!-- Chart 4: College Gender & Employability Breakdown -->
+                    <article class="coord-chart-card">
+                        <div class="coord-chart-header">
+                            <div class="coord-chart-title-wrap">
+                                <h3><i class="fas fa-venus-mars"></i> College Gender &amp; Employability</h3>
+                                <p>Active graduates and employment parity by sex in your college</p>
+                            </div>
+                            <span class="coord-chart-badge" id="coordGenderTotalBadge">0 Active</span>
+                        </div>
+                        <div class="coord-chart-body">
+                            <div id="coordGenderChartContainer" class="coord-bar-wrap">
+                                <canvas id="coordGenderChart" aria-label="College Gender and Employability Chart"></canvas>
+                            </div>
+                            <div id="coordGenderPills" class="coord-gender-pills"></div>
+                            <div id="coordGenderEmptyState" class="coord-empty-state" hidden>
+                                <i class="fas fa-venus-mars" aria-hidden="true"></i>
+                                <p>No active alumni records found for this college and batch selection.</p>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
+                <!-- Chart 5: Full-Width College Industry Sector Distribution -->
+                <section class="coord-industry-section">
+                    <article class="coord-chart-card">
+                        <div class="coord-chart-header">
+                            <div class="coord-chart-title-wrap">
+                                <h3><i class="fas fa-industry"></i> College Industry Sector Distribution</h3>
+                                <p>Ranked CHED / PSIC industry placement of employed graduates in your college</p>
+                            </div>
+                            <span class="coord-chart-badge" id="coordIndustryTotalBadge">0 Respondents</span>
+                        </div>
+                        <div class="coord-chart-body">
+                            <div id="coordIndustryChartContainer" class="coord-industry-wrap">
+                                <canvas id="coordIndustryChart" aria-label="College Industry Sector Distribution Chart"></canvas>
+                            </div>
+                            <div id="coordIndustryEmptyState" class="coord-empty-state" hidden>
+                                <i class="fas fa-industry" aria-hidden="true"></i>
+                                <p>No industry sector responses recorded yet for this college.</p>
+                                <span>Industry analytics update live as employed alumni complete the pre-made Employment Information questions.</span>
+                            </div>
+                        </div>
+                    </article>
+                </section>
+
                 <!-- Priority Queue & Tracer Health Operations -->
                 <section class="coord-ops-grid">
                     <article class="coord-ops-card">
@@ -305,6 +380,6 @@
         </div>
     </div>
 
-    <script src="CoordinatorCommon.js?v=20261221a"></script>
+    <script src="CoordinatorCommon.js?v=20261221b"></script>
 </body>
 </html>

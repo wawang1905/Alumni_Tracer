@@ -1241,6 +1241,14 @@ class AlumniController extends BaseController
         ];
         $rawSuffix = (string) $this->request->getPost('suffix');
         $rawCustomSuffix = (string) $this->request->getPost('custom_suffix');
+        $rawSex = trim((string) ($this->request->getPost('sex') ?? $this->request->getPost('gender') ?? ''));
+        $normalizedSex = \App\Services\AnalyticsService::normalizeOptionalSexInput($rawSex);
+        if ($rawSex !== '' && $normalizedSex === null) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Sex must be Male or Female (or leave blank).',
+            ]);
+        }
 
         $suffixCheck = \App\Models\AlumniModel::normalizeSuffix($rawSuffix, $rawCustomSuffix);
         if (! $suffixCheck['ok']) {
@@ -1317,6 +1325,9 @@ class AlumniController extends BaseController
         $insertPayload['Department_ID'] = (int) $department['id'];
         if (\App\Models\AlumniModel::hasSuffixColumn()) {
             $insertPayload['suffix'] = $suffixCheck['value'];
+        }
+        if ($normalizedSex !== null) {
+            $insertPayload['sex'] = $normalizedSex;
         }
 
         $this->alumniModel->insert($insertPayload);
@@ -1485,6 +1496,8 @@ class AlumniController extends BaseController
             $rowGraduationYear = $getFirstNonEmpty($row, $headerIndices['graduationyear'] ?? []);
             $college = $getFirstNonEmpty($row, $headerIndices['college'] ?? []);
             $department = $getFirstNonEmpty($row, array_merge($headerIndices['department'] ?? [], $headerIndices['course'] ?? []));
+            $rawSex = $getFirstNonEmpty($row, array_merge($headerIndices['sex'] ?? [], $headerIndices['gender'] ?? []));
+            $normalizedSex = \App\Services\AnalyticsService::normalizeOptionalSexInput($rawSex);
             $excelRowNumber = $rowIndex + 2;
 
             // Graduation year is still required.
@@ -1541,6 +1554,7 @@ class AlumniController extends BaseController
                 'Status' => $hasCompleteInfo ? 'pending' : 'incomplete',
                 'College_ID' => (int) $college['id'],
                 'Department_ID' => (int) $department['id'],
+                'sex' => $normalizedSex,
             ];
         }
 
@@ -3691,12 +3705,17 @@ XML;
             ]);
         }
 
-        return $this->response
+        $disposition = str_contains(strtolower($mimeType), 'pdf') ? 'attachment' : 'inline';
+        $resp = $this->response
             ->setHeader('Content-Type', $mimeType)
             ->setHeader('Cache-Control', 'private, no-store, max-age=0')
             ->setHeader('X-Content-Type-Options', 'nosniff')
-            ->setHeader('Content-Disposition', 'inline; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($row['Original_Name'] ?? 'employment_proof')) . '"')
-            ->setBody((string) file_get_contents($filePath));
+            ->setHeader('Content-Disposition', $disposition . '; filename="' . preg_replace('/[^A-Za-z0-9._-]/', '_', (string) ($row['Original_Name'] ?? 'employment_proof')) . '"');
+        if ($disposition === 'attachment') {
+            $resp->setHeader('Content-Security-Policy', 'sandbox');
+        }
+
+        return $resp->setBody((string) file_get_contents($filePath));
     }
 
     /**
@@ -3823,6 +3842,8 @@ XML;
             $this->request
         );
 
+        $campusMeta = $this->resolveCampusIdCardMeta((int) ($row['Campus_ID'] ?? 0), (string) ($row['Campus_Name'] ?? ''));
+
         return $this->response->setJSON([
             'success'   => true,
             'available' => true,
@@ -3846,6 +3867,9 @@ XML;
                 'emergency_contact_name'   => $dbEmName !== '' ? $dbEmName : $extra['emergency_contact_name'],
                 'emergency_contact_number' => $dbEmContact !== '' ? $dbEmContact : $extra['emergency_contact_number'],
                 'membership_label'         => 'LIFETIME MEMBER',
+                'assoc_name'               => $campusMeta['assoc_name'],
+                'signatory_name'           => $campusMeta['signatory_name'],
+                'signatory_title'          => $campusMeta['signatory_title'],
                 'has_id_picture'           => $hasIdPicture,
                 'id_picture_url'           => $idPictureUrl,
                 'has_profile_picture'      => $hasIdPicture,

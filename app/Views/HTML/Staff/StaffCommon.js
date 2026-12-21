@@ -889,6 +889,13 @@ function populateAlumniDigitalIdModal(data) {
     setElText('digitalIdAddress', String(data.home_address || '').trim() || '—');
     setElText('digitalIdEmergencyName', String(data.emergency_contact_name || '').trim() || '—');
     setElText('digitalIdEmergencyNumber', String(data.emergency_contact_number || '').trim() || '—');
+
+    const assocName = String(data.assoc_name || '').trim() || 'USTP ALUMNI ASSOCIATION';
+    const signatoryName = String(data.signatory_name || '').trim() || 'ALUMNI ASSOCIATION PRESIDENT';
+    const signatoryTitle = String(data.signatory_title || '').trim() || `${assocName} PRESIDENT`;
+    setElText('digitalIdAssocName', assocName.toUpperCase());
+    setElText('digitalIdSignatoryName', signatoryName.toUpperCase());
+    setElText('digitalIdSignatoryTitle', signatoryTitle.toUpperCase());
 }
 
 function updateDigitalIdPrintMode() {
@@ -3203,6 +3210,7 @@ async function addAlumni() {
     const lastName = (document.getElementById('alumniLastName')?.value || '').trim();
     const suffix = (document.getElementById('alumniSuffix')?.value || '').trim();
     const customSuffix = (document.getElementById('alumniCustomSuffix')?.value || '').trim();
+    const sex = (document.getElementById('alumniSex')?.value || '').trim();
     const graduationYear = String(selectedAlumniBatchYear);
     const status = document.getElementById('alumniStatus')?.value || 'pending';
     const college = (document.getElementById('alumniCollege')?.value || selectedAlumniCollege || '').trim();
@@ -3244,6 +3252,9 @@ async function addAlumni() {
         formData.append('firstName', firstName);
         formData.append('suffix', suffix);
         formData.append('custom_suffix', suffix === 'Other' ? customSuffix : '');
+        if (sex) {
+            formData.append('sex', sex);
+        }
         formData.append('graduationYear', graduationYear);
         formData.append('status', status);
         formData.append('college', college);
@@ -5116,11 +5127,12 @@ const WIZARD_PREMADE_CATEGORIES = [
         questions: [
             {
                 id: 'q_premade_employment_status',
+                analyticsKey: 'employment_status',
                 text: 'What is your employment status?',
                 type: 'multiple_choice',
                 required: true,
                 isPreMade: true,
-                options: ['Employed', 'Unemployed'],
+                options: ['Employed', 'Self-Employed', 'Unemployed'],
             },
         ],
     },
@@ -5131,6 +5143,7 @@ const WIZARD_PREMADE_CATEGORIES = [
         questions: [
             {
                 id: 'q_premade_time_to_first_job',
+                analyticsKey: 'time_to_first_job',
                 text: 'How long did it take you to find your first job after graduation?',
                 type: 'multiple_choice',
                 required: true,
@@ -5145,6 +5158,7 @@ const WIZARD_PREMADE_CATEGORIES = [
             },
             {
                 id: 'q_premade_job_related_to_degree',
+                analyticsKey: 'curriculum_alignment',
                 text: 'Is your job related to your degree?',
                 type: 'multiple_choice',
                 required: true,
@@ -5157,11 +5171,48 @@ const WIZARD_PREMADE_CATEGORIES = [
             },
             {
                 id: 'q_premade_employment_company_name',
+                analyticsKey: 'company_name',
                 text: 'Name of Employment, Business, or Company',
                 type: 'text',
                 required: true,
                 isPreMade: true,
                 options: [],
+            },
+            {
+                id: 'q_premade_employment_sector',
+                analyticsKey: 'employment_sector',
+                text: 'What sector or type of organization are you employed in?',
+                type: 'multiple_choice',
+                required: true,
+                isPreMade: true,
+                options: [
+                    'Public / Government',
+                    'Private Sector',
+                    'Self-Employed / Own Business',
+                    'NGO / Non-Profit',
+                ],
+            },
+            {
+                id: 'q_premade_industry_sector',
+                analyticsKey: 'industry_sector',
+                text: 'Which industry sector does your current work belong to?',
+                type: 'multiple_choice',
+                required: true,
+                isPreMade: true,
+                options: [
+                    'Information Technology & BPO',
+                    'Education & Academe',
+                    'Agriculture, Forestry & Fisheries',
+                    'Engineering, Construction & Manufacturing',
+                    'Government & Public Administration',
+                    'Business, Finance & Banking',
+                    'Healthcare & Medical Services',
+                    'Wholesale, Retail & Trade',
+                    'Hospitality, Tourism & Food Service',
+                    'Transportation & Logistics',
+                    'Media, Arts & Communications',
+                    'Other Industry',
+                ],
             },
         ],
     },
@@ -5189,6 +5240,19 @@ function wizardGetPreMadeCategorySpec(categoryOrName) {
 }
 
 function wizardGetPreMadeQuestionSpec(questionOrText) {
+    const rawKey = typeof questionOrText === 'object' && questionOrText !== null
+        ? String(questionOrText.analyticsKey || questionOrText.analytics_key || '').trim().toLowerCase()
+        : '';
+    if (rawKey) {
+        for (const catSpec of WIZARD_PREMADE_CATEGORIES) {
+            for (const qSpec of catSpec.questions) {
+                if (String(qSpec.analyticsKey || '').toLowerCase() === rawKey) {
+                    return qSpec;
+                }
+            }
+        }
+    }
+
     const rawText = typeof questionOrText === 'string'
         ? questionOrText
         : (questionOrText?.text || questionOrText?.question_text || '');
@@ -5222,6 +5286,7 @@ function wizardClonePreMadeCategories() {
         isPreMade: true,
         questions: cat.questions.map((q) => ({
             id: q.id,
+            analyticsKey: q.analyticsKey || null,
             text: q.text,
             type: q.type,
             required: true,
@@ -5273,6 +5338,7 @@ function wizardEnsurePreMadeStructure(data) {
                 (q) => wizardGetPreMadeQuestionSpec(q)?.id === qSpec.id || String(q?.id) === qSpec.id
             );
             if (existingQ) {
+                existingQ.analyticsKey = qSpec.analyticsKey || existingQ.analyticsKey || null;
                 existingQ.text = qSpec.text;
                 existingQ.type = qSpec.type;
                 existingQ.required = true;
@@ -5281,6 +5347,7 @@ function wizardEnsurePreMadeStructure(data) {
             } else {
                 missingPreMadeQuestions.push({
                     id: qSpec.id,
+                    analyticsKey: qSpec.analyticsKey || null,
                     text: qSpec.text,
                     type: qSpec.type,
                     required: true,
@@ -6781,11 +6848,14 @@ function buildSurveyCategoriesPayload() {
             questions: (Array.isArray(category.questions) ? category.questions : []).map((question, qIdx) => {
                 const stableQId = question.id || `q_${catIndex + 1}_${qIdx + 1}`;
                 question.id = stableQId;
+                const preMadeSpec = wizardGetPreMadeQuestionSpec(question);
+                const resolvedAnalyticsKey = String(question.analyticsKey || question.analytics_key || preMadeSpec?.analyticsKey || '').trim() || null;
                 return {
                     id: stableQId,
                     text: String(question.text || '').trim(),
                     type: question.type,
                     required: question.required !== false && question.required !== 0 && question.required !== '0',
+                    analyticsKey: resolvedAnalyticsKey,
                     order_index: qIdx + 1,
                     ratingMin: question.type === 'rating' ? (question.ratingMin ?? 1) : null,
                     ratingMax: question.type === 'rating' ? (question.ratingMax ?? 5) : null,
@@ -7274,6 +7344,7 @@ function wizardLoadDataFromSurvey(survey) {
                 name: category.name || 'General',
                 questions: (category.questions || []).map((question) => ({
                     id: question.id !== undefined && question.id !== null ? String(question.id) : `q_${Date.now()}_${Math.random()}`,
+                    analyticsKey: question.analyticsKey || question.analytics_key || null,
                     text: question.text || '',
                     type: question.type || 'text',
                     required: question.required !== false && question.required !== 0 && question.required !== '0',
@@ -8057,6 +8128,319 @@ function renderCurriculumAlignmentCardState(state, alignment = null) {
     }
 }
 
+let staffSectorChartInstance = null;
+let staffGenderChartInstance = null;
+let staffIndustryChartInstance = null;
+
+const WORKFORCE_SECTOR_COLORS = {
+    public: '#1b365d',
+    private: '#2563eb',
+    self_employed: '#10b981',
+    ngo: '#f59e0b',
+    other: '#64748b',
+};
+
+function renderStaffSectorChart(sectorAnalytics) {
+    const canvas = document.getElementById('sectorDistributionChart');
+    const containerEl = document.getElementById('sectorChartContainer');
+    const legendEl = document.getElementById('sectorDistributionLegend');
+    const centerEl = document.getElementById('sectorCenterTotal');
+    const emptyEl = document.getElementById('sectorEmptyState');
+    if (!canvas || typeof Chart === 'undefined') return;
+
+    if (staffSectorChartInstance) {
+        staffSectorChartInstance.destroy();
+        staffSectorChartInstance = null;
+    }
+
+    const total = Number(sectorAnalytics?.totalAnswered || 0);
+    const items = Array.isArray(sectorAnalytics?.items) ? sectorAnalytics.items.filter((it) => Number(it?.count || 0) > 0) : [];
+
+    if (centerEl) centerEl.textContent = total.toLocaleString();
+
+    if (total === 0 || items.length === 0) {
+        if (containerEl) containerEl.hidden = true;
+        if (emptyEl) emptyEl.hidden = false;
+        if (legendEl) legendEl.innerHTML = '';
+        return;
+    }
+
+    if (containerEl) containerEl.hidden = false;
+    if (emptyEl) emptyEl.hidden = true;
+
+    const labels = items.map((it) => String(it.label || 'Other Sector'));
+    const counts = items.map((it) => Number(it.count || 0));
+    const colors = items.map((it) => WORKFORCE_SECTOR_COLORS[it.key] || '#64748b');
+
+    const ctx = canvas.getContext('2d');
+    staffSectorChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels,
+            datasets: [{
+                data: counts,
+                backgroundColor: colors,
+                borderWidth: 2,
+                borderColor: '#ffffff',
+                hoverOffset: 6,
+            }],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '70%',
+            animation: { duration: 450 },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#0f172a',
+                    padding: 10,
+                    cornerRadius: 8,
+                    callbacks: {
+                        label: (tipCtx) => {
+                            const item = items[tipCtx.dataIndex];
+                            const pct = Number(item?.pct || 0).toFixed(1);
+                            return ` ${item?.label || ''}: ${Number(item?.count || 0).toLocaleString()} (${pct}%)`;
+                        },
+                    },
+                },
+            },
+        },
+    });
+
+    if (legendEl) {
+        legendEl.innerHTML = items.map((it) => {
+            const color = WORKFORCE_SECTOR_COLORS[it.key] || '#64748b';
+            const pct = Number(it.pct || 0).toFixed(1);
+            return `
+                <div class="workforce-legend-row">
+                    <div class="workforce-legend-info">
+                        <span class="workforce-swatch" style="background:${color};"></span>
+                        <span class="workforce-legend-name">${escapeHtml(it.label || 'Other Sector')}</span>
+                    </div>
+                    <div class="workforce-legend-data">
+                        <span class="workforce-legend-count">${Number(it.count || 0).toLocaleString()}</span>
+                        <span class="workforce-legend-pct">${pct}%</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+}
+
+function renderStaffGenderChart(genderAnalytics) {
+    const canvas = document.getElementById('genderAnalyticsChart');
+    const containerEl = document.getElementById('genderChartContainer');
+    const pillsEl = document.getElementById('genderSummaryPills');
+    const emptyEl = document.getElementById('genderEmptyState');
+    if (!canvas || typeof Chart === 'undefined') return;
+
+    if (staffGenderChartInstance) {
+        staffGenderChartInstance.destroy();
+        staffGenderChartInstance = null;
+    }
+
+    const totalActive = Number(genderAnalytics?.totalActive || 0);
+    const groups = Array.isArray(genderAnalytics?.groups) ? genderAnalytics.groups : [];
+
+    if (totalActive === 0 || groups.length === 0) {
+        if (containerEl) containerEl.hidden = true;
+        if (pillsEl) pillsEl.innerHTML = '';
+        if (emptyEl) emptyEl.hidden = false;
+        return;
+    }
+
+    if (containerEl) containerEl.hidden = false;
+    if (emptyEl) emptyEl.hidden = true;
+
+    const labels = groups.map((g) => String(g.label || 'Unspecified'));
+    const employed = groups.map((g) => Number(g.employed || 0));
+    const unemployed = groups.map((g) => Number(g.unemployed || 0));
+    const notTracked = groups.map((g) => Number(g.notTracked || 0));
+
+    const ctx = canvas.getContext('2d');
+    staffGenderChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: 'Employed',
+                    data: employed,
+                    backgroundColor: '#10b981',
+                    hoverBackgroundColor: '#059669',
+                    borderRadius: 6,
+                    borderSkipped: false,
+                    maxBarThickness: 32,
+                },
+                {
+                    label: 'Unemployed',
+                    data: unemployed,
+                    backgroundColor: '#f43f5e',
+                    hoverBackgroundColor: '#e11d48',
+                    borderRadius: 6,
+                    borderSkipped: false,
+                    maxBarThickness: 32,
+                },
+                {
+                    label: 'Not Tracked',
+                    data: notTracked,
+                    backgroundColor: '#94a3b8',
+                    hoverBackgroundColor: '#64748b',
+                    borderRadius: 6,
+                    borderSkipped: false,
+                    maxBarThickness: 32,
+                },
+            ],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 450 },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: {
+                    position: 'top',
+                    align: 'end',
+                    labels: {
+                        boxWidth: 11,
+                        boxHeight: 11,
+                        borderRadius: 3,
+                        useBorderRadius: true,
+                        font: { size: 11.5, weight: '600' },
+                    },
+                },
+                tooltip: {
+                    backgroundColor: '#0f172a',
+                    padding: 10,
+                    cornerRadius: 8,
+                },
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { weight: '600', size: 12 } },
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: '#f1f5f9' },
+                    ticks: { precision: 0 },
+                },
+            },
+        },
+    });
+
+    if (pillsEl) {
+        pillsEl.innerHTML = groups.map((g) => {
+            const label = String(g.label || 'Unspecified');
+            const total = Number(g.total || 0);
+            const sharePct = Number(g.sharePct || 0).toFixed(1);
+            const empRate = Number(g.employmentRate || 0).toFixed(1);
+            const tracked = Number(g.tracked || 0);
+            const toneClass = label === 'Male' ? 'pill-male' : (label === 'Female' ? 'pill-female' : 'pill-neutral');
+            const rateCopy = tracked > 0 ? `${empRate}% employed` : 'No tracked responses yet';
+            return `
+                <div class="workforce-gender-pill ${toneClass}">
+                    <span class="wgp-title">${escapeHtml(label)}</span>
+                    <span class="wgp-count">${total.toLocaleString()} <small>(${sharePct}%)</small></span>
+                    <span class="wgp-rate">${escapeHtml(rateCopy)}</span>
+                </div>
+            `;
+        }).join('');
+    }
+}
+
+function renderStaffIndustryChart(industryAnalytics) {
+    const canvas = document.getElementById('industryDistributionChart');
+    const containerEl = document.getElementById('industryChartContainer');
+    const badgeEl = document.getElementById('industryTotalBadge');
+    const emptyEl = document.getElementById('industryEmptyState');
+    if (!canvas || typeof Chart === 'undefined') return;
+
+    if (staffIndustryChartInstance) {
+        staffIndustryChartInstance.destroy();
+        staffIndustryChartInstance = null;
+    }
+
+    const total = Number(industryAnalytics?.totalAnswered || 0);
+    const items = Array.isArray(industryAnalytics?.items) ? industryAnalytics.items.filter((it) => Number(it?.count || 0) > 0) : [];
+
+    if (badgeEl) {
+        badgeEl.textContent = `${total.toLocaleString()} Respondent${total === 1 ? '' : 's'}`;
+    }
+
+    if (total === 0 || items.length === 0) {
+        if (containerEl) containerEl.hidden = true;
+        if (emptyEl) emptyEl.hidden = false;
+        return;
+    }
+
+    if (containerEl) {
+        containerEl.hidden = false;
+        containerEl.style.height = `${Math.max(240, items.length * 42 + 44)}px`;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+
+    const labels = items.map((it) => String(it.label || 'Other Industry'));
+    const counts = items.map((it) => Number(it.count || 0));
+    const palette = [
+        '#1b365d', '#2563eb', '#0284c7', '#0891b2', '#059669',
+        '#10b981', '#d97706', '#ea580c', '#7c3aed', '#64748b',
+    ];
+    const barColors = items.map((_, i) => palette[i % palette.length]);
+
+    const ctx = canvas.getContext('2d');
+    staffIndustryChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: 'Employed Alumni',
+                data: counts,
+                backgroundColor: barColors,
+                borderRadius: 6,
+                borderSkipped: false,
+                maxBarThickness: 26,
+            }],
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 450 },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#0f172a',
+                    padding: 10,
+                    cornerRadius: 8,
+                    callbacks: {
+                        label: (tipCtx) => {
+                            const item = items[tipCtx.dataIndex];
+                            const pct = Number(item?.pct || 0).toFixed(1);
+                            return ` ${Number(item?.count || 0).toLocaleString()} alumni (${pct}%)`;
+                        },
+                    },
+                },
+            },
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    grid: { color: '#f1f5f9' },
+                    ticks: { precision: 0 },
+                },
+                y: {
+                    grid: { display: false },
+                    ticks: {
+                        font: { size: 12, weight: '600' },
+                        color: '#1e293b',
+                    },
+                },
+            },
+        },
+    });
+}
+
 // Load dashboard data
 async function loadDashboardData(batchYear = null, options = {}) {
     const silent = Boolean(options && options.silent);
@@ -8118,6 +8502,15 @@ async function loadDashboardData(batchYear = null, options = {}) {
         }
         if (document.getElementById('timeToFirstJobValue')) {
             renderTimeToFirstJobCardState('ready', data.timeToFirstEmployment || null);
+        }
+        if (document.getElementById('sectorDistributionChart')) {
+            renderStaffSectorChart(data.sectorAnalytics || null);
+        }
+        if (document.getElementById('genderAnalyticsChart')) {
+            renderStaffGenderChart(data.genderAnalytics || null);
+        }
+        if (document.getElementById('industryDistributionChart')) {
+            renderStaffIndustryChart(data.industryAnalytics || null);
         }
 
         window._dashboardDistributionEmployment = data.distributionEmployment || null;

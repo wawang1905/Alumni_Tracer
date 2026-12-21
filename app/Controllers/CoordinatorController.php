@@ -144,7 +144,7 @@ class CoordinatorController extends BaseController
         $db = \Config\Database::connect();
 
         $alumniBuilder = $db->table('alumni a')
-            ->select('a.id, a.alumni_id, a."Email", a."GraduationYear", a."Status", a."College_ID", a."Department_ID", d."Department_Name"')
+            ->select('a.id, a.alumni_id, a."Email", a.sex, a."GraduationYear", a."Status", a."College_ID", a."Department_ID", d."Department_Name"')
             ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
             ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left');
 
@@ -183,6 +183,7 @@ class CoordinatorController extends BaseController
 
         // Map survey responses from alumni in this department
         $statusByEmail = [];
+        $dimsByEmail = [];
         $totalResponses = 0;
         $reviewedCount = 0;
         $pendingReviewCount = 0;
@@ -192,9 +193,11 @@ class CoordinatorController extends BaseController
             $respRows = $db->table('responses sr')
                 ->select('sr.id, sr.user_email, sr.review_status, sr.submitted_at')
                 ->orderBy('sr.submitted_at', 'DESC')
+                ->orderBy('sr.id', 'DESC')
                 ->get()
                 ->getResultArray();
 
+            $latestRespIdByEmail = [];
             $matchingResponseIds = [];
             foreach ($respRows as $rr) {
                 $em = strtolower(trim((string) ($rr['user_email'] ?? '')));
@@ -208,20 +211,21 @@ class CoordinatorController extends BaseController
                     } else {
                         $pendingReviewCount++;
                     }
-                    if (! isset($statusByEmail[$em])) {
-                        $statusByEmail[$em] = (int) $rr['id'];
+                    if (! isset($latestRespIdByEmail[$em])) {
+                        $latestRespIdByEmail[$em] = (int) $rr['id'];
                         $matchingResponseIds[] = (int) $rr['id'];
                     }
                 }
             }
 
-            $empByRespId = [];
+            $dimsByRespId = [];
             if (! empty($matchingResponseIds)) {
+                $respIdSql = implode(',', array_map('intval', $matchingResponseIds));
                 $ansRows = $db->table('answers a')
                     ->select('a.response_id, a.answer_text, c.choice_text, q.question_text, q.analytics_key')
                     ->join('choices c', 'c.id = a.choice_id', 'left')
                     ->join('questions q', 'q.id = a.question_id', 'left')
-                    ->whereIn('a.response_id', $matchingResponseIds)
+                    ->where("a.response_id = ANY(ARRAY[{$respIdSql}]::int[])", null, false)
                     ->get()
                     ->getResultArray();
 
@@ -230,18 +234,16 @@ class CoordinatorController extends BaseController
                     $ansByResp[(int) $ans['response_id']][] = $ans;
                 }
                 foreach ($ansByResp as $rId => $respAnsList) {
-                    $cls = \App\Services\AnalyticsService::classifyResponseAnswers($respAnsList);
-                    if ($cls !== null) {
-                        $empByRespId[$rId] = $cls;
-                    }
+                    $dimsByRespId[$rId] = \App\Services\AnalyticsService::classifyResponseDimensions($respAnsList);
                 }
             }
 
-            foreach ($statusByEmail as $em => $rId) {
-                if (isset($empByRespId[$rId])) {
-                    $statusByEmail[$em] = $empByRespId[$rId];
-                } else {
-                    unset($statusByEmail[$em]);
+            foreach ($latestRespIdByEmail as $em => $rId) {
+                if (isset($dimsByRespId[$rId])) {
+                    $dimsByEmail[$em] = $dimsByRespId[$rId];
+                    if (($dimsByRespId[$rId]['employment'] ?? null) !== null) {
+                        $statusByEmail[$em] = $dimsByRespId[$rId]['employment'];
+                    }
                 }
             }
         }
@@ -252,6 +254,10 @@ class CoordinatorController extends BaseController
         $notTrackedCount = 0;
         $inactiveExcluded = 0;
         $cohortBuckets = [];
+        $activeGenderRecords = [];
+        $employmentByAlumniKey = [];
+        $sectorCounts = [];
+        $industryCounts = [];
 
         foreach ($scopedAlumni as $a) {
             if (! \App\Services\AnalyticsService::isActiveForCurrentAnalytics((string) ($a['Status'] ?? ''))) {
@@ -263,8 +269,16 @@ class CoordinatorController extends BaseController
                 $cohortBuckets[$yr] = ['employed' => 0, 'unemployed' => 0, 'notTracked' => 0];
             }
 
+            $alKey = 'id:' . (int) ($a['id'] ?? 0);
+            $activeGenderRecords[] = [
+                'key'    => $alKey,
+                'sex'    => isset($a['sex']) ? (string) $a['sex'] : null,
+                'status' => (string) ($a['Status'] ?? ''),
+            ];
+
             $em = strtolower(trim((string) ($a['Email'] ?? '')));
             if ($em !== '' && isset($statusByEmail[$em])) {
+                $employmentByAlumniKey[$alKey] = $statusByEmail[$em];
                 if ($statusByEmail[$em] === 'unemployed') {
                     $unemployedCount++;
                     $cohortBuckets[$yr]['unemployed']++;
@@ -279,7 +293,25 @@ class CoordinatorController extends BaseController
                 $notTrackedCount++;
                 $cohortBuckets[$yr]['notTracked']++;
             }
+
+            if ($em !== '' && isset($dimsByEmail[$em])) {
+                $dims = $dimsByEmail[$em];
+                if (($dims['employment'] ?? null) !== 'unemployed') {
+                    if (is_array($dims['sector'] ?? null) && ! empty($dims['sector']['key'])) {
+                        $sKey = (string) $dims['sector']['key'];
+                        $sectorCounts[$sKey] = ($sectorCounts[$sKey] ?? 0) + 1;
+                    }
+                    if (is_string($dims['industry'] ?? null) && $dims['industry'] !== '') {
+                        $indLabel = $dims['industry'];
+                        $industryCounts[$indLabel] = ($industryCounts[$indLabel] ?? 0) + 1;
+                    }
+                }
+            }
         }
+
+        $genderAnalytics = \App\Services\AnalyticsService::buildGenderAnalytics($activeGenderRecords, $employmentByAlumniKey);
+        $sectorAnalytics = \App\Services\AnalyticsService::buildSectorAnalytics($sectorCounts);
+        $industryAnalytics = \App\Services\AnalyticsService::buildIndustryAnalytics($industryCounts, 10);
 
         ksort($cohortBuckets);
         $metrics = \App\Services\AnalyticsService::computeMetrics($employedOnly, $selfEmployedCount, $unemployedCount, $notTrackedCount, $inactiveExcluded);
@@ -350,6 +382,9 @@ class CoordinatorController extends BaseController
                 'pendingCount'      => $pendingPayCount,
                 'verifiedCount'     => $verifiedPayCount,
             ],
+            'genderAnalytics'   => $genderAnalytics,
+            'sectorAnalytics'   => $sectorAnalytics,
+            'industryAnalytics' => $industryAnalytics,
         ]);
     }
 
@@ -1658,7 +1693,7 @@ class CoordinatorController extends BaseController
 
         // 2. Fetch alumni strictly within verified Campus -> College scope (and optional selected batch)
         $alumniBuilder = $db->table('alumni a')
-            ->select('a.id, a.alumni_id, a."Email", a."GraduationYear", a."Status"')
+            ->select('a.id, a.alumni_id, a."Email", a.sex, a."GraduationYear", a."Status"')
             ->join('colleges c', 'c."College_ID" = a."College_ID"', 'left')
             ->join('departments d', 'd."Department_ID" = a."Department_ID"', 'left');
 
@@ -1685,7 +1720,8 @@ class CoordinatorController extends BaseController
         }
 
         // 3. Map responses strictly from the LATEST survey for these alumni
-        $statusByEmail = []; // email => 'Employed' | 'Unemployed'
+        $statusByEmail = []; // email => 'employed' | 'self_employed' | 'unemployed'
+        $dimsByEmail = [];
         $totalResponses = 0;
         $reviewedCount = 0;
         $pendingCount = 0;
@@ -1696,6 +1732,7 @@ class CoordinatorController extends BaseController
                 ->select('sr.id, sr.user_email, sr.review_status, sr.submitted_at')
                 ->where('sr.survey_id', $latestSurveyId)
                 ->orderBy('sr.submitted_at', 'DESC')
+                ->orderBy('sr.id', 'DESC')
                 ->get()
                 ->getResultArray();
 
@@ -1720,13 +1757,14 @@ class CoordinatorController extends BaseController
                 }
             }
 
-            $empByRespId = [];
+            $dimsByRespId = [];
             if ($matchingResponseIds !== []) {
+                $respIdSql = implode(',', array_map('intval', $matchingResponseIds));
                 $ansRows = $db->table('answers a')
                     ->select('a.response_id, a.answer_text, c.choice_text, q.question_text, q.analytics_key')
                     ->join('choices c', 'c.id = a.choice_id', 'left')
                     ->join('questions q', 'q.id = a.question_id', 'left')
-                    ->whereIn('a.response_id', $matchingResponseIds)
+                    ->where("a.response_id = ANY(ARRAY[{$respIdSql}]::int[])", null, false)
                     ->get()
                     ->getResultArray();
 
@@ -1735,16 +1773,16 @@ class CoordinatorController extends BaseController
                     $ansByResp[(int) $ans['response_id']][] = $ans;
                 }
                 foreach ($ansByResp as $rId => $respAnsList) {
-                    $cls = \App\Services\AnalyticsService::classifyResponseAnswers($respAnsList);
-                    if ($cls !== null) {
-                        $empByRespId[$rId] = $cls;
-                    }
+                    $dimsByRespId[$rId] = \App\Services\AnalyticsService::classifyResponseDimensions($respAnsList);
                 }
             }
 
             foreach ($latestRespIdByEmail as $em => $rId) {
-                if (isset($empByRespId[$rId])) {
-                    $statusByEmail[$em] = $empByRespId[$rId];
+                if (isset($dimsByRespId[$rId])) {
+                    $dimsByEmail[$em] = $dimsByRespId[$rId];
+                    if (($dimsByRespId[$rId]['employment'] ?? null) !== null) {
+                        $statusByEmail[$em] = $dimsByRespId[$rId]['employment'];
+                    }
                 }
             }
         }
@@ -1756,6 +1794,10 @@ class CoordinatorController extends BaseController
         $notTrackedCount = 0;
         $inactiveExcluded = 0;
         $cohortBuckets = [];
+        $pdfGenderRecords = [];
+        $pdfEmploymentByKey = [];
+        $pdfSectorCounts = [];
+        $pdfIndustryCounts = [];
 
         foreach ($scopedAlumni as $al) {
             if (! \App\Services\AnalyticsService::isActiveForCurrentAnalytics((string) ($al['Status'] ?? ''))) {
@@ -1768,8 +1810,16 @@ class CoordinatorController extends BaseController
             }
             $cohortBuckets[$yr]['total']++;
 
+            $alKey = 'id:' . (int) ($al['id'] ?? 0);
+            $pdfGenderRecords[] = [
+                'key'    => $alKey,
+                'sex'    => isset($al['sex']) ? (string) $al['sex'] : null,
+                'status' => (string) ($al['Status'] ?? ''),
+            ];
+
             $em = strtolower(trim((string) ($al['Email'] ?? '')));
             if ($em !== '' && isset($statusByEmail[$em])) {
+                $pdfEmploymentByKey[$alKey] = $statusByEmail[$em];
                 if ($statusByEmail[$em] === 'unemployed') {
                     $unemployedCount++;
                     $cohortBuckets[$yr]['unemployed']++;
@@ -1784,7 +1834,25 @@ class CoordinatorController extends BaseController
                 $notTrackedCount++;
                 $cohortBuckets[$yr]['notTracked']++;
             }
+
+            if ($em !== '' && isset($dimsByEmail[$em])) {
+                $dims = $dimsByEmail[$em];
+                if (($dims['employment'] ?? null) !== 'unemployed') {
+                    if (is_array($dims['sector'] ?? null) && ! empty($dims['sector']['key'])) {
+                        $sKey = (string) $dims['sector']['key'];
+                        $pdfSectorCounts[$sKey] = ($pdfSectorCounts[$sKey] ?? 0) + 1;
+                    }
+                    if (is_string($dims['industry'] ?? null) && $dims['industry'] !== '') {
+                        $indLabel = $dims['industry'];
+                        $pdfIndustryCounts[$indLabel] = ($pdfIndustryCounts[$indLabel] ?? 0) + 1;
+                    }
+                }
+            }
         }
+
+        $pdfGenderAnalytics = \App\Services\AnalyticsService::buildGenderAnalytics($pdfGenderRecords, $pdfEmploymentByKey);
+        $pdfSectorAnalytics = \App\Services\AnalyticsService::buildSectorAnalytics($pdfSectorCounts);
+        $pdfIndustryAnalytics = \App\Services\AnalyticsService::buildIndustryAnalytics($pdfIndustryCounts, 8);
 
         ksort($cohortBuckets);
 
@@ -1833,6 +1901,60 @@ class CoordinatorController extends BaseController
         }
         if ($cohortRowsHtml === '') {
             $cohortRowsHtml = '<tr><td colspan="6" class="c-center muted">No graduation cohort data available for this selection.</td></tr>';
+        }
+
+        // Build compact Workforce Sector, Industry & Gender Summary HTML rows
+        $genderRowsHtml = '';
+        foreach (($pdfGenderAnalytics['groups'] ?? []) as $gIdx => $grp) {
+            $gCls = ($gIdx % 2 === 1) ? ' class="alt"' : '';
+            $genderRowsHtml .= '<tr' . $gCls . '>'
+                . '<td class="bold navy">' . $esc($grp['label'] ?? '') . '</td>'
+                . '<td class="c-center bold">' . number_format((int) ($grp['total'] ?? 0)) . ' (' . number_format((float) ($grp['sharePct'] ?? 0), 1) . '%)</td>'
+                . '<td class="c-center green bold">' . number_format((int) ($grp['employed'] ?? 0)) . '</td>'
+                . '<td class="c-center amber bold">' . number_format((int) ($grp['unemployed'] ?? 0)) . '</td>'
+                . '<td class="c-center rose">' . number_format((int) ($grp['notTracked'] ?? 0)) . '</td>'
+                . '<td class="c-right navy bold">' . number_format((float) ($grp['employmentRate'] ?? 0), 1) . '%</td>'
+                . '</tr>';
+        }
+        if ($genderRowsHtml === '') {
+            $genderRowsHtml = '<tr><td colspan="6" class="c-center muted">No demographic gender records available for this selection.</td></tr>';
+        }
+
+        $sectorRowsHtml = '';
+        foreach (($pdfSectorAnalytics['items'] ?? []) as $sIdx => $sItem) {
+            $sCls = ($sIdx % 2 === 1) ? ' class="alt"' : '';
+            $sPct = (float) ($sItem['pct'] ?? 0);
+            $sBarColor = match ((string) ($sItem['key'] ?? '')) {
+                'public'        => '#1b365d',
+                'private'       => '#2563eb',
+                'self_employed' => '#059669',
+                'ngo'           => '#d97706',
+                default         => '#64748b',
+            };
+            $sectorRowsHtml .= '<tr' . $sCls . '>'
+                . '<td class="bold">' . $esc($sItem['label'] ?? '') . '</td>'
+                . '<td><div class="bar-track"><div class="bar-fill" style="width:' . min(100, $sPct) . '%; background:' . $sBarColor . ';"></div></div></td>'
+                . '<td class="c-center bold">' . number_format((int) ($sItem['count'] ?? 0)) . '</td>'
+                . '<td class="c-right bold">' . number_format($sPct, 1) . '%</td>'
+                . '</tr>';
+        }
+        if ($sectorRowsHtml === '') {
+            $sectorRowsHtml = '<tr><td colspan="4" class="c-center muted">No public/private sector responses recorded yet.</td></tr>';
+        }
+
+        $industryRowsHtml = '';
+        foreach (($pdfIndustryAnalytics['items'] ?? []) as $iIdx => $iItem) {
+            $iCls = ($iIdx % 2 === 1) ? ' class="alt"' : '';
+            $iPct = (float) ($iItem['pct'] ?? 0);
+            $industryRowsHtml .= '<tr' . $iCls . '>'
+                . '<td class="bold">' . $esc($iItem['label'] ?? '') . '</td>'
+                . '<td><div class="bar-track"><div class="bar-fill" style="width:' . min(100, $iPct) . '%; background:#1d4ed8;"></div></div></td>'
+                . '<td class="c-center bold">' . number_format((int) ($iItem['count'] ?? 0)) . '</td>'
+                . '<td class="c-right bold">' . number_format($iPct, 1) . '%</td>'
+                . '</tr>';
+        }
+        if ($industryRowsHtml === '') {
+            $industryRowsHtml = '<tr><td colspan="4" class="c-center muted">No industry sector responses recorded yet.</td></tr>';
         }
 
         $html = '<!DOCTYPE html>
@@ -1973,6 +2095,47 @@ class CoordinatorController extends BaseController
         <tbody>' . $cohortRowsHtml . '</tbody>
     </table>
     <div style="font-size:7.4pt; color:#64748b; margin-top:4px;"><em>Note: Counts reflect responses from the latest survey (' . $esc($latestSurveyTitle) . '). Employment Rate is calculated as Employed &divide; Total Alumni in Batch.</em></div>
+
+    <div class="sec-head">Gender Distribution &amp; Employment Parity</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width:18%;">Sex</th>
+                <th class="c-center" style="width:18%;">Graduates (Share)</th>
+                <th class="c-center" style="width:15%;">Employed</th>
+                <th class="c-center" style="width:15%;">Unemployed</th>
+                <th class="c-center" style="width:16%;">Not Tracked</th>
+                <th class="c-right" style="width:18%;">Employment Rate</th>
+            </tr>
+        </thead>
+        <tbody>' . $genderRowsHtml . '</tbody>
+    </table>
+
+    <div class="sec-head">Public vs. Private Sector Distribution</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width:32%;">Organization Sector</th>
+                <th style="width:40%;">Share</th>
+                <th class="c-center" style="width:14%;">Respondents</th>
+                <th class="c-right" style="width:14%;">Share (%)</th>
+            </tr>
+        </thead>
+        <tbody>' . $sectorRowsHtml . '</tbody>
+    </table>
+
+    <div class="sec-head">Industry Sector Distribution</div>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th style="width:38%;">Industry Sector</th>
+                <th style="width:34%;">Share</th>
+                <th class="c-center" style="width:14%;">Respondents</th>
+                <th class="c-right" style="width:14%;">Share (%)</th>
+            </tr>
+        </thead>
+        <tbody>' . $industryRowsHtml . '</tbody>
+    </table>
 
     <div class="sec-head">Survey Review Status</div>
     <table class="review-grid">

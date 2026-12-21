@@ -38,6 +38,7 @@ const signupState = {
   municipality: '',
   barangay: '',
   contactNumber: '',
+  sex: '',
   email: '',
   password: '',
   confirmPassword: '',
@@ -763,6 +764,15 @@ function renderStep(errors = {}) {
           ${renderPasswordChecklist()}
         </div>
         <div class="form-group">
+          <label for="signupSex">Sex <span style="color:#64748b;font-weight:400;">(Optional — for demographic analytics)</span></label>
+          <select id="signupSex" data-signup-field="sex" class="${invalidClass('sex', errors)}">
+            <option value="" ${signupState.sex === '' ? 'selected' : ''}>Prefer not to say / Skip</option>
+            <option value="Male" ${signupState.sex === 'Male' ? 'selected' : ''}>Male</option>
+            <option value="Female" ${signupState.sex === 'Female' ? 'selected' : ''}>Female</option>
+          </select>
+          ${renderFieldError('sex', errors)}
+        </div>
+        <div class="form-group">
           <div class="privacy-consent-box" style="background:#f8fafc;border:1px solid ${errors.privacyConsent ? '#dc2626' : '#cbd5e1'};border-radius:10px;padding:12px 14px;font-size:12.5px;line-height:1.5;color:#334155;">
             <div style="font-weight:700;color:#0f172a;margin-bottom:6px;">
               Data Privacy Notice &amp; Informed Consent (RA 10173)
@@ -939,6 +949,7 @@ async function handleSignup() {
       municipality: signupState.municipality,
       barangay: signupState.barangay,
       contact_number: signupState.contactNumber,
+      sex: signupState.sex,
       email: signupState.email,
       password: signupState.password,
       confirm_password: signupState.confirmPassword,

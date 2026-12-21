@@ -655,14 +655,18 @@ class SurveyController extends BaseController
 
         $this->db->transStart();
 
+        $resolvedAnalyticsKey = isset($raw['analytics_key']) && trim((string) $raw['analytics_key']) !== ''
+            ? substr(trim((string) $raw['analytics_key']), 0, 64)
+            : (isset($raw['analyticsKey']) && trim((string) $raw['analyticsKey']) !== ''
+                ? substr(trim((string) $raw['analyticsKey']), 0, 64)
+                : \App\Services\AnalyticsService::inferPreMadeAnalyticsKey($text));
+
         $this->questionModel->insert([
             'category_id' => $categoryId,
             'question_text' => $text,
             'question_type' => $type,
             'required' => filter_var($raw['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
-            'analytics_key' => isset($raw['analytics_key']) && trim((string) $raw['analytics_key']) !== ''
-                ? trim((string) $raw['analytics_key'])
-                : null,
+            'analytics_key' => $resolvedAnalyticsKey,
         ]);
         $questionId = (int) $this->questionModel->getInsertID();
 
@@ -825,14 +829,10 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $normalizedText = strtolower(trim((string) (preg_replace('/\s+/', ' ', preg_replace('/[^a-z0-9\s]/i', '', (string) ($question['question_text'] ?? '')) ?? '') ?? '')));
-        $preMadeQuestionTexts = [
-            'what is your employment status',
-            'how long did it take you to find your first job after graduation',
-            'is your job related to your degree',
-            'name of employment business or company',
-        ];
-        if (in_array($normalizedText, $preMadeQuestionTexts, true)) {
+        if (\App\Services\AnalyticsService::isProtectedPreMadeQuestion(
+            (string) ($question['question_text'] ?? ''),
+            (string) ($question['analytics_key'] ?? '')
+        )) {
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Pre-made employment questions cannot be deleted.',
@@ -2573,13 +2573,6 @@ class SurveyController extends BaseController
             }
         }
 
-        $preMadeRequiredTexts = [
-            'what is your employment status',
-            'how long did it take you to find your first job after graduation',
-            'is your job related to your degree',
-            'name of employment business or company',
-        ];
-
         $totalCategories = count($categories);
         $currentIndex = 0;
         $visited = [];
@@ -2592,10 +2585,10 @@ class SurveyController extends BaseController
             foreach ($questions as $question) {
                 $qId = (int) ($question['id'] ?? 0);
                 $qText = trim((string) ($question['text'] ?? ''));
-                $qNorm = strtolower(trim((string) (preg_replace('/\s+/', ' ', preg_replace('/[^a-z0-9\s]/i', '', $qText) ?? '') ?? '')));
+                $qAnalyticsKey = trim((string) ($question['analyticsKey'] ?? $question['analytics_key'] ?? ''));
 
                 $isRequired = filter_var($question['required'] ?? false, FILTER_VALIDATE_BOOLEAN)
-                    || in_array($qNorm, $preMadeRequiredTexts, true);
+                    || \App\Services\AnalyticsService::isProtectedPreMadeQuestion($qText, $qAnalyticsKey);
 
                 if (! $isRequired) {
                     continue;
@@ -3204,10 +3197,15 @@ class SurveyController extends BaseController
                         continue;
                     }
 
+                    $qTextClean = trim((string) ($question['text'] ?? $question['question_text'] ?? ''));
                     $rawAnalyticsKey = trim((string) ($question['analyticsKey'] ?? $question['analytics_key'] ?? ''));
+                    if ($rawAnalyticsKey === '') {
+                        $inferredKey = \App\Services\AnalyticsService::inferPreMadeAnalyticsKey($qTextClean);
+                        $rawAnalyticsKey = $inferredKey ?? '';
+                    }
                     $qData = [
                         'id' => isset($question['id']) ? (int) $question['id'] : null,
-                        'text' => trim((string) ($question['text'] ?? $question['question_text'] ?? '')),
+                        'text' => $qTextClean,
                         'type' => trim((string) ($question['type'] ?? $question['question_type'] ?? '')),
                         'required' => isset($question['required']) ? (bool) filter_var($question['required'], FILTER_VALIDATE_BOOLEAN) : false,
                         'analyticsKey' => $rawAnalyticsKey !== '' ? substr($rawAnalyticsKey, 0, 64) : null,
@@ -3459,16 +3457,18 @@ class SurveyController extends BaseController
             $questions = is_array($category['questions'] ?? null) ? $category['questions'] : [];
             foreach ($questions as $question) {
                 $incomingQuestionId = isset($question['id']) && $question['id'] !== null ? (int) $question['id'] : 0;
+                $qTextSync = trim((string) ($question['text'] ?? ''));
+                $resolvedSyncKey = isset($question['analyticsKey']) && trim((string) $question['analyticsKey']) !== ''
+                    ? substr(trim((string) $question['analyticsKey']), 0, 64)
+                    : (isset($question['analytics_key']) && trim((string) $question['analytics_key']) !== ''
+                        ? substr(trim((string) $question['analytics_key']), 0, 64)
+                        : \App\Services\AnalyticsService::inferPreMadeAnalyticsKey($qTextSync));
                 $questionPayload = [
                     'category_id' => $categoryId,
-                    'question_text' => trim((string) ($question['text'] ?? '')),
+                    'question_text' => $qTextSync,
                     'question_type' => trim((string) ($question['type'] ?? '')),
                     'required' => filter_var($question['required'] ?? false, FILTER_VALIDATE_BOOLEAN),
-                    'analytics_key' => isset($question['analyticsKey']) && trim((string) $question['analyticsKey']) !== ''
-                        ? trim((string) $question['analyticsKey'])
-                        : (isset($question['analytics_key']) && trim((string) $question['analytics_key']) !== ''
-                            ? trim((string) $question['analytics_key'])
-                            : null),
+                    'analytics_key' => $resolvedSyncKey,
                     'rating_min' => isset($question['ratingMin']) ? (int) $question['ratingMin'] : (isset($question['rating_min']) ? (int) $question['rating_min'] : null),
                     'rating_max' => isset($question['ratingMax']) ? (int) $question['ratingMax'] : (isset($question['rating_max']) ? (int) $question['rating_max'] : null),
                     'rating_min_label' => isset($question['ratingMinLabel']) ? trim((string) $question['ratingMinLabel']) : null,

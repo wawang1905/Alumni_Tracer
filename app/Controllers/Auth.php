@@ -377,6 +377,8 @@ class Auth extends BaseController
         $barangay = trim((string) $this->request->getPost('barangay'));
         $contactNumber = trim((string) $this->request->getPost('contact_number'));
         $email = strtolower(trim((string) $this->request->getPost('email')));
+        $rawSex = trim((string) ($this->request->getPost('sex') ?? ''));
+        $normalizedSex = \App\Services\AnalyticsService::normalizeOptionalSexInput($rawSex);
         $password = (string) $this->request->getPost('password');
         $confirmPassword = (string) $this->request->getPost('confirm_password');
         $privacyConsentRaw = strtolower(trim((string) $this->request->getPost('privacy_consent')));
@@ -433,6 +435,14 @@ class Auth extends BaseController
             ]);
         }
         $normalizedSuffix = $suffixCheck['value'];
+
+        if ($rawSex !== '' && $normalizedSex === null) {
+            $this->logRegistrationAttempt('signup_submit', 'failed', 'Invalid sex option', $attemptContext);
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Sex must be Male or Female (or leave blank).',
+            ]);
+        }
 
         if (! preg_match('/^\d{4}$/', $graduationYear)) {
             $this->logRegistrationAttempt('signup_submit', 'failed', 'Invalid graduation year', $attemptContext);
@@ -596,6 +606,9 @@ class Auth extends BaseController
             ];
             if (\App\Models\AlumniModel::hasSuffixColumn()) {
                 $alumniUpdatePayload['suffix'] = $normalizedSuffix;
+            }
+            if ($normalizedSex !== null) {
+                $alumniUpdatePayload['sex'] = $normalizedSex;
             }
             if ($db->fieldExists('consent_accepted_at', 'alumni')) {
                 $alumniUpdatePayload['consent_accepted_at'] = date('Y-m-d H:i:s');

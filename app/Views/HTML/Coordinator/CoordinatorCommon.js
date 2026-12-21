@@ -1218,6 +1218,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
 let coordGradChart = null;
 let coordStatusChart = null;
+let coordSectorChart = null;
+let coordGenderChart = null;
+let coordIndustryChart = null;
 let coordDashboardPayload = null;
 let currentBatchFilter = 'all';
 let currentBarMode = 'line'; // 'grouped' | 'stacked'
@@ -1258,6 +1261,9 @@ async function loadCoordinatorDashboardData(batch = 'all', forceRefresh = false)
         }
         sk.setChartLoading('graduatesYearChart', true, { type: 'bar' });
         sk.setChartLoading('employmentStatusChart', true, { type: 'donut' });
+        sk.setChartLoading('coordSectorChart', true, { type: 'donut' });
+        sk.setChartLoading('coordGenderChart', true, { type: 'bar' });
+        sk.setChartLoading('coordIndustryChart', true, { type: 'bar' });
     }
 
     try {
@@ -1295,6 +1301,9 @@ async function loadCoordinatorDashboardData(batch = 'all', forceRefresh = false)
             if (mainHost) sk.setRefreshing(mainHost, false);
             sk.setChartLoading('graduatesYearChart', false);
             sk.setChartLoading('employmentStatusChart', false);
+            sk.setChartLoading('coordSectorChart', false);
+            sk.setChartLoading('coordGenderChart', false);
+            sk.setChartLoading('coordIndustryChart', false);
         }
     }
 }
@@ -1390,6 +1399,9 @@ function applyDepartmentDashboardData(data) {
         Chart.defaults.color = '#64748b';
         renderGraduatesYearChart(data);
         renderEmploymentStatusChart(data);
+        renderCoordSectorChart(data);
+        renderCoordGenderChart(data);
+        renderCoordIndustryChart(data);
     }
 }
 
@@ -1581,6 +1593,321 @@ function renderEmploymentStatusChart(data = coordDashboardPayload) {
     status.counts.forEach((count, i) => {
         if (countEls[i]) countEls[i].textContent = Number(count || 0).toLocaleString();
         if (pctEls[i]) pctEls[i].textContent = status.pcts[i] || '0.0%';
+    });
+}
+
+const COORD_SECTOR_COLORS = {
+    public: '#1b365d',
+    private: '#2563eb',
+    self_employed: '#10b981',
+    ngo: '#f59e0b',
+    other: '#64748b',
+};
+
+function renderCoordSectorChart(data = coordDashboardPayload) {
+    const canvas = document.getElementById('coordSectorChart');
+    const containerEl = document.getElementById('coordSectorChartContainer');
+    const legendEl = document.getElementById('coordSectorLegend');
+    const centerEl = document.getElementById('coordSectorCenterVal');
+    const badgeEl = document.getElementById('coordSectorTotalBadge');
+    const emptyEl = document.getElementById('coordSectorEmptyState');
+    if (!canvas || !data) return;
+
+    if (coordSectorChart) {
+        coordSectorChart.destroy();
+        coordSectorChart = null;
+    }
+
+    const sector = data.sectorAnalytics || { totalAnswered: 0, items: [] };
+    const total = Number(sector.totalAnswered || 0);
+    const items = Array.isArray(sector.items) ? sector.items.filter((it) => Number(it?.count || 0) > 0) : [];
+
+    if (centerEl) centerEl.textContent = total.toLocaleString();
+    if (badgeEl) badgeEl.textContent = `${total.toLocaleString()} Response${total === 1 ? '' : 's'}`;
+
+    if (total === 0 || items.length === 0) {
+        if (containerEl) containerEl.hidden = true;
+        if (emptyEl) emptyEl.hidden = false;
+        if (legendEl) legendEl.innerHTML = '';
+        return;
+    }
+
+    if (containerEl) containerEl.hidden = false;
+    if (emptyEl) emptyEl.hidden = true;
+
+    const labels = items.map((it) => String(it.label || 'Other Sector'));
+    const counts = items.map((it) => Number(it.count || 0));
+    const colors = items.map((it) => COORD_SECTOR_COLORS[it.key] || '#64748b');
+
+    const ctx = canvas.getContext('2d');
+    coordSectorChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+            labels,
+            datasets: [{
+                data: counts,
+                backgroundColor: colors,
+                borderWidth: 2,
+                borderColor: '#ffffff',
+                hoverOffset: 6,
+            }],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '72%',
+            animation: { duration: 500 },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#0f172a',
+                    padding: 12,
+                    cornerRadius: 8,
+                    callbacks: {
+                        label: (tipCtx) => {
+                            const item = items[tipCtx.dataIndex];
+                            const pct = Number(item?.pct || 0).toFixed(1);
+                            return ` ${item?.label || ''}: ${Number(item?.count || 0).toLocaleString()} (${pct}%)`;
+                        },
+                    },
+                },
+            },
+        },
+    });
+
+    if (legendEl) {
+        legendEl.innerHTML = items.map((it) => {
+            const color = COORD_SECTOR_COLORS[it.key] || '#64748b';
+            const pct = Number(it.pct || 0).toFixed(1);
+            return `
+                <div class="coord-legend-row">
+                    <div class="coord-legend-info">
+                        <span class="coord-swatch" style="background:${color};"></span>
+                        <span class="coord-legend-name">${escapeCoordinatorHtml(it.label || 'Other Sector')}</span>
+                    </div>
+                    <div class="coord-legend-data">
+                        <span class="coord-legend-count">${Number(it.count || 0).toLocaleString()}</span>
+                        <span class="coord-legend-pct">${pct}%</span>
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+}
+
+function renderCoordGenderChart(data = coordDashboardPayload) {
+    const canvas = document.getElementById('coordGenderChart');
+    const containerEl = document.getElementById('coordGenderChartContainer');
+    const pillsEl = document.getElementById('coordGenderPills');
+    const badgeEl = document.getElementById('coordGenderTotalBadge');
+    const emptyEl = document.getElementById('coordGenderEmptyState');
+    if (!canvas || !data) return;
+
+    if (coordGenderChart) {
+        coordGenderChart.destroy();
+        coordGenderChart = null;
+    }
+
+    const gender = data.genderAnalytics || { totalActive: 0, groups: [] };
+    const totalActive = Number(gender.totalActive || 0);
+    const groups = Array.isArray(gender.groups) ? gender.groups : [];
+
+    if (badgeEl) badgeEl.textContent = `${totalActive.toLocaleString()} Active`;
+
+    if (totalActive === 0 || groups.length === 0) {
+        if (containerEl) containerEl.hidden = true;
+        if (pillsEl) pillsEl.innerHTML = '';
+        if (emptyEl) emptyEl.hidden = false;
+        return;
+    }
+
+    if (containerEl) containerEl.hidden = false;
+    if (emptyEl) emptyEl.hidden = true;
+
+    const labels = groups.map((g) => String(g.label || 'Unspecified'));
+    const employed = groups.map((g) => Number(g.employed || 0));
+    const unemployed = groups.map((g) => Number(g.unemployed || 0));
+    const notTracked = groups.map((g) => Number(g.notTracked || 0));
+
+    const ctx = canvas.getContext('2d');
+    coordGenderChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [
+                {
+                    label: 'Employed',
+                    data: employed,
+                    backgroundColor: '#10b981',
+                    hoverBackgroundColor: '#059669',
+                    borderRadius: 6,
+                    borderSkipped: false,
+                    maxBarThickness: 32,
+                },
+                {
+                    label: 'Unemployed',
+                    data: unemployed,
+                    backgroundColor: '#f43f5e',
+                    hoverBackgroundColor: '#e11d48',
+                    borderRadius: 6,
+                    borderSkipped: false,
+                    maxBarThickness: 32,
+                },
+                {
+                    label: 'Not Tracked',
+                    data: notTracked,
+                    backgroundColor: '#94a3b8',
+                    hoverBackgroundColor: '#64748b',
+                    borderRadius: 6,
+                    borderSkipped: false,
+                    maxBarThickness: 32,
+                },
+            ],
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 500 },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+                legend: {
+                    position: 'top',
+                    align: 'end',
+                    labels: {
+                        boxWidth: 11,
+                        boxHeight: 11,
+                        borderRadius: 3,
+                        useBorderRadius: true,
+                        font: { size: 11.5, weight: '600' },
+                    },
+                },
+                tooltip: {
+                    backgroundColor: '#0f172a',
+                    padding: 12,
+                    cornerRadius: 8,
+                },
+            },
+            scales: {
+                x: {
+                    grid: { display: false },
+                    ticks: { font: { weight: '600', size: 12 } },
+                },
+                y: {
+                    beginAtZero: true,
+                    grid: { color: '#f1f5f9' },
+                    ticks: { precision: 0 },
+                },
+            },
+        },
+    });
+
+    if (pillsEl) {
+        pillsEl.innerHTML = groups.map((g) => {
+            const label = String(g.label || 'Unspecified');
+            const total = Number(g.total || 0);
+            const sharePct = Number(g.sharePct || 0).toFixed(1);
+            const empRate = Number(g.employmentRate || 0).toFixed(1);
+            const tracked = Number(g.tracked || 0);
+            const toneClass = label === 'Male' ? 'pill-male' : (label === 'Female' ? 'pill-female' : 'pill-neutral');
+            const rateCopy = tracked > 0 ? `${empRate}% employed` : 'No tracked responses yet';
+            return `
+                <div class="coord-gender-pill ${toneClass}">
+                    <span class="cgp-title">${escapeCoordinatorHtml(label)}</span>
+                    <span class="cgp-count">${total.toLocaleString()} <small>(${sharePct}%)</small></span>
+                    <span class="cgp-rate">${escapeCoordinatorHtml(rateCopy)}</span>
+                </div>
+            `;
+        }).join('');
+    }
+}
+
+function renderCoordIndustryChart(data = coordDashboardPayload) {
+    const canvas = document.getElementById('coordIndustryChart');
+    const containerEl = document.getElementById('coordIndustryChartContainer');
+    const badgeEl = document.getElementById('coordIndustryTotalBadge');
+    const emptyEl = document.getElementById('coordIndustryEmptyState');
+    if (!canvas || !data) return;
+
+    if (coordIndustryChart) {
+        coordIndustryChart.destroy();
+        coordIndustryChart = null;
+    }
+
+    const industry = data.industryAnalytics || { totalAnswered: 0, items: [] };
+    const total = Number(industry.totalAnswered || 0);
+    const items = Array.isArray(industry.items) ? industry.items.filter((it) => Number(it?.count || 0) > 0) : [];
+
+    if (badgeEl) badgeEl.textContent = `${total.toLocaleString()} Respondent${total === 1 ? '' : 's'}`;
+
+    if (total === 0 || items.length === 0) {
+        if (containerEl) containerEl.hidden = true;
+        if (emptyEl) emptyEl.hidden = false;
+        return;
+    }
+
+    if (containerEl) {
+        containerEl.hidden = false;
+        containerEl.style.height = `${Math.max(240, items.length * 42 + 44)}px`;
+    }
+    if (emptyEl) emptyEl.hidden = true;
+
+    const labels = items.map((it) => String(it.label || 'Other Industry'));
+    const counts = items.map((it) => Number(it.count || 0));
+    const palette = [
+        '#1b365d', '#2563eb', '#0284c7', '#0891b2', '#059669',
+        '#10b981', '#d97706', '#ea580c', '#7c3aed', '#64748b',
+    ];
+    const barColors = items.map((_, i) => palette[i % palette.length]);
+
+    const ctx = canvas.getContext('2d');
+    coordIndustryChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [{
+                label: 'Employed Alumni',
+                data: counts,
+                backgroundColor: barColors,
+                borderRadius: 6,
+                borderSkipped: false,
+                maxBarThickness: 26,
+            }],
+        },
+        options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 500 },
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: '#0f172a',
+                    padding: 12,
+                    cornerRadius: 8,
+                    callbacks: {
+                        label: (tipCtx) => {
+                            const item = items[tipCtx.dataIndex];
+                            const pct = Number(item?.pct || 0).toFixed(1);
+                            return ` ${Number(item?.count || 0).toLocaleString()} alumni (${pct}%)`;
+                        },
+                    },
+                },
+            },
+            scales: {
+                x: {
+                    beginAtZero: true,
+                    grid: { color: '#f1f5f9' },
+                    ticks: { precision: 0 },
+                },
+                y: {
+                    grid: { display: false },
+                    ticks: {
+                        font: { size: 12, weight: '600' },
+                        color: '#1e293b',
+                    },
+                },
+            },
+        },
     });
 }
 

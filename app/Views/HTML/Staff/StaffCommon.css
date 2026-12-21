@@ -13114,3 +13114,239 @@ table td {
     border: none;
     box-shadow: 0 4px 14px rgba(21, 128, 61, 0.24);
 }
+
+
+/* ============================================================================
+ * Workforce Sector, Industry & Gender Demographic Analytics (Head Admin)
+ * ============================================================================ */
+.dashboard-workforce-grid {
+    margin-top: 20px;
+}
+
+.dashboard-industry-card {
+    margin-top: 20px;
+}
+
+.workforce-chart-body {
+    padding-top: 8px;
+}
+
+.workforce-donut-layout {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    min-height: 220px;
+}
+
+.workforce-donut-layout[hidden],
+.workforce-bar-wrap[hidden],
+.workforce-industry-wrap[hidden],
+.workforce-empty-state[hidden] {
+    display: none !important;
+}
+
+.workforce-donut-wrap {
+    position: relative;
+    width: 190px;
+    height: 190px;
+    flex-shrink: 0;
+}
+
+.workforce-donut-center {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;
+}
+
+.workforce-donut-val {
+    font-size: 22px;
+    font-weight: 800;
+    color: #0c1f3d;
+    line-height: 1.1;
+}
+
+.workforce-donut-lbl {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    margin-top: 2px;
+}
+
+.workforce-legend-stack {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+}
+
+.workforce-legend-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.workforce-legend-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.workforce-swatch {
+    width: 11px;
+    height: 11px;
+    border-radius: 3px;
+    flex-shrink: 0;
+}
+
+.workforce-legend-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.workforce-legend-data {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.workforce-legend-count {
+    font-size: 14px;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.workforce-legend-pct {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    min-width: 44px;
+    text-align: right;
+}
+
+.workforce-bar-wrap {
+    position: relative;
+    width: 100%;
+    height: 210px;
+}
+
+.workforce-gender-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.workforce-gender-pill {
+    flex: 1 1 140px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 9px 12px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.workforce-gender-pill.pill-male {
+    border-left: 3.5px solid #2563eb;
+}
+
+.workforce-gender-pill.pill-female {
+    border-left: 3.5px solid #059669;
+}
+
+.workforce-gender-pill.pill-neutral {
+    border-left: 3.5px solid #94a3b8;
+}
+
+.workforce-gender-pill .wgp-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #64748b;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+.workforce-gender-pill .wgp-count {
+    font-size: 15px;
+    font-weight: 800;
+    color: #0f172a;
+}
+
+.workforce-gender-pill .wgp-count small {
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+}
+
+.workforce-gender-pill .wgp-rate {
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f766e;
+}
+
+.workforce-industry-wrap {
+    position: relative;
+    width: 100%;
+    min-height: 240px;
+}
+
+.workforce-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 36px 20px;
+    border-radius: 12px;
+    border: 1px dashed #cbd5e1;
+    background: #f8fafc;
+    color: #64748b;
+}
+
+.workforce-empty-state i {
+    font-size: 26px;
+    color: #94a3b8;
+    margin-bottom: 10px;
+}
+
+.workforce-empty-state p {
+    margin: 0 0 4px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #334155;
+}
+
+.workforce-empty-state span {
+    font-size: 12.5px;
+    max-width: 440px;
+    line-height: 1.45;
+}
+
+@media (max-width: 960px) {
+    .workforce-donut-layout {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .workforce-donut-wrap {
+        margin: 0 auto;
+    }
+}

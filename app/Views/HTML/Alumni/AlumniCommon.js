@@ -508,7 +508,7 @@ function ensureMyAlumniDigitalIdModal() {
                                 <div class="alumni-ustp-back-header-left">PERSONAL DETAILS</div>
                                 <div class="alumni-ustp-back-header-right">
                                     THE BEARER WHOSE PICTURE APPEARS HEREIN<br>
-                                    IS A BONA FIDE MEMBER OF USTPAA-CLAVERIA
+                                    IS A BONA FIDE MEMBER OF <span id="myIdAssocName">USTP ALUMNI ASSOCIATION</span>
                                 </div>
 
                                 <div class="alumni-ustp-back-details">
@@ -528,8 +528,8 @@ function ensureMyAlumniDigitalIdModal() {
                                         <path d="M22,38 C28,12 42,6 44,18 C46,28 32,36 30,26 C28,18 46,16 56,14 C54,28 50,42 54,44 C58,46 66,22 72,20 C76,18 70,36 78,34 C84,32 90,22 96,24 C100,25 94,35 104,33 C112,31 118,27 128,26" fill="none" stroke="#3f4650" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
                                         <path d="M40,42 C62,38 88,36 118,39" fill="none" stroke="#3f4650" stroke-width="1.3" stroke-linecap="round"/>
                                     </svg>
-                                    <div class="alumni-ustp-back-sig-name">GERUM O. SALATAN</div>
-                                    <div class="alumni-ustp-back-sig-title">USTPAA-CLAVERIA PRESIDENT</div>
+                                    <div class="alumni-ustp-back-sig-name" id="myIdSignatoryName">ALUMNI ASSOCIATION PRESIDENT</div>
+                                    <div class="alumni-ustp-back-sig-title" id="myIdSignatoryTitle">USTP ALUMNI ASSOCIATION</div>
                                 </div>
                             </div>
                         </div>
@@ -965,6 +965,13 @@ function populateMyAlumniDigitalId(data) {
     setTxt('myIdAddress', String(data.home_address || '').trim() || '—');
     setTxt('myIdEmergencyName', String(data.emergency_contact_name || '').trim() || '—');
     setTxt('myIdEmergencyNumber', String(data.emergency_contact_number || '').trim() || '—');
+
+    const assocName = String(data.assoc_name || '').trim() || 'USTP ALUMNI ASSOCIATION';
+    const signatoryName = String(data.signatory_name || '').trim() || 'ALUMNI ASSOCIATION PRESIDENT';
+    const signatoryTitle = String(data.signatory_title || '').trim() || `${assocName} PRESIDENT`;
+    setTxt('myIdAssocName', assocName.toUpperCase());
+    setTxt('myIdSignatoryName', signatoryName.toUpperCase());
+    setTxt('myIdSignatoryTitle', signatoryTitle.toUpperCase());
 
     const detailsNotice = document.getElementById('myAlumniIdDetailsNotice');
     if (detailsNotice) {
