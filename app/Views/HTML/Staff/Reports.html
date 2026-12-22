@@ -572,9 +572,16 @@
 
         .rh-table-scroll {
             width: 100%;
-            overflow-x: auto;
+            min-height: 280px;
             max-height: 460px;
+            overflow-x: auto;
             overflow-y: auto;
+            background: #ffffff;
+        }
+
+        .rh-table-scroll--tall {
+            min-height: 380px;
+            max-height: 580px;
         }
 
         .rh-table {
@@ -903,6 +910,20 @@
             padding: 40px 20px;
             text-align: center;
             color: #64748b;
+        }
+
+        .rh-table tbody td.rh-empty {
+            height: 236px;
+            vertical-align: middle;
+            border-bottom: none;
+        }
+
+        .rh-table-scroll--tall .rh-table tbody td.rh-empty {
+            height: 336px;
+        }
+
+        .rh-table tbody tr:has(td.rh-empty):hover {
+            background: transparent;
         }
 
         .rh-empty i {
@@ -1319,6 +1340,10 @@
             .rh-kpi-grid,
             .rh-filter-row-primary,
             .rh-filter-inline-3 { grid-template-columns: 1fr; }
+            .rh-table-scroll { min-height: 220px; }
+            .rh-table tbody td.rh-empty { height: 176px; }
+            .rh-table-scroll--tall { min-height: 280px; }
+            .rh-table-scroll--tall .rh-table tbody td.rh-empty { height: 236px; }
         }
     </style>
     <!-- Sidebar state pre-applied before paint to prevent transition flash -->
@@ -1670,7 +1695,7 @@
                             </div>
                             <span class="rh-pill is-not-tracked" id="rhRosterCountPill">0 Graduates</span>
                         </div>
-                        <div class="rh-table-scroll">
+                        <div class="rh-table-scroll rh-table-scroll--tall">
                             <table class="rh-table">
                                 <thead>
                                     <tr>
@@ -1795,7 +1820,7 @@
 
                         <!-- Sub-view A: Individual Responses -->
                         <div id="rhRawResponsesView">
-                            <div class="rh-table-scroll">
+                            <div class="rh-table-scroll rh-table-scroll--tall">
                                 <table class="rh-table">
                                     <thead id="rhRawResponsesHead">
                                         <tr>
@@ -1817,7 +1842,7 @@
 
                         <!-- Sub-view B: Answer Totals -->
                         <div id="rhRawCountsView" hidden>
-                            <div class="rh-table-scroll" style="max-height: 620px;">
+                            <div class="rh-table-scroll rh-table-scroll--tall" style="max-height: 620px;">
                                 <table class="rh-table">
                                     <thead>
                                         <tr>

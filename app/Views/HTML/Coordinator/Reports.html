@@ -576,9 +576,16 @@
 
         .cr-table-scroll {
             width: 100%;
-            overflow-x: auto;
+            min-height: 280px;
             max-height: 460px;
+            overflow-x: auto;
             overflow-y: auto;
+            background: #ffffff;
+        }
+
+        .cr-table-scroll--tall {
+            min-height: 380px;
+            max-height: 580px;
         }
 
         .cr-table {
@@ -848,6 +855,20 @@
             color: #64748b;
         }
 
+        .cr-table tbody td.cr-empty {
+            height: 236px;
+            vertical-align: middle;
+            border-bottom: none;
+        }
+
+        .cr-table-scroll--tall .cr-table tbody td.cr-empty {
+            height: 336px;
+        }
+
+        .cr-table tbody tr:has(td.cr-empty):hover {
+            background: transparent;
+        }
+
         .cr-empty i {
             font-size: 36px;
             color: #cbd5e1;
@@ -1059,6 +1080,10 @@
             .cr-kpi-grid-5,
             .cr-filter-row-primary,
             .cr-filter-inline-2 { grid-template-columns: 1fr; }
+            .cr-table-scroll { min-height: 220px; }
+            .cr-table tbody td.cr-empty { height: 176px; }
+            .cr-table-scroll--tall { min-height: 280px; }
+            .cr-table-scroll--tall .cr-table tbody td.cr-empty { height: 236px; }
         }
     </style>
     <script>
@@ -1354,7 +1379,7 @@
                             </div>
                             <span class="cr-pill is-not-tracked" id="crRosterCountPill">0 Graduates</span>
                         </div>
-                        <div class="cr-table-scroll" style="max-height: 580px;">
+                        <div class="cr-table-scroll cr-table-scroll--tall">
                             <table class="cr-table">
                                 <thead>
                                     <tr>
@@ -1477,7 +1502,7 @@
 
                         <!-- Sub-view A: By Graduate -->
                         <div id="crRawResponsesView">
-                            <div class="cr-table-scroll">
+                            <div class="cr-table-scroll cr-table-scroll--tall">
                                 <table class="cr-table">
                                     <thead id="crRawResponsesHead">
                                         <tr>
@@ -1499,7 +1524,7 @@
 
                         <!-- Sub-view B: Answer Totals -->
                         <div id="crRawCountsView" hidden>
-                            <div class="cr-table-scroll" style="max-height: 620px;">
+                            <div class="cr-table-scroll cr-table-scroll--tall" style="max-height: 620px;">
                                 <table class="cr-table">
                                     <thead>
                                         <tr>
