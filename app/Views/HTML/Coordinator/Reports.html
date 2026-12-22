@@ -415,73 +415,99 @@
             font-weight: 500;
         }
 
-        /* Report Segmented Tab Switcher */
+        /* High-Visibility Report Section Switcher */
         .cr-tabs-bar {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            background: #ffffff;
-            border: 1px solid #e2e8f0;
+            background: linear-gradient(180deg, #f8fbff 0%, #eff5fc 100%);
+            border: 1.5px solid #cbd5e1;
+            border-left: 4px solid #1e4a76;
             border-radius: 14px;
-            padding: 8px 10px;
+            padding: 12px 14px;
+            box-shadow: 0 4px 14px rgba(11, 31, 58, 0.06);
         }
 
         .cr-tabs {
-            display: inline-flex;
+            display: flex;
             flex-wrap: wrap;
-            gap: 6px;
-            background: #f1f5f9;
-            padding: 4px;
-            border-radius: 11px;
+            gap: 10px;
+            background: transparent;
+            padding: 0;
         }
 
         .cr-tab-btn {
-            border: none;
-            background: transparent;
-            color: #475569;
+            border: 1.5px solid #cbd5e1;
+            background: #ffffff;
+            color: #1e293b;
             font-family: inherit;
-            font-size: 13px;
+            font-size: 13.5px;
             font-weight: 700;
-            padding: 9px 16px;
-            border-radius: 8px;
+            padding: 11px 18px;
+            border-radius: 10px;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 9px;
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
             transition: all 0.16s ease;
         }
 
-        .cr-tab-btn:hover { color: #0f172a; }
+        .cr-tab-btn i {
+            color: #1e4a76;
+            font-size: 14px;
+        }
+
+        .cr-tab-btn:hover {
+            background: #eff6ff;
+            border-color: #1e4a76;
+            color: #0b1f3a;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 10px rgba(30, 74, 118, 0.12);
+        }
 
         .cr-tab-btn.is-active {
-            background: #0b1f3a;
+            background: linear-gradient(135deg, #0b1f3a 0%, #1e4a76 100%);
+            border-color: #0b1f3a;
             color: #ffffff;
-            box-shadow: 0 4px 12px rgba(11, 31, 58, 0.18);
+            box-shadow: 0 6px 16px rgba(11, 31, 58, 0.25), inset 0 -3px 0 #f59e0b;
+            transform: translateY(-1px);
         }
 
-        .cr-tab-badge {
-            font-size: 11px;
-            font-weight: 700;
-            padding: 2px 7px;
-            border-radius: 999px;
-            background: rgba(15, 23, 42, 0.08);
-            color: inherit;
-        }
-
-        .cr-tab-btn.is-active .cr-tab-badge {
-            background: rgba(252, 211, 77, 0.22);
+        .cr-tab-btn.is-active i {
             color: #fcd34d;
         }
 
+        .cr-tab-badge {
+            font-size: 11.5px;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e4a76;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .cr-tab-btn.is-active .cr-tab-badge {
+            background: #f59e0b;
+            border-color: #f59e0b;
+            color: #0b1f3a;
+        }
+
         .cr-tab-meta {
-            font-size: 12.5px;
-            color: #64748b;
-            padding-right: 8px;
-            display: flex;
+            font-size: 12px;
+            font-weight: 600;
+            color: #1e4a76;
+            background: #ffffff;
+            border: 1px solid #dbeafe;
+            border-radius: 999px;
+            padding: 6px 12px;
+            display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
         }
 
         .cr-tab-panel {
