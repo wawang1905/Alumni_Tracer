@@ -302,8 +302,23 @@
      */
     function getPeekForRole(expectedRole, category) {
         if (!activeScope) return null;
-        const normRole = String(expectedRole || '').trim().toLowerCase().replace(/\s+/g, '_');
-        if (activeScope.role !== normRole) return null;
+        const norm = (r) => String(r || '').trim().toLowerCase().replace(/\s+/g, '_');
+        const wanted = Array.isArray(expectedRole) ? expectedRole.map(norm) : [norm(expectedRole)];
+        const actual = norm(activeScope.role);
+        const aliases = {
+            developer: ['developer', 'system_admin'],
+            system_admin: ['developer', 'system_admin'],
+            head_admin: ['head_admin', 'staff', 'admin'],
+            staff: ['head_admin', 'staff', 'admin'],
+            coordinator: ['coordinator'],
+            alumni: ['alumni']
+        };
+        const allowed = new Set();
+        wanted.forEach((w) => {
+            allowed.add(w);
+            (aliases[w] || []).forEach((a) => allowed.add(a));
+        });
+        if (!allowed.has(actual)) return null;
         return get(category);
     }
 

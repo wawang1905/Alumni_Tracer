@@ -320,6 +320,21 @@
     }
 
     /**
+     * Calendar / events grid skeleton
+     */
+    function calendarGrid(cellCount = 14) {
+        const n = Math.max(7, Number(cellCount) || 14);
+        let cells = '';
+        for (let i = 0; i < n; i++) {
+            cells += '<div class="sk-cal-cell" aria-hidden="true">'
+                + '<span class="sk-line sk-line-xs" style="width:22px;"></span>'
+                + (i % 3 === 0 ? '<span class="sk-pill" style="width:82%;height:16px;"></span>' : '')
+                + '</div>';
+        }
+        return cells;
+    }
+
+    /**
      * Pagination bar skeleton
      */
     function pagination() {
@@ -503,6 +518,7 @@
         form,
         profile,
         responseDetail,
+        calendarGrid,
         pagination,
         mount,
         clear,

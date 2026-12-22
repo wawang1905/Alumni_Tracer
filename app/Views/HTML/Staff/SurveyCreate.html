@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Create Survey | GradVision</title>
+    <title>Create Survey | USTP Alumni Tracer</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="StaffCommon.css">
@@ -896,38 +896,56 @@
             <div class="sidebar-header">
                 <div class="sidebar-logo-wrap">
                     <div class="sidebar-logo-icon">
-                        <img src="../images/gradvision-logo.ico" alt="GradVision Logo" class="sidebar-brand-logo">
+                        <img src="../images/gradvision-logo.ico" alt="USTP Alumni Tracer Logo" class="sidebar-brand-logo">
                     </div>
-                    <h2>GradVision</h2>
+                    <h2>Alumni Tracer</h2>
                 </div>
                 <p>Head Admin</p>
+                <button type="button" class="sidebar-toggle" aria-label="Collapse sidebar" aria-expanded="true">
+                    <i class="fas fa-angle-left" aria-hidden="true"></i>
+                </button>
             </div>
-            <nav class="sidebar-menu" aria-label="Main Menu">
-                <a class="menu-item" href="Dashboard.html">
+            <nav class="sidebar-menu" aria-label="Main Menu" data-ha-grouped="true">
+                <div class="ha-nav-section-label">Overview</div>
+                <a class="menu-item" data-page="dashboard" href="Dashboard.html" title="Dashboard">
                     <i class="fas fa-tachometer-alt"></i>
                     <span>Dashboard</span>
                 </a>
-                <a class="menu-item" href="AlumniManagement.html">
+                <div class="ha-nav-section-label">Academic &amp; Directory</div>
+                <a class="menu-item" data-page="alumni" href="AlumniManagement.html" title="Alumni Management">
                     <i class="fas fa-users"></i>
                     <span>Alumni Management</span>
                 </a>
-                <a class="menu-item" href="Coordinators.html">
+                <a class="menu-item" data-page="coordinators" href="Coordinators.html" title="Coordinators">
                     <i class="fas fa-user-tie"></i>
                     <span>Coordinators</span>
                 </a>
-                <a class="menu-item" href="Events.html">
+                <a class="menu-item" data-page="colleges" href="Colleges.html" title="Colleges">
+                    <i class="fas fa-building-columns"></i>
+                    <span>Colleges</span>
+                </a>
+                <a class="menu-item" data-page="departments" href="Departments.html" title="Departments">
+                    <i class="fas fa-network-wired"></i>
+                    <span>Departments</span>
+                </a>
+                <div class="ha-nav-section-label">Operations</div>
+                <a class="menu-item" data-page="events" href="Events.html" title="Events">
                     <i class="fas fa-calendar-alt"></i>
                     <span>Events</span>
                 </a>
-                <a class="menu-item" href="News.html">
+                <a class="menu-item" data-page="news" href="News.html" title="News">
                     <i class="fas fa-newspaper"></i>
                     <span>News</span>
                 </a>
-                <a class="menu-item active" href="Surveys.html">
+                <a class="menu-item active" data-page="surveys" href="Surveys.html" title="Surveys">
                     <i class="fas fa-file-alt"></i>
                     <span>Surveys</span>
                 </a>
-                <a class="menu-item" href="Reports.html">
+                <a class="menu-item" data-page="payments" href="Payments.html" title="Payments">
+                    <i class="fas fa-receipt"></i>
+                    <span>Payments</span>
+                </a>
+                <a class="menu-item" data-page="reports" href="Reports.html" title="Reports">
                     <i class="fas fa-chart-line"></i>
                     <span>Reports</span>
                 </a>

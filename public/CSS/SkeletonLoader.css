@@ -415,6 +415,18 @@ tr.sk-table-row td {
     gap: 18px;
 }
 
+/* Calendar Cell Skeleton */
+.sk-cal-cell {
+    min-height: 76px;
+    padding: 8px;
+    border-radius: var(--sk-radius-sm);
+    border: 1px solid var(--sk-border);
+    background: var(--sk-surface);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
 /* Pagination Skeleton */
 .sk-pagination {
     display: flex;

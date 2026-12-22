@@ -712,6 +712,16 @@ async function loadOverviewTelemetry(showFeedback = false) {
         if (lastSyncedEl) {
             lastSyncedEl.textContent = 'Unable to reach telemetry endpoint.';
         }
+        if (isInitial) {
+            ['headAdminCount', 'campusUnitCount', 'totalPlatformUsers', 'surveyResponseCount', 'dbHealthStatus', 'platformContentCount', 'lockedAccountCount'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) { el.removeAttribute('aria-busy'); el.textContent = '--'; }
+            });
+            ['headAdminSub', 'campusUnitSub', 'totalPlatformUsersSub', 'surveyResponseSub', 'dbHealthSub', 'platformContentSub'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) { el.removeAttribute('aria-busy'); el.textContent = 'Unavailable'; }
+            });
+        }
         if (sk && mainHost) {
             const errBox = document.createElement('div');
             errBox.id = 'devOverviewErrorBanner';
@@ -728,6 +738,13 @@ async function loadOverviewTelemetry(showFeedback = false) {
         if (sk) {
             if (mainHost) sk.setRefreshing(mainHost, false);
             sk.setChartLoading('developerAlumniTrendChart', false);
+            sk.setStatLoading([
+                'headAdminCount', 'campusUnitCount', 'totalPlatformUsers',
+                'surveyResponseCount', 'dbHealthStatus', 'platformContentCount',
+                'lockedAccountCount', 'headAdminSub', 'campusUnitSub',
+                'totalPlatformUsersSub', 'surveyResponseSub', 'dbHealthSub',
+                'platformContentSub'
+            ], false);
         }
     }
 }
@@ -2248,47 +2265,52 @@ function initDeveloperSidebar() {
     const SIDEBAR_STORAGE_KEY = 'developer_sidebar_collapsed_v1';
 
     try {
-        if (localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1') {
-            shell.classList.add('sidebar-collapsed');
-        }
+        const savedCollapsed = localStorage.getItem(SIDEBAR_STORAGE_KEY) === '1';
+        shell.classList.toggle('sidebar-collapsed', savedCollapsed);
+        document.documentElement.classList.toggle('developer-sidebar-collapsed', savedCollapsed);
     } catch (error) {
         // Ignore storage read errors
     }
 
-    if (!document.getElementById('developerSidebarToggle')) {
-        const toggleBtn = document.createElement('button');
+    let toggleBtn = document.getElementById('developerSidebarToggle');
+    if (!toggleBtn) {
+        toggleBtn = document.createElement('button');
         toggleBtn.id = 'developerSidebarToggle';
         toggleBtn.type = 'button';
         toggleBtn.className = 'sidebar-collapse-btn';
         toggleBtn.title = 'Toggle sidebar (Ctrl+B)';
         toggleBtn.setAttribute('aria-label', 'Toggle sidebar');
         toggleBtn.innerHTML = '<i class="fas fa-chevron-left"></i>';
+        brand.appendChild(toggleBtn);
+    }
+
+    if (toggleBtn.dataset.bound !== 'true') {
+        toggleBtn.dataset.bound = 'true';
         toggleBtn.addEventListener('click', () => {
+            document.documentElement.classList.remove('developer-sidebar-preload');
             if (window.matchMedia('(max-width: 780px)').matches) {
                 shell.classList.toggle('mobile-nav-open');
                 return;
             }
             const isCollapsed = shell.classList.toggle('sidebar-collapsed');
+            document.documentElement.classList.toggle('developer-sidebar-collapsed', isCollapsed);
             try {
                 localStorage.setItem(SIDEBAR_STORAGE_KEY, isCollapsed ? '1' : '0');
             } catch (error) {
                 // Ignore storage write errors
             }
         });
-        brand.appendChild(toggleBtn);
     }
 
-    document.addEventListener('keydown', (event) => {
-        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') {
-            event.preventDefault();
-            document.getElementById('developerSidebarToggle')?.click();
-        }
-    });
-
-    const sectionMarkers = {
-        'Overview.html': 'Core Management',
-        'BackupRestore.html': 'System & Logs',
-    };
+    if (!window.__devSidebarShortcutBound) {
+        window.__devSidebarShortcutBound = true;
+        document.addEventListener('keydown', (event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b') {
+                event.preventDefault();
+                document.getElementById('developerSidebarToggle')?.click();
+            }
+        });
+    }
 
     const currentPage = (window.location.pathname.split('/').pop() || 'Overview.html').toLowerCase();
     const targetPage = currentPage === 'dashboard.html' ? 'overview.html' : currentPage;
@@ -2304,18 +2326,11 @@ function initDeveloperSidebar() {
             const hrefPage = href.split('/').pop().toLowerCase();
             item.classList.toggle('active', hrefPage === targetPage);
         }
-
-        const groupTitle = sectionMarkers[href];
-        if (groupTitle && !item.previousElementSibling?.classList.contains('developer-nav-label')) {
-            const labelEl = document.createElement('div');
-            labelEl.className = 'developer-nav-label';
-            labelEl.textContent = groupTitle;
-            nav.insertBefore(labelEl, item);
-        }
     });
 
-    if (!sidebar.querySelector('.developer-sidebar-footer')) {
-        const footer = document.createElement('div');
+    let footer = sidebar.querySelector('.developer-sidebar-footer');
+    if (!footer) {
+        footer = document.createElement('div');
         footer.className = 'developer-sidebar-footer';
         footer.innerHTML = `
             <button type="button" class="developer-sidebar-logout" id="developerSidebarLogoutBtn" title="Sign Out">
@@ -2323,9 +2338,20 @@ function initDeveloperSidebar() {
                 <span>Sign Out</span>
             </button>
         `;
-        footer.querySelector('#developerSidebarLogoutBtn')?.addEventListener('click', logoutDeveloper);
         sidebar.appendChild(footer);
     }
+
+    const logoutBtn = footer.querySelector('#developerSidebarLogoutBtn');
+    if (logoutBtn && logoutBtn.dataset.bound !== 'true') {
+        logoutBtn.dataset.bound = 'true';
+        logoutBtn.addEventListener('click', logoutDeveloper);
+    }
+
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            document.documentElement.classList.remove('developer-sidebar-preload');
+        });
+    });
 }
 
 function renderAll() {
@@ -2372,10 +2398,30 @@ document.addEventListener('DOMContentLoaded', () => {
     bindEvents();
     renderAll();
     loadCurrentUser();
-    loadOverviewTelemetry();
-    loadDeveloperUsers();
-    loadCampuses();
-    loadDeveloperBackups();
+
+    const needsOverview = Boolean(
+        document.getElementById('overviewPanel') ||
+        document.getElementById('developerAlumniTrendChart') ||
+        document.getElementById('headAdminCount')
+    );
+    const needsUsers = Boolean(
+        document.getElementById('adminTableBody') ||
+        document.getElementById('headAdminCount')
+    );
+    const needsCampuses = Boolean(
+        document.getElementById('campusTableBody') ||
+        document.getElementById('campusUnitCount') ||
+        document.getElementById('adminCampus')
+    );
+    const needsBackups = Boolean(
+        document.getElementById('backupTableBody') ||
+        document.getElementById('lastBackupDate')
+    );
+
+    if (needsOverview) loadOverviewTelemetry();
+    if (needsUsers) loadDeveloperUsers();
+    if (needsCampuses) loadCampuses();
+    if (needsBackups) loadDeveloperBackups();
 });
 
 if (typeof module !== 'undefined' && module.exports) {

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Payment Management | GradVision</title>
+    <title>Payment Management | USTP Alumni Tracer</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="StaffCommon.css">
@@ -1247,52 +1247,58 @@
             <div class="sidebar-header">
                 <div class="sidebar-logo-wrap">
                     <div class="sidebar-logo-icon">
-                        <img src="../images/gradvision-logo.ico" alt="GradVision Logo" class="sidebar-brand-logo">
+                        <img src="../images/gradvision-logo.ico" alt="USTP Alumni Tracer Logo" class="sidebar-brand-logo">
                     </div>
-                    <h2>GradVision</h2>
+                    <h2>Alumni Tracer</h2>
                 </div>
                 <p>Head Admin</p>
+                <button type="button" class="sidebar-toggle" aria-label="Collapse sidebar" aria-expanded="true">
+                    <i class="fas fa-angle-left" aria-hidden="true"></i>
+                </button>
             </div>
-            <nav class="sidebar-menu" aria-label="Main Menu">
-                <a class="menu-item" data-page="dashboard" href="Dashboard.html">
+            <nav class="sidebar-menu" aria-label="Main Menu" data-ha-grouped="true">
+                <div class="ha-nav-section-label">Overview</div>
+                <a class="menu-item" data-page="dashboard" href="Dashboard.html" title="Dashboard">
                     <i class="fas fa-tachometer-alt"></i>
                     <span>Dashboard</span>
                 </a>
-                <a class="menu-item" data-page="alumni" href="AlumniManagement.html">
+                <div class="ha-nav-section-label">Academic &amp; Directory</div>
+                <a class="menu-item" data-page="alumni" href="AlumniManagement.html" title="Alumni Management">
                     <i class="fas fa-users"></i>
                     <span>Alumni Management</span>
                 </a>
-                <a class="menu-item" data-page="coordinators" href="Coordinators.html">
+                <a class="menu-item" data-page="coordinators" href="Coordinators.html" title="Coordinators">
                     <i class="fas fa-user-tie"></i>
                     <span>Coordinators</span>
                 </a>
-                <a class="menu-item" data-page="colleges" href="Colleges.html">
+                <a class="menu-item" data-page="colleges" href="Colleges.html" title="Colleges">
                     <i class="fas fa-building-columns"></i>
                     <span>Colleges</span>
                 </a>
-                <a class="menu-item" data-page="departments" href="Departments.html">
+                <a class="menu-item" data-page="departments" href="Departments.html" title="Departments">
                     <i class="fas fa-network-wired"></i>
                     <span>Departments</span>
                 </a>
-                <a class="menu-item" data-page="events" href="Events.html">
+                <div class="ha-nav-section-label">Operations</div>
+                <a class="menu-item" data-page="events" href="Events.html" title="Events">
                     <i class="fas fa-calendar-alt"></i>
                     <span>Events</span>
                 </a>
-                <a class="menu-item" data-page="news" href="News.html">
+                <a class="menu-item" data-page="news" href="News.html" title="News">
                     <i class="fas fa-newspaper"></i>
                     <span>News</span>
                 </a>
-                <a class="menu-item" data-page="surveys" href="Surveys.html">
+                <a class="menu-item" data-page="surveys" href="Surveys.html" title="Surveys">
                     <i class="fas fa-file-alt"></i>
                     <span>Surveys</span>
                 </a>
-                <a class="menu-item" data-page="reports" href="Reports.html">
-                    <i class="fas fa-chart-line"></i>
-                    <span>Reports</span>
-                </a>
-                <a class="menu-item active" data-page="payments" href="Payments.html">
+                <a class="menu-item active" data-page="payments" href="Payments.html" title="Payments">
                     <i class="fas fa-receipt"></i>
                     <span>Payments</span>
+                </a>
+                <a class="menu-item" data-page="reports" href="Reports.html" title="Reports">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Reports</span>
                 </a>
             </nav>
             <div class="sidebar-footer">
@@ -1411,13 +1417,10 @@
                                     <th style="text-align: right;">Actions</th>
                                 </tr>
                             </thead>
-                            <tbody id="paymentsTableBody">
-                                <tr>
-                                    <td colspan="7" style="text-align: center; padding: 36px; color: #64748b;">
-                                        <i class="fas fa-spinner fa-spin" style="font-size: 20px; margin-bottom: 8px;"></i>
-                                        <p>Loading payments data...</p>
-                                    </td>
-                                </tr>
+                            <tbody id="paymentsTableBody" aria-busy="true">
+                                <tr class="sk-table-row" aria-hidden="true"><td><span class="sk-line sk-line-sm" style="width:72%;"></span></td><td><span class="sk-line sk-line-sm" style="width:68%;"></span></td><td><span class="sk-line sk-line-sm" style="width:64%;"></span></td><td><span class="sk-pill" style="width:74px;"></span></td><td><span class="sk-line sk-line-sm" style="width:54%;"></span></td><td><span class="sk-line sk-line-sm" style="width:60%;"></span></td><td><div class="sk-cell-actions"><span class="sk-btn" style="width:30px;height:28px;"></span><span class="sk-btn" style="width:30px;height:28px;"></span></div></td></tr>
+                                <tr class="sk-table-row" aria-hidden="true"><td><span class="sk-line sk-line-sm" style="width:64%;"></span></td><td><span class="sk-line sk-line-sm" style="width:78%;"></span></td><td><span class="sk-line sk-line-sm" style="width:58%;"></span></td><td><span class="sk-pill" style="width:74px;"></span></td><td><span class="sk-line sk-line-sm" style="width:48%;"></span></td><td><span class="sk-line sk-line-sm" style="width:66%;"></span></td><td><div class="sk-cell-actions"><span class="sk-btn" style="width:30px;height:28px;"></span><span class="sk-btn" style="width:30px;height:28px;"></span></div></td></tr>
+                                <tr class="sk-table-row" aria-hidden="true"><td><span class="sk-line sk-line-sm" style="width:76%;"></span></td><td><span class="sk-line sk-line-sm" style="width:60%;"></span></td><td><span class="sk-line sk-line-sm" style="width:72%;"></span></td><td><span class="sk-pill" style="width:74px;"></span></td><td><span class="sk-line sk-line-sm" style="width:58%;"></span></td><td><span class="sk-line sk-line-sm" style="width:52%;"></span></td><td><div class="sk-cell-actions"><span class="sk-btn" style="width:30px;height:28px;"></span><span class="sk-btn" style="width:30px;height:28px;"></span></div></td></tr>
                             </tbody>
                         </table>
                     </div>

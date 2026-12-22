@@ -165,7 +165,14 @@
         } else if (e.key === 'Enter') {
             e.preventDefault();
             const target = currentFiltered[selectedIdx];
-            if (target) window.location.href = target.href;
+            if (target) {
+                closeCmdPalette();
+                if (window.NavGuard) {
+                    window.NavGuard.navigate(target.href);
+                } else {
+                    window.location.href = target.href;
+                }
+            }
         }
     }
 

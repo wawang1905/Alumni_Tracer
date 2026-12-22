@@ -54,17 +54,19 @@ class AlumniController extends BaseController
     public function commonCss(): ResponseInterface
     {
         $css = file_get_contents(APPPATH . 'Views/HTML/Alumni/AlumniCommon.css');
+        $skeletonCss = is_file(FCPATH . 'CSS/SkeletonLoader.css') ? (string) file_get_contents(FCPATH . 'CSS/SkeletonLoader.css') : '';
 
         return $this->response
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')
             ->setContentType('text/css')
-            ->setBody($css === false ? '' : $css);
+            ->setBody(($css === false ? '' : $css) . "\n" . $skeletonCss);
     }
 
     public function commonJs(): ResponseInterface
     {
         $csrf = is_file(FCPATH . 'JS/CsrfFetch.js') ? (string) file_get_contents(FCPATH . 'JS/CsrfFetch.js') : '';
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
+        $navGuard = is_file(FCPATH . 'JS/NavGuard.js') ? (string) file_get_contents(FCPATH . 'JS/NavGuard.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $timeAgo = is_file(FCPATH . 'JS/TimeAgo.js') ? (string) file_get_contents(FCPATH . 'JS/TimeAgo.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Alumni/AlumniCommon.js');
@@ -72,7 +74,7 @@ class AlumniController extends BaseController
         return $this->response
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')
             ->setContentType('application/javascript')
-            ->setBody($csrf . "\n" . $cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
+            ->setBody($csrf . "\n" . $cache . "\n" . $navGuard . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
     }
 
     public function news(): ResponseInterface

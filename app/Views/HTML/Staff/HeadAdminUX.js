@@ -33,8 +33,8 @@
 
         // Upgrade sidebar brand title gracefully
         const brandTitle = document.querySelector('.sidebar-header h2');
-        if (brandTitle && brandTitle.textContent.trim().toLowerCase() === 'gradvision') {
-            brandTitle.textContent = 'USTP Tracer';
+        if (brandTitle && (brandTitle.textContent.trim().toLowerCase() === 'gradvision' || brandTitle.textContent.trim().toLowerCase() === 'ustp tracer')) {
+            brandTitle.textContent = 'Alumni Tracer';
         }
 
         const existingItems = Array.from(sidebarMenu.querySelectorAll('.menu-item'));
@@ -150,7 +150,7 @@
                 <div class="ha-cmd-list"></div>
                 <div class="ha-cmd-foot">
                     <span><kbd>↑</kbd> <kbd>↓</kbd> Navigate &nbsp;&middot;&nbsp; <kbd>Enter</kbd> Open</span>
-                    <span>USTP Head Admin</span>
+                    <span>USTP Alumni Tracer &middot; Head Admin</span>
                 </div>
             </div>
         `;
@@ -205,7 +205,7 @@
         if (typeof window.openReportWizardModal === 'function') {
             actions.push({ title: 'Generate Survey Report', desc: 'Open report export wizard', icon: 'fa-file-export', action: () => window.openReportWizardModal(), keywords: 'export pdf excel word report' });
         }
-        const toggleBtn = document.querySelector('.sidebar-toggle-btn');
+        const toggleBtn = document.querySelector('.sidebar-toggle, .sidebar-toggle-btn');
         if (toggleBtn) {
             actions.push({ title: 'Toggle Sidebar', desc: 'Collapse or expand left navigation', icon: 'fa-bars', action: () => toggleBtn.click(), keywords: 'collapse expand menu' });
         }
@@ -281,7 +281,11 @@
         if (typeof item.action === 'function') {
             item.action();
         } else if (item.href) {
-            window.location.href = item.href;
+            if (window.NavGuard) {
+                window.NavGuard.navigate(item.href);
+            } else {
+                window.location.href = item.href;
+            }
         }
     }
 

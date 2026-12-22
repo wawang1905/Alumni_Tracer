@@ -68,21 +68,25 @@ function initCoordinatorSidebarCollapse() {
         }
     };
 
-    if (brandBlock.querySelector('.coordinator-sidebar-toggle')) {
+    let toggleButton = brandBlock.querySelector('.coordinator-sidebar-toggle');
+    if (!toggleButton) {
+        toggleButton = document.createElement('button');
+        toggleButton.type = 'button';
+        toggleButton.className = 'coordinator-sidebar-toggle';
+        toggleButton.setAttribute('aria-label', 'Collapse sidebar');
+        toggleButton.setAttribute('aria-expanded', 'true');
+        toggleButton.innerHTML = '<i class="fas fa-angle-left" aria-hidden="true"></i>';
+        brandBlock.appendChild(toggleButton);
+    }
+
+    if (toggleButton.dataset.toggleBound === 'true') {
         applyState();
         requestAnimationFrame(() => requestAnimationFrame(() => {
             document.documentElement.classList.remove('coordinator-sidebar-preload');
         }));
         return;
     }
-
-    const toggleButton = document.createElement('button');
-    toggleButton.type = 'button';
-    toggleButton.className = 'coordinator-sidebar-toggle';
-    toggleButton.setAttribute('aria-label', 'Collapse sidebar');
-    toggleButton.setAttribute('aria-expanded', 'true');
-    toggleButton.innerHTML = '<i class="fas fa-angle-left" aria-hidden="true"></i>';
-    brandBlock.appendChild(toggleButton);
+    toggleButton.dataset.toggleBound = 'true';
 
     toggleButton.addEventListener('click', () => {
         if (!desktopQuery.matches) return;
@@ -1233,7 +1237,9 @@ function initCoordinatorDashboardCharts() {
     void loadCoordinatorDashboardData('all');
 }
 
+let coordDashboardReqSeq = 0;
 async function loadCoordinatorDashboardData(batch = 'all', forceRefresh = false) {
+    const reqSeq = ++coordDashboardReqSeq;
     currentBatchFilter = batch || 'all';
     const sk = window.SkeletonLoader;
     const cache = window.AppCache;
@@ -1275,6 +1281,7 @@ async function loadCoordinatorDashboardData(batch = 'all', forceRefresh = false)
         });
         if (!res.ok) throw new Error('Unable to load department dashboard data.');
         const data = await res.json();
+        if (reqSeq !== coordDashboardReqSeq) return;
         if (!data?.success) throw new Error(data?.message || 'Unable to load department dashboard data.');
 
         coordDashboardPayload = data;
@@ -1297,7 +1304,7 @@ async function loadCoordinatorDashboardData(batch = 'all', forceRefresh = false)
             });
         }
     } finally {
-        if (sk) {
+        if (reqSeq === coordDashboardReqSeq && sk) {
             if (mainHost) sk.setRefreshing(mainHost, false);
             sk.setChartLoading('graduatesYearChart', false);
             sk.setChartLoading('employmentStatusChart', false);

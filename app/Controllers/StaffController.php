@@ -9509,19 +9509,21 @@ class StaffController extends BaseController
     public function commonCss(): ResponseInterface
     {
         $css = file_get_contents(APPPATH . 'Views/HTML/Staff/StaffCommon.css');
+        $skeletonCss = is_file(FCPATH . 'CSS/SkeletonLoader.css') ? (string) file_get_contents(FCPATH . 'CSS/SkeletonLoader.css') : '';
         $themePath = APPPATH . 'Views/HTML/Staff/HeadAdminTheme.css';
         $theme = is_file($themePath) ? (string) file_get_contents($themePath) : '';
 
         return $this->response
             ->setContentType('text/css')
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')
-            ->setBody(($css === false ? '' : $css) . "\n" . $theme);
+            ->setBody(($css === false ? '' : $css) . "\n" . $skeletonCss . "\n" . $theme);
     }
 
     public function commonJs(): ResponseInterface
     {
         $csrf = is_file(FCPATH . 'JS/CsrfFetch.js') ? (string) file_get_contents(FCPATH . 'JS/CsrfFetch.js') : '';
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
+        $navGuard = is_file(FCPATH . 'JS/NavGuard.js') ? (string) file_get_contents(FCPATH . 'JS/NavGuard.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $timeAgo = is_file(FCPATH . 'JS/TimeAgo.js') ? (string) file_get_contents(FCPATH . 'JS/TimeAgo.js') : '';
         $highRiskModal = is_file(FCPATH . 'JS/HighRiskDeleteModal.js') ? (string) file_get_contents(FCPATH . 'JS/HighRiskDeleteModal.js') : '';
@@ -9532,7 +9534,7 @@ class StaffController extends BaseController
         return $this->response
             ->setContentType('application/javascript')
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')
-            ->setBody($csrf . "\n" . $cache . "\n" . $skeleton . "\n" . $timeAgo . "\n" . $highRiskModal . "\n" . ($js === false ? '' : $js) . "\n" . $ux);
+            ->setBody($csrf . "\n" . $cache . "\n" . $navGuard . "\n" . $skeleton . "\n" . $timeAgo . "\n" . $highRiskModal . "\n" . ($js === false ? '' : $js) . "\n" . $ux);
     }
 
     private function renderProtectedView(string $view): ResponseInterface

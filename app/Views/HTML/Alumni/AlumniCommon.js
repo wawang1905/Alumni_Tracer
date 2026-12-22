@@ -1032,6 +1032,7 @@ function setupSidebarMenu() {
         syncCollapseUi();
         collapseBtn.addEventListener('click', (event) => {
             event.stopPropagation();
+            document.documentElement.classList.remove('alumni-sidebar-preload');
             const next = !document.documentElement.classList.contains('alumni-sidebar-collapsed');
             document.documentElement.classList.toggle('alumni-sidebar-collapsed', next);
             try {
@@ -1041,6 +1042,20 @@ function setupSidebarMenu() {
         });
         collapseBtn.dataset.bound = 'true';
     }
+
+    // Hydrate cached survey notification dot immediately to avoid sidebar badge flicker
+    if (window.AppCache) {
+        const cachedBadge = window.AppCache.getPeekForRole('alumni', 'pending_surveys_badge');
+        if (cachedBadge && typeof cachedBadge.count === 'number') {
+            updateSurveyMenuNotification(cachedBadge.count > 0, cachedBadge.count);
+        }
+    }
+
+    requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+            document.documentElement.classList.remove('alumni-sidebar-preload');
+        });
+    });
 
     if (!shell || !menuToggle || !sidebar || !overlay) return;
     if (menuToggle.dataset.bound === 'true') return;
@@ -1870,13 +1885,7 @@ function renderAlumniNewsLazyStatus() {
     if (!statusEl) return;
 
     if (alumniNewsLazyState.isLoading) {
-        statusEl.innerHTML = `
-            <div class="news-lazy-loading-bar">
-                <i class="fas fa-spinner fa-spin" aria-hidden="true"></i>
-                <span>Loading more news posts…</span>
-            </div>
-            ${buildNewsSkeletonPlaceholders(2)}
-        `;
+        statusEl.innerHTML = buildNewsSkeletonPlaceholders(2);
         return;
     }
 
@@ -3658,6 +3667,25 @@ async function bootstrapAlumniUi() {
     }
 
     const isLazyNewsPage = isAlumniNewsLazyPage();
+    const needsEvents = Boolean(
+        document.getElementById('mainEventsPreview') ||
+        document.getElementById('alumniEventsGrid') ||
+        document.getElementById('alumniCalendarGrid') ||
+        document.getElementById('alumniEventAnnouncementsGrid') ||
+        document.getElementById('statTotalEvents') ||
+        document.getElementById('alumniNewsGrid')
+    );
+    const needsStats = Boolean(
+        document.getElementById('statTotalEvents') ||
+        document.getElementById('statUpcomingEvents')
+    );
+    const needsNews = Boolean(
+        isLazyNewsPage ||
+        document.getElementById('mainNewsPreview') ||
+        document.getElementById('alumniNewsGrid') ||
+        document.getElementById('latestUpdateTitle') ||
+        document.getElementById('statNewsCount')
+    );
 
     if (sk) {
         const hasEvents = cache && cache.get('events') !== null;
@@ -3671,6 +3699,13 @@ async function bootstrapAlumniUi() {
         if (!hasNews && document.getElementById('mainNewsPreview')) sk.mount('mainNewsPreview', sk.cards(3, { variant: 'generic' }));
         if (document.getElementById('mainSurveyPreview')) sk.mount('mainSurveyPreview', sk.cards(2, { variant: 'survey' }));
         if (!hasEvents && document.getElementById('alumniEventsGrid')) sk.mount('alumniEventsGrid', sk.cards(6, { variant: 'event' }));
+        if (!hasEvents && document.getElementById('alumniCalendarGrid')) {
+            sk.setStatLoading('alumniCalMonthLabel', true, '150px');
+            sk.mount('alumniCalendarGrid', sk.calendarGrid(14));
+            if (document.getElementById('alumniCalAgendaList')) {
+                sk.mount('alumniCalAgendaList', sk.cards(3, { variant: 'event' }));
+            }
+        }
         if (document.getElementById('alumniNewsGrid')) {
             if (isLazyNewsPage) {
                 const gridEl = document.getElementById('alumniNewsGrid');
@@ -3695,16 +3730,18 @@ async function bootstrapAlumniUi() {
     let newsPagination = null;
 
     const [events, stats, news, surveys] = await Promise.all([
-        loadEventsData().catch((err) => { eventsError = err; return []; }),
-        loadEventStatistics().catch(() => ({ total: 0, upcoming: 0, past: 0 })),
-        isLazyNewsPage
-            ? fetchAlumniNewsPage({ limit: alumniNewsLazyState.pageSize })
-                .then((res) => {
-                    newsPagination = res.pagination;
-                    return res.news;
-                })
-                .catch((err) => { newsError = err; return []; })
-            : loadNewsData().catch((err) => { newsError = err; return []; }),
+        needsEvents ? loadEventsData().catch((err) => { eventsError = err; return []; }) : Promise.resolve([]),
+        needsStats ? loadEventStatistics().catch(() => ({ total: 0, upcoming: 0, past: 0 })) : Promise.resolve({ total: 0, upcoming: 0, past: 0 }),
+        needsNews
+            ? (isLazyNewsPage
+                ? fetchAlumniNewsPage({ limit: alumniNewsLazyState.pageSize })
+                    .then((res) => {
+                        newsPagination = res.pagination;
+                        return res.news;
+                    })
+                    .catch((err) => { newsError = err; return []; })
+                : loadNewsData().catch((err) => { newsError = err; return []; }))
+            : Promise.resolve([]),
         loadSurveyState().catch((err) => { surveysError = err; return []; }),
     ]);
 
@@ -3713,9 +3750,12 @@ async function bootstrapAlumniUi() {
     // Check for open unanswered surveys: notification persists until answered or closed
     const pendingSurveys = getPendingUnansweredSurveys(surveys);
     updateSurveyMenuNotification(pendingSurveys.length > 0, pendingSurveys.length);
+    if (cache) {
+        cache.set('pending_surveys_badge', { count: pendingSurveys.length }, 5 * 60 * 1000);
+    }
 
     if (sk) {
-        sk.setStatLoading(['statTotalEvents', 'statUpcomingEvents', 'statNewsCount', 'statSurveyCount', 'nextEventTitle', 'nextEventMeta', 'latestUpdateTitle', 'latestUpdateMeta'], false);
+        sk.setStatLoading(['statTotalEvents', 'statUpcomingEvents', 'statNewsCount', 'statSurveyCount', 'nextEventTitle', 'nextEventMeta', 'latestUpdateTitle', 'latestUpdateMeta', 'alumniCalMonthLabel'], false);
     }
 
     updateMainStats(stats, events, news, surveys);
@@ -3806,13 +3846,20 @@ async function bootstrapAlumniUi() {
 
 async function bootstrapSurveyRespondPage() {
     const sk = window.SkeletonLoader;
+    const cache = window.AppCache;
     const mount = document.getElementById('alumniSurveyDetailMount');
     const pageTitle = document.getElementById('surveyRespondPageTitle');
     const pageSub = document.getElementById('surveyRespondPageSubtitle');
+    const cachedDisplay = cache ? cache.getPeekForRole('alumni', 'display') : null;
 
-    if (sk) {
+    if (cachedDisplay) {
+        injectAlumniUser(cachedDisplay);
+    } else if (sk) {
         sk.setElementsLoading(['[data-alumni-user-name]', '#welcomeName'], true, '108px');
         sk.setElementsLoading(['[data-alumni-user-role]'], true, '64px', '0.85em');
+    }
+
+    if (sk) {
         if (mount) sk.mount(mount, sk.responseDetail(4));
         if (pageTitle) sk.setStatLoading(pageTitle, true, '220px');
         if (pageSub) sk.setStatLoading(pageSub, true, '320px');
@@ -3912,8 +3959,12 @@ document.addEventListener('DOMContentLoaded', () => {
     void bootstrapAlumniUi();
 });
 
-// Periodic real-time background check every 2 seconds and on tab refocus/visibility change
-setInterval(pollSurveyNotifications, 2000);
+// Periodic background check every 30 seconds (only while tab is visible) and on tab refocus
+setInterval(() => {
+    if (document.visibilityState === 'visible') {
+        void pollSurveyNotifications();
+    }
+}, 30000);
 document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
         void pollSurveyNotifications();

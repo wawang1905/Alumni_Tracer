@@ -3,12 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Events - GradVision</title>
+    <title>Events - USTP Alumni Tracer</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="AlumniCommon.css?v=20261221b">
     <script>
         (function() {
+            document.documentElement.classList.add('alumni-sidebar-preload');
             if (localStorage.getItem('alumniSidebarCollapsed') === 'true') {
                 document.documentElement.classList.add('alumni-sidebar-collapsed');
             }

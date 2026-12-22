@@ -11,6 +11,8 @@ class EventManager {
         this.selectedDateKey = null;
         this.calNavBound = false;
         this.loadedEvents = [];
+        this.loadSeq = 0;
+        this.hasLoadedOnce = false;
     }
 
     async parseApiResponse(response) {
@@ -31,12 +33,27 @@ class EventManager {
         const listEl = document.getElementById('eventsList');
         if (!listEl) return;
 
-        listEl.innerHTML = this.createStateCard(
-            'fa-spinner fa-spin',
-            'Loading events',
-            'Please wait while we prepare the latest event schedule.',
-            'loading'
-        );
+        const seq = ++this.loadSeq;
+        const sk = window.SkeletonLoader;
+        const calGrid = document.getElementById('staffCalendarGrid');
+        const monthLbl = document.getElementById('staffCalMonthLabel');
+
+        if (sk) {
+            if (!this.hasLoadedOnce) {
+                sk.mount(listEl, sk.cards(3, { variant: 'event' }));
+                if (calGrid) sk.mount(calGrid, sk.calendarGrid(14));
+                if (monthLbl) sk.setStatLoading(monthLbl, true, '150px');
+            } else {
+                sk.setRefreshing(listEl, true);
+            }
+        } else {
+            listEl.innerHTML = this.createStateCard(
+                'fa-calendar-days',
+                'Loading events',
+                'Please wait while we prepare the latest event schedule.',
+                'loading'
+            );
+        }
 
         try {
             const params = new URLSearchParams();
@@ -53,6 +70,7 @@ class EventManager {
             const query = params.toString();
             const response = await fetch(`${this.apiBaseUrl}/list${query ? `?${query}` : ''}`);
             const result = await this.parseApiResponse(response);
+            if (seq !== this.loadSeq) return;
 
             if (!response.ok || !result.success) {
                 throw new Error(result.message || 'Failed to fetch events.');
@@ -60,15 +78,26 @@ class EventManager {
 
             const events = Array.isArray(result.data) ? result.data : [];
             this.loadedEvents = events;
+            this.hasLoadedOnce = true;
             window.__staffEventsList = events;
             if (result.current_user_id) {
                 window.__staffCurrentUserId = Number(result.current_user_id);
             }
             this.eventsById = new Map(events.map((event) => [String(event.id), event]));
 
+            if (sk) {
+                sk.setRefreshing(listEl, false);
+                if (monthLbl) sk.setStatLoading(monthLbl, false);
+                listEl.removeAttribute('aria-busy');
+            }
+
             if (document.getElementById('staffCalendarGrid')) {
                 this.bindCalendarControls();
                 this.renderCalendar();
+                if (calGrid) {
+                    calGrid.removeAttribute('aria-busy');
+                    calGrid.classList.add('sk-fade-in');
+                }
                 return;
             }
 
@@ -86,14 +115,26 @@ class EventManager {
                     ${events.map((event) => this.createEventCard(event)).join('')}
                 </div>
             `;
+            listEl.classList.add('sk-fade-in');
         } catch (error) {
+            if (seq !== this.loadSeq) return;
             console.error('Error loading events:', error);
-            listEl.innerHTML = this.createStateCard(
-                'fa-circle-exclamation',
-                'Failed to load events',
-                'Please try again in a moment.',
-                'error'
-            );
+            if (sk) {
+                sk.setRefreshing(listEl, false);
+                if (monthLbl) sk.setStatLoading(monthLbl, false);
+                sk.showError(listEl, {
+                    title: 'Failed to load events',
+                    message: 'Could not retrieve the event schedule. Please try again.',
+                    onRetry: () => this.loadEvents()
+                });
+            } else {
+                listEl.innerHTML = this.createStateCard(
+                    'fa-circle-exclamation',
+                    'Failed to load events',
+                    'Please try again in a moment.',
+                    'error'
+                );
+            }
         }
     }
 

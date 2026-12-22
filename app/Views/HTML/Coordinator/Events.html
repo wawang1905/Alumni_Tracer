@@ -30,6 +30,7 @@
                         <p>ALUMNI TRACER</p>
                     </div>
                 </a>
+                <button type="button" class="coordinator-sidebar-toggle" aria-label="Collapse sidebar" aria-expanded="true"><i class="fas fa-angle-left" aria-hidden="true"></i></button>
             </div>
             <nav class="coordinator-nav" aria-label="Coordinator sections">
                 <a class="nav-item" href="Dashboard.html" title="Overview"><i class="fas fa-table-columns"></i><span>Overview</span></a>
@@ -849,6 +850,14 @@
                         : `Assigned College · ${selectedOpt}`;
                 });
 
+                const sk = window.SkeletonLoader;
+                const calGrid = document.getElementById('coordCalendarGrid');
+                const monthLbl = document.getElementById('coordCalMonthLabel');
+                if (sk) {
+                    if (monthLbl) sk.setStatLoading(monthLbl, true, '150px');
+                    if (calGrid) sk.mount(calGrid, sk.calendarGrid(14));
+                }
+
                 try {
                     const [sessRes, evRes] = await Promise.all([
                         fetch('session', { credentials: 'same-origin', cache: 'no-store' }),
@@ -870,10 +879,17 @@
                     }
                     const evPayload = await evRes.json().catch(() => ({}));
                     state.events = Array.isArray(evPayload.data) ? evPayload.data : [];
+                    if (sk && monthLbl) sk.setStatLoading(monthLbl, false);
+                    renderCalendar();
+                    if (calGrid) {
+                        calGrid.removeAttribute('aria-busy');
+                        calGrid.classList.add('sk-fade-in');
+                    }
                 } catch {
                     state.events = [];
+                    if (sk && monthLbl) sk.setStatLoading(monthLbl, false);
+                    renderCalendar();
                 }
-                renderCalendar();
             }
 
             document.addEventListener('DOMContentLoaded', initCoordinatorEvents);

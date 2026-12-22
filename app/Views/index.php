@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="<?= esc(csrf_hash()) ?>">
-  <title>GradVision - Portal Login & Registration</title>
+  <title>USTP Alumni Tracer - Portal Login & Registration</title>
   <link rel="icon" type="image/x-icon" href="<?= base_url('images/gradvision-logo.ico') ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -22,9 +22,9 @@
       <!-- Minimalist Card Header -->
       <div class="auth-card-header">
         <div class="brand-logo-wrap">
-          <img src="<?= base_url('images/gradvision-logo.ico') ?>" alt="GradVision Logo" class="brand-logo-img">
+          <img src="<?= base_url('images/gradvision-logo.ico') ?>" alt="USTP Alumni Tracer Logo" class="brand-logo-img">
         </div>
-        <div class="brand-title">GradVision</div>
+        <div class="brand-title">USTP Alumni Tracer</div>
         <h2 id="authHeading" class="auth-heading">Welcome Back</h2>
         <p id="authSubheading" class="auth-subheading">Please enter your credentials to access your account</p>
       </div>

@@ -1,6 +1,5 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
 @import url('../CSS/Typography.css');
-@import url('../CSS/SkeletonLoader.css');
 
 :root {
     --nav: #12324a;
@@ -278,18 +277,31 @@ textarea {
 }
 
 /* Collapsed Sidebar State (Desktop) */
+html.developer-sidebar-preload .developer-sidebar,
+html.developer-sidebar-preload .developer-sidebar *,
+html.developer-sidebar-preload .developer-main {
+    transition: none !important;
+}
+
 @media (min-width: 781px) {
+    html.developer-sidebar-collapsed .developer-sidebar,
     .developer-shell.sidebar-collapsed .developer-sidebar {
         width: 68px;
         flex: 0 0 68px;
     }
 
+    html.developer-sidebar-collapsed .developer-brand,
     .developer-shell.sidebar-collapsed .developer-brand {
         justify-content: center;
         padding: 16px 8px;
         gap: 0;
     }
 
+    html.developer-sidebar-collapsed .developer-brand-mark,
+    html.developer-sidebar-collapsed .developer-brand > div:not(.developer-brand-mark),
+    html.developer-sidebar-collapsed .developer-nav-label,
+    html.developer-sidebar-collapsed .developer-nav-item span,
+    html.developer-sidebar-collapsed .developer-sidebar-logout span,
     .developer-shell.sidebar-collapsed .developer-brand-mark,
     .developer-shell.sidebar-collapsed .developer-brand > div:not(.developer-brand-mark),
     .developer-shell.sidebar-collapsed .developer-nav-label,
@@ -298,18 +310,23 @@ textarea {
         display: none;
     }
 
+    html.developer-sidebar-collapsed .sidebar-collapse-btn,
     .developer-shell.sidebar-collapsed .sidebar-collapse-btn {
         margin-left: 0;
     }
 
+    html.developer-sidebar-collapsed .sidebar-collapse-btn i,
     .developer-shell.sidebar-collapsed .sidebar-collapse-btn i {
         transform: rotate(180deg);
     }
 
+    html.developer-sidebar-collapsed .developer-nav,
     .developer-shell.sidebar-collapsed .developer-nav {
         padding: 12px 8px;
     }
 
+    html.developer-sidebar-collapsed .developer-nav-item,
+    html.developer-sidebar-collapsed .developer-sidebar-logout,
     .developer-shell.sidebar-collapsed .developer-nav-item,
     .developer-shell.sidebar-collapsed .developer-sidebar-logout {
         justify-content: center;

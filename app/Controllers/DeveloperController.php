@@ -51,26 +51,28 @@ class DeveloperController extends BaseController
     public function commonCss(): ResponseInterface
     {
         $css = file_get_contents(APPPATH . 'Views/HTML/Developer/DeveloperCommon.css');
+        $skeletonCss = is_file(FCPATH . 'CSS/SkeletonLoader.css') ? (string) file_get_contents(FCPATH . 'CSS/SkeletonLoader.css') : '';
         $themePath = APPPATH . 'Views/HTML/Developer/DeveloperTheme.css';
         $theme = is_file($themePath) ? (string) file_get_contents($themePath) : '';
 
         return $this->response
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')
             ->setContentType('text/css')
-            ->setBody(($css === false ? '' : $css) . "\n" . $theme);
+            ->setBody(($css === false ? '' : $css) . "\n" . $skeletonCss . "\n" . $theme);
     }
 
     public function commonJs(): ResponseInterface
     {
         $csrf = is_file(FCPATH . 'JS/CsrfFetch.js') ? (string) file_get_contents(FCPATH . 'JS/CsrfFetch.js') : '';
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
+        $navGuard = is_file(FCPATH . 'JS/NavGuard.js') ? (string) file_get_contents(FCPATH . 'JS/NavGuard.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Developer/DeveloperCommon.js');
         $uxPath = APPPATH . 'Views/HTML/Developer/DeveloperUX.js';
         $ux = is_file($uxPath) ? (string) file_get_contents($uxPath) : '';
         $rolesJson = json_encode(developer_roles(), JSON_UNESCAPED_SLASHES);
         $roleOptionsJson = json_encode(developer_user_role_options(), JSON_UNESCAPED_SLASHES);
-        $prefix = $csrf . "\n" . $cache . "\n" . $skeleton . "\nconst DEVELOPER_ROLES = {$rolesJson};\nconst DEVELOPER_ROLE_OPTIONS = {$roleOptionsJson};\n";
+        $prefix = $csrf . "\n" . $cache . "\n" . $navGuard . "\n" . $skeleton . "\nconst DEVELOPER_ROLES = {$rolesJson};\nconst DEVELOPER_ROLE_OPTIONS = {$roleOptionsJson};\n";
 
         return $this->response
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')

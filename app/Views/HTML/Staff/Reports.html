@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Reports | GradVision</title>
+    <title>Reports | USTP Alumni Tracer</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link rel="stylesheet" href="StaffCommon.css">
@@ -1338,46 +1338,59 @@
             <div class="sidebar-header">
                 <div class="sidebar-logo-wrap">
                     <div class="sidebar-logo-icon">
-                        <img src="../images/gradvision-logo.ico" alt="GradVision Logo" class="sidebar-brand-logo">
+                        <img src="../images/gradvision-logo.ico" alt="USTP Alumni Tracer Logo" class="sidebar-brand-logo">
                     </div>
-                    <h2>GradVision</h2>
+                    <h2>Alumni Tracer</h2>
                 </div>
                 <p>Head Admin</p>
+                <button type="button" class="sidebar-toggle" aria-label="Collapse sidebar" aria-expanded="true">
+                    <i class="fas fa-angle-left" aria-hidden="true"></i>
+                </button>
             </div>
-            <nav class="sidebar-menu" aria-label="Main Menu">
-                <a class="menu-item" data-page="dashboard" href="Dashboard.html">
+            <nav class="sidebar-menu" aria-label="Main Menu" data-ha-grouped="true">
+                <div class="ha-nav-section-label">Overview</div>
+                <a class="menu-item" data-page="dashboard" href="Dashboard.html" title="Dashboard">
                     <i class="fas fa-tachometer-alt"></i>
                     <span>Dashboard</span>
                 </a>
-                <a class="menu-item" data-page="alumni" href="AlumniManagement.html">
+                <div class="ha-nav-section-label">Academic &amp; Directory</div>
+                <a class="menu-item" data-page="alumni" href="AlumniManagement.html" title="Alumni Management">
                     <i class="fas fa-users"></i>
                     <span>Alumni Management</span>
                 </a>
-                <a class="menu-item" data-page="coordinators" href="Coordinators.html">
+                <a class="menu-item" data-page="coordinators" href="Coordinators.html" title="Coordinators">
                     <i class="fas fa-user-tie"></i>
                     <span>Coordinators</span>
                 </a>
-                <a class="menu-item" data-page="events" href="Events.html">
+                <a class="menu-item" data-page="colleges" href="Colleges.html" title="Colleges">
+                    <i class="fas fa-building-columns"></i>
+                    <span>Colleges</span>
+                </a>
+                <a class="menu-item" data-page="departments" href="Departments.html" title="Departments">
+                    <i class="fas fa-network-wired"></i>
+                    <span>Departments</span>
+                </a>
+                <div class="ha-nav-section-label">Operations</div>
+                <a class="menu-item" data-page="events" href="Events.html" title="Events">
                     <i class="fas fa-calendar-alt"></i>
                     <span>Events</span>
                 </a>
-                <a class="menu-item" data-page="news" href="News.html">
+                <a class="menu-item" data-page="news" href="News.html" title="News">
                     <i class="fas fa-newspaper"></i>
                     <span>News</span>
                 </a>
-                <a class="menu-item" data-page="surveys" href="Surveys.html">
+                <a class="menu-item" data-page="surveys" href="Surveys.html" title="Surveys">
                     <i class="fas fa-file-alt"></i>
                     <span>Surveys</span>
                 </a>
-                <a class="menu-item active" data-page="reports" href="Reports.html">
-                    <i class="fas fa-chart-line"></i>
-                    <span>Reports</span>
-                </a>
-                <a class="menu-item" data-page="payments" href="Payments.html">
+                <a class="menu-item" data-page="payments" href="Payments.html" title="Payments">
                     <i class="fas fa-receipt"></i>
                     <span>Payments</span>
                 </a>
-            
+                <a class="menu-item active" data-page="reports" href="Reports.html" title="Reports">
+                    <i class="fas fa-chart-line"></i>
+                    <span>Reports</span>
+                </a>
             </nav>
             <div class="sidebar-footer">
                 <button id="staffLogoutBtn" class="sidebar-logout-btn" type="button" title="Log Out">
@@ -1979,7 +1992,7 @@
                         <input type="search" id="wizardSurveySearch" placeholder="Search surveys..." oninput="filterWizardSurveys()" autocomplete="off">
                     </div>
                     <div id="wizardSurveyListContainer" class="wizard-survey-grid">
-                        <div class="wizard-loading-state"><i class="fas fa-spinner fa-spin"></i> Loading surveys...</div>
+                        <div class="wizard-loading-state"><div class="sk-card" aria-hidden="true"><span class="sk-line sk-line-md" style="width:62%;"></span><span class="sk-line sk-line-sm" style="width:88%;"></span></div></div>
                     </div>
                 </div>
 
@@ -2987,9 +3000,13 @@
             async function loadLiveReportsData(isManualRefresh = false) {
                 const seq = ++state.requestSeq;
                 const startedAt = Date.now();
+                const sk = window.SkeletonLoader;
+                const isInitialLoad = !state.data;
                 const refreshBtn = document.getElementById('rhRefreshBtn');
                 const lbl = document.getElementById('rhLastUpdatedLabel');
-                if (refreshBtn) {
+                const activePanel = document.querySelector('.rh-tab-panel.is-active');
+
+                if (refreshBtn && isManualRefresh) {
                     refreshBtn.disabled = true;
                     refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing…</span>';
                 }
@@ -2997,6 +3014,24 @@
                     lbl.style.color = '#fcd34d';
                     lbl.style.fontWeight = '600';
                     lbl.textContent = 'Refreshing…';
+                }
+
+                if (sk) {
+                    if (isInitialLoad) {
+                        sk.setStatLoading(['rhKpiTotalAlumni', 'rhKpiTracked', 'rhKpiEmployed', 'rhKpiUnemployed', 'rhKpiNotTracked'], true, '64px');
+                        sk.mount('rhCollegeSummaryBody', sk.tableRows(6, 5, { doubleLineCols: [0] }));
+                        sk.mount('rhBatchSummaryBody', sk.tableRows(6, 5, { badgeCols: [0] }));
+                        sk.mount('rhProgramSummaryBody', sk.tableRows(8, 6, { doubleLineCols: [0], badgeCols: [1] }));
+                        sk.mount('rhRosterTableBody', sk.tableRows(7, 6, { doubleLineCols: [0, 3], badgeCols: [4] }));
+                        sk.mount('rhRawResponsesBody', sk.tableRows(6, 6, { doubleLineCols: [0, 3] }));
+                        sk.mount('rhRawCountsBody', sk.tableRows(6, 6, { badgeCols: [0] }));
+                        sk.setChartLoading('rhChartEmployment', true, { type: 'donut' });
+                        sk.setChartLoading('rhChartBatches', true, { type: 'bar' });
+                        sk.setChartLoading('rhChartColleges', true, { type: 'bar' });
+                        sk.mount('rhQuestionChartsGrid', sk.cards(2, { variant: 'survey' }));
+                    } else if (activePanel) {
+                        sk.setRefreshing(activePanel, true);
+                    }
                 }
 
                 renderActiveFilterChips();
@@ -3046,20 +3081,54 @@
                         renderGraphsTab();
                     }
                     renderRawDataTab();
+                    if (sk) {
+                        ['rhCollegeSummaryBody', 'rhBatchSummaryBody', 'rhProgramSummaryBody', 'rhRosterTableBody', 'rhRawResponsesBody', 'rhRawCountsBody'].forEach((id) => {
+                            const el = document.getElementById(id);
+                            if (el) {
+                                el.removeAttribute('aria-busy');
+                                el.classList.add('sk-fade-in');
+                            }
+                        });
+                    }
                 } catch (err) {
                     console.error('Reports Hub load error:', err);
-                    const msg = esc(err?.message || 'Unable to load report data right now.');
-                    const colBody = document.getElementById('rhCollegeSummaryBody');
-                    if (colBody) colBody.innerHTML = `<tr><td colspan="6" class="rh-empty">${msg}</td></tr>`;
+                    const rawMsg = err?.message || 'Unable to load report data right now.';
+                    if (sk) {
+                        if (isInitialLoad) {
+                            ['rhKpiTotalAlumni', 'rhKpiTracked', 'rhKpiEmployed', 'rhKpiUnemployed', 'rhKpiNotTracked'].forEach((id) => {
+                                const el = document.getElementById(id);
+                                if (el) { el.removeAttribute('aria-busy'); el.textContent = '—'; }
+                            });
+                        }
+                        sk.showError('rhCollegeSummaryBody', { colspan: 6, title: 'Unable to load reports', message: rawMsg, onRetry: () => loadLiveReportsData(true) });
+                        sk.showError('rhBatchSummaryBody', { colspan: 6, title: 'Unable to load batch summary', message: rawMsg, onRetry: () => loadLiveReportsData(true) });
+                        sk.showError('rhProgramSummaryBody', { colspan: 8, title: 'Unable to load program summary', message: rawMsg, onRetry: () => loadLiveReportsData(true) });
+                        sk.showError('rhRosterTableBody', { colspan: 7, title: 'Unable to load graduate list', message: rawMsg, onRetry: () => loadLiveReportsData(true) });
+                        sk.showError('rhRawResponsesBody', { colspan: 6, title: 'Unable to load survey answers', message: rawMsg, onRetry: () => loadLiveReportsData(true) });
+                        sk.showError('rhRawCountsBody', { colspan: 6, title: 'Unable to load answer totals', message: rawMsg, onRetry: () => loadLiveReportsData(true) });
+                        sk.showError('rhQuestionChartsGrid', { title: 'Unable to load survey charts', message: rawMsg, onRetry: () => loadLiveReportsData(true) });
+                    } else {
+                        const colBody = document.getElementById('rhCollegeSummaryBody');
+                        if (colBody) colBody.innerHTML = `<tr><td colspan="6" class="rh-empty">${esc(rawMsg)}</td></tr>`;
+                    }
                     if (lbl && seq === state.requestSeq) {
                         lbl.style.color = '#fca5a5';
                         lbl.style.fontWeight = '600';
                         lbl.textContent = 'Refresh failed';
                     }
                 } finally {
-                    if (refreshBtn && seq === state.requestSeq) {
-                        refreshBtn.disabled = false;
-                        refreshBtn.innerHTML = '<i class="fas fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+                    if (seq === state.requestSeq) {
+                        if (sk) {
+                            if (activePanel) sk.setRefreshing(activePanel, false);
+                            sk.setChartLoading('rhChartEmployment', false);
+                            sk.setChartLoading('rhChartBatches', false);
+                            sk.setChartLoading('rhChartColleges', false);
+                            sk.setStatLoading(['rhKpiTotalAlumni', 'rhKpiTracked', 'rhKpiEmployed', 'rhKpiUnemployed', 'rhKpiNotTracked'], false);
+                        }
+                        if (refreshBtn) {
+                            refreshBtn.disabled = false;
+                            refreshBtn.innerHTML = '<i class="fas fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+                        }
                     }
                 }
             }

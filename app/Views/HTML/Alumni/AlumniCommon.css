@@ -1,5 +1,4 @@
 @import url('../CSS/Typography.css');
-@import url('../CSS/SkeletonLoader.css');
 
 :root {
     --alumni-navy: #12324a;
@@ -5735,6 +5734,13 @@ select.minimal-input:disabled {
     .alumni-topbar-chevron {
         font-size: 11px;
         color: #64748b;
+    }
+
+    /* Prevent transition snap on initial paint */
+    html.alumni-sidebar-preload .alumni-sidebar,
+    html.alumni-sidebar-preload .alumni-sidebar *,
+    html.alumni-sidebar-preload .alumni-content {
+        transition: none !important;
     }
 
     /* Collapsed Icon-Only Desktop Sidebar */

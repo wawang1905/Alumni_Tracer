@@ -267,8 +267,8 @@ function initStaffSidebarCollapse() {
     if (!sidebar || !sidebarHeader) return;
 
     const sidebarMenu = document.querySelector('.sidebar-menu');
-    if (sidebarMenu) {
-        // Tag existing items that might be missing data-page attribute
+    if (sidebarMenu && sidebarMenu.dataset.haGrouped !== 'true') {
+        // Legacy fallback only when a page was not pre-grouped in static HTML
         Array.from(sidebarMenu.querySelectorAll('.menu-item')).forEach(item => {
             const onclick = (item.getAttribute('onclick') || '').toLowerCase();
             const text = item.textContent.trim().toLowerCase();
@@ -286,7 +286,6 @@ function initStaffSidebarCollapse() {
             }
         });
 
-        // Deduplicate any repeated menu items
         const seenPages = new Set();
         Array.from(sidebarMenu.querySelectorAll('.menu-item')).forEach(item => {
             const page = item.getAttribute('data-page') || item.getAttribute('onclick') || item.textContent.trim();
@@ -298,95 +297,22 @@ function initStaffSidebarCollapse() {
                 }
             }
         });
+    }
 
-        // If colleges or departments are still missing from a legacy page, insert them
-        if (!sidebarMenu.querySelector('[data-page="colleges"]')) {
-            const items = Array.from(sidebarMenu.querySelectorAll('.menu-item'));
-            const coordinatorsItem = items.find(item => item.getAttribute('data-page') === 'coordinators');
-
-            const collegesItem = document.createElement('div');
-            collegesItem.className = 'menu-item';
-            collegesItem.setAttribute('data-page', 'colleges');
-            collegesItem.onclick = () => { window.location.href = 'Colleges.html'; };
-            collegesItem.innerHTML = `
-                <i class="fas fa-building-columns"></i>
-                <span>Colleges</span>
-            `;
-
-            const departmentsItem = document.createElement('div');
-            departmentsItem.className = 'menu-item';
-            departmentsItem.setAttribute('data-page', 'departments');
-            departmentsItem.onclick = () => { window.location.href = 'Departments.html'; };
-            departmentsItem.innerHTML = `
-                <i class="fas fa-network-wired"></i>
-                <span>Departments</span>
-            `;
-
-            if (coordinatorsItem) {
-                coordinatorsItem.insertAdjacentElement('afterend', collegesItem);
-                collegesItem.insertAdjacentElement('afterend', departmentsItem);
-            } else {
-                sidebarMenu.appendChild(collegesItem);
-                sidebarMenu.appendChild(departmentsItem);
-            }
-        }
-
-        // If payments is still missing from a legacy page, insert it
-        if (!sidebarMenu.querySelector('[data-page="payments"]')) {
-            const allItems = Array.from(sidebarMenu.querySelectorAll('.menu-item'));
-            const surveysItem = allItems.find(item => item.getAttribute('data-page') === 'surveys');
-
-            const paymentsItem = document.createElement('div');
-            paymentsItem.className = 'menu-item';
-            paymentsItem.setAttribute('data-page', 'payments');
-            paymentsItem.onclick = () => { window.location.href = 'Payments.html'; };
-            paymentsItem.innerHTML = `
-                <i class="fas fa-receipt"></i>
-                <span>Payments</span>
-            `;
-
-            if (surveysItem) {
-                surveysItem.insertAdjacentElement('afterend', paymentsItem);
-            } else {
-                sidebarMenu.appendChild(paymentsItem);
-            }
-        }
-
-        // If reports is missing from a Head Admin page, insert it after payments (or surveys)
-        if (!sidebarMenu.querySelector('[data-page="reports"]')) {
-            const allItems = Array.from(sidebarMenu.querySelectorAll('.menu-item'));
-            const anchorItem = allItems.find(item => item.getAttribute('data-page') === 'payments')
-                || allItems.find(item => item.getAttribute('data-page') === 'surveys');
-
-            const reportsItem = document.createElement('div');
-            reportsItem.className = 'menu-item';
-            reportsItem.setAttribute('data-page', 'reports');
-            reportsItem.onclick = () => { window.location.href = 'Reports.html'; };
-            reportsItem.innerHTML = `
-                <i class="fas fa-chart-line"></i>
-                <span>Reports</span>
-            `;
-
-            if (anchorItem) {
-                anchorItem.insertAdjacentElement('afterend', reportsItem);
-            } else {
-                sidebarMenu.appendChild(reportsItem);
-            }
-        }
-
-        // Sync active state based on current page URL
+    if (sidebarMenu) {
+        // Sync active state based on current page URL (including nested sub-pages)
         const currentPath = window.location.pathname.toLowerCase();
         Array.from(sidebarMenu.querySelectorAll('.menu-item')).forEach(item => {
             const page = item.getAttribute('data-page');
             const isActive = (
                 (currentPath.includes('dashboard.html') && page === 'dashboard') ||
-                (currentPath.includes('alumnimanagement.html') && page === 'alumni') ||
+                ((currentPath.includes('alumnimanagement.html') || currentPath.includes('alumnibatchdetails.html') || currentPath.includes('alumnicollegedetails.html') || currentPath.includes('alumnicoursedetails.html')) && page === 'alumni') ||
                 (currentPath.includes('colleges.html') && page === 'colleges') ||
                 (currentPath.includes('departments.html') && page === 'departments') ||
                 (currentPath.includes('coordinators.html') && page === 'coordinators') ||
                 (currentPath.includes('events.html') && page === 'events') ||
                 (currentPath.includes('news.html') && page === 'news') ||
-                (currentPath.includes('surveys.html') && page === 'surveys') ||
+                ((currentPath.includes('surveys.html') || currentPath.includes('surveycreate.html') || currentPath.includes('surveyresponses.html') || currentPath.includes('surveyresponsedetails.html') || currentPath.includes('surveyallresponsesdetails.html')) && page === 'surveys') ||
                 (currentPath.includes('payments.html') && page === 'payments') ||
                 (currentPath.includes('reports.html') && page === 'reports')
             );
@@ -398,16 +324,22 @@ function initStaffSidebarCollapse() {
         });
     }
 
-    if (sidebarHeader.querySelector('.sidebar-toggle')) return;
-
     const desktopQuery = window.matchMedia('(min-width: 769px)');
-    const toggleButton = document.createElement('button');
-    toggleButton.type = 'button';
-    toggleButton.className = 'sidebar-toggle';
-    toggleButton.setAttribute('aria-label', 'Collapse sidebar');
-    toggleButton.setAttribute('aria-expanded', 'true');
-    toggleButton.innerHTML = '<i class="fas fa-angle-left" aria-hidden="true"></i>';
-    sidebarHeader.appendChild(toggleButton);
+    let toggleButton = sidebarHeader.querySelector('.sidebar-toggle');
+    if (!toggleButton) {
+        toggleButton = document.createElement('button');
+        toggleButton.type = 'button';
+        toggleButton.className = 'sidebar-toggle';
+        toggleButton.setAttribute('aria-label', 'Collapse sidebar');
+        toggleButton.setAttribute('aria-expanded', 'true');
+        toggleButton.innerHTML = '<i class="fas fa-angle-left" aria-hidden="true"></i>';
+        sidebarHeader.appendChild(toggleButton);
+    }
+
+    if (toggleButton.dataset.toggleBound === 'true') {
+        return;
+    }
+    toggleButton.dataset.toggleBound = 'true';
 
     document.querySelectorAll('.menu-item').forEach((item) => {
         const label = item.querySelector('span');
@@ -7866,6 +7798,17 @@ async function initStaffPage() {
         if (document.getElementById('alumniTableBody')) {
             sk.mount('alumniTableBody', sk.tableRows(8, 6, { avatarCol: 1, badgeCols: [5], actionCol: true }));
         }
+        if (document.getElementById('alumniBatchDetailsState')) {
+            sk.mount('alumniBatchDetailsState', sk.cards(4, { variant: 'batch', wrapGrid: true }));
+            sk.setStatLoading(['batchCollegeCountStat', 'batchDepartmentCountStat', 'batchTotalAlumniStat'], true, '48px');
+        }
+        if (document.getElementById('alumniCollegeDetailsState')) {
+            sk.mount('alumniCollegeDetailsState', sk.cards(4, { variant: 'generic', wrapGrid: true }));
+            sk.setStatLoading(['collegeCourseCountStat', 'collegeTotalAlumniStat'], true, '48px');
+        }
+        if (document.getElementById('staffNewsList')) {
+            sk.mount('staffNewsList', sk.feedPosts(3));
+        }
         if (document.getElementById('recentActivities')) {
             sk.mount('recentActivities', sk.activityList(5));
         }
@@ -8448,11 +8391,22 @@ function renderStaffIndustryChart(industryAnalytics) {
 }
 
 // Load dashboard data
+let staffDashboardRequestSeq = 0;
 async function loadDashboardData(batchYear = null, options = {}) {
+    const reqSeq = ++staffDashboardRequestSeq;
     const silent = Boolean(options && options.silent);
     const activeBatch = batchYear !== null && batchYear !== undefined
         ? batchYear
         : (typeof selectedDashboardBatchFilter !== 'undefined' ? selectedDashboardBatchFilter : 'all');
+    const sk = window.SkeletonLoader;
+    const chartIds = [
+        { id: 'alumniStatusChart', type: 'donut' },
+        { id: 'collegeDistributionChart', type: 'bar' },
+        { id: 'courseDistributionChart', type: 'bar' },
+        { id: 'sectorDistributionChart', type: 'donut' },
+        { id: 'genderAnalyticsChart', type: 'bar' },
+        { id: 'industryDistributionChart', type: 'bar' }
+    ];
 
     if (!silent) {
         if (document.getElementById('tracedGraduatesValue')) {
@@ -8467,6 +8421,13 @@ async function loadDashboardData(batchYear = null, options = {}) {
         if (document.getElementById('timeToFirstJobValue')) {
             renderTimeToFirstJobCardState('loading');
         }
+        if (sk) {
+            chartIds.forEach((c) => {
+                if (document.getElementById(c.id)) {
+                    sk.setChartLoading(c.id, true, { type: c.type });
+                }
+            });
+        }
     }
 
     try {
@@ -8480,6 +8441,7 @@ async function loadDashboardData(batchYear = null, options = {}) {
         }
 
         const data = await response.json();
+        if (reqSeq !== staffDashboardRequestSeq) return;
 
         // Only update elements that exist in Dashboard.html
         const totalAlumniEl = document.getElementById('totalAlumni');
@@ -8568,6 +8530,15 @@ async function loadDashboardData(batchYear = null, options = {}) {
         }
         if (document.getElementById('timeToFirstJobValue')) {
             renderTimeToFirstJobCardState('error');
+        }
+    } finally {
+        if (reqSeq === staffDashboardRequestSeq && sk) {
+            chartIds.forEach((c) => {
+                if (document.getElementById(c.id)) {
+                    sk.setChartLoading(c.id, false);
+                }
+            });
+            sk.setStatLoading(['totalAlumni', 'activeAlumni', 'totalEvents', 'engagementRate'], false);
         }
     }
 }
@@ -8688,7 +8659,11 @@ function closeReportWizardModal() {
 async function wizardInitData(targetSurveyId = null) {
     const container = document.getElementById('wizardSurveyListContainer');
     if (container && reportWizardState.surveys.length === 0) {
-        container.innerHTML = '<div class="wizard-loading-state"><i class="fas fa-spinner fa-spin"></i> Loading available surveys...</div>';
+        if (window.SkeletonLoader) {
+            window.SkeletonLoader.mount(container, window.SkeletonLoader.cards(3, { variant: 'survey' }));
+        } else {
+            container.innerHTML = '<div class="wizard-loading-state">Loading available surveys…</div>';
+        }
     }
 
     try {
@@ -9611,9 +9586,16 @@ async function onReportSurveyChange() {
     // Reset pagination when selecting new survey
     surveyBatchStatsPage = 0;
 
-    container.innerHTML = '<div class="chart-empty-state"><i class="fas fa-spinner fa-spin" style="font-size: 32px; margin-bottom: 16px;"></i><p>Loading analytics...</p></div>';
-    if (meanContainer) {
-        meanContainer.innerHTML = '<div class="chart-empty-state"><i class="fas fa-spinner fa-spin" style="font-size: 32px; margin-bottom: 16px;"></i><p>Loading question mean table...</p></div>';
+    if (window.SkeletonLoader) {
+        window.SkeletonLoader.mount(container, `<div class="sk-card" style="min-height:240px;">${window.SkeletonLoader.chartHtml('bar')}</div>`);
+        if (meanContainer) {
+            window.SkeletonLoader.mount(meanContainer, `<table class="data-table" style="width:100%;"><tbody>${window.SkeletonLoader.tableRows(4, 5)}</tbody></table>`);
+        }
+    } else {
+        container.innerHTML = '<div class="chart-empty-state"><p>Loading analytics…</p></div>';
+        if (meanContainer) {
+            meanContainer.innerHTML = '<div class="chart-empty-state"><p>Loading question mean table…</p></div>';
+        }
     }
 
     try {
@@ -10003,7 +9985,7 @@ async function loadCollegesPage(forceRefresh = false) {
     const tbody = document.getElementById('collegesTableBody');
     const statsContainer = document.getElementById('collegesStatsContainer');
     const cache = window.AppCache;
-    const cached = (!forceRefresh && cache) ? cache.get('colleges') : null;
+    const cached = (!forceRefresh && cache) ? cache.get('colleges_v2') : null;
 
     if (!cached && tbody) {
         if (window.SkeletonLoader) {

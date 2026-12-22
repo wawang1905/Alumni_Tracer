@@ -9,6 +9,7 @@
     <link rel="stylesheet" href="AlumniCommon.css?v=20261221b">
     <script>
         (function() {
+            document.documentElement.classList.add('alumni-sidebar-preload');
             if (localStorage.getItem('alumniSidebarCollapsed') === 'true') {
                 document.documentElement.classList.add('alumni-sidebar-collapsed');
             }

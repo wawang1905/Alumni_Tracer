@@ -1081,6 +1081,7 @@
                         <p>ALUMNI TRACER</p>
                     </div>
                 </a>
+                <button type="button" class="coordinator-sidebar-toggle" aria-label="Collapse sidebar" aria-expanded="true"><i class="fas fa-angle-left" aria-hidden="true"></i></button>
             </div>
             <nav class="coordinator-nav" aria-label="Coordinator sections">
                 <a class="nav-item" href="Dashboard.html" title="Overview"><i class="fas fa-table-columns"></i><span>Overview</span></a>
@@ -2305,9 +2306,13 @@
             async function loadLiveCoordReports(isManualRefresh = false) {
                 const seq = ++state.requestSeq;
                 const startedAt = Date.now();
+                const sk = window.SkeletonLoader;
+                const isInitialLoad = !state.data;
                 const refreshBtn = document.getElementById('crRefreshBtn');
                 const lbl = document.getElementById('crLastUpdatedLabel');
-                if (refreshBtn) {
+                const activePanel = document.querySelector('.cr-tab-panel.is-active');
+
+                if (refreshBtn && isManualRefresh) {
                     refreshBtn.disabled = true;
                     refreshBtn.innerHTML = '<i class="fas fa-spinner fa-spin" aria-hidden="true"></i><span>Refreshing…</span>';
                 }
@@ -2315,6 +2320,23 @@
                     lbl.style.color = '#fcd34d';
                     lbl.style.fontWeight = '600';
                     lbl.textContent = 'Refreshing…';
+                }
+
+                if (sk) {
+                    if (isInitialLoad) {
+                        sk.setStatLoading(['crKpiTotalAlumni', 'crKpiTracked', 'crKpiEmployed', 'crKpiUnemployed', 'crKpiNotTracked'], true, '64px');
+                        sk.mount('crDeptSummaryBody', sk.tableRows(6, 5, { doubleLineCols: [0] }));
+                        sk.mount('crBatchSummaryBody', sk.tableRows(6, 5, { badgeCols: [0] }));
+                        sk.mount('crRosterTableBody', sk.tableRows(7, 6, { doubleLineCols: [0, 3], badgeCols: [4] }));
+                        sk.mount('crRawResponsesBody', sk.tableRows(6, 6, { doubleLineCols: [0], badgeCols: [4] }));
+                        sk.mount('crRawCountsBody', sk.tableRows(6, 6, { badgeCols: [0] }));
+                        sk.setChartLoading('crChartEmployment', true, { type: 'donut' });
+                        sk.setChartLoading('crChartBatches', true, { type: 'bar' });
+                        sk.setChartLoading('crChartDepartments', true, { type: 'bar' });
+                        sk.mount('crQuestionChartsGrid', sk.cards(2, { variant: 'survey' }));
+                    } else if (activePanel) {
+                        sk.setRefreshing(activePanel, true);
+                    }
                 }
 
                 renderActiveChips();
@@ -2364,20 +2386,53 @@
                         renderCoordGraphsTab();
                     }
                     renderCoordRawTab();
+                    if (sk) {
+                        ['crDeptSummaryBody', 'crBatchSummaryBody', 'crRosterTableBody', 'crRawResponsesBody', 'crRawCountsBody'].forEach((id) => {
+                            const el = document.getElementById(id);
+                            if (el) {
+                                el.removeAttribute('aria-busy');
+                                el.classList.add('sk-fade-in');
+                            }
+                        });
+                    }
                 } catch (err) {
                     console.error('Coordinator Reports Hub load error:', err);
-                    const msg = esc(err?.message || 'Unable to load college report data right now.');
-                    const deptBody = document.getElementById('crDeptSummaryBody');
-                    if (deptBody) deptBody.innerHTML = `<tr><td colspan="6" class="cr-empty">${msg}</td></tr>`;
+                    const rawMsg = err?.message || 'Unable to load college report data right now.';
+                    if (sk) {
+                        if (isInitialLoad) {
+                            ['crKpiTotalAlumni', 'crKpiTracked', 'crKpiEmployed', 'crKpiUnemployed', 'crKpiNotTracked'].forEach((id) => {
+                                const el = document.getElementById(id);
+                                if (el) { el.removeAttribute('aria-busy'); el.textContent = '—'; }
+                            });
+                        }
+                        sk.showError('crDeptSummaryBody', { colspan: 6, title: 'Unable to load college reports', message: rawMsg, onRetry: () => loadLiveCoordReports(true) });
+                        sk.showError('crBatchSummaryBody', { colspan: 6, title: 'Unable to load batch summary', message: rawMsg, onRetry: () => loadLiveCoordReports(true) });
+                        sk.showError('crRosterTableBody', { colspan: 7, title: 'Unable to load graduate list', message: rawMsg, onRetry: () => loadLiveCoordReports(true) });
+                        sk.showError('crRawResponsesBody', { colspan: 6, title: 'Unable to load survey answers', message: rawMsg, onRetry: () => loadLiveCoordReports(true) });
+                        sk.showError('crRawCountsBody', { colspan: 6, title: 'Unable to load answer totals', message: rawMsg, onRetry: () => loadLiveCoordReports(true) });
+                        sk.showError('crQuestionChartsGrid', { title: 'Unable to load survey charts', message: rawMsg, onRetry: () => loadLiveCoordReports(true) });
+                    } else {
+                        const deptBody = document.getElementById('crDeptSummaryBody');
+                        if (deptBody) deptBody.innerHTML = `<tr><td colspan="6" class="cr-empty">${esc(rawMsg)}</td></tr>`;
+                    }
                     if (lbl && seq === state.requestSeq) {
                         lbl.style.color = '#fca5a5';
                         lbl.style.fontWeight = '600';
                         lbl.textContent = 'Refresh failed';
                     }
                 } finally {
-                    if (refreshBtn && seq === state.requestSeq) {
-                        refreshBtn.disabled = false;
-                        refreshBtn.innerHTML = '<i class="fas fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+                    if (seq === state.requestSeq) {
+                        if (sk) {
+                            if (activePanel) sk.setRefreshing(activePanel, false);
+                            sk.setChartLoading('crChartEmployment', false);
+                            sk.setChartLoading('crChartBatches', false);
+                            sk.setChartLoading('crChartDepartments', false);
+                            sk.setStatLoading(['crKpiTotalAlumni', 'crKpiTracked', 'crKpiEmployed', 'crKpiUnemployed', 'crKpiNotTracked'], false);
+                        }
+                        if (refreshBtn) {
+                            refreshBtn.disabled = false;
+                            refreshBtn.innerHTML = '<i class="fas fa-rotate" aria-hidden="true"></i><span>Refresh</span>';
+                        }
                     }
                 }
             }
