@@ -355,8 +355,8 @@ class BatchStructureImportService
                     } else {
                         $collegeId = (int) $collegeModel->insert([
                             'Campus_ID'    => $campusId,
-                            'College_Name' => $cItem['collegeName'],
-                            'Abbreviation' => $cItem['collegeAbbreviation'],
+                            'College_Name' => \App\Services\TextStandardizer::toTitleCase((string) $cItem['collegeName'], true),
+                            'Abbreviation' => \App\Services\TextStandardizer::toUppercaseCode((string) $cItem['collegeAbbreviation']),
                         ]);
                         $summary['colleges_created']++;
                     }
@@ -385,8 +385,8 @@ class BatchStructureImportService
                             $deptId = (int) $departmentModel->insert([
                                 'Campus_ID'        => $campusId,
                                 'College_ID'       => $collegeId,
-                                'Department_Name'  => $dItem['departmentName'],
-                                'Abbreviation'     => $dItem['departmentAbbreviation'],
+                                'Department_Name'  => \App\Services\TextStandardizer::toTitleCase((string) $dItem['departmentName'], true),
+                                'Abbreviation'     => \App\Services\TextStandardizer::toUppercaseCode((string) $dItem['departmentAbbreviation']),
                                 'Coordinator_Name' => '',
                             ]);
                             $summary['departments_created']++;
@@ -410,8 +410,8 @@ class BatchStructureImportService
                 if ($cId <= 0) {
                     continue;
                 }
-                $firstName = trim((string) ($aItem['firstName'] ?? ''));
-                $lastName = trim((string) ($aItem['lastName'] ?? ''));
+                $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($aItem['firstName'] ?? ''));
+                $lastName = \App\Services\TextStandardizer::toAlumniSurname((string) ($aItem['lastName'] ?? ''));
                 if ($firstName === '' || $lastName === '') {
                     continue;
                 }
@@ -652,8 +652,8 @@ class BatchStructureImportService
                         $deptId = (int) $departmentModel->insert([
                             'Campus_ID'        => $campusId,
                             'College_ID'       => $collegeId,
-                            'Department_Name'  => $dItem['departmentName'],
-                            'Abbreviation'     => $dItem['departmentAbbreviation'],
+                            'Department_Name'  => \App\Services\TextStandardizer::toTitleCase((string) $dItem['departmentName'], true),
+                            'Abbreviation'     => \App\Services\TextStandardizer::toUppercaseCode((string) $dItem['departmentAbbreviation']),
                             'Coordinator_Name' => '',
                         ]);
                         $summary['departments_created']++;
@@ -674,8 +674,8 @@ class BatchStructureImportService
                 if ($dId <= 0) {
                     continue;
                 }
-                $firstName = trim((string) ($aItem['firstName'] ?? ''));
-                $lastName = trim((string) ($aItem['lastName'] ?? ''));
+                $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($aItem['firstName'] ?? ''));
+                $lastName = \App\Services\TextStandardizer::toAlumniSurname((string) ($aItem['lastName'] ?? ''));
                 if ($firstName === '' || $lastName === '') {
                     continue;
                 }

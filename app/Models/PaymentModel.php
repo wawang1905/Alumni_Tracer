@@ -50,6 +50,28 @@ class PaymentModel extends Model
         'status'         => 'permit_empty|in_list[pending,verified,rejected,refunded]',
     ];
 
+    protected $beforeInsert = ['standardizeFields'];
+    protected $beforeUpdate = ['standardizeFields'];
+
+    protected function standardizeFields(array $data): array
+    {
+        if (! isset($data['data']) || ! is_array($data['data'])) {
+            return $data;
+        }
+        // Standardize human-readable fields only; preserve transaction_ref, channel_reference, student_number, payer_email, proof_file untouched
+        if (array_key_exists('payer_name', $data['data']) && is_string($data['data']['payer_name']) && trim($data['data']['payer_name']) !== '') {
+            $data['data']['payer_name'] = \App\Services\TextStandardizer::toPersonTitleCase($data['data']['payer_name']);
+        }
+        if (array_key_exists('description', $data['data']) && is_string($data['data']['description']) && trim($data['data']['description']) !== '') {
+            $data['data']['description'] = \App\Services\TextStandardizer::toSentenceCase($data['data']['description']);
+        }
+        if (array_key_exists('notes', $data['data']) && is_string($data['data']['notes']) && trim($data['data']['notes']) !== '') {
+            $data['data']['notes'] = \App\Services\TextStandardizer::toSentenceCase($data['data']['notes']);
+        }
+
+        return $data;
+    }
+
     /**
      * Get payments with optional filters
      */

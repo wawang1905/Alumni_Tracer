@@ -3261,8 +3261,10 @@ function renderSurveyAnswerInput(surveyId, question, disabled = false) {
         `;
     }
 
+    const qTextAttr = escapeHtml(question.question_text || question.text || '');
+    const aKeyAttr = escapeHtml(question.analytics_key || question.analyticsKey || '');
     return `
-        <textarea name="${inputName}" data-survey-id="${surveyId}" data-question-id="${questionId}" data-question-type="${escapeHtml(type)}" class="survey-answer-input survey-answer-text" placeholder="Type your answer here..."${disabledAttr}></textarea>
+        <textarea name="${inputName}" data-survey-id="${surveyId}" data-question-id="${questionId}" data-question-type="${escapeHtml(type)}" data-question-text="${qTextAttr}" data-analytics-key="${aKeyAttr}" class="survey-answer-input survey-answer-text" placeholder="Type your answer here..."${disabledAttr}></textarea>
     `;
 }
 

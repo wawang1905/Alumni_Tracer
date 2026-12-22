@@ -41,6 +41,81 @@ class AlumniModel extends Model
         'Email'          => 'permit_empty|valid_email|max_length[255]',
     ];
 
+    protected $beforeInsert      = ['standardizeFields'];
+    protected $beforeUpdate      = ['standardizeFields'];
+    protected $beforeInsertBatch = ['standardizeFieldsBatch'];
+    protected $beforeUpdateBatch = ['standardizeFieldsBatch'];
+    protected $afterFind         = ['standardizeDisplayFields'];
+
+    /**
+     * Standardize a single alumni record payload before insert/update.
+     *
+     * @param array<string, mixed> $row
+     * @return array<string, mixed>
+     */
+    public static function standardizeRow(array $row): array
+    {
+        if (array_key_exists('FirstName', $row) && is_string($row['FirstName']) && trim($row['FirstName']) !== '') {
+            $row['FirstName'] = \App\Services\TextStandardizer::toPersonTitleCase($row['FirstName']);
+        }
+        if (array_key_exists('LastName', $row) && is_string($row['LastName']) && trim($row['LastName']) !== '') {
+            $row['LastName'] = \App\Services\TextStandardizer::toAlumniSurname($row['LastName']);
+        }
+        if (array_key_exists('suffix', $row) && is_string($row['suffix'])) {
+            $row['suffix'] = \App\Services\TextStandardizer::formatSuffix($row['suffix']);
+        }
+        foreach (['Province', 'Municipality', 'Barangay'] as $locCol) {
+            if (array_key_exists($locCol, $row) && is_string($row[$locCol]) && trim($row[$locCol]) !== '') {
+                $row[$locCol] = \App\Services\TextStandardizer::toTitleCase($row[$locCol], true);
+            }
+        }
+        if (array_key_exists('emergency_contact_name', $row) && is_string($row['emergency_contact_name']) && trim($row['emergency_contact_name']) !== '') {
+            $row['emergency_contact_name'] = \App\Services\TextStandardizer::toPersonTitleCase($row['emergency_contact_name']);
+        }
+
+        return $row;
+    }
+
+    protected function standardizeFields(array $data): array
+    {
+        if (isset($data['data']) && is_array($data['data'])) {
+            $data['data'] = self::standardizeRow($data['data']);
+        }
+
+        return $data;
+    }
+
+    protected function standardizeFieldsBatch(array $data): array
+    {
+        if (isset($data['data']) && is_array($data['data'])) {
+            foreach ($data['data'] as $idx => $row) {
+                if (is_array($row)) {
+                    $data['data'][$idx] = self::standardizeRow($row);
+                }
+            }
+        }
+
+        return $data;
+    }
+
+    protected function standardizeDisplayFields(array $data): array
+    {
+        if (! isset($data['data']) || ! is_array($data['data'])) {
+            return $data;
+        }
+        if (! empty($data['singleton'])) {
+            $data['data'] = self::standardizeRow($data['data']);
+        } else {
+            foreach ($data['data'] as $idx => $row) {
+                if (is_array($row)) {
+                    $data['data'][$idx] = self::standardizeRow($row);
+                }
+            }
+        }
+
+        return $data;
+    }
+
     private static ?bool $suffixColumnExists = null;
 
     public static function hasSuffixColumn(): bool
@@ -85,31 +160,20 @@ class AlumniModel extends Model
             return ['ok' => false, 'value' => null, 'error' => 'Suffix may only contain letters, numbers, periods, hyphens, and spaces.'];
         }
 
-        $presetMap = [
-            'jr'  => 'Jr.',
-            'jr.' => 'Jr.',
-            'sr'  => 'Sr.',
-            'sr.' => 'Sr.',
-            'ii'  => 'II',
-            'iii' => 'III',
-            'iv'  => 'IV',
-            'v'   => 'V',
-        ];
-        $lower = strtolower($val);
-        if (isset($presetMap[$lower])) {
-            $val = $presetMap[$lower];
-        }
+        $val = \App\Services\TextStandardizer::formatSuffix($val);
 
         return ['ok' => true, 'value' => $val];
     }
 
     /**
-     * Format full alumni name with optional suffix (avoids trailing spaces or duplicate suffixes).
+     * Format full alumni name with optional suffix (First Name Title Case, Surname FULL UPPERCASE).
      */
     public static function formatFullName(string $firstName, string $lastName, ?string $suffix = null): string
     {
-        $base = trim(trim($firstName) . ' ' . trim($lastName));
-        $cleanSuffix = trim((string) ($suffix ?? ''));
+        $fmtFirst = \App\Services\TextStandardizer::toPersonTitleCase($firstName);
+        $fmtLast = \App\Services\TextStandardizer::toAlumniSurname($lastName);
+        $base = trim($fmtFirst . ' ' . $fmtLast);
+        $cleanSuffix = \App\Services\TextStandardizer::formatSuffix($suffix) ?? '';
         if ($cleanSuffix === '' || strcasecmp($cleanSuffix, 'none') === 0) {
             return $base;
         }

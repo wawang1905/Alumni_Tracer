@@ -26,6 +26,27 @@ class EventModel extends Model
         'department_id',
     ];
 
+    protected $beforeInsert = ['standardizeFields'];
+    protected $beforeUpdate = ['standardizeFields'];
+
+    protected function standardizeFields(array $data): array
+    {
+        if (! isset($data['data']) || ! is_array($data['data'])) {
+            return $data;
+        }
+        if (array_key_exists('Name', $data['data']) && is_string($data['data']['Name']) && trim($data['data']['Name']) !== '') {
+            $data['data']['Name'] = \App\Services\TextStandardizer::toTitleCase($data['data']['Name'], true);
+        }
+        if (array_key_exists('Location', $data['data']) && is_string($data['data']['Location']) && trim($data['data']['Location']) !== '') {
+            $data['data']['Location'] = \App\Services\TextStandardizer::toTitleCase($data['data']['Location'], true);
+        }
+        if (array_key_exists('short_description', $data['data']) && is_string($data['data']['short_description']) && trim($data['data']['short_description']) !== '') {
+            $data['data']['short_description'] = \App\Services\TextStandardizer::toSentenceCase($data['data']['short_description']);
+        }
+
+        return $data;
+    }
+
     private function baseSelect(?array $viewerScope = null)
     {
         $builder = $this->select([

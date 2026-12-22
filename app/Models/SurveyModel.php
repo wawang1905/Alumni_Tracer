@@ -23,8 +23,23 @@ class SurveyModel extends Model
         'inactivity_processed_at',
     ];
 
-    protected $beforeInsert = ['castBooleans'];
-    protected $beforeUpdate = ['castBooleans'];
+    protected $beforeInsert = ['standardizeFields', 'castBooleans'];
+    protected $beforeUpdate = ['standardizeFields', 'castBooleans'];
+
+    protected function standardizeFields(array $data): array
+    {
+        if (! isset($data['data']) || ! is_array($data['data'])) {
+            return $data;
+        }
+        if (array_key_exists('title', $data['data']) && is_string($data['data']['title']) && trim($data['data']['title']) !== '') {
+            $data['data']['title'] = \App\Services\TextStandardizer::toTitleCase($data['data']['title'], true);
+        }
+        if (array_key_exists('description', $data['data']) && is_string($data['data']['description']) && trim($data['data']['description']) !== '') {
+            $data['data']['description'] = \App\Services\TextStandardizer::toSentenceCase($data['data']['description']);
+        }
+
+        return $data;
+    }
 
     /**
      * PostgreSQL boolean columns strictly require boolean types, not integers (0 or 1).

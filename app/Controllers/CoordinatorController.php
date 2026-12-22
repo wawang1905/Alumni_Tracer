@@ -474,6 +474,7 @@ class CoordinatorController extends BaseController
         $csrf = is_file(FCPATH . 'JS/CsrfFetch.js') ? (string) file_get_contents(FCPATH . 'JS/CsrfFetch.js') : '';
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $navGuard = is_file(FCPATH . 'JS/NavGuard.js') ? (string) file_get_contents(FCPATH . 'JS/NavGuard.js') : '';
+        $textStd = is_file(FCPATH . 'JS/TextStandardizer.js') ? (string) file_get_contents(FCPATH . 'JS/TextStandardizer.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $timeAgo = is_file(FCPATH . 'JS/TimeAgo.js') ? (string) file_get_contents(FCPATH . 'JS/TimeAgo.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Coordinator/CoordinatorCommon.js');
@@ -481,7 +482,7 @@ class CoordinatorController extends BaseController
         return $this->response
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')
             ->setHeader('Content-Type', 'application/javascript')
-            ->setBody($csrf . "\n" . $cache . "\n" . $navGuard . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
+            ->setBody($csrf . "\n" . $cache . "\n" . $navGuard . "\n" . $textStd . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
     }
 
     // ── Private helpers ─────────────────────────────────────────────────────
@@ -601,9 +602,9 @@ class CoordinatorController extends BaseController
 
     private function formatAlumnus(array $row): array
     {
-        $firstName = (string) ($row['FirstName'] ?? '');
-        $lastName = (string) ($row['LastName'] ?? '');
-        $suffix = trim((string) ($row['suffix'] ?? ''));
+        $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($row['FirstName'] ?? ''));
+        $lastName = \App\Services\TextStandardizer::toAlumniSurname((string) ($row['LastName'] ?? ''));
+        $suffix = \App\Services\TextStandardizer::formatSuffix((string) ($row['suffix'] ?? '')) ?? '';
 
         return [
             'id'             => (int) ($row['id'] ?? 0),
@@ -741,9 +742,9 @@ class CoordinatorController extends BaseController
                     continue;
                 }
 
-                $firstName = trim((string) ($al['FirstName'] ?? ''));
-                $lastName = trim((string) ($al['LastName'] ?? ''));
-                $suffix = trim((string) ($al['suffix'] ?? ''));
+                $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($al['FirstName'] ?? ''));
+                $lastName = \App\Services\TextStandardizer::toAlumniSurname((string) ($al['LastName'] ?? ''));
+                $suffix = \App\Services\TextStandardizer::formatSuffix((string) ($al['suffix'] ?? '')) ?? '';
                 $fullName = \App\Models\AlumniModel::formatFullName($firstName, $lastName, $suffix)
                     ?: ($al['Email'] ?? 'Alumni');
 
@@ -974,11 +975,11 @@ class CoordinatorController extends BaseController
                 ];
             }
 
-            $first = trim((string) ($a['FirstName'] ?? ''));
-            $last = trim((string) ($a['LastName'] ?? ''));
+            $first = \App\Services\TextStandardizer::toPersonTitleCase((string) ($a['FirstName'] ?? ''));
+            $last = \App\Services\TextStandardizer::toAlumniSurname((string) ($a['LastName'] ?? ''));
             $middleRaw = trim((string) ($a['middle_name'] ?? ''));
             $middleInitial = $middleRaw !== '' ? (strtoupper(mb_substr($middleRaw, 0, 1)) . '.') : '';
-            $suffix = trim((string) ($a['suffix'] ?? ''));
+            $suffix = \App\Services\TextStandardizer::formatSuffix((string) ($a['suffix'] ?? '')) ?? '';
             $fullName = trim($first . ' ' . $last . ($suffix !== '' ? ' ' . $suffix : '')) ?: 'Unnamed Alumnus';
             $formalName = trim(
                 ($last !== '' ? $last : '—')

@@ -40,6 +40,24 @@ class PaymentPurposeModel extends Model
     protected $createdField  = 'created_at';
     protected $updatedField  = 'updated_at';
 
+    protected $beforeInsert = ['standardizeFields'];
+    protected $beforeUpdate = ['standardizeFields'];
+
+    protected function standardizeFields(array $data): array
+    {
+        if (! isset($data['data']) || ! is_array($data['data'])) {
+            return $data;
+        }
+        if (array_key_exists('name', $data['data']) && is_string($data['data']['name']) && trim($data['data']['name']) !== '') {
+            $data['data']['name'] = \App\Services\TextStandardizer::toTitleCase($data['data']['name'], true);
+        }
+        if (array_key_exists('description', $data['data']) && is_string($data['data']['description']) && trim($data['data']['description']) !== '') {
+            $data['data']['description'] = \App\Services\TextStandardizer::toSentenceCase($data['data']['description']);
+        }
+
+        return $data;
+    }
+
     /**
      * Get all active payment purposes (auto-seeding defaults if the table is empty).
      * Ordered with Alumni ID Fee first, custom purposes in the middle, and Other last.

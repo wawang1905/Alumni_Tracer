@@ -66,13 +66,14 @@ class DeveloperController extends BaseController
         $csrf = is_file(FCPATH . 'JS/CsrfFetch.js') ? (string) file_get_contents(FCPATH . 'JS/CsrfFetch.js') : '';
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $navGuard = is_file(FCPATH . 'JS/NavGuard.js') ? (string) file_get_contents(FCPATH . 'JS/NavGuard.js') : '';
+        $textStd = is_file(FCPATH . 'JS/TextStandardizer.js') ? (string) file_get_contents(FCPATH . 'JS/TextStandardizer.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Developer/DeveloperCommon.js');
         $uxPath = APPPATH . 'Views/HTML/Developer/DeveloperUX.js';
         $ux = is_file($uxPath) ? (string) file_get_contents($uxPath) : '';
         $rolesJson = json_encode(developer_roles(), JSON_UNESCAPED_SLASHES);
         $roleOptionsJson = json_encode(developer_user_role_options(), JSON_UNESCAPED_SLASHES);
-        $prefix = $csrf . "\n" . $cache . "\n" . $navGuard . "\n" . $skeleton . "\nconst DEVELOPER_ROLES = {$rolesJson};\nconst DEVELOPER_ROLE_OPTIONS = {$roleOptionsJson};\n";
+        $prefix = $csrf . "\n" . $cache . "\n" . $navGuard . "\n" . $textStd . "\n" . $skeleton . "\nconst DEVELOPER_ROLES = {$rolesJson};\nconst DEVELOPER_ROLE_OPTIONS = {$roleOptionsJson};\n";
 
         return $this->response
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')
@@ -350,8 +351,8 @@ class DeveloperController extends BaseController
             $payload = $this->request->getPost();
         }
 
-        $firstName = trim(preg_replace('/[\x00-\x1F\x7F]/u', '', (string) ($payload['firstName'] ?? $payload['first_name'] ?? '')) ?? '');
-        $lastName = trim(preg_replace('/[\x00-\x1F\x7F]/u', '', (string) ($payload['lastName'] ?? $payload['last_name'] ?? '')) ?? '');
+        $firstName = \App\Services\TextStandardizer::toPersonTitleCase(preg_replace('/[\x00-\x1F\x7F]/u', '', (string) ($payload['firstName'] ?? $payload['first_name'] ?? '')) ?? '');
+        $lastName = \App\Services\TextStandardizer::toPersonTitleCase(preg_replace('/[\x00-\x1F\x7F]/u', '', (string) ($payload['lastName'] ?? $payload['last_name'] ?? '')) ?? '');
         $email = strtolower(trim((string) ($payload['email'] ?? '')));
         $roleValue = $this->normalizeRoleValue((string) ($payload['role'] ?? ''));
         $existingEmail = strtolower(trim((string) ($payload['existingEmail'] ?? '')));
@@ -786,10 +787,10 @@ class DeveloperController extends BaseController
             $payload = $this->request->getPost();
         }
 
-        $schoolName = trim((string) ($payload['schoolName'] ?? ''));
-        $abbreviation = trim((string) ($payload['abbreviation'] ?? ''));
-        $campus = trim((string) ($payload['campus'] ?? ''));
-        $address = trim((string) ($payload['address'] ?? ''));
+        $schoolName = \App\Services\TextStandardizer::toTitleCase((string) ($payload['schoolName'] ?? ''), true);
+        $abbreviation = \App\Services\TextStandardizer::toUppercaseCode((string) ($payload['abbreviation'] ?? ''));
+        $campus = \App\Services\TextStandardizer::toTitleCase((string) ($payload['campus'] ?? ''), true);
+        $address = \App\Services\TextStandardizer::toTitleCase((string) ($payload['address'] ?? ''), true);
         $alumniHeadEmail = trim((string) ($payload['alumniHeadEmail'] ?? ''));
         $existingId = (int) ($payload['existingId'] ?? 0);
 

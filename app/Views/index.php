@@ -382,6 +382,7 @@
   </script>
   <script src="<?= base_url('JS/CsrfFetch.js') ?>?v=<?= @filemtime(FCPATH . 'JS/CsrfFetch.js') ?: '20261220' ?>"></script>
   <script src="<?= base_url('JS/ActionConfirm.js') ?>?v=<?= @filemtime(FCPATH . 'JS/ActionConfirm.js') ?: '20261220' ?>"></script>
+  <script src="<?= base_url('JS/TextStandardizer.js') ?>?v=<?= @filemtime(FCPATH . 'JS/TextStandardizer.js') ?: '20261222' ?>"></script>
   <script src="<?= base_url('JS/Main.js') ?>?v=<?= @filemtime(FCPATH . 'JS/Main.js') ?: '20261220' ?>"></script>
 </body>
 </html>

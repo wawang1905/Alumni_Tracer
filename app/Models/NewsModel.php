@@ -27,6 +27,27 @@ class NewsModel extends Model
         'author_name' => 'required|max_length[150]',
     ];
 
+    protected $beforeInsert = ['standardizeFields'];
+    protected $beforeUpdate = ['standardizeFields'];
+
+    protected function standardizeFields(array $data): array
+    {
+        if (! isset($data['data']) || ! is_array($data['data'])) {
+            return $data;
+        }
+        if (array_key_exists('title', $data['data']) && is_string($data['data']['title']) && trim($data['data']['title']) !== '') {
+            $data['data']['title'] = \App\Services\TextStandardizer::toTitleCase($data['data']['title'], true);
+        }
+        if (array_key_exists('content', $data['data']) && is_string($data['data']['content']) && trim($data['data']['content']) !== '') {
+            $data['data']['content'] = \App\Services\TextStandardizer::toSentenceCase($data['data']['content']);
+        }
+        if (array_key_exists('author_name', $data['data']) && is_string($data['data']['author_name']) && trim($data['data']['author_name']) !== '') {
+            $data['data']['author_name'] = \App\Services\TextStandardizer::toPersonTitleCase($data['data']['author_name']);
+        }
+
+        return $data;
+    }
+
     public function getAllPublished(): array
     {
         return $this->select([

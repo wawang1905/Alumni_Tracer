@@ -1094,7 +1094,11 @@ class SurveyController extends BaseController
                 continue;
             }
 
-            $answerText = trim((string) ($answer['answer_text'] ?? ''));
+            $answerText = \App\Services\TextStandardizer::formatSurveyAnswerText(
+                (string) ($answer['answer_text'] ?? ''),
+                (string) ($question['question_text'] ?? ''),
+                (string) ($question['analytics_key'] ?? '')
+            );
             if ($answerText === '') {
                 $normalizedAnswers[] = [
                     'question_id' => $questionId,
@@ -1576,7 +1580,7 @@ class SurveyController extends BaseController
             ]);
         }
 
-        $reviewComment = trim((string) ($raw['review_comment'] ?? ''));
+        $reviewComment = \App\Services\TextStandardizer::toSentenceCase((string) ($raw['review_comment'] ?? ''));
         if (in_array($reviewStatus, ['rejected', 'needs_revision'], true) && $reviewComment === '') {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
@@ -1602,8 +1606,8 @@ class SurveyController extends BaseController
             }
             $this->db->table('staffs')->insert([
                 'Campus_ID'     => (int) (session('auth_user.campus') ?: 1),
-                'First_Name'    => $firstName ?: 'Coordinator',
-                'Last_Name'     => $lastName ?: 'User',
+                'First_Name'    => \App\Services\TextStandardizer::toPersonTitleCase($firstName ?: 'Coordinator'),
+                'Last_Name'     => \App\Services\TextStandardizer::toPersonTitleCase($lastName ?: 'User'),
                 'Email'         => $reviewerEmail ?: ('coordinator_' . (session('auth_user.id') ?? time()) . '@ustp.edu.ph'),
                 'Position'      => 'Program Coordinator',
                 'Role'          => 'Coordinator',

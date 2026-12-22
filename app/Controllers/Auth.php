@@ -194,11 +194,16 @@ class Auth extends BaseController
             && ($normalizedResolvedRole === 'coordinator' || is_staff_role($normalizedResolvedRole))
             && UserAccountModel::requiresPasswordChange($user);
 
+        $sessionFirstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($user['First_Name'] ?? ''));
+        $sessionLastName = $normalizedResolvedRole === 'alumni'
+            ? \App\Services\TextStandardizer::toAlumniSurname((string) ($user['Last_Name'] ?? ''))
+            : \App\Services\TextStandardizer::toPersonTitleCase((string) ($user['Last_Name'] ?? ''));
+
         session()->set('auth_user', [
             'id'                   => $user['id'] ?? ($supabaseUser['id'] ?? null),
             'supabase_user_id'     => $supabaseUser['id'] ?? ($supabaseSession['supabase_user_id'] ?? null),
-            'first_name'           => $user['First_Name'] ?? '',
-            'last_name'            => $user['Last_Name'] ?? '',
+            'first_name'           => $sessionFirstName,
+            'last_name'            => $sessionLastName,
             'email'                => $user['Email'] ?? '',
             'role'                 => $normalizedResolvedRole,
             'department'           => $verifiedScope['department_name'] ?? ($user['Department'] ?? ''),
@@ -209,7 +214,7 @@ class Auth extends BaseController
             'campus_id'            => $verifiedScope['campus_id'] ?? null,
             'campus_name'          => $verifiedScope['campus_name'] ?? '',
             'account_id'           => $user['account_id'] ?? null,
-            'name'                 => trim(($user['First_Name'] ?? '') . ' ' . ($user['Last_Name'] ?? '')),
+            'name'                 => trim($sessionFirstName . ' ' . $sessionLastName),
             'auth_provider'        => $authResult['provider'] ?? 'supabase',
             'authenticated_at'     => time(),
             'must_change_password' => $mustChangePassword,
@@ -371,8 +376,8 @@ class Auth extends BaseController
 
     public function signup(): ResponseInterface
     {
-        $firstName = trim((string) $this->request->getPost('first_name'));
-        $lastName = trim((string) $this->request->getPost('last_name'));
+        $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) $this->request->getPost('first_name'));
+        $lastName = \App\Services\TextStandardizer::toAlumniSurname((string) $this->request->getPost('last_name'));
         $rawSuffix = (string) $this->request->getPost('suffix');
         $rawCustomSuffix = (string) $this->request->getPost('custom_suffix');
         $campusId = (int) $this->request->getPost('campus_id');
@@ -380,9 +385,9 @@ class Auth extends BaseController
         $college = trim((string) $this->request->getPost('college'));
         $course = trim((string) $this->request->getPost('course'));
         $graduationYear = trim((string) $this->request->getPost('graduation_year'));
-        $province = trim((string) $this->request->getPost('province'));
-        $municipality = trim((string) $this->request->getPost('municipality'));
-        $barangay = trim((string) $this->request->getPost('barangay'));
+        $province = \App\Services\TextStandardizer::toTitleCase((string) $this->request->getPost('province'), true);
+        $municipality = \App\Services\TextStandardizer::toTitleCase((string) $this->request->getPost('municipality'), true);
+        $barangay = \App\Services\TextStandardizer::toTitleCase((string) $this->request->getPost('barangay'), true);
         $contactNumber = trim((string) $this->request->getPost('contact_number'));
         $email = strtolower(trim((string) $this->request->getPost('email')));
         $rawSex = trim((string) ($this->request->getPost('sex') ?? ''));
@@ -605,7 +610,12 @@ class Auth extends BaseController
                 ]);
             }
 
+            $standardizedFirst = \App\Services\TextStandardizer::toPersonTitleCase((string) ($alumni['FirstName'] ?? $firstName));
+            $standardizedLast = \App\Services\TextStandardizer::toAlumniSurname((string) ($alumni['LastName'] ?? $lastName));
+
             $alumniUpdatePayload = [
+                'FirstName'      => $standardizedFirst,
+                'LastName'       => $standardizedLast,
                 'Email'          => $email,
                 'Province'       => $province,
                 'Municipality'   => $municipality,
@@ -632,12 +642,12 @@ class Auth extends BaseController
             }
 
             $accountPayload = [
-                'First_Name' => (string) ($alumni['FirstName'] ?? ''),
-                'Last_Name'  => (string) ($alumni['LastName'] ?? ''),
+                'First_Name' => $standardizedFirst,
+                'Last_Name'  => $standardizedLast,
                 'Role'       => 'alumni',
                 'Email'      => $email,
-                'College'    => (string) ($alumni['College'] ?? ''),
-                'Department' => (string) ($alumni['Course'] ?? ''),
+                'College'    => \App\Services\TextStandardizer::toTitleCase((string) ($alumni['College'] ?? ''), true),
+                'Department' => \App\Services\TextStandardizer::toTitleCase((string) ($alumni['Course'] ?? ''), true),
                 'account_id' => $currentAlumniAccountId !== '' ? $currentAlumniAccountId : null,
                 'Password'   => password_hash($password, PASSWORD_DEFAULT),
             ];

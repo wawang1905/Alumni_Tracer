@@ -787,4 +787,24 @@ CREATE POLICY "Public read news in gradvision-uploads" ON storage.objects
     FOR SELECT TO public
     USING (bucket_id = 'gradvision-uploads' AND (storage.foldername(name))[1] = 'news');
 
+-- Enforce FULL UPPERCASE alumni surnames at the database layer
+CREATE OR REPLACE FUNCTION public.enforce_alumni_surname_uppercase()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+    IF NEW."LastName" IS NOT NULL THEN
+        NEW."LastName" := UPPER(BTRIM(REGEXP_REPLACE(NEW."LastName", '\s+', ' ', 'g')));
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_alumni_surname_uppercase ON public.alumni;
+CREATE TRIGGER trg_alumni_surname_uppercase
+    BEFORE INSERT OR UPDATE OF "LastName" ON public.alumni
+    FOR EACH ROW
+    EXECUTE FUNCTION public.enforce_alumni_surname_uppercase();
+
 COMMIT;

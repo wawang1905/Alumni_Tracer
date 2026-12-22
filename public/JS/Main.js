@@ -584,12 +584,12 @@ function renderStep(errors = {}) {
       <div class="signup-step">
         <div class="form-group">
           <label>First Name</label>
-          <input type="text" id="signupFirstName" data-signup-field="firstName" value="${escapeHtml(signupState.firstName)}" placeholder="Enter your first name" autocomplete="given-name" class="${invalidClass('firstName', errors)}">
+          <input type="text" id="signupFirstName" data-signup-field="firstName" data-case="person" value="${escapeHtml(signupState.firstName)}" placeholder="Enter your first name" autocomplete="given-name" class="${invalidClass('firstName', errors)}">
           ${renderFieldError('firstName', errors)}
         </div>
         <div class="form-group">
           <label>Last Name</label>
-          <input type="text" id="signupLastName" data-signup-field="lastName" value="${escapeHtml(signupState.lastName)}" placeholder="Enter your last name" autocomplete="family-name" class="${invalidClass('lastName', errors)}">
+          <input type="text" id="signupLastName" data-signup-field="lastName" data-case="upper" value="${escapeHtml(signupState.lastName)}" placeholder="Enter your last name" autocomplete="family-name" class="${invalidClass('lastName', errors)}">
           ${renderFieldError('lastName', errors)}
         </div>
         <div class="form-group">
@@ -606,7 +606,7 @@ function renderStep(errors = {}) {
         ${signupState.suffix === 'Other' ? `
           <div class="form-group">
             <label for="signupCustomSuffix">Custom Suffix</label>
-            <input type="text" id="signupCustomSuffix" data-signup-field="customSuffix" value="${escapeHtml(signupState.customSuffix)}" placeholder="Enter your suffix (e.g. VI, PhD)" maxlength="20" class="${invalidClass('customSuffix', errors)}">
+            <input type="text" id="signupCustomSuffix" data-signup-field="customSuffix" data-case="suffix" value="${escapeHtml(signupState.customSuffix)}" placeholder="Enter your suffix (e.g. VI, PhD)" maxlength="20" class="${invalidClass('customSuffix', errors)}">
             ${renderFieldError('customSuffix', errors)}
           </div>
         ` : ''}

@@ -67,6 +67,7 @@ class AlumniController extends BaseController
         $csrf = is_file(FCPATH . 'JS/CsrfFetch.js') ? (string) file_get_contents(FCPATH . 'JS/CsrfFetch.js') : '';
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $navGuard = is_file(FCPATH . 'JS/NavGuard.js') ? (string) file_get_contents(FCPATH . 'JS/NavGuard.js') : '';
+        $textStd = is_file(FCPATH . 'JS/TextStandardizer.js') ? (string) file_get_contents(FCPATH . 'JS/TextStandardizer.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $timeAgo = is_file(FCPATH . 'JS/TimeAgo.js') ? (string) file_get_contents(FCPATH . 'JS/TimeAgo.js') : '';
         $js = file_get_contents(APPPATH . 'Views/HTML/Alumni/AlumniCommon.js');
@@ -74,7 +75,7 @@ class AlumniController extends BaseController
         return $this->response
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')
             ->setContentType('application/javascript')
-            ->setBody($csrf . "\n" . $cache . "\n" . $navGuard . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
+            ->setBody($csrf . "\n" . $cache . "\n" . $navGuard . "\n" . $textStd . "\n" . $skeleton . "\n" . $timeAgo . "\n" . ($js === false ? '' : $js));
     }
 
     public function news(): ResponseInterface
@@ -1233,8 +1234,8 @@ class AlumniController extends BaseController
         }
 
         $payload = [
-            'LastName'       => trim((string) $this->request->getPost('lastName')),
-            'FirstName'      => trim((string) $this->request->getPost('firstName')),
+            'LastName'       => \App\Services\TextStandardizer::toAlumniSurname((string) $this->request->getPost('lastName')),
+            'FirstName'      => \App\Services\TextStandardizer::toPersonTitleCase((string) $this->request->getPost('firstName')),
             'Email'          => null,
             'GraduationYear' => trim((string) $this->request->getPost('graduationYear')),
             'Status'         => trim((string) $this->request->getPost('status')),
@@ -1493,8 +1494,8 @@ class AlumniController extends BaseController
                 continue;
             }
 
-            $firstName = $getFirstNonEmpty($row, $headerIndices['firstname'] ?? []);
-            $lastName = $getFirstNonEmpty($row, $headerIndices['lastname'] ?? []);
+            $firstName = \App\Services\TextStandardizer::toPersonTitleCase($getFirstNonEmpty($row, $headerIndices['firstname'] ?? []));
+            $lastName = \App\Services\TextStandardizer::toAlumniSurname($getFirstNonEmpty($row, $headerIndices['lastname'] ?? []));
             $rowGraduationYear = $getFirstNonEmpty($row, $headerIndices['graduationyear'] ?? []);
             $college = $getFirstNonEmpty($row, $headerIndices['college'] ?? []);
             $department = $getFirstNonEmpty($row, array_merge($headerIndices['department'] ?? [], $headerIndices['course'] ?? []));
@@ -1731,9 +1732,9 @@ class AlumniController extends BaseController
 
     private function formatAlumnus(array $record): array
     {
-        $firstName = (string) ($record['FirstName'] ?? '');
-        $lastName = (string) ($record['LastName'] ?? '');
-        $suffix = trim((string) ($record['suffix'] ?? ''));
+        $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($record['FirstName'] ?? ''));
+        $lastName = \App\Services\TextStandardizer::toAlumniSurname((string) ($record['LastName'] ?? ''));
+        $suffix = \App\Services\TextStandardizer::formatSuffix((string) ($record['suffix'] ?? '')) ?? '';
 
         return [
             'id'             => (int) ($record['id'] ?? 0),
@@ -2721,7 +2722,7 @@ XML;
                                 'message' => ucfirst($inKey) . ' must be 100 characters or fewer.',
                             ]);
                         }
-                        $alumniUpdate[$colName] = $addrVal;
+                        $alumniUpdate[$colName] = \App\Services\TextStandardizer::toTitleCase($addrVal, true);
                     }
                 }
             }
@@ -2764,8 +2765,8 @@ XML;
                 $alumniUpdate = array_merge($alumniUpdate, $validation['fields']);
             }
 
-            $currentFirstName = (string) ($currentUser['first_name'] ?? '');
-            $currentLastName = (string) ($currentUser['last_name'] ?? '');
+            $currentFirstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($currentUser['first_name'] ?? ($existingAlumni['FirstName'] ?? '')));
+            $currentLastName = \App\Services\TextStandardizer::toAlumniSurname((string) ($currentUser['last_name'] ?? ($existingAlumni['LastName'] ?? '')));
 
             if (strcasecmp($email, $sessionEmail) !== 0) {
                 $this->userAccountModel->builder()->where('Email', $sessionEmail)->update([
@@ -3022,7 +3023,7 @@ XML;
                     'message' => 'Emergency Contact Name must be 30 characters or fewer.',
                 ];
             }
-            $fields['emergency_contact_name'] = preg_replace('/\s+/', ' ', $rawEmName) ?? $rawEmName;
+            $fields['emergency_contact_name'] = \App\Services\TextStandardizer::toPersonTitleCase($rawEmName);
         }
 
         // 4. Emergency Contact Number (optional until Digital ID is requested; strictly 11-digit PH format when provided)

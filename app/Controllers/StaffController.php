@@ -4397,9 +4397,9 @@ class StaffController extends BaseController
 
         $groupsByProgram = [];
         foreach ($alumniRows as $al) {
-            $firstName = trim((string) ($al['FirstName'] ?? ''));
-            $lastName = trim((string) ($al['LastName'] ?? ''));
-            $suffix = trim((string) ($al['suffix'] ?? ''));
+            $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($al['FirstName'] ?? ''));
+            $lastName = \App\Services\TextStandardizer::toAlumniSurname((string) ($al['LastName'] ?? ''));
+            $suffix = \App\Services\TextStandardizer::formatSuffix((string) ($al['suffix'] ?? '')) ?? '';
             $email = strtolower(trim((string) ($al['Email'] ?? '')));
             $alumniRecordId = trim((string) ($al['alumni_id'] ?? ''));
             $college = trim((string) ($al['College'] ?? ''));
@@ -6476,10 +6476,10 @@ class StaffController extends BaseController
             $input = $this->request->getPost();
         }
 
-        $firstName = trim((string) ($input['firstName'] ?? ''));
-        $middleName = trim((string) ($input['middleName'] ?? ''));
-        $lastName = trim((string) ($input['lastName'] ?? ''));
-        $suffix = trim((string) ($input['suffix'] ?? ''));
+        $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($input['firstName'] ?? ''));
+        $middleName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($input['middleName'] ?? ''));
+        $lastName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($input['lastName'] ?? ''));
+        $suffix = \App\Services\TextStandardizer::formatSuffix((string) ($input['suffix'] ?? '')) ?? '';
         $email = strtolower(trim((string) ($input['email'] ?? '')));
         $password = (string) ($input['password'] ?? '');
         $collegeInput = trim((string) ($input['college'] ?? $input['college_id'] ?? ''));
@@ -6629,10 +6629,10 @@ class StaffController extends BaseController
         }
 
         $originalEmail = strtolower(trim((string) ($input['originalEmail'] ?? $input['email'] ?? '')));
-        $firstName = trim((string) ($input['firstName'] ?? ''));
-        $middleName = trim((string) ($input['middleName'] ?? ''));
-        $lastName = trim((string) ($input['lastName'] ?? ''));
-        $suffix = trim((string) ($input['suffix'] ?? ''));
+        $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($input['firstName'] ?? ''));
+        $middleName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($input['middleName'] ?? ''));
+        $lastName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($input['lastName'] ?? ''));
+        $suffix = \App\Services\TextStandardizer::formatSuffix((string) ($input['suffix'] ?? '')) ?? '';
         $collegeInput = trim((string) ($input['college'] ?? $input['college_id'] ?? ''));
         $status = $this->normalizeCoordinatorStatusValue($input['status'] ?? 'Active');
 
@@ -7499,8 +7499,8 @@ class StaffController extends BaseController
 
         $campusId = (int) $scope['campus_id'];
         $collegeModel = new \App\Models\CollegeModel();
-        $collegeName = trim((string) ($this->request->getPost('college_name') ?? ''));
-        $abbreviation = trim((string) ($this->request->getPost('abbreviation') ?? ''));
+        $collegeName = \App\Services\TextStandardizer::toTitleCase((string) ($this->request->getPost('college_name') ?? ''), true);
+        $abbreviation = \App\Services\TextStandardizer::toUppercaseCode((string) ($this->request->getPost('abbreviation') ?? ''));
 
         if ($collegeName === '') {
             return $this->response->setStatusCode(422)->setJSON([
@@ -7591,10 +7591,10 @@ class StaffController extends BaseController
         $departmentModel = new \App\Models\DepartmentModel();
         $collegeModel = new \App\Models\CollegeModel();
 
-        $departmentName = trim((string) ($this->request->getPost('department_name') ?? ''));
-        $abbreviation = trim((string) ($this->request->getPost('abbreviation') ?? ''));
+        $departmentName = \App\Services\TextStandardizer::toTitleCase((string) ($this->request->getPost('department_name') ?? ''), true);
+        $abbreviation = \App\Services\TextStandardizer::toUppercaseCode((string) ($this->request->getPost('abbreviation') ?? ''));
         $collegeId = (int) ($this->request->getPost('college_id') ?? 0);
-        $coordinatorName = trim((string) ($this->request->getPost('coordinator_name') ?? ''));
+        $coordinatorName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($this->request->getPost('coordinator_name') ?? ''));
 
         if ($departmentName === '') {
             return $this->response->setStatusCode(422)->setJSON([
@@ -9528,6 +9528,7 @@ class StaffController extends BaseController
         $csrf = is_file(FCPATH . 'JS/CsrfFetch.js') ? (string) file_get_contents(FCPATH . 'JS/CsrfFetch.js') : '';
         $cache = is_file(FCPATH . 'JS/AppCache.js') ? (string) file_get_contents(FCPATH . 'JS/AppCache.js') : '';
         $navGuard = is_file(FCPATH . 'JS/NavGuard.js') ? (string) file_get_contents(FCPATH . 'JS/NavGuard.js') : '';
+        $textStd = is_file(FCPATH . 'JS/TextStandardizer.js') ? (string) file_get_contents(FCPATH . 'JS/TextStandardizer.js') : '';
         $skeleton = is_file(FCPATH . 'JS/SkeletonLoader.js') ? (string) file_get_contents(FCPATH . 'JS/SkeletonLoader.js') : '';
         $timeAgo = is_file(FCPATH . 'JS/TimeAgo.js') ? (string) file_get_contents(FCPATH . 'JS/TimeAgo.js') : '';
         $highRiskModal = is_file(FCPATH . 'JS/HighRiskDeleteModal.js') ? (string) file_get_contents(FCPATH . 'JS/HighRiskDeleteModal.js') : '';
@@ -9538,7 +9539,7 @@ class StaffController extends BaseController
         return $this->response
             ->setContentType('application/javascript')
             ->setHeader('Cache-Control', 'no-cache, must-revalidate')
-            ->setBody($csrf . "\n" . $cache . "\n" . $navGuard . "\n" . $skeleton . "\n" . $timeAgo . "\n" . $highRiskModal . "\n" . ($js === false ? '' : $js) . "\n" . $ux);
+            ->setBody($csrf . "\n" . $cache . "\n" . $navGuard . "\n" . $textStd . "\n" . $skeleton . "\n" . $timeAgo . "\n" . $highRiskModal . "\n" . ($js === false ? '' : $js) . "\n" . $ux);
     }
 
     private function renderProtectedView(string $view): ResponseInterface
