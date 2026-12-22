@@ -407,19 +407,19 @@
             font-weight: 500;
         }
 
-        /* High-Visibility Report Section Switcher */
+        /* High-Visibility Report Section Switcher (USTP Navy Card + Gold Active Tab) */
         .rh-tabs-bar {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 12px;
-            background: linear-gradient(180deg, #f8fbff 0%, #eff5fc 100%);
-            border: 1.5px solid #cbd5e1;
-            border-left: 4px solid #1e4a76;
+            background: linear-gradient(135deg, #0b1f3a 0%, #163761 60%, #1d4a7f 100%);
+            border: 1px solid #0b1f3a;
+            border-bottom: 3px solid #f59e0b;
             border-radius: 14px;
-            padding: 12px 14px;
-            box-shadow: 0 4px 14px rgba(11, 31, 58, 0.06);
+            padding: 12px 16px;
+            box-shadow: 0 8px 22px rgba(11, 31, 58, 0.18);
         }
 
         .rh-tabs {
@@ -431,45 +431,43 @@
         }
 
         .rh-tab-btn {
-            border: 1.5px solid #cbd5e1;
-            background: #ffffff;
-            color: #1e293b;
+            border: 1.5px solid rgba(255, 255, 255, 0.22);
+            background: rgba(255, 255, 255, 0.1);
+            color: #f1f5f9;
             font-family: inherit;
             font-size: 13.5px;
             font-weight: 700;
-            padding: 11px 18px;
+            padding: 10px 18px;
             border-radius: 10px;
             cursor: pointer;
             display: inline-flex;
             align-items: center;
             gap: 9px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
             transition: all 0.16s ease;
         }
 
         .rh-tab-btn i {
-            color: #1e4a76;
+            color: #93c5fd;
             font-size: 14px;
         }
 
         .rh-tab-btn:hover {
-            background: #eff6ff;
-            border-color: #1e4a76;
-            color: #0b1f3a;
+            background: rgba(255, 255, 255, 0.2);
+            border-color: rgba(252, 211, 77, 0.6);
+            color: #ffffff;
             transform: translateY(-1px);
-            box-shadow: 0 4px 10px rgba(30, 74, 118, 0.12);
         }
 
         .rh-tab-btn.is-active {
-            background: linear-gradient(135deg, #0b1f3a 0%, #1e4a76 100%);
-            border-color: #0b1f3a;
-            color: #ffffff;
-            box-shadow: 0 6px 16px rgba(11, 31, 58, 0.25), inset 0 -3px 0 #f59e0b;
+            background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 100%);
+            border-color: #fde68a;
+            color: #0b1f3a;
+            box-shadow: 0 4px 14px rgba(245, 158, 11, 0.4);
             transform: translateY(-1px);
         }
 
         .rh-tab-btn.is-active i {
-            color: #fcd34d;
+            color: #0b1f3a;
         }
 
         .rh-tab-badge {
@@ -477,29 +475,33 @@
             font-weight: 800;
             padding: 2px 8px;
             border-radius: 999px;
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            color: #1e4a76;
+            background: rgba(255, 255, 255, 0.18);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            color: #ffffff;
             font-variant-numeric: tabular-nums;
         }
 
         .rh-tab-btn.is-active .rh-tab-badge {
-            background: #f59e0b;
-            border-color: #f59e0b;
-            color: #0b1f3a;
+            background: #0b1f3a;
+            border-color: #0b1f3a;
+            color: #fcd34d;
         }
 
         .rh-tab-meta {
             font-size: 12px;
             font-weight: 600;
-            color: #1e4a76;
-            background: #ffffff;
-            border: 1px solid #dbeafe;
+            color: rgba(255, 255, 255, 0.9);
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 999px;
             padding: 6px 12px;
             display: inline-flex;
             align-items: center;
             gap: 7px;
+        }
+
+        .rh-tab-meta i {
+            color: #fcd34d;
         }
 
         .rh-tab-panel {
