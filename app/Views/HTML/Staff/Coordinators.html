@@ -1123,6 +1123,235 @@
             }
         }
 
+        /* Created Coordinator Credentials Modal */
+        #coordCredentialsModal {
+            background: rgba(12, 31, 61, 0.58) !important;
+            backdrop-filter: blur(4px);
+            z-index: 1200;
+        }
+        #coordCredentialsModal .ccred-dialog {
+            max-width: 500px;
+            width: 94%;
+            border-radius: 16px;
+            overflow: hidden;
+            padding: 0;
+            border: 1px solid #e2e8f0;
+            box-shadow: 0 28px 64px rgba(12, 31, 61, 0.34);
+            background: #ffffff;
+        }
+        #coordCredentialsModal .ccred-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            padding: 18px 22px;
+            background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%);
+            border-bottom: 3px solid #f4b41a;
+        }
+        #coordCredentialsModal .ccred-header-left {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            min-width: 0;
+        }
+        #coordCredentialsModal .ccred-header-icon {
+            width: 42px;
+            height: 42px;
+            border-radius: 11px;
+            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid rgba(52, 211, 153, 0.5);
+            color: #6ee7b7;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 17px;
+            flex-shrink: 0;
+        }
+        #coordCredentialsModal .ccred-header h3 {
+            margin: 0;
+            font-size: 16.5px;
+            font-weight: 800;
+            color: #ffffff;
+            letter-spacing: -0.01em;
+        }
+        #coordCredentialsModal .ccred-header p {
+            margin: 3px 0 0;
+            font-size: 12px;
+            color: rgba(226, 232, 240, 0.86);
+        }
+        #coordCredentialsModal .ccred-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 8px;
+            border: none;
+            background: rgba(255, 255, 255, 0.14);
+            color: #ffffff;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: background 0.14s ease;
+        }
+        #coordCredentialsModal .ccred-close:hover {
+            background: rgba(255, 255, 255, 0.24);
+        }
+        #coordCredentialsModal .ccred-body {
+            padding: 20px 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+        .ccred-warning {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            margin: 0;
+            padding: 11px 13px;
+            border-radius: 10px;
+            background: #fffbeb;
+            border: 1px solid #fde68a;
+            color: #92400e;
+            font-size: 12.5px;
+            line-height: 1.45;
+        }
+        .ccred-warning i {
+            color: #d97706;
+            margin-top: 2px;
+            flex-shrink: 0;
+        }
+        .ccred-note-unassigned {
+            display: none;
+            align-items: flex-start;
+            gap: 9px;
+            margin: 0;
+            padding: 10px 13px;
+            border-radius: 10px;
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            color: #1e40af;
+            font-size: 12px;
+            line-height: 1.45;
+        }
+        .ccred-note-unassigned.is-visible {
+            display: flex;
+        }
+        .ccred-meta-strip {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px;
+            padding: 12px 14px;
+            border-radius: 10px;
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+        }
+        .ccred-meta-item span {
+            display: block;
+            font-size: 10.5px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #64748b;
+            margin-bottom: 3px;
+        }
+        .ccred-meta-item strong {
+            display: block;
+            font-size: 13.5px;
+            font-weight: 700;
+            color: #0c1f3d;
+            word-break: break-word;
+        }
+        .ccred-field {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .ccred-field-label {
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #475569;
+        }
+        .ccred-copy-row {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .ccred-value-box {
+            flex: 1;
+            min-width: 0;
+            padding: 10px 12px;
+            border-radius: 9px;
+            border: 1px solid #cbd5e1;
+            background: #f8fafc;
+            color: #0f172a;
+            font-size: 14px;
+            font-weight: 700;
+            overflow-wrap: anywhere;
+            word-break: break-word;
+            user-select: all;
+        }
+        .ccred-value-box.is-mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+            font-size: 14.5px;
+            letter-spacing: 0.04em;
+        }
+        .ccred-copy-btn {
+            height: 40px;
+            padding: 0 13px;
+            border-radius: 9px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #0c1f3d;
+            font-size: 12.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+            flex-shrink: 0;
+            transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+        }
+        .ccred-copy-btn:hover {
+            background: #f1f5f9;
+            border-color: #94a3b8;
+        }
+        .ccred-copy-btn.is-copied {
+            background: #ecfdf5;
+            border-color: #6ee7b7;
+            color: #047857;
+        }
+        #coordCredentialsModal .ccred-footer {
+            padding: 14px 22px;
+            border-top: 1px solid #e2e8f0;
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        #coordCredentialsModal .ccred-footer .alumni-btn-primary {
+            background: linear-gradient(135deg, #1b365d 0%, #0c1f3d 100%);
+            border-color: #0c1f3d;
+            box-shadow: 0 4px 12px rgba(12, 31, 61, 0.2);
+        }
+        @media (max-width: 520px) {
+            .ccred-meta-strip {
+                grid-template-columns: 1fr;
+            }
+            .ccred-copy-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .ccred-copy-btn {
+                justify-content: center;
+            }
+        }
+
         /* Toast Notification */
         .coord-toast {
             position: fixed;
@@ -1404,7 +1633,7 @@
                                     <button type="button" class="coord-pwd-btn" id="coordTogglePwdBtn" onclick="toggleCoordPasswordVisibility()" title="Show / hide password" aria-label="Show or hide password">
                                         <i class="fas fa-eye"></i>
                                     </button>
-                                    <button type="button" class="coord-pwd-btn" onclick="generateRandomCoordinatorPassword()" title="Generate strong temporary password">
+                                    <button type="button" class="coord-pwd-btn" onclick="generateRandomCoordinatorPassword()" title="Generate readable temporary password">
                                         <i class="fas fa-wand-magic-sparkles"></i> Generate
                                     </button>
                                 </div>
@@ -1437,6 +1666,74 @@
                 <button type="button" class="alumni-btn alumni-btn-secondary" onclick="closeCoordinatorFormModal()">Cancel</button>
                 <button type="button" class="alumni-btn alumni-btn-primary" id="coordinatorFormSubmitBtn" onclick="submitCoordinatorForm()">
                     <i class="fas fa-user-plus"></i> Add Coordinator
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Newly Created Coordinator Credentials Modal -->
+    <div id="coordCredentialsModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="coordCredentialsTitle">
+        <div class="modal-content ccred-dialog">
+            <div class="ccred-header">
+                <div class="ccred-header-left">
+                    <span class="ccred-header-icon"><i class="fas fa-circle-check"></i></span>
+                    <div>
+                        <h3 id="coordCredentialsTitle">Coordinator Account Created</h3>
+                        <p>Copy and share these login credentials with the coordinator.</p>
+                    </div>
+                </div>
+                <button class="ccred-close" type="button" onclick="closeCoordCredentialsModal()" aria-label="Close">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="ccred-body">
+                <p class="ccred-warning">
+                    <i class="fas fa-shield-halved" aria-hidden="true"></i>
+                    <span>Save or copy this temporary password now. For security, it will not be shown again after you close this window.</span>
+                </p>
+
+                <div class="ccred-meta-strip">
+                    <div class="ccred-meta-item">
+                        <span>Coordinator Name</span>
+                        <strong id="coordCredName">—</strong>
+                    </div>
+                    <div class="ccred-meta-item">
+                        <span>Assigned College</span>
+                        <strong id="coordCredCollege">Unassigned</strong>
+                    </div>
+                </div>
+
+                <div class="ccred-field">
+                    <span class="ccred-field-label">Account Email</span>
+                    <div class="ccred-copy-row">
+                        <div class="ccred-value-box" id="coordCredEmail"></div>
+                        <button type="button" class="ccred-copy-btn" id="copyCoordEmailBtn" onclick="copyCoordCredentialField('coordCredEmail', this, 'Account email copied.')">
+                            <i class="fas fa-copy"></i> Copy
+                        </button>
+                    </div>
+                </div>
+
+                <div class="ccred-field">
+                    <span class="ccred-field-label">Temporary Password</span>
+                    <div class="ccred-copy-row">
+                        <div class="ccred-value-box is-mono" id="coordCredPassword"></div>
+                        <button type="button" class="ccred-copy-btn" id="copyCoordPasswordBtn" onclick="copyCoordCredentialField('coordCredPassword', this, 'Password copied.')">
+                            <i class="fas fa-copy"></i> Copy
+                        </button>
+                    </div>
+                </div>
+
+                <p class="ccred-note-unassigned" id="coordCredUnassignedNote">
+                    <i class="fas fa-circle-info" aria-hidden="true" style="margin-top:2px;flex-shrink:0;"></i>
+                    <span>This coordinator is currently <strong>Unassigned</strong>. Assign a college once colleges are created so they can sign in.</span>
+                </p>
+            </div>
+            <div class="ccred-footer">
+                <button type="button" class="alumni-btn alumni-btn-secondary" id="copyAllCoordCredsBtn" onclick="copyAllCoordCredentials(this)">
+                    <i class="fas fa-clipboard-list"></i> Copy All Credentials
+                </button>
+                <button type="button" class="alumni-btn alumni-btn-primary" onclick="closeCoordCredentialsModal()">
+                    <i class="fas fa-check"></i> Done
                 </button>
             </div>
         </div>
@@ -1869,17 +2166,33 @@
         }
 
         function generateRandomCoordinatorPassword() {
-            const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%';
-            const bytes = new Uint8Array(12);
-            if (window.crypto && window.crypto.getRandomValues) {
-                window.crypto.getRandomValues(bytes);
-            } else {
-                for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
-            }
-            let pwd = '';
-            for (let i = 0; i < bytes.length; i++) {
-                pwd += chars[bytes[i] % chars.length];
-            }
+            const words = [
+                'Trailblazer', 'Claveria', 'Alumni', 'Tracer', 'Scholar', 'Graduate',
+                'Campus', 'College', 'Faculty', 'Academy', 'Science', 'Technology',
+                'Diploma', 'Mentor', 'Pioneer', 'Portal', 'Career', 'Chapter',
+                'Registry', 'Analytics', 'Survey', 'Directory', 'Milestone', 'Achiever',
+                'Innovator', 'Visionary', 'Fellow', 'Horizon', 'Legacy', 'Beacon',
+                'Summit', 'Progress'
+            ];
+
+            const getRandomIndex = (max) => {
+                if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
+                    const maxValid = Math.floor(0x100000000 / max) * max;
+                    const arr = new Uint32Array(1);
+                    let value = 0;
+                    do {
+                        window.crypto.getRandomValues(arr);
+                        value = arr[0];
+                    } while (value >= maxValid);
+                    return value % max;
+                }
+                return Math.floor(Math.random() * max);
+            };
+
+            const word = words[getRandomIndex(words.length)];
+            const num = 1000 + getRandomIndex(9000);
+            const pwd = `${word}${num}`;
+
             const input = document.getElementById('coordinatorPassword');
             const toggleBtn = document.getElementById('coordTogglePwdBtn');
             if (input) {
@@ -1975,8 +2288,8 @@
                 showCoordFormError('Please enter a valid email address.');
                 return;
             }
-            if (mode === 'add' && (!password || password.length < 6)) {
-                showCoordFormError('Temporary password must be at least 6 characters.');
+            if (mode === 'add' && (!password || password.length < 8)) {
+                showCoordFormError('Temporary password must be at least 8 characters and include an uppercase letter and a number.');
                 return;
             }
 
@@ -2004,11 +2317,121 @@
                 closeCoordinatorFormModal();
                 invalidateCoordinatorCache();
                 loadCoordinators(true);
+                if (mode === 'add') {
+                    const createdFullName = [firstName, middleName, lastName, suffix].filter(Boolean).join(' ').trim();
+                    openCoordCredentialsModal({
+                        name: createdFullName,
+                        email,
+                        password,
+                        college,
+                    });
+                }
                 showCoordToast(data.message || (mode === 'edit' ? 'Coordinator updated.' : 'Coordinator created.'), 'success');
             } catch (err) {
                 showCoordFormError('Network error while saving coordinator. Please try again.');
             } finally {
                 if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = origHtml; }
+            }
+        }
+
+        let createdCoordCreds = null;
+
+        function openCoordCredentialsModal({ name = '', email = '', password = '', college = '' }) {
+            const modal = document.getElementById('coordCredentialsModal');
+            if (!modal) return;
+            createdCoordCreds = {
+                name: String(name || '').trim() || '—',
+                email: String(email || '').trim(),
+                password: String(password || ''),
+                college: String(college || '').trim() || 'Unassigned',
+                isUnassigned: !String(college || '').trim(),
+            };
+            const nameEl = document.getElementById('coordCredName');
+            const collegeEl = document.getElementById('coordCredCollege');
+            const emailEl = document.getElementById('coordCredEmail');
+            const passwordEl = document.getElementById('coordCredPassword');
+            const unassignedNote = document.getElementById('coordCredUnassignedNote');
+
+            if (nameEl) nameEl.textContent = createdCoordCreds.name;
+            if (collegeEl) collegeEl.textContent = createdCoordCreds.college;
+            if (emailEl) emailEl.textContent = createdCoordCreds.email;
+            if (passwordEl) passwordEl.textContent = createdCoordCreds.password;
+            if (unassignedNote) unassignedNote.classList.toggle('is-visible', createdCoordCreds.isUnassigned);
+
+            modal.style.display = 'flex';
+            document.getElementById('copyAllCoordCredsBtn')?.focus();
+        }
+
+        function closeCoordCredentialsModal() {
+            const modal = document.getElementById('coordCredentialsModal');
+            const passwordEl = document.getElementById('coordCredPassword');
+            const emailEl = document.getElementById('coordCredEmail');
+            if (passwordEl) passwordEl.textContent = '';
+            if (emailEl) emailEl.textContent = '';
+            createdCoordCreds = null;
+            if (modal) modal.style.display = 'none';
+        }
+
+        async function copyCoordCredentialText(text) {
+            if (!text) return false;
+            if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                await navigator.clipboard.writeText(text);
+                return true;
+            }
+            const temp = document.createElement('textarea');
+            temp.value = text;
+            temp.setAttribute('readonly', '');
+            temp.style.position = 'fixed';
+            temp.style.opacity = '0';
+            document.body.appendChild(temp);
+            temp.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(temp);
+            return ok;
+        }
+
+        function flashCopyButtonFeedback(btn, copiedLabel) {
+            if (!btn) return;
+            if (!btn.dataset.origHtml) {
+                btn.dataset.origHtml = btn.innerHTML;
+            }
+            btn.classList.add('is-copied');
+            btn.innerHTML = `<i class="fas fa-check"></i> ${copiedLabel}`;
+            clearTimeout(Number(btn.dataset.copyTimer || 0));
+            btn.dataset.copyTimer = String(setTimeout(() => {
+                btn.classList.remove('is-copied');
+                if (btn.dataset.origHtml) btn.innerHTML = btn.dataset.origHtml;
+            }, 2000));
+        }
+
+        async function copyCoordCredentialField(elementId, btn, successMsg) {
+            const el = document.getElementById(elementId);
+            const value = el ? el.textContent.trim() : '';
+            if (!value) return;
+            try {
+                await copyCoordCredentialText(value);
+                flashCopyButtonFeedback(btn, 'Copied');
+                showCoordToast(successMsg || 'Copied to clipboard.', 'success');
+            } catch (_) {
+                showCoordToast('Could not copy automatically. Please select and copy manually.', 'error');
+            }
+        }
+
+        async function copyAllCoordCredentials(btn) {
+            if (!createdCoordCreds) return;
+            const summary = [
+                'USTP Alumni Tracer — Coordinator Account Credentials',
+                `Name: ${createdCoordCreds.name}`,
+                `Email: ${createdCoordCreds.email}`,
+                `Temporary Password: ${createdCoordCreds.password}`,
+                `Assigned College: ${createdCoordCreds.college}`,
+            ].join('\n');
+            try {
+                await copyCoordCredentialText(summary);
+                flashCopyButtonFeedback(btn, 'Copied All');
+                showCoordToast('Coordinator account credentials copied to clipboard.', 'success');
+            } catch (_) {
+                showCoordToast('Could not copy automatically. Please select and copy manually.', 'error');
             }
         }
 

@@ -28,10 +28,26 @@ class UserAccountModel extends Model
         'account_id',
         'Password',
         'status',
+        'must_change_password',
     ];
 
     protected $beforeInsert = ['hashPasswordData'];
     protected $beforeUpdate = ['hashPasswordData'];
+
+    /**
+     * Check whether a user_accounts row requires a mandatory first-login password change.
+     *
+     * @param array<string, mixed> $userRow
+     */
+    public static function requiresPasswordChange(array $userRow): bool
+    {
+        $val = $userRow['must_change_password'] ?? false;
+        if (is_bool($val)) {
+            return $val;
+        }
+
+        return in_array(strtolower(trim((string) $val)), ['1', 't', 'true', 'yes'], true);
+    }
 
     /**
      * Check whether a string already looks like a standard PHP password hash.

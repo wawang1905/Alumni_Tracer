@@ -190,24 +190,29 @@ class Auth extends BaseController
         // Prevent session fixation by regenerating session ID on successful authentication
         session()->regenerate(true);
 
+        $mustChangePassword = ! is_developer_role($normalizedResolvedRole)
+            && ($normalizedResolvedRole === 'coordinator' || is_staff_role($normalizedResolvedRole))
+            && UserAccountModel::requiresPasswordChange($user);
+
         session()->set('auth_user', [
-            'id'               => $user['id'] ?? ($supabaseUser['id'] ?? null),
-            'supabase_user_id' => $supabaseUser['id'] ?? ($supabaseSession['supabase_user_id'] ?? null),
-            'first_name'       => $user['First_Name'] ?? '',
-            'last_name'        => $user['Last_Name'] ?? '',
-            'email'            => $user['Email'] ?? '',
-            'role'             => $normalizedResolvedRole,
-            'department'       => $verifiedScope['department_name'] ?? ($user['Department'] ?? ''),
-            'department_id'    => $verifiedScope['department_id'] ?? null,
-            'college'          => $verifiedScope['college_name'] ?? ($user['College'] ?? ''),
-            'college_id'       => $verifiedScope['college_id'] ?? null,
-            'campus'           => isset($verifiedScope['campus_id']) ? (string) $verifiedScope['campus_id'] : ($user['Campus'] ?? ''),
-            'campus_id'        => $verifiedScope['campus_id'] ?? null,
-            'campus_name'      => $verifiedScope['campus_name'] ?? '',
-            'account_id'       => $user['account_id'] ?? null,
-            'name'             => trim(($user['First_Name'] ?? '') . ' ' . ($user['Last_Name'] ?? '')),
-            'auth_provider'    => $authResult['provider'] ?? 'supabase',
-            'authenticated_at' => time(),
+            'id'                   => $user['id'] ?? ($supabaseUser['id'] ?? null),
+            'supabase_user_id'     => $supabaseUser['id'] ?? ($supabaseSession['supabase_user_id'] ?? null),
+            'first_name'           => $user['First_Name'] ?? '',
+            'last_name'            => $user['Last_Name'] ?? '',
+            'email'                => $user['Email'] ?? '',
+            'role'                 => $normalizedResolvedRole,
+            'department'           => $verifiedScope['department_name'] ?? ($user['Department'] ?? ''),
+            'department_id'        => $verifiedScope['department_id'] ?? null,
+            'college'              => $verifiedScope['college_name'] ?? ($user['College'] ?? ''),
+            'college_id'           => $verifiedScope['college_id'] ?? null,
+            'campus'               => isset($verifiedScope['campus_id']) ? (string) $verifiedScope['campus_id'] : ($user['Campus'] ?? ''),
+            'campus_id'            => $verifiedScope['campus_id'] ?? null,
+            'campus_name'          => $verifiedScope['campus_name'] ?? '',
+            'account_id'           => $user['account_id'] ?? null,
+            'name'                 => trim(($user['First_Name'] ?? '') . ' ' . ($user['Last_Name'] ?? '')),
+            'auth_provider'        => $authResult['provider'] ?? 'supabase',
+            'authenticated_at'     => time(),
+            'must_change_password' => $mustChangePassword,
         ]);
 
         if ($supabaseSession !== null) {
@@ -294,8 +299,11 @@ class Auth extends BaseController
 
         return $this->response->setJSON([
             'success'              => true,
-            'message'              => 'Login successful.',
+            'message'              => $mustChangePassword
+                ? 'Please create a new password to complete your first-time sign-in.'
+                : 'Login successful.',
             'redirect'             => $redirect,
+            'must_change_password' => $mustChangePassword,
             'profile_incomplete'   => $profileIncomplete,
             'alumni_personal_info' => $alumniPersonalInfo,
             'user'                 => session('auth_user'),
@@ -1627,7 +1635,10 @@ class Auth extends BaseController
             try {
                 $this->userAccounts
                     ->where('LOWER("Email")', $verifiedEmail)
-                    ->set(['Password' => password_hash($newPassword, PASSWORD_DEFAULT)])
+                    ->set([
+                        'Password'             => password_hash($newPassword, PASSWORD_DEFAULT),
+                        'must_change_password' => false,
+                    ])
                     ->update();
                 $this->supabaseAuth->revokeLocalSessionsForEmail($verifiedEmail);
                 $this->activityModel->logActivity(
@@ -1648,6 +1659,138 @@ class Auth extends BaseController
         return $this->response->setJSON([
             'success' => true,
             'message' => 'Your password has been updated. You can now sign in with your new password.',
+        ]);
+    }
+
+    /**
+     * Mandatory first-login password change for newly created Head Admin and Coordinator accounts.
+     */
+    public function completeFirstLoginPasswordChange(): ResponseInterface
+    {
+        $authUser = session('auth_user');
+        if (! is_array($authUser) || empty($authUser['email'])) {
+            return $this->response->setStatusCode(401)->setJSON([
+                'success' => false,
+                'message' => 'Unauthorized. Please sign in again.',
+            ]);
+        }
+
+        $role = normalize_role((string) ($authUser['role'] ?? ''));
+        if (is_developer_role($role) || (! is_staff_role($role) && $role !== 'coordinator')) {
+            return $this->response->setStatusCode(403)->setJSON([
+                'success' => false,
+                'message' => 'This action is only available for Head Admin and Coordinator accounts.',
+            ]);
+        }
+
+        $email = strtolower(trim((string) $authUser['email']));
+        $user = $this->userAccounts->findByEmail($email);
+        if (! is_array($user)) {
+            return $this->response->setStatusCode(404)->setJSON([
+                'success' => false,
+                'message' => 'Account record not found.',
+            ]);
+        }
+
+        if (! UserAccountModel::requiresPasswordChange($user) && empty($authUser['must_change_password'])) {
+            return $this->response->setJSON([
+                'success'  => true,
+                'message'  => 'Password setup is already complete.',
+                'redirect' => login_redirect_for_role($role),
+            ]);
+        }
+
+        $json = $this->request->getJSON(true);
+        $newPassword = (string) ($this->request->getPost('new_password') ?? ($json['new_password'] ?? ''));
+        $confirmPassword = (string) ($this->request->getPost('confirm_password') ?? ($json['confirm_password'] ?? ''));
+
+        if ($newPassword === '' || $confirmPassword === '') {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Please enter and confirm your new password.',
+            ]);
+        }
+
+        if ($newPassword !== $confirmPassword) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Passwords do not match.',
+            ]);
+        }
+
+        $policyErr = UserAccountModel::validatePasswordStrength($newPassword);
+        if ($policyErr !== null) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => $policyErr,
+            ]);
+        }
+
+        if ($this->passwordMatches($newPassword, (string) ($user['Password'] ?? ''))) {
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => 'Your new password must be different from your temporary password.',
+            ]);
+        }
+
+        $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
+
+        // If Supabase Auth is configured, update Supabase Auth first so both stores stay in sync
+        if ($this->supabaseAuth->isConfigured()) {
+            $syncRow = array_merge($user, ['Password' => $newHash]);
+            $syncResult = $this->supabaseAuth->syncLocalUserToSupabase($syncRow, $newPassword);
+            if (! ($syncResult['success'] ?? false) && ! $this->supabaseAuth->isFallbackAllowed()) {
+                return $this->response->setStatusCode(502)->setJSON([
+                    'success' => false,
+                    'message' => 'Unable to sync your new password with the authentication service. Please try again.',
+                ]);
+            }
+
+            // Refresh Supabase JWT session with the new password so subsequent filter checks stay valid
+            $reSignIn = $this->supabaseAuth->signInWithPassword($email, $newPassword);
+            if (($reSignIn['success'] ?? false) && ! empty($reSignIn['session'])) {
+                session()->set('supabase_session', $reSignIn['session']);
+            }
+        }
+
+        try {
+            $this->userAccounts
+                ->where('LOWER("Email")', $email)
+                ->set([
+                    'Password'             => $newHash,
+                    'must_change_password' => false,
+                ])
+                ->update();
+        } catch (\Throwable $e) {
+            log_message('error', 'Auth::completeFirstLoginPasswordChange failed for {email}: {msg}', [
+                'email' => $email,
+                'msg'   => $e->getMessage(),
+            ]);
+            return $this->response->setStatusCode(500)->setJSON([
+                'success' => false,
+                'message' => 'Unable to save your new password right now. Please try again.',
+            ]);
+        }
+
+        session()->regenerate(true);
+        $authUser['must_change_password'] = false;
+        $authUser['authenticated_at'] = time();
+        session()->set('auth_user', $authUser);
+
+        $this->activityModel->logActivity(
+            $authUser,
+            'Completed first-login password setup',
+            'auth',
+            ['email' => $email, 'role' => $role],
+            activity_user_type_for_role($role),
+            (string) $this->request->getIPAddress(),
+            (string) $this->request->getUserAgent()
+        );
+
+        return $this->response->setJSON([
+            'success'  => true,
+            'message'  => 'New password saved! Redirecting to your portal...',
+            'redirect' => login_redirect_for_role($role),
         ]);
     }
 

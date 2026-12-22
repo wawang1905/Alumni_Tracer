@@ -252,9 +252,85 @@
     </div>
   </div>
 
+  <!-- Mandatory First-Login New Password Modal (Head Admin & Coordinator) -->
+  <div id="firstLoginPasswordModal" class="profile-complete-modal" role="dialog" aria-modal="true" aria-labelledby="firstLoginPwdTitle" hidden>
+    <div class="profile-complete-dialog" style="width:min(480px, calc(100vw - 32px));">
+      <div class="profile-complete-header">
+        <div class="profile-complete-header-top">
+          <div class="profile-complete-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </div>
+          <div>
+            <div class="profile-complete-badge">First-Time Sign In &middot; Security Setup</div>
+            <h3 id="firstLoginPwdTitle">Create Your New Password</h3>
+          </div>
+        </div>
+        <p id="firstLoginPwdSubtitle">Welcome! Please replace your temporary password with a personal password before accessing your portal.</p>
+      </div>
+      <div class="profile-complete-body">
+        <div class="alert" id="firstLoginPwdAlert" role="alert" aria-live="polite" style="display:none;"></div>
+        <form id="firstLoginPasswordForm" novalidate>
+          <div class="profile-complete-section">
+            <div class="profile-complete-section-label">Set New Password <span class="req-star">*</span></div>
+            <div class="form-group">
+              <label for="firstLoginNewPassword">New Password</label>
+              <div class="input-with-icon">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                <input type="password" id="firstLoginNewPassword" name="new_password" placeholder="Enter your new password" autocomplete="new-password" required>
+                <button type="button" class="password-toggle-btn" id="toggleFirstLoginNewPwdBtn" aria-label="Toggle new password visibility">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="firstLoginConfirmPassword">Confirm New Password</label>
+              <div class="input-with-icon">
+                <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                <input type="password" id="firstLoginConfirmPassword" name="confirm_password" placeholder="Re-enter your new password" autocomplete="new-password" required>
+                <button type="button" class="password-toggle-btn" id="toggleFirstLoginConfirmPwdBtn" aria-label="Toggle confirm password visibility">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+                    <circle cx="12" cy="12" r="3"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
+
+            <div class="flp-rules" aria-live="polite">
+              <span class="flp-rule" id="flpRuleLen">8+ characters</span>
+              <span class="flp-rule" id="flpRuleUpper">1 uppercase letter</span>
+              <span class="flp-rule" id="flpRuleNum">1 number</span>
+              <span class="flp-rule" id="flpRuleMatch">Passwords match</span>
+            </div>
+          </div>
+
+          <div class="flp-actions">
+            <button type="button" class="flp-signout-btn" id="firstLoginSignOutBtn">Sign Out</button>
+            <button type="submit" class="btn-login profile-complete-submit-btn" id="saveFirstLoginPasswordBtn">
+              Save Password &amp; Continue
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <script>
     window.appBaseUrl = <?= json_encode(base_url('/'), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
     window.signupOptions = <?= json_encode($signupOptions ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+    window.pendingFirstLoginPasswordChange = <?= json_encode($pendingFirstLoginPasswordChange ?? null, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 
 
     // Password visibility toggle

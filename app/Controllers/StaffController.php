@@ -6551,14 +6551,15 @@ class StaffController extends BaseController
 
         // Prepare coordinator data (College is optional when no college exists yet; Department remains NULL; password hashed before insert)
         $coordinatorData = [
-            'Email'      => $email,
-            'First_Name' => $firstName,
-            'Last_Name'  => $lastName,
-            'Password'   => password_hash($password, PASSWORD_DEFAULT),
-            'Role'       => 'coordinator',
-            'Campus'     => $headAdminCampusId,
-            'Department' => null,
-            'College'    => $assignedCollegeName,
+            'Email'                => $email,
+            'First_Name'           => $firstName,
+            'Last_Name'            => $lastName,
+            'Password'             => password_hash($password, PASSWORD_DEFAULT),
+            'Role'                 => 'coordinator',
+            'Campus'               => $headAdminCampusId,
+            'Department'           => null,
+            'College'              => $assignedCollegeName,
+            'must_change_password' => true,
         ];
         $nameExtCols = $this->getUserAccountNameExtColumns();
         if ($nameExtCols['middle']) {

@@ -980,12 +980,15 @@ document.addEventListener('keydown', (e) => {
     }
 });
 
-function generateRandomPassword(length = 12) {
-    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-    const lower = 'abcdefghijkmnopqrstuvwxyz';
-    const digits = '23456789';
-    const symbols = '!@#$%^&*';
-    const all = upper + lower + digits + symbols;
+function generateRandomPassword() {
+    const words = [
+        'Trailblazer', 'Claveria', 'Alumni', 'Tracer', 'Scholar', 'Graduate',
+        'Campus', 'College', 'Faculty', 'Academy', 'Science', 'Technology',
+        'Diploma', 'Mentor', 'Pioneer', 'Portal', 'Career', 'Chapter',
+        'Registry', 'Analytics', 'Survey', 'Directory', 'Milestone', 'Achiever',
+        'Innovator', 'Visionary', 'Fellow', 'Horizon', 'Legacy', 'Beacon',
+        'Summit', 'Progress'
+    ];
 
     const getRandomIndex = (max) => {
         if (window.crypto && typeof window.crypto.getRandomValues === 'function') {
@@ -1001,23 +1004,10 @@ function generateRandomPassword(length = 12) {
         throw new Error('Secure random number generation is not available in this browser.');
     };
 
-    const chars = [
-        upper[getRandomIndex(upper.length)],
-        lower[getRandomIndex(lower.length)],
-        digits[getRandomIndex(digits.length)],
-        symbols[getRandomIndex(symbols.length)]
-    ];
+    const word = words[getRandomIndex(words.length)];
+    const num = 1000 + getRandomIndex(9000);
 
-    for (let i = chars.length; i < length; i += 1) {
-        chars.push(all[getRandomIndex(all.length)]);
-    }
-
-    for (let i = chars.length - 1; i > 0; i -= 1) {
-        const j = getRandomIndex(i + 1);
-        [chars[i], chars[j]] = [chars[j], chars[i]];
-    }
-
-    return chars.join('');
+    return `${word}${num}`;
 }
 
 function populateAdminCampusDropdown(selectedCampusId = '') {
@@ -1090,28 +1080,24 @@ function updateAdminPasswordLimitState() {
     const passwordCount = document.getElementById('adminPasswordCount');
     if (!passwordInput) return;
 
-    if (passwordInput.value.length > 12) {
-        passwordInput.value = passwordInput.value.slice(0, 12);
-    }
-
     const len = passwordInput.value.length;
-    const isAtLimit = len >= 12;
+    const isTooLong = len > 128;
 
-    passwordInput.classList.toggle('is-limit-reached', isAtLimit);
+    passwordInput.classList.toggle('is-limit-reached', isTooLong);
 
     if (passwordCount) {
-        passwordCount.textContent = `${len}/12`;
-        passwordCount.classList.toggle('is-limit-reached', isAtLimit);
+        passwordCount.textContent = `${len} ${len === 1 ? 'char' : 'chars'}`;
+        passwordCount.classList.toggle('is-limit-reached', isTooLong);
     }
 
     if (passwordHint) {
-        passwordHint.classList.toggle('is-limit-reached', isAtLimit);
-        if (isAtLimit) {
-            passwordHint.textContent = 'Maximum limit of 12 characters reached.';
+        passwordHint.classList.toggle('is-limit-reached', isTooLong);
+        if (isTooLong) {
+            passwordHint.textContent = 'Password must not exceed 128 characters.';
         } else {
             passwordHint.textContent = editingAdminId
-                ? 'Optional: enter or generate a new password (6–12 characters).'
-                : 'Required for new account (6–12 characters).';
+                ? 'Optional: enter or generate a new password (at least 8 characters, 1 uppercase, 1 number).'
+                : 'Required for new account (at least 8 characters, 1 uppercase, 1 number).';
         }
     }
 }
@@ -1245,14 +1231,14 @@ async function saveAdminAccount() {
         return;
     }
 
-    if (account.password && account.password.length < 6) {
-        showToast('Password must be at least 6 characters long.');
+    if (account.password && account.password.length < 8) {
+        showToast('Password must be at least 8 characters long.');
         passwordInput?.focus();
         return;
     }
 
-    if (account.password && account.password.length > 12) {
-        showToast('Password must not exceed 12 characters.');
+    if (account.password && account.password.length > 128) {
+        showToast('Password must not exceed 128 characters.');
         passwordInput?.focus();
         return;
     }
@@ -1315,7 +1301,7 @@ async function resetAdminPassword(email) {
 
     const confirmed = await askConfirmation({
         title: 'Confirm Password Reset',
-        message: `Are you sure you want to generate a new random password for ${admin.firstName} ${admin.lastName} (${admin.email})?`,
+        message: `Are you sure you want to generate a new readable temporary password for ${admin.firstName} ${admin.lastName} (${admin.email})?`,
         confirmText: 'Reset Password',
         icon: 'fa-key'
     });
@@ -2163,11 +2149,11 @@ function bindEvents() {
             const passwordInput = document.getElementById('adminPassword');
             if (!passwordInput) return;
             try {
-                passwordInput.value = generateRandomPassword(12);
+                passwordInput.value = generateRandomPassword();
                 updateAdminPasswordLimitState();
                 passwordInput.focus();
                 passwordInput.select();
-                showToast('Random password generated.');
+                showToast('Temporary password generated.');
             } catch (error) {
                 showToast('Could not generate a secure password in this browser.');
             }

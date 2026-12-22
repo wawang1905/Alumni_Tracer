@@ -178,6 +178,7 @@ CREATE TABLE IF NOT EXISTS public.user_accounts (
     account_id    varchar(20)  REFERENCES public.alumni(alumni_id) ON DELETE SET NULL ON UPDATE CASCADE,
     "Password"    varchar(200),
     status        varchar(20)  NOT NULL DEFAULT 'Active',
+    must_change_password boolean NOT NULL DEFAULT false,
     "Middle_Name" varchar(200),
     "Suffix"      varchar(30),
     created_at    timestamptz  NOT NULL DEFAULT CURRENT_TIMESTAMP,

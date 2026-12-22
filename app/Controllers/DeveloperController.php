@@ -416,7 +416,7 @@ class DeveloperController extends BaseController
 
         if (! $isEdit) {
             if ($passwordInput === '') {
-                $plainPassword = $this->generateSecureRandomPassword(12);
+                $plainPassword = $this->generateSecureRandomPassword();
                 $serverGeneratedPassword = $plainPassword;
             } else {
                 $pwdPolicyErr = UserAccountModel::validatePasswordStrength($passwordInput);
@@ -431,7 +431,7 @@ class DeveloperController extends BaseController
             $storedPassword = password_hash($plainPassword, PASSWORD_DEFAULT);
             $supabasePlainPassword = $plainPassword;
         } elseif ($resetPassword) {
-            $plainPassword = $this->generateSecureRandomPassword(12);
+            $plainPassword = $this->generateSecureRandomPassword();
             $serverGeneratedPassword = $plainPassword;
             $storedPassword = password_hash($plainPassword, PASSWORD_DEFAULT);
             $supabasePlainPassword = $plainPassword;
@@ -492,15 +492,20 @@ class DeveloperController extends BaseController
         }
         $statusChanged = $isEdit && $accountStatus !== $previousStatus;
 
+        $mustChangePassword = (! $isEdit || $resetPassword || $passwordInput !== '')
+            ? true
+            : ($existingUser !== null ? UserAccountModel::requiresPasswordChange($existingUser) : false);
+
         $userData = [
-            'First_Name' => $firstName,
-            'Last_Name' => $lastName,
-            'Role' => $roleValue,
-            'Email' => $email,
-            'Department' => '',
-            'Campus' => $campusId,
-            'Password' => $storedPassword,
-            'status' => $accountStatus,
+            'First_Name'           => $firstName,
+            'Last_Name'            => $lastName,
+            'Role'                 => $roleValue,
+            'Email'                => $email,
+            'Department'           => '',
+            'Campus'               => $campusId,
+            'Password'             => $storedPassword,
+            'status'               => $accountStatus,
+            'must_change_password' => $mustChangePassword,
         ];
 
         $db = \Config\Database::connect();
@@ -602,32 +607,21 @@ class DeveloperController extends BaseController
             ->setJSON($responsePayload);
     }
 
-    private function generateSecureRandomPassword(int $length = 12): string
+    private function generateSecureRandomPassword(): string
     {
-        $length = max(12, $length);
-        $upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-        $lower = 'abcdefghijkmnopqrstuvwxyz';
-        $digits = '23456789';
-        $symbols = '!@#$%^&*';
-        $all = $upper . $lower . $digits . $symbols;
-
-        $chars = [
-            $upper[random_int(0, strlen($upper) - 1)],
-            $lower[random_int(0, strlen($lower) - 1)],
-            $digits[random_int(0, strlen($digits) - 1)],
-            $symbols[random_int(0, strlen($symbols) - 1)],
+        $words = [
+            'Trailblazer', 'Claveria', 'Alumni', 'Tracer', 'Scholar', 'Graduate',
+            'Campus', 'College', 'Faculty', 'Academy', 'Science', 'Technology',
+            'Diploma', 'Mentor', 'Pioneer', 'Portal', 'Career', 'Chapter',
+            'Registry', 'Analytics', 'Survey', 'Directory', 'Milestone', 'Achiever',
+            'Innovator', 'Visionary', 'Fellow', 'Horizon', 'Legacy', 'Beacon',
+            'Summit', 'Progress',
         ];
 
-        for ($i = count($chars); $i < $length; $i++) {
-            $chars[] = $all[random_int(0, strlen($all) - 1)];
-        }
+        $word = $words[random_int(0, count($words) - 1)];
+        $num = random_int(1000, 9999);
 
-        for ($i = count($chars) - 1; $i > 0; $i--) {
-            $j = random_int(0, $i);
-            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
-        }
-
-        return implode('', $chars);
+        return "{$word}{$num}";
     }
 
     private function recordHeadAdminActivity(string $action, array $details): void

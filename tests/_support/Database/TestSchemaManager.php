@@ -88,6 +88,7 @@ final class TestSchemaManager
         }
 
         $db->simpleQuery('SET search_path TO "' . $schema . '"');
+        $db->simpleQuery('ALTER TABLE "' . $schema . '".user_accounts ADD COLUMN IF NOT EXISTS must_change_password boolean NOT NULL DEFAULT false');
         $currentSchema = (string) (($db->query('SELECT current_schema() AS s')->getRowArray()['s'] ?? ''));
         if ($currentSchema !== $schema) {
             throw new \RuntimeException(
@@ -232,6 +233,7 @@ CREATE TABLE user_accounts (
     account_id varchar(30) UNIQUE REFERENCES alumni(alumni_id) ON UPDATE CASCADE ON DELETE SET NULL,
     "Password" varchar(255),
     status varchar(20) NOT NULL DEFAULT 'Active',
+    must_change_password boolean NOT NULL DEFAULT false,
     created_at timestamp with time zone NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 

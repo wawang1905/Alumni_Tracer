@@ -428,4 +428,155 @@ final class AuthAndSecurityTest extends PostgresFeatureTestCase
         $this->assertTrue($validScope['valid'] ?? false);
         $this->assertSame($campusACollegeId, $validScope['college_id'] ?? 0);
     }
+
+    public function testFirstLoginMandatoryPasswordChangeForHeadAdminAndCoordinator(): void
+    {
+        $campusId = $this->seedCampus('Claveria First Login', 'USTP-FL', 'dev.fl@ustp.edu.ph');
+        $collegeId = $this->seedCollege($campusId, 'College of Engineering', 'COE');
+
+        // 1. Developer creates a new Head Admin (auto-generated 1-word + digits password)
+        $devId = $this->seedUserAccount([
+            'First_Name' => 'Dev',
+            'Last_Name'  => 'Root',
+            'Email'      => 'dev.fl@ustp.edu.ph',
+            'Role'       => 'developer',
+        ]);
+        $devSession = $this->authSession([
+            'id'    => $devId,
+            'email' => 'dev.fl@ustp.edu.ph',
+            'role'  => 'developer',
+        ]);
+
+        $createHeadRes = $this->callWithCsrf('POST', 'developer/users', [
+            'firstName' => 'Maria',
+            'lastName'  => 'HeadAdmin',
+            'email'     => 'maria.head@ustp.edu.ph',
+            'role'      => 'head_admin',
+            'campusId'  => $campusId,
+            'status'    => 'Active',
+        ], $devSession);
+        $this->assertSame(200, $this->statusOf($createHeadRes), $this->rawBodyOf($createHeadRes));
+        $createHeadBody = $this->jsonOf($createHeadRes);
+        $tempHeadPwd = (string) ($createHeadBody['generatedPassword'] ?? '');
+        $this->assertMatchesRegularExpression('/^[A-Z][a-z]+[0-9]{4}$/', $tempHeadPwd);
+
+        $headRow = $this->db->table('user_accounts')->where('Email', 'maria.head@ustp.edu.ph')->get()->getRowArray();
+        $this->assertTrue(\App\Models\UserAccountModel::requiresPasswordChange($headRow));
+
+        // 2. First login returns must_change_password = true
+        $headLogin1 = $this->callWithCsrf('POST', 'auth/login', [
+            'identifier' => 'maria.head@ustp.edu.ph',
+            'password'   => $tempHeadPwd,
+        ]);
+        $this->assertSame(200, $this->statusOf($headLogin1), $this->rawBodyOf($headLogin1));
+        $headLogin1Body = $this->jsonOf($headLogin1);
+        $this->assertTrue($headLogin1Body['must_change_password'] ?? false);
+
+        $pendingHeadSession = $this->authSession([
+            'id'                   => $headRow['id'],
+            'email'                => 'maria.head@ustp.edu.ph',
+            'role'                 => 'head_admin',
+            'campus'               => (string) $campusId,
+            'must_change_password' => true,
+        ]);
+
+        // 3. Protected Staff API is blocked until password change is completed
+        $blockedStaffRes = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->withSession($pendingHeadSession)
+            ->get('staff/coordinators');
+        $this->assertSame(403, $this->statusOf($blockedStaffRes), $this->rawBodyOf($blockedStaffRes));
+        $this->assertTrue($this->jsonOf($blockedStaffRes)['must_change_password'] ?? false);
+
+        // 4. Reusing the temporary password is rejected
+        $samePwdRes = $this->callWithCsrf('POST', 'auth/first-login-password', [
+            'new_password'     => $tempHeadPwd,
+            'confirm_password' => $tempHeadPwd,
+        ], $pendingHeadSession);
+        $this->assertSame(422, $this->statusOf($samePwdRes), $this->rawBodyOf($samePwdRes));
+
+        // 5. Setting a new personal password succeeds and clears must_change_password
+        $newHeadPwd = 'MyPersonalPass2026';
+        $changeHeadRes = $this->callWithCsrf('POST', 'auth/first-login-password', [
+            'new_password'     => $newHeadPwd,
+            'confirm_password' => $newHeadPwd,
+        ], $pendingHeadSession);
+        $this->assertSame(200, $this->statusOf($changeHeadRes), $this->rawBodyOf($changeHeadRes));
+        $this->assertTrue($this->jsonOf($changeHeadRes)['success'] ?? false);
+
+        $headRowAfter = $this->db->table('user_accounts')->where('Email', 'maria.head@ustp.edu.ph')->get()->getRowArray();
+        $this->assertFalse(\App\Models\UserAccountModel::requiresPasswordChange($headRowAfter));
+        $this->assertTrue(password_verify($newHeadPwd, (string) $headRowAfter['Password']));
+
+        // Second login no longer prompts for password change
+        $headLogin2 = $this->callWithCsrf('POST', 'auth/login', [
+            'identifier' => 'maria.head@ustp.edu.ph',
+            'password'   => $newHeadPwd,
+        ]);
+        $this->assertSame(200, $this->statusOf($headLogin2), $this->rawBodyOf($headLogin2));
+        $this->assertFalse($this->jsonOf($headLogin2)['must_change_password'] ?? true);
+
+        // 6. Head Admin creates a Coordinator -> Coordinator also gets must_change_password = true
+        $activeHeadSession = $this->authSession([
+            'id'                   => $headRow['id'],
+            'email'                => 'maria.head@ustp.edu.ph',
+            'role'                 => 'head_admin',
+            'campus'               => (string) $campusId,
+            'must_change_password' => false,
+        ]);
+        $coordTempPwd = 'Claveria4821';
+        $createCoordRes = $this->callWithCsrf('POST', 'staff/coordinators/create', [
+            'firstName' => 'Carlo',
+            'lastName'  => 'Coord',
+            'email'     => 'carlo.coord@ustp.edu.ph',
+            'password'  => $coordTempPwd,
+            'college'   => (string) $collegeId,
+            'status'    => 'Active',
+        ], $activeHeadSession);
+        $this->assertSame(200, $this->statusOf($createCoordRes), $this->rawBodyOf($createCoordRes));
+
+        $coordRow = $this->db->table('user_accounts')->where('Email', 'carlo.coord@ustp.edu.ph')->get()->getRowArray();
+        $this->assertTrue(\App\Models\UserAccountModel::requiresPasswordChange($coordRow));
+
+        $coordLogin1 = $this->callWithCsrf('POST', 'auth/login', [
+            'identifier' => 'carlo.coord@ustp.edu.ph',
+            'password'   => $coordTempPwd,
+        ]);
+        $this->assertSame(200, $this->statusOf($coordLogin1), $this->rawBodyOf($coordLogin1));
+        $this->assertTrue($this->jsonOf($coordLogin1)['must_change_password'] ?? false);
+
+        $pendingCoordSession = $this->authSession([
+            'id'                   => $coordRow['id'],
+            'email'                => 'carlo.coord@ustp.edu.ph',
+            'role'                 => 'coordinator',
+            'campus'               => (string) $campusId,
+            'college'              => 'College of Engineering',
+            'college_id'           => $collegeId,
+            'must_change_password' => true,
+        ]);
+
+        // Coordinator portal endpoint is blocked while pending
+        $blockedCoordRes = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->withSession($pendingCoordSession)
+            ->get('coordinator/dashboard-data');
+        $this->assertSame(403, $this->statusOf($blockedCoordRes), $this->rawBodyOf($blockedCoordRes));
+        $this->assertTrue($this->jsonOf($blockedCoordRes)['must_change_password'] ?? false);
+
+        // Coordinator completes first-login password change
+        $newCoordPwd = 'CoordNewSecret2026';
+        $changeCoordRes = $this->callWithCsrf('POST', 'auth/first-login-password', [
+            'new_password'     => $newCoordPwd,
+            'confirm_password' => $newCoordPwd,
+        ], $pendingCoordSession);
+        $this->assertSame(200, $this->statusOf($changeCoordRes), $this->rawBodyOf($changeCoordRes));
+        $coordRowAfter = $this->db->table('user_accounts')->where('Email', 'carlo.coord@ustp.edu.ph')->get()->getRowArray();
+        $this->assertFalse(\App\Models\UserAccountModel::requiresPasswordChange($coordRowAfter));
+
+        // Second Coordinator login proceeds normally without prompt
+        $coordLogin2 = $this->callWithCsrf('POST', 'auth/login', [
+            'identifier' => 'carlo.coord@ustp.edu.ph',
+            'password'   => $newCoordPwd,
+        ]);
+        $this->assertSame(200, $this->statusOf($coordLogin2), $this->rawBodyOf($coordLogin2));
+        $this->assertFalse($this->jsonOf($coordLogin2)['must_change_password'] ?? true);
+    }
 }

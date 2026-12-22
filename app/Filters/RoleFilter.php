@@ -44,6 +44,23 @@ class RoleFilter implements FilterInterface
             return $this->forbiddenResponse($request, $userRole, 'Forbidden. You do not have permission to access this resource.');
         }
 
+        // Enforce mandatory first-login password setup for Head Admins and Coordinators
+        if (
+            ! is_developer_role($userRole)
+            && ($userRole === 'coordinator' || is_staff_role($userRole))
+            && ! empty($authUser['must_change_password'])
+        ) {
+            if ($this->expectsHtmlRedirect($request)) {
+                return redirect()->to(base_url('/'));
+            }
+
+            return service('response')->setStatusCode(403)->setJSON([
+                'success'              => false,
+                'must_change_password' => true,
+                'message'              => 'You must set a new password before accessing your portal.',
+            ]);
+        }
+
         // Revalidate Head Admin and Coordinator assignments on every protected request
         // so assignment revocations or changes take effect immediately.
         if (! is_developer_role($userRole) && ($userRole === 'coordinator' || is_staff_role($userRole))) {

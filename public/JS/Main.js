@@ -1464,6 +1464,21 @@ async function handleLogin() {
 
     writeStorageVal(STORAGE_KEYS.loginLockUntil, 0);
 
+    // Mandatory first-login password setup for newly created Head Admin & Coordinator accounts
+    if (result.must_change_password === true) {
+      setLoginButtonLoading(false);
+      isLoggingIn = false;
+      const loginPwdInput = document.getElementById('loginPassword');
+      if (loginPwdInput) loginPwdInput.value = '';
+      openFirstLoginPasswordModal({
+        role: result.user?.role || '',
+        name: result.user?.name || '',
+        email: result.user?.email || '',
+        redirect: result.redirect || 'staff/Dashboard.html',
+      });
+      return;
+    }
+
     // For alumni accounts missing required personal/emergency details, prompt one-time completion before redirect
     if (result.profile_incomplete === true) {
       setLoginButtonLoading(false);
@@ -1921,8 +1936,155 @@ function initProfileCompletionModalListeners() {
   form?.addEventListener('submit', handleProfileCompletionSubmit);
 }
 
+let pendingFirstLoginRedirect = 'staff/Dashboard.html';
+
+function updateFirstLoginPasswordChecklist() {
+  const pwd = document.getElementById('firstLoginNewPassword')?.value || '';
+  const confirm = document.getElementById('firstLoginConfirmPassword')?.value || '';
+
+  const setMet = (id, met) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.toggle('is-met', Boolean(met));
+  };
+
+  setMet('flpRuleLen', pwd.length >= 8);
+  setMet('flpRuleUpper', /[A-Z]/.test(pwd));
+  setMet('flpRuleNum', /[0-9]/.test(pwd));
+  setMet('flpRuleMatch', pwd.length > 0 && pwd === confirm);
+}
+
+function openFirstLoginPasswordModal(info = {}) {
+  const modal = document.getElementById('firstLoginPasswordModal');
+  if (!modal) return;
+
+  pendingFirstLoginRedirect = info.redirect || 'staff/Dashboard.html';
+  const roleLabel = String(info.role || '').toLowerCase() === 'coordinator' ? 'Coordinator' : 'Head Admin';
+  const displayName = String(info.name || '').trim();
+  const subtitleEl = document.getElementById('firstLoginPwdSubtitle');
+  if (subtitleEl) {
+    subtitleEl.textContent = displayName
+      ? `Welcome, ${displayName}! Before accessing your ${roleLabel} portal, please set a new personal password.`
+      : `Welcome! Before accessing your ${roleLabel} portal, please replace your temporary password with a personal password.`;
+  }
+
+  const alertEl = document.getElementById('firstLoginPwdAlert');
+  if (alertEl) {
+    alertEl.style.display = 'none';
+    alertEl.textContent = '';
+  }
+
+  const newPwdEl = document.getElementById('firstLoginNewPassword');
+  const confirmEl = document.getElementById('firstLoginConfirmPassword');
+  if (newPwdEl) { newPwdEl.value = ''; newPwdEl.type = 'password'; }
+  if (confirmEl) { confirmEl.value = ''; confirmEl.type = 'password'; }
+  updateFirstLoginPasswordChecklist();
+
+  modal.hidden = false;
+  setTimeout(() => { newPwdEl?.focus(); }, 30);
+}
+
+async function handleFirstLoginPasswordSubmit(event) {
+  event.preventDefault();
+  const alertEl = document.getElementById('firstLoginPwdAlert');
+  const saveBtn = document.getElementById('saveFirstLoginPasswordBtn');
+  const newPassword = document.getElementById('firstLoginNewPassword')?.value || '';
+  const confirmPassword = document.getElementById('firstLoginConfirmPassword')?.value || '';
+
+  if (newPassword.length < 8 || !/[A-Z]/.test(newPassword) || !/[0-9]/.test(newPassword)) {
+    showAlert(alertEl, 'Password must be at least 8 characters and include at least one uppercase letter and one number.', 'error', 5000);
+    return;
+  }
+  if (newPassword.length > 128) {
+    showAlert(alertEl, 'Password must not exceed 128 characters.', 'error', 5000);
+    return;
+  }
+  if (newPassword !== confirmPassword) {
+    showAlert(alertEl, 'Passwords do not match.', 'error', 5000);
+    return;
+  }
+
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving Password...';
+  }
+
+  try {
+    const res = await postForm('auth/first-login-password', {
+      new_password: newPassword,
+      confirm_password: confirmPassword,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) {
+      showAlert(alertEl, data.message || 'Unable to update password. Please try again.', 'error', 5000);
+      if (saveBtn) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save Password & Continue';
+      }
+      return;
+    }
+
+    showAlert(alertEl, data.message || 'New password saved! Redirecting to your portal...', 'success', 0);
+    if (saveBtn) saveBtn.textContent = 'Redirecting...';
+    setTimeout(() => {
+      window.location.replace(data.redirect || pendingFirstLoginRedirect || 'staff/Dashboard.html');
+    }, 900);
+  } catch {
+    showAlert(alertEl, 'Network error while saving password. Please try again.', 'error', 5000);
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save Password & Continue';
+    }
+  }
+}
+
+async function handleFirstLoginSignOut() {
+  const btn = document.getElementById('firstLoginSignOutBtn');
+  if (btn) { btn.disabled = true; btn.textContent = 'Signing out...'; }
+  try {
+    await postForm('auth/logout', {});
+  } catch {
+    // Proceed to reset UI even if offline
+  } finally {
+    const modal = document.getElementById('firstLoginPasswordModal');
+    if (modal) modal.hidden = true;
+    if (btn) { btn.disabled = false; btn.textContent = 'Sign Out'; }
+    window.pendingFirstLoginPasswordChange = null;
+  }
+}
+
+function initFirstLoginPasswordModalListeners() {
+  const form = document.getElementById('firstLoginPasswordForm');
+  const newPwdEl = document.getElementById('firstLoginNewPassword');
+  const confirmEl = document.getElementById('firstLoginConfirmPassword');
+  const signOutBtn = document.getElementById('firstLoginSignOutBtn');
+
+  form?.addEventListener('submit', handleFirstLoginPasswordSubmit);
+  newPwdEl?.addEventListener('input', updateFirstLoginPasswordChecklist);
+  confirmEl?.addEventListener('input', updateFirstLoginPasswordChecklist);
+  signOutBtn?.addEventListener('click', handleFirstLoginSignOut);
+
+  const wireToggle = (btnId, inputId) => {
+    const btn = document.getElementById(btnId);
+    const input = document.getElementById(inputId);
+    if (!btn || !input) return;
+    btn.addEventListener('click', () => {
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      btn.innerHTML = show
+        ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>'
+        : '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
+    });
+  };
+  wireToggle('toggleFirstLoginNewPwdBtn', 'firstLoginNewPassword');
+  wireToggle('toggleFirstLoginConfirmPwdBtn', 'firstLoginConfirmPassword');
+}
+
 function setupEvents() {
   initProfileCompletionModalListeners();
+  initFirstLoginPasswordModalListeners();
+  if (window.pendingFirstLoginPasswordChange && window.pendingFirstLoginPasswordChange.required) {
+    openFirstLoginPasswordModal(window.pendingFirstLoginPasswordChange);
+  }
   const loginInnerForm = document.getElementById('loginInnerForm');
   if (loginInnerForm) {
     loginInnerForm.addEventListener('submit', (event) => {

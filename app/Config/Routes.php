@@ -24,6 +24,7 @@ $routes->post('auth/refresh', 'Auth::refreshSession');
 // ── Authenticated Routes (All Logged-In Roles) ──────────────────────────────
 $routes->group('', ['filter' => 'auth'], static function (RouteCollection $routes): void {
     $routes->get('auth/me', 'Auth::me');
+    $routes->post('auth/first-login-password', 'Auth::completeFirstLoginPasswordChange');
 
     // Events Read Endpoints (Alumni, Coordinator, Staff)
     $routes->get('events/list', 'EventController::list');
