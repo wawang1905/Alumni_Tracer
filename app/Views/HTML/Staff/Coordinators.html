@@ -1348,7 +1348,7 @@
                     <span class="cfm-header-icon" id="coordModalHeaderIcon"><i class="fas fa-user-plus"></i></span>
                     <div>
                         <h3 id="coordinatorFormModalTitle">Add Coordinator</h3>
-                        <p id="coordinatorFormModalSubtitle">Create a coordinator account and assign them to a college.</p>
+                        <p id="coordinatorFormModalSubtitle">Create a coordinator account. You can assign a college now or later.</p>
                     </div>
                 </div>
                 <button class="cm-close" type="button" onclick="closeCoordinatorFormModal()" aria-label="Close"><i class="fas fa-times"></i></button>
@@ -1359,7 +1359,7 @@
                         <span class="cfm-preview-avatar" id="cfmPreviewAvatar">CO</span>
                         <div>
                             <div class="cfm-preview-name" id="cfmPreviewName">New Coordinator</div>
-                            <div class="cfm-preview-meta" id="cfmPreviewMeta">Enter coordinator details and select a college below</div>
+                            <div class="cfm-preview-meta" id="cfmPreviewMeta">Enter coordinator details below (college assignment is optional)</div>
                         </div>
                     </div>
                     <span class="coord-status-badge is-active" id="cfmPreviewStatusBadge">
@@ -1416,10 +1416,11 @@
                         <h4 class="cfm-section-title"><i class="fas fa-building-columns"></i> College Assignment &amp; Status</h4>
                         <div class="cfm-grid-2">
                             <div class="cfm-field">
-                                <label for="coordinatorCollege">Assigned College <span class="cm-required">*</span></label>
-                                <select id="coordinatorCollege" name="college" onchange="updateCoordModalPreview()" required>
-                                    <option value="">Select a college...</option>
+                                <label for="coordinatorCollege">Assigned College <span style="color:#64748b;font-weight:500;">(Optional)</span></label>
+                                <select id="coordinatorCollege" name="college" onchange="updateCoordModalPreview()">
+                                    <option value="">Unassigned (Assign later)</option>
                                 </select>
+                                <small id="coordinatorCollegeHint" style="display:block;margin-top:5px;font-size:11.5px;color:#64748b;line-height:1.4;">Optional — leave unassigned to assign a college later.</small>
                             </div>
                             <div class="cfm-field">
                                 <label for="coordinatorStatus">Account Status</label>
@@ -1604,9 +1605,18 @@
             }
             if (modalSel) {
                 const prev = modalSel.value;
-                modalSel.innerHTML = '<option value="">Select a college...</option>'
+                const hasColleges = coordState.colleges.length > 0;
+                const emptyLabel = hasColleges ? 'Unassigned (Assign later)' : 'Unassigned (No colleges yet)';
+                modalSel.innerHTML = `<option value="">${emptyLabel}</option>`
                     + coordState.colleges.map(c => `<option value="${escapeHtml(c.college)}">${escapeHtml(c.college)}</option>`).join('');
                 if (prev) modalSel.value = prev;
+
+                const hintEl = document.getElementById('coordinatorCollegeHint');
+                if (hintEl) {
+                    hintEl.textContent = hasColleges
+                        ? 'Optional — leave unassigned to assign a college later.'
+                        : 'No colleges created yet. You can create this coordinator now and assign a college later.';
+                }
             }
         }
 
@@ -1834,7 +1844,7 @@
 
             const fullName = [first, middle, last, suffix].filter(Boolean).join(' ').trim() || 'New Coordinator';
             const initials = getInitials(first, last, email || 'CO');
-            const metaParts = [email, college].filter(Boolean);
+            const metaParts = [email, college || (email || first || last ? 'Unassigned' : '')].filter(Boolean);
 
             const avatarEl = document.getElementById('cfmPreviewAvatar');
             const nameEl = document.getElementById('cfmPreviewName');
@@ -1844,7 +1854,7 @@
 
             if (avatarEl) avatarEl.textContent = initials;
             if (nameEl) nameEl.textContent = fullName;
-            if (metaEl) metaEl.textContent = metaParts.length ? metaParts.join(' · ') : 'Enter coordinator details and select a college below';
+            if (metaEl) metaEl.textContent = metaParts.length ? metaParts.join(' · ') : 'Enter coordinator details below (college assignment is optional)';
             if (badgeEl) badgeEl.className = `coord-status-badge ${isActive ? 'is-active' : 'is-inactive'}`;
             if (statusTextEl) statusTextEl.textContent = isActive ? 'Active' : 'Inactive';
         }
@@ -1886,7 +1896,7 @@
             document.getElementById('coordOriginalEmail').value = '';
             document.getElementById('coordModalHeaderIcon').innerHTML = '<i class="fas fa-user-plus"></i>';
             document.getElementById('coordinatorFormModalTitle').textContent = 'Add Coordinator';
-            document.getElementById('coordinatorFormModalSubtitle').textContent = 'Create a coordinator account and assign them to a college.';
+            document.getElementById('coordinatorFormModalSubtitle').textContent = 'Create a coordinator account. You can assign a college now or later.';
             document.getElementById('coordinatorFormSubmitBtn').innerHTML = '<i class="fas fa-user-plus"></i> Add Coordinator';
 
             const emailEl = document.getElementById('coordinatorEmail');
@@ -1967,10 +1977,6 @@
             }
             if (mode === 'add' && (!password || password.length < 6)) {
                 showCoordFormError('Temporary password must be at least 6 characters.');
-                return;
-            }
-            if (!college) {
-                showCoordFormError('Please select an assigned college.');
                 return;
             }
 

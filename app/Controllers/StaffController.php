@@ -6508,13 +6508,6 @@ class StaffController extends BaseController
             ]);
         }
 
-        if ($collegeInput === '') {
-            return $this->response->setStatusCode(400)->setJSON([
-                'success' => false,
-                'message' => 'Please select a college.',
-            ]);
-        }
-
         $scopeService = new \App\Services\AssignmentScopeService();
         $scope = $scopeService->resolveCurrentUserScope();
         if ($scope === null || ($scope['valid'] ?? false) !== true || ($scope['role'] ?? '') !== 'head_admin') {
@@ -6525,20 +6518,24 @@ class StaffController extends BaseController
         }
 
         $headAdminCampusId = (int) ($scope['campus_id'] ?? 0);
-        $collegeModel = new \App\Models\CollegeModel();
-        $collegeBuilder = $collegeModel->where('Campus_ID', $headAdminCampusId);
-        if (ctype_digit($collegeInput) && (int) $collegeInput > 0) {
-            $collegeBuilder->where('College_ID', (int) $collegeInput);
-        } else {
-            $collegeBuilder->where('LOWER("College_Name")', strtolower($collegeInput));
-        }
-        $collegeRow = $collegeBuilder->first();
+        $assignedCollegeName = null;
+        if ($collegeInput !== '') {
+            $collegeModel = new \App\Models\CollegeModel();
+            $collegeBuilder = $collegeModel->where('Campus_ID', $headAdminCampusId);
+            if (ctype_digit($collegeInput) && (int) $collegeInput > 0) {
+                $collegeBuilder->where('College_ID', (int) $collegeInput);
+            } else {
+                $collegeBuilder->where('LOWER("College_Name")', strtolower($collegeInput));
+            }
+            $collegeRow = $collegeBuilder->first();
 
-        if (! is_array($collegeRow)) {
-            return $this->response->setStatusCode(403)->setJSON([
-                'success' => false,
-                'message' => 'Selected college does not belong to your assigned campus.',
-            ]);
+            if (! is_array($collegeRow)) {
+                return $this->response->setStatusCode(403)->setJSON([
+                    'success' => false,
+                    'message' => 'Selected college does not belong to your assigned campus.',
+                ]);
+            }
+            $assignedCollegeName = (string) $collegeRow['College_Name'];
         }
 
         $userAccountModel = new \App\Models\UserAccountModel();
@@ -6552,7 +6549,7 @@ class StaffController extends BaseController
             ]);
         }
 
-        // Prepare college-assigned coordinator data (Department remains NULL; password hashed before insert)
+        // Prepare coordinator data (College is optional when no college exists yet; Department remains NULL; password hashed before insert)
         $coordinatorData = [
             'Email'      => $email,
             'First_Name' => $firstName,
@@ -6561,7 +6558,7 @@ class StaffController extends BaseController
             'Role'       => 'coordinator',
             'Campus'     => $headAdminCampusId,
             'Department' => null,
-            'College'    => (string) $collegeRow['College_Name'],
+            'College'    => $assignedCollegeName,
         ];
         $nameExtCols = $this->getUserAccountNameExtColumns();
         if ($nameExtCols['middle']) {
@@ -6586,7 +6583,7 @@ class StaffController extends BaseController
                 'coordinator',
                 [
                     'coordinator_email' => $email,
-                    'college'           => (string) $collegeRow['College_Name'],
+                    'college'           => $assignedCollegeName ?? 'Unassigned',
                     'campus_id'         => $headAdminCampusId,
                     'status'            => $status,
                 ],
@@ -6597,7 +6594,9 @@ class StaffController extends BaseController
 
             return $this->response->setJSON([
                 'success' => true,
-                'message' => 'Coordinator created successfully.',
+                'message' => $assignedCollegeName !== null
+                    ? 'Coordinator created successfully.'
+                    : 'Coordinator created successfully. You can assign a college later once colleges are added.',
             ]);
         } catch (\Exception $e) {
             log_message('error', 'StaffController::createCoordinator failed: {msg}', ['msg' => $e->getMessage()]);
@@ -6636,21 +6635,25 @@ class StaffController extends BaseController
         $collegeInput = trim((string) ($input['college'] ?? $input['college_id'] ?? ''));
         $status = $this->normalizeCoordinatorStatusValue($input['status'] ?? 'Active');
 
-        if ($originalEmail === '' || $firstName === '' || $lastName === '' || $collegeInput === '') {
-            return $this->response->setStatusCode(422)->setJSON(['success' => false, 'message' => 'First name, last name, and assigned college are required.']);
+        if ($originalEmail === '' || $firstName === '' || $lastName === '') {
+            return $this->response->setStatusCode(422)->setJSON(['success' => false, 'message' => 'First name and last name are required.']);
         }
 
-        $collegeModel = new \App\Models\CollegeModel();
-        $collegeBuilder = $collegeModel->where('Campus_ID', $headAdminCampusId);
-        if (ctype_digit($collegeInput) && (int) $collegeInput > 0) {
-            $collegeBuilder->where('College_ID', (int) $collegeInput);
-        } else {
-            $collegeBuilder->where('LOWER("College_Name")', strtolower($collegeInput));
-        }
-        $collegeRow = $collegeBuilder->first();
+        $assignedCollegeName = null;
+        if ($collegeInput !== '') {
+            $collegeModel = new \App\Models\CollegeModel();
+            $collegeBuilder = $collegeModel->where('Campus_ID', $headAdminCampusId);
+            if (ctype_digit($collegeInput) && (int) $collegeInput > 0) {
+                $collegeBuilder->where('College_ID', (int) $collegeInput);
+            } else {
+                $collegeBuilder->where('LOWER("College_Name")', strtolower($collegeInput));
+            }
+            $collegeRow = $collegeBuilder->first();
 
-        if (! is_array($collegeRow)) {
-            return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Selected college does not belong to your assigned campus.']);
+            if (! is_array($collegeRow)) {
+                return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Selected college does not belong to your assigned campus.']);
+            }
+            $assignedCollegeName = (string) $collegeRow['College_Name'];
         }
 
         $userAccountModel = new \App\Models\UserAccountModel();
@@ -6668,7 +6671,7 @@ class StaffController extends BaseController
             $updatePayload = [
                 'First_Name' => $firstName,
                 'Last_Name'  => $lastName,
-                'College'    => (string) $collegeRow['College_Name'],
+                'College'    => $assignedCollegeName,
                 'Department' => null,
             ];
             $nameExtCols = $this->getUserAccountNameExtColumns();
@@ -6705,7 +6708,7 @@ class StaffController extends BaseController
                 'coordinator',
                 [
                     'coordinator_email' => $originalEmail,
-                    'college'           => (string) $collegeRow['College_Name'],
+                    'college'           => $assignedCollegeName ?? 'Unassigned',
                     'campus_id'         => $headAdminCampusId,
                     'status'            => $status,
                 ],

@@ -347,4 +347,85 @@ final class AuthAndSecurityTest extends PostgresFeatureTestCase
             @unlink($tmpXlsx);
         }
     }
+
+    public function testHeadAdminCanCreateAndUpdateCoordinatorWithoutCollege(): void
+    {
+        $campusA = $this->seedCampus('New Campus Without Colleges', 'USTP-NEW', 'head.nocol@ustp.edu.ph');
+        $campusB = $this->seedCampus('Other Campus', 'USTP-OTH', 'head.other@ustp.edu.ph');
+        $otherCampusCollegeId = $this->seedCollege($campusB, 'Other Campus College', 'OCC');
+
+        $headId = $this->seedUserAccount([
+            'First_Name' => 'Head',
+            'Last_Name'  => 'NoCollege',
+            'Email'      => 'head.nocol@ustp.edu.ph',
+            'Role'       => 'head_admin',
+            'Campus'     => $campusA,
+        ]);
+        $headSession = $this->authSession([
+            'id'     => $headId,
+            'email'  => 'head.nocol@ustp.edu.ph',
+            'role'   => 'head_admin',
+            'campus' => (string) $campusA,
+        ]);
+
+        // 1. Create coordinator when campus has zero colleges yet
+        $createRes = $this->callWithCsrf('POST', 'staff/coordinators/create', [
+            'firstName' => 'Elena',
+            'lastName'  => 'Reyes',
+            'email'     => 'elena.unassigned@ustp.edu.ph',
+            'password'  => 'CoordPass99!',
+            'college'   => '',
+            'status'    => 'Active',
+        ], $headSession);
+        $this->assertSame(200, $this->statusOf($createRes), $this->rawBodyOf($createRes));
+        $this->assertTrue($this->jsonOf($createRes)['success'] ?? false);
+
+        $row = $this->db->table('user_accounts')->where('Email', 'elena.unassigned@ustp.edu.ph')->get()->getRowArray();
+        $this->assertIsArray($row);
+        $this->assertNull($row['College']);
+        $this->assertSame($campusA, (int) $row['Campus']);
+
+        // 2. Unassigned coordinator login still fails closed cleanly until a college is assigned
+        $scope = (new \App\Services\AssignmentScopeService())->validateCoordinatorAssignment($row);
+        $this->assertFalse($scope['valid'] ?? true);
+        $this->assertSame('missing_college', $scope['code'] ?? '');
+
+        // 3. Updating coordinator details while still unassigned succeeds
+        $updateUnassignedRes = $this->callWithCsrf('POST', 'staff/coordinators/update', [
+            'originalEmail' => 'elena.unassigned@ustp.edu.ph',
+            'firstName'     => 'Elena',
+            'lastName'      => 'Reyes-Cruz',
+            'college'       => '',
+            'status'        => 'Active',
+        ], $headSession);
+        $this->assertSame(200, $this->statusOf($updateUnassignedRes), $this->rawBodyOf($updateUnassignedRes));
+        $this->assertTrue($this->jsonOf($updateUnassignedRes)['success'] ?? false);
+
+        // 4. Cross-campus college assignment is still rejected
+        $crossCampusRes = $this->callWithCsrf('POST', 'staff/coordinators/update', [
+            'originalEmail' => 'elena.unassigned@ustp.edu.ph',
+            'firstName'     => 'Elena',
+            'lastName'      => 'Reyes-Cruz',
+            'college'       => (string) $otherCampusCollegeId,
+            'status'        => 'Active',
+        ], $headSession);
+        $this->assertSame(403, $this->statusOf($crossCampusRes), $this->rawBodyOf($crossCampusRes));
+
+        // 5. Once a college is added to Campus A, assigning it succeeds and validates scope
+        $campusACollegeId = $this->seedCollege($campusA, 'College of Computing', 'COC');
+        $assignRes = $this->callWithCsrf('POST', 'staff/coordinators/update', [
+            'originalEmail' => 'elena.unassigned@ustp.edu.ph',
+            'firstName'     => 'Elena',
+            'lastName'      => 'Reyes-Cruz',
+            'college'       => (string) $campusACollegeId,
+            'status'        => 'Active',
+        ], $headSession);
+        $this->assertSame(200, $this->statusOf($assignRes), $this->rawBodyOf($assignRes));
+        $updatedRow = $this->db->table('user_accounts')->where('Email', 'elena.unassigned@ustp.edu.ph')->get()->getRowArray();
+        $this->assertSame('College of Computing', $updatedRow['College']);
+
+        $validScope = (new \App\Services\AssignmentScopeService())->validateCoordinatorAssignment($updatedRow);
+        $this->assertTrue($validScope['valid'] ?? false);
+        $this->assertSame($campusACollegeId, $validScope['college_id'] ?? 0);
+    }
 }
