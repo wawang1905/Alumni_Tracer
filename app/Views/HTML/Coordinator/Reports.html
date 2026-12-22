@@ -1232,60 +1232,58 @@
                      TAB 1: OVERVIEW (SUMMARY TABLES)
                      =========================================================== -->
                 <section id="crPanelTracer" class="cr-tab-panel is-active" role="tabpanel">
-                    <div class="cr-grid-2">
-                        <!-- Summary by Department / Course -->
-                        <div class="cr-card">
-                            <div class="cr-card-head">
-                                <div>
-                                    <h3><i class="fas fa-graduation-cap"></i> Summary by Department / Course</h3>
-                                    <p class="cr-card-sub">Click any row to filter reports by that department</p>
-                                </div>
-                                <span class="cr-pill is-abbr" id="crProgramsCountPill">0 Programs</span>
+                    <!-- Summary by Department / Course (Full Width) -->
+                    <div class="cr-card">
+                        <div class="cr-card-head">
+                            <div>
+                                <h3><i class="fas fa-graduation-cap"></i> Summary by Department / Course</h3>
+                                <p class="cr-card-sub">Click any row to filter reports by that department</p>
                             </div>
-                            <div class="cr-table-scroll">
-                                <table class="cr-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Department / Course</th>
-                                            <th class="cr-num">Graduates</th>
-                                            <th class="cr-num">Employed</th>
-                                            <th class="cr-num">Unemployed</th>
-                                            <th class="cr-num">Not Answered</th>
-                                            <th>Employment Rate</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="crDeptSummaryBody">
-                                        <tr><td colspan="6" class="cr-empty">Loading department summary…</td></tr>
-                                    </tbody>
-                                </table>
+                            <span class="cr-pill is-abbr" id="crProgramsCountPill">0 Programs</span>
+                        </div>
+                        <div class="cr-table-scroll">
+                            <table class="cr-table">
+                                <thead>
+                                    <tr>
+                                        <th>Department / Course</th>
+                                        <th class="cr-num">Graduates</th>
+                                        <th class="cr-num">Employed</th>
+                                        <th class="cr-num">Unemployed</th>
+                                        <th class="cr-num">Not Answered</th>
+                                        <th>Employment Rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="crDeptSummaryBody">
+                                    <tr><td colspan="6" class="cr-empty">Loading department summary…</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Summary by Graduation Year (Full Width) -->
+                    <div class="cr-card">
+                        <div class="cr-card-head">
+                            <div>
+                                <h3><i class="fas fa-layer-group"></i> Summary by Graduation Year</h3>
+                                <p class="cr-card-sub">Click any batch row to filter by graduation year</p>
                             </div>
                         </div>
-
-                        <!-- Summary by Graduation Year -->
-                        <div class="cr-card">
-                            <div class="cr-card-head">
-                                <div>
-                                    <h3><i class="fas fa-layer-group"></i> Summary by Graduation Year</h3>
-                                    <p class="cr-card-sub">Click any batch row to filter by graduation year</p>
-                                </div>
-                            </div>
-                            <div class="cr-table-scroll">
-                                <table class="cr-table">
-                                    <thead>
-                                        <tr>
-                                            <th>Batch Year</th>
-                                            <th class="cr-num">Graduates</th>
-                                            <th class="cr-num">Answered</th>
-                                            <th class="cr-num">Employed</th>
-                                            <th>Response Rate</th>
-                                            <th>Employment Rate</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="crBatchSummaryBody">
-                                        <tr><td colspan="6" class="cr-empty">Loading batch summary…</td></tr>
-                                    </tbody>
-                                </table>
-                            </div>
+                        <div class="cr-table-scroll">
+                            <table class="cr-table">
+                                <thead>
+                                    <tr>
+                                        <th>Batch Year</th>
+                                        <th class="cr-num">Graduates</th>
+                                        <th class="cr-num">Answered</th>
+                                        <th class="cr-num">Employed</th>
+                                        <th>Response Rate</th>
+                                        <th>Employment Rate</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="crBatchSummaryBody">
+                                    <tr><td colspan="6" class="cr-empty">Loading batch summary…</td></tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </section>
