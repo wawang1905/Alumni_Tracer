@@ -354,8 +354,8 @@ class SupabaseAuthService
             ];
         }
 
-        // If secretKey is configured, attempt REST Admin API first
-        if ($this->isConfigured() && $this->config->secretKey !== '') {
+        // If an admin key (secretKey or serviceRoleKey) is configured, attempt REST Admin API first
+        if ($this->isConfigured() && $this->getAdminApiKey() !== '') {
             $appMetadata = $this->buildAppMetadataFromLocalUser($localUserRow);
             $userMetadata = $this->buildUserMetadataFromLocalUser($localUserRow);
 
@@ -446,7 +446,7 @@ class SupabaseAuthService
      */
     public function adminFindUserByEmail(string $email): ?array
     {
-        if (! $this->isConfigured() || $this->config->secretKey === '') {
+        if (! $this->isConfigured() || $this->getAdminApiKey() === '') {
             return null;
         }
 
@@ -550,7 +550,7 @@ class SupabaseAuthService
             return false;
         }
 
-        if ($this->isConfigured() && $this->config->secretKey !== '') {
+        if ($this->isConfigured() && $this->getAdminApiKey() !== '') {
             $user = $this->adminFindUserByEmail($normalizedEmail);
             if ($user !== null && ! empty($user['id'])) {
                 $response = $this->request(
@@ -665,7 +665,7 @@ class SupabaseAuthService
             $userMeta = $this->buildUserMetadataFromLocalUser($localUserRow);
 
             $putSuccess = false;
-            if ($this->config->secretKey !== '') {
+            if ($this->getAdminApiKey() !== '') {
                 $putResponse = $this->request(
                     'PUT',
                     '/auth/v1/admin/users/' . rawurlencode((string) $supabaseUser['id']),
@@ -769,16 +769,36 @@ class SupabaseAuthService
     }
 
     /**
+     * Resolve the configured server-side admin key (modern `sb_secret_...` or legacy `service_role` JWT).
+     */
+    private function getAdminApiKey(): string
+    {
+        return $this->config->secretKey !== ''
+            ? $this->config->secretKey
+            : $this->config->serviceRoleKey;
+    }
+
+    /**
+     * Build headers for Supabase Auth Admin API (`/auth/v1/admin/*`).
+     * Modern opaque secret keys (`sb_secret_*`) are not JWTs and must be passed in the `apikey`
+     * header without `Authorization: Bearer`; legacy `service_role` JWTs include both headers.
+     *
      * @return list<string>
      */
     private function buildAdminHeaders(): array
     {
-        return [
-            'apikey: ' . $this->config->secretKey,
-            'Authorization: Bearer ' . $this->config->secretKey,
+        $adminKey = $this->getAdminApiKey();
+        $headers = [
+            'apikey: ' . $adminKey,
             'Content-Type: application/json',
             'Accept: application/json',
         ];
+
+        if ($adminKey !== '' && substr_count($adminKey, '.') === 2) {
+            $headers[] = 'Authorization: Bearer ' . $adminKey;
+        }
+
+        return $headers;
     }
 
     /**
@@ -812,6 +832,108 @@ class SupabaseAuthService
             'success' => false,
             'status'  => $response['status'],
             'error'   => (string) ($response['data']['msg'] ?? $response['data']['error_description'] ?? 'Unable to send password recovery email.'),
+        ];
+    }
+
+    /**
+     * Generate a Supabase Auth password recovery link via Admin API (POST /auth/v1/admin/generate_link)
+     * without triggering Supabase's built-in email delivery, allowing the app to send a customized
+     * password reset email through its own configured mail account.
+     *
+     * @return array{
+     *     success: bool,
+     *     status: int,
+     *     action_link?: string,
+     *     email?: string,
+     *     user?: array<string, mixed>,
+     *     not_found?: bool,
+     *     error?: string
+     * }
+     */
+    public function generatePasswordRecoveryLink(string $email, string $redirectTo): array
+    {
+        if (! $this->isConfigured() || $this->getAdminApiKey() === '') {
+            return [
+                'success' => false,
+                'status'  => 0,
+                'error'   => 'Supabase Auth Admin API is not configured.',
+            ];
+        }
+
+        $cleanEmail = strtolower(trim($email));
+        if ($cleanEmail === '' || ! filter_var($cleanEmail, FILTER_VALIDATE_EMAIL)) {
+            return [
+                'success' => false,
+                'status'  => 422,
+                'error'   => 'Please provide a valid email address.',
+            ];
+        }
+
+        $payload = [
+            'type'  => 'recovery',
+            'email' => $cleanEmail,
+        ];
+        if (trim($redirectTo) !== '') {
+            $payload['redirect_to'] = trim($redirectTo);
+        }
+
+        $response = $this->request(
+            'POST',
+            '/auth/v1/admin/generate_link',
+            $payload,
+            $this->buildAdminHeaders()
+        );
+
+        if ($response['unreachable']) {
+            return [
+                'success' => false,
+                'status'  => 0,
+                'error'   => 'Password recovery service is temporarily unavailable.',
+            ];
+        }
+
+        $body = is_array($response['data'] ?? null) ? $response['data'] : [];
+        if ($response['status'] >= 200 && $response['status'] < 300) {
+            $actionLink = trim((string) (
+                $body['action_link']
+                ?? $body['properties']['action_link']
+                ?? $body['data']['properties']['action_link']
+                ?? ''
+            ));
+
+            if ($actionLink !== '' && preg_match('/^https?:\/\//i', $actionLink) === 1) {
+                $userPayload = is_array($body['user'] ?? null)
+                    ? $body['user']
+                    : (is_array($body['data']['user'] ?? null) ? $body['data']['user'] : $body);
+
+                return [
+                    'success'     => true,
+                    'status'      => $response['status'],
+                    'action_link' => $actionLink,
+                    'email'       => strtolower(trim((string) ($userPayload['email'] ?? $cleanEmail))),
+                    'user'        => $userPayload,
+                ];
+            }
+
+            return [
+                'success' => false,
+                'status'  => $response['status'],
+                'error'   => 'Supabase Auth did not return a recovery link.',
+            ];
+        }
+
+        $errorMsg = (string) ($body['msg'] ?? $body['error_description'] ?? $body['message'] ?? 'Unable to generate password recovery link.');
+        $errorCode = strtolower(trim((string) ($body['error_code'] ?? $body['code'] ?? '')));
+        $isNotFound = $response['status'] === 404
+            || $errorCode === 'user_not_found'
+            || stripos($errorMsg, 'user not found') !== false
+            || stripos($errorMsg, 'user with this email not found') !== false;
+
+        return [
+            'success'   => false,
+            'status'    => $response['status'],
+            'not_found' => $isNotFound,
+            'error'     => $errorMsg,
         ];
     }
 

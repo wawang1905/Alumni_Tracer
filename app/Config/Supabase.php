@@ -70,8 +70,14 @@ class Supabase extends BaseConfig
 
         $this->projectUrl = rtrim(trim((string) $this->readEnv('supabase.projectUrl', $this->projectUrl)), '/');
         $this->publishableKey = trim((string) $this->readEnv('supabase.publishableKey', $this->readEnv('supabase.anonKey', $this->publishableKey)));
-        $this->secretKey = trim((string) $this->readEnv('supabase.secretKey', $this->secretKey));
-        $this->serviceRoleKey = trim((string) $this->readEnv('supabase.serviceRoleKey', $this->serviceRoleKey));
+        $this->secretKey = trim((string) $this->readEnv(
+            'supabase.secretKey',
+            env('SUPABASE_SECRET_KEY') ?? $this->secretKey
+        ));
+        $this->serviceRoleKey = trim((string) $this->readEnv(
+            'supabase.serviceRoleKey',
+            env('SUPABASE_SERVICE_ROLE_KEY') ?? $this->serviceRoleKey
+        ));
         $this->bucketName = trim((string) $this->readEnv('supabase.bucketName', $this->bucketName));
         $this->privateBucketName = trim((string) $this->readEnv(
             'supabase.privateBucketName',

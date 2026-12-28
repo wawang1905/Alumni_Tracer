@@ -5,6 +5,7 @@ namespace App\Controllers;
 use App\Models\Activity_Model;
 use App\Models\AlumniModel;
 use App\Models\UserAccountModel;
+use App\Services\AuthEmailService;
 use App\Services\SupabaseAuthService;
 use CodeIgniter\HTTP\ResponseInterface;
 
@@ -22,6 +23,7 @@ class Auth extends BaseController
     private Activity_Model $activityModel;
     private AlumniModel $alumniModel;
     private SupabaseAuthService $supabaseAuth;
+    private AuthEmailService $authEmail;
 
     public function __construct()
     {
@@ -30,6 +32,7 @@ class Auth extends BaseController
         $this->activityModel = new Activity_Model();
         $this->alumniModel = new AlumniModel();
         $this->supabaseAuth = new SupabaseAuthService();
+        $this->authEmail = new AuthEmailService($this->userAccounts, $this->alumniModel);
     }
 
 
@@ -955,7 +958,6 @@ class Auth extends BaseController
         $mailSent = false;
         try {
             $emailConfig = config('Email');
-            $emailService = \Config\Services::email($emailConfig, false);
 
             $fromEmail = ! empty($emailConfig->fromEmail) ? $emailConfig->fromEmail : 'noreply@alumni-tracer.edu.ph';
             $fromName = ! empty($emailConfig->fromName) ? $emailConfig->fromName : 'Alumni Tracer Portal';
@@ -980,28 +982,15 @@ class Auth extends BaseController
                 </div>
             </div>';
 
-            // 1. Prefer HTTPS Email APIs (Brevo, then Resend) — works on Render Free Tier where SMTP ports are blocked
-            $brevoKey = trim((string) (env('BREVO_API_KEY') ?? env('email_brevoApiKey') ?? env('email.brevoApiKey') ?? ''));
-            $resendKey = trim((string) (env('RESEND_API_KEY') ?? env('email_resendApiKey') ?? env('email.resendApiKey') ?? ''));
-
-            if ($brevoKey !== '') {
-                $mailSent = $this->sendEmailViaBrevoApi($brevoKey, $fromEmail, $fromName, $email, $subject, $htmlMessage);
-            }
-            if (! $mailSent && $resendKey !== '') {
-                $mailSent = $this->sendEmailViaResendApi($resendKey, $fromEmail, $fromName, $email, $subject, $htmlMessage);
-            }
-
-            // 2. Fallback to CodeIgniter SMTP (e.g., local XAMPP or paid host with SMTP enabled)
-            if (! $mailSent) {
-                $emailService->setFrom($fromEmail, $fromName);
-                $emailService->setTo($email);
-                $emailService->setSubject($subject);
-                $emailService->setMessage($htmlMessage);
-                $mailSent = (bool) $emailService->send(false);
-                if (! $mailSent) {
-                    log_message('error', 'OTP Email Delivery Failed: ' . $emailService->printDebugger(['headers']));
-                }
-            }
+            $mailSent = $this->authEmail->sendEmail(
+                $fromEmail,
+                $fromName,
+                $email,
+                $subject,
+                $htmlMessage,
+                '',
+                $emailConfig
+            );
         } catch (\Throwable $e) {
             log_message('error', 'OTP Email Send Error: ' . $e->getMessage());
         }
@@ -1026,102 +1015,6 @@ class Auth extends BaseController
             'cooldown'   => 60,
             'mail_sent'  => true,
         ]);
-    }
-
-    /**
-     * Send transactional email over HTTPS via Brevo API v3 (works on Render Free Tier).
-     */
-    private function sendEmailViaBrevoApi(
-        string $apiKey,
-        string $fromEmail,
-        string $fromName,
-        string $toEmail,
-        string $subject,
-        string $htmlContent
-    ): bool {
-        try {
-            $payload = json_encode([
-                'sender'      => ['name' => $fromName, 'email' => $fromEmail],
-                'to'          => [['email' => $toEmail]],
-                'subject'     => $subject,
-                'htmlContent' => $htmlContent,
-            ]);
-
-            $ch = curl_init('https://api.brevo.com/v3/smtp/email');
-            curl_setopt_array($ch, [
-                CURLOPT_POST           => true,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT        => 20,
-                CURLOPT_HTTPHEADER     => [
-                    'accept: application/json',
-                    'content-type: application/json',
-                    'api-key: ' . $apiKey,
-                ],
-                CURLOPT_POSTFIELDS     => $payload,
-            ]);
-            $responseBody = curl_exec($ch);
-            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $curlErr = curl_error($ch);
-            curl_close($ch);
-
-            if ($curlErr !== '' || $httpCode < 200 || $httpCode >= 300) {
-                log_message('error', "Brevo API OTP Delivery Failed (HTTP {$httpCode}): {$curlErr} {$responseBody}");
-                return false;
-            }
-
-            return true;
-        } catch (\Throwable $e) {
-            log_message('error', 'Brevo API OTP Error: ' . $e->getMessage());
-            return false;
-        }
-    }
-
-    /**
-     * Send transactional email over HTTPS via Resend API (works on Render Free Tier).
-     */
-    private function sendEmailViaResendApi(
-        string $apiKey,
-        string $fromEmail,
-        string $fromName,
-        string $toEmail,
-        string $subject,
-        string $htmlContent
-    ): bool {
-        try {
-            $payload = json_encode([
-                'from'    => "{$fromName} <{$fromEmail}>",
-                'to'      => [$toEmail],
-                'subject' => $subject,
-                'html'    => $htmlContent,
-            ]);
-
-            $ch = curl_init('https://api.resend.com/emails');
-            curl_setopt_array($ch, [
-                CURLOPT_POST           => true,
-                CURLOPT_RETURNTRANSFER => true,
-                CURLOPT_TIMEOUT        => 20,
-                CURLOPT_HTTPHEADER     => [
-                    'Accept: application/json',
-                    'Content-Type: application/json',
-                    'Authorization: Bearer ' . $apiKey,
-                ],
-                CURLOPT_POSTFIELDS     => $payload,
-            ]);
-            $responseBody = curl_exec($ch);
-            $httpCode = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $curlErr = curl_error($ch);
-            curl_close($ch);
-
-            if ($curlErr !== '' || $httpCode < 200 || $httpCode >= 300) {
-                log_message('error', "Resend API OTP Delivery Failed (HTTP {$httpCode}): {$curlErr} {$responseBody}");
-                return false;
-            }
-
-            return true;
-        } catch (\Throwable $e) {
-            log_message('error', 'Resend API OTP Error: ' . $e->getMessage());
-            return false;
-        }
     }
 
     public function verifyEmailOtp(): ResponseInterface
@@ -1550,7 +1443,11 @@ class Auth extends BaseController
     }
 
     /**
-     * Initiate a Supabase Auth password recovery email without enumerating valid accounts.
+     * Initiate a password reset email without enumerating valid accounts.
+     *
+     * Generates a Supabase Auth recovery link via the Admin API and sends the reset email
+     * through the app's configured mail account (named dynamically from that sending account),
+     * falling back to Supabase Auth's built-in mailer only if the Admin API or app mailer fails.
      */
     public function forgotPassword(): ResponseInterface
     {
@@ -1579,9 +1476,81 @@ class Auth extends BaseController
         }
 
         $redirectTo = base_url('/');
-        $result = $this->supabaseAuth->sendPasswordRecovery($email, $redirectTo);
-        if (! ($result['success'] ?? false)) {
-            log_message('warning', 'Auth::forgotPassword Supabase notice: {msg}', ['msg' => $result['error'] ?? 'unknown']);
+        $localAccount = null;
+        try {
+            $localAccount = $this->userAccounts->findByEmail($email);
+        } catch (\Throwable $e) {
+            log_message('warning', 'Auth::forgotPassword local lookup notice: {msg}', ['msg' => $e->getMessage()]);
+        }
+
+        $accountStatus = is_array($localAccount)
+            ? strtolower(trim((string) ($localAccount['status'] ?? $localAccount['Status'] ?? 'active')))
+            : 'active';
+        $isRestrictedAccount = is_array($localAccount)
+            && in_array($accountStatus, ['inactive', 'deactivated', 'disabled', 'locked', 'suspended'], true);
+
+        if (! $isRestrictedAccount) {
+            $linkResult = $this->supabaseAuth->generatePasswordRecoveryLink($email, $redirectTo);
+
+            // If an active local account has not yet been provisioned in Supabase Auth, sync it first
+            if (
+                ! ($linkResult['success'] ?? false)
+                && ! empty($linkResult['not_found'])
+                && is_array($localAccount)
+            ) {
+                $syncResult = $this->supabaseAuth->syncLocalUserToSupabase($localAccount);
+                if ($syncResult['success'] ?? false) {
+                    $linkResult = $this->supabaseAuth->generatePasswordRecoveryLink($email, $redirectTo);
+                }
+            }
+
+            if (($linkResult['success'] ?? false) && ! empty($linkResult['action_link'])) {
+                $mailResult = $this->authEmail->sendPasswordResetEmail(
+                    $email,
+                    (string) $linkResult['action_link'],
+                    $localAccount,
+                    is_array($linkResult['user'] ?? null) ? $linkResult['user'] : null
+                );
+
+                if ($mailResult['sent']) {
+                    log_message('info', 'Password reset email delivered to {email} as "{sender}" <{from}>.', [
+                        'email'  => $email,
+                        'sender' => $mailResult['from_name'],
+                        'from'   => $mailResult['from_email'],
+                    ]);
+                } else {
+                    log_message('warning', 'Auth::forgotPassword custom email delivery failed for {email}; falling back to Supabase Auth recovery email.', [
+                        'email' => $email,
+                    ]);
+                    $fallback = $this->supabaseAuth->sendPasswordRecovery($email, $redirectTo);
+                    if (! ($fallback['success'] ?? false)) {
+                        log_message('warning', 'Auth::forgotPassword Supabase fallback notice: {msg}', [
+                            'msg' => $fallback['error'] ?? 'unknown',
+                        ]);
+                    }
+                }
+            } elseif (! empty($linkResult['not_found'])) {
+                log_message('debug', 'Auth::forgotPassword ignored non-existent account request for {email}.', [
+                    'email' => $email,
+                ]);
+            } else {
+                log_message('warning', 'Auth::forgotPassword generatePasswordRecoveryLink notice: {msg}', [
+                    'msg' => $linkResult['error'] ?? 'unknown',
+                ]);
+                if ($this->supabaseAuth->isConfigured()) {
+                    $fallback = $this->supabaseAuth->sendPasswordRecovery($email, $redirectTo);
+                    if (! ($fallback['success'] ?? false)) {
+                        log_message('warning', 'Auth::forgotPassword Supabase fallback notice: {msg}', [
+                            'msg' => $fallback['error'] ?? 'unknown',
+                        ]);
+                    }
+                }
+            }
+        } else {
+            log_message('info', 'Auth::forgotPassword skipped recovery email for restricted account {email} ({status}).', [
+                'email'  => $email,
+                'status' => $accountStatus,
+            ]);
         }
 
         // Always return the same neutral message to prevent email enumeration
