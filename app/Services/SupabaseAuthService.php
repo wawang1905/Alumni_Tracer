@@ -972,7 +972,7 @@ class SupabaseAuthService
         return [
             'success' => false,
             'status'  => $response['status'],
-            'error'   => (string) ($response['data']['msg'] ?? $response['data']['error_description'] ?? 'Reset link is invalid or has expired.'),
+            'error'   => (string) ($response['data']['msg'] ?? $response['data']['error_description'] ?? $response['data']['message'] ?? 'Reset link is invalid or has expired.'),
         ];
     }
 

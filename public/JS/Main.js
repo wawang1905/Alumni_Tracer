@@ -2217,16 +2217,33 @@ function setupEvents() {
     }
   });
 
-  // Auto-open Reset Password form when arriving via Supabase Auth recovery link hash
-  if (window.location.hash && window.location.hash.includes('type=recovery')) {
+  // Auto-open Reset Password form (or show recovery error) when arriving via Supabase Auth recovery link hash
+  if (window.location.hash) {
     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const hashType = hashParams.get('type') || '';
     const token = hashParams.get('access_token') || '';
-    if (token) {
+    const hashError = hashParams.get('error') || '';
+    const hashErrorDesc = hashParams.get('error_description') || '';
+
+    if (hashType === 'recovery' && token) {
       recoveryAccessToken = token;
       if (window.history && typeof window.history.replaceState === 'function') {
         window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
       }
       showAuthFormOnly('resetPasswordForm', 'Set New Password', 'Complete your password recovery');
+    } else if (hashError) {
+      if (window.history && typeof window.history.replaceState === 'function') {
+        window.history.replaceState(null, document.title, window.location.pathname + window.location.search);
+      }
+      showAuthFormOnly('forgotPasswordForm', 'Reset Password', 'Request a new password recovery link');
+      showAlert(
+        forgotAlert,
+        hashErrorDesc
+          ? `${hashErrorDesc}. Please request a new password reset link.`
+          : 'Your password reset link is invalid or has expired. Please request a new one.',
+        'error',
+        0
+      );
     }
   }
 }

@@ -246,4 +246,43 @@ final class PasswordResetEmailTest extends PostgresFeatureTestCase
             Factories::reset('config');
         }
     }
+
+    public function testResetPasswordAcceptsMultipartFormDataWithoutInvalidJsonException(): void
+    {
+        $disabledSupabase = new SupabaseConfig();
+        $disabledSupabase->authEnabled = false;
+        Factories::injectMock('config', SupabaseConfig::class, $disabledSupabase);
+
+        try {
+            // Simulate a real browser FormData (multipart/form-data) submission where CI4 leaves body === 'php://input'
+            $headers = $this->prepareCsrfHeaders([
+                'Content-Type' => 'multipart/form-data; boundary=----GradVisionTestBoundary',
+            ]);
+
+            $res = $this->withHeaders($headers)
+                ->withBody('php://input')
+                ->post('auth/reset-password', [
+                    'access_token'     => 'dummy-recovery-jwt',
+                    'password'         => 'NewStrongPass2026',
+                    'confirm_password' => 'NewStrongPass2026',
+                ]);
+
+            // Must NOT fail with 500 HTTPException::forInvalidJSON('Syntax error') — must reach recovery verification (400 JSON)
+            $this->assertSame(400, $this->statusOf($res), $this->rawBodyOf($res));
+            $body = $this->jsonOf($res);
+            $this->assertFalse($body['success'] ?? true);
+            $this->assertStringContainsString('Invalid or expired password reset link', (string) ($body['message'] ?? ''));
+
+            // Also verify form-urlencoded submission with mismatched passwords returns 422 cleanly (not 500)
+            $mismatchRes = $this->callFormWithCsrf('POST', 'auth/reset-password', [
+                'access_token'     => 'dummy-recovery-jwt',
+                'password'         => 'NewStrongPass2026',
+                'confirm_password' => 'DifferentPass2026',
+            ]);
+            $this->assertSame(422, $this->statusOf($mismatchRes), $this->rawBodyOf($mismatchRes));
+            $this->assertSame('Passwords do not match.', $this->jsonOf($mismatchRes)['message'] ?? '');
+        } finally {
+            Factories::reset('config');
+        }
+    }
 }

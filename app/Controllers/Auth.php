@@ -1459,7 +1459,8 @@ class Auth extends BaseController
             );
         }
 
-        $email = strtolower(trim((string) ($this->request->getPost('email') ?? ($this->request->getJSON(true)['email'] ?? ''))));
+        $json = $this->getJsonPayloadSafe();
+        $email = strtolower(trim((string) ($this->request->getPost('email') ?? ($json['email'] ?? ''))));
         if ($email === '' || ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
@@ -1573,7 +1574,7 @@ class Auth extends BaseController
             );
         }
 
-        $json = $this->request->getJSON(true);
+        $json = $this->getJsonPayloadSafe();
         $accessToken = trim((string) ($this->request->getPost('access_token') ?? ($json['access_token'] ?? '')));
         $newPassword = (string) ($this->request->getPost('password') ?? ($json['password'] ?? ''));
         $confirmPassword = (string) ($this->request->getPost('confirm_password') ?? ($json['confirm_password'] ?? ''));
@@ -1602,6 +1603,10 @@ class Auth extends BaseController
 
         $result = $this->supabaseAuth->updatePasswordWithRecoveryToken($accessToken, $newPassword);
         if (! ($result['success'] ?? false)) {
+            log_message('warning', 'Auth::resetPassword Supabase update failed (HTTP {status}): {msg}', [
+                'status' => (int) ($result['status'] ?? 0),
+                'msg'    => (string) ($result['error'] ?? 'unknown'),
+            ]);
             $this->recordRateLimitAttempt('reset_password', 5, 600, 300);
             return $this->response->setStatusCode(400)->setJSON([
                 'success' => false,
@@ -1613,7 +1618,7 @@ class Auth extends BaseController
         if ($verifiedEmail !== '') {
             try {
                 $this->userAccounts
-                    ->where('LOWER("Email")', $verifiedEmail)
+                    ->where('LOWER(TRIM("Email"))', $verifiedEmail)
                     ->set([
                         'Password'             => password_hash($newPassword, PASSWORD_DEFAULT),
                         'must_change_password' => false,
@@ -1679,7 +1684,7 @@ class Auth extends BaseController
             ]);
         }
 
-        $json = $this->request->getJSON(true);
+        $json = $this->getJsonPayloadSafe();
         $newPassword = (string) ($this->request->getPost('new_password') ?? ($json['new_password'] ?? ''));
         $confirmPassword = (string) ($this->request->getPost('confirm_password') ?? ($json['confirm_password'] ?? ''));
 
@@ -1771,6 +1776,37 @@ class Auth extends BaseController
             'message'  => 'New password saved! Redirecting to your portal...',
             'redirect' => login_redirect_for_role($role),
         ]);
+    }
+
+    /**
+     * Safely decode a JSON request body without throwing CodeIgniter's HTTPException::forInvalidJSON()
+     * on `multipart/form-data` (where CI4 leaves `$body === 'php://input'`) or form-urlencoded POSTs.
+     *
+     * @return array<string, mixed>
+     */
+    private function getJsonPayloadSafe(): array
+    {
+        $contentType = strtolower(trim($this->request->getHeaderLine('Content-Type')));
+        if (
+            str_contains($contentType, 'multipart/form-data')
+            || str_contains($contentType, 'application/x-www-form-urlencoded')
+        ) {
+            return [];
+        }
+
+        $rawBody = $this->request->getBody();
+        if (! is_string($rawBody)) {
+            return [];
+        }
+
+        $trimmed = trim($rawBody);
+        if ($trimmed === '' || $trimmed === 'php://input') {
+            return [];
+        }
+
+        $decoded = json_decode($trimmed, true);
+
+        return (json_last_error() === JSON_ERROR_NONE && is_array($decoded)) ? $decoded : [];
     }
 
     private function clearRateLimit(string $scope): void
