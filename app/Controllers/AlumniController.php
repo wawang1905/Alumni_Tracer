@@ -4805,7 +4805,7 @@ XML;
         $defaultAssoc = $cleanCampus !== '' ? "USTP ALUMNI ASSOCIATION - {$cleanCampus}" : 'USTP ALUMNI ASSOCIATION';
         $result = [
             'assoc_name'      => $defaultAssoc,
-            'signatory_name'  => 'AUTHORIZED SIGNATORY',
+            'signatory_name'  => 'ALUMNI ASSOCIATION PRESIDENT',
             'signatory_title' => $defaultAssoc,
         ];
 
@@ -4859,82 +4859,53 @@ XML;
         $initials = $esc((string) ($data['initials'] ?: 'GV'));
         $sex = $esc((string) ($data['sex'] ?: '—'));
         $birthdate = $esc((string) ($data['birthdate'] ?: '—'));
-        $courseRaw = strtoupper(trim((string) ($data['course'] ?? '')));
-        $collegeRaw = strtoupper(trim((string) ($data['college'] ?? '')));
-        $course = $esc($courseRaw !== '' ? $courseRaw : '—');
-        $frontCourse = $esc($courseRaw !== '' ? $courseRaw : ($collegeRaw !== '' ? $collegeRaw : 'USTP ALUMNUS'));
-        $campusClean = strtoupper(trim((string) ($data['campus'] ?? '')));
-        $campusLabel = $esc($campusClean !== '' ? ($campusClean . ' CAMPUS · OFFICIAL ALUMNI ID') : 'OFFICIAL ALUMNI IDENTIFICATION');
+        $course = $esc(strtoupper((string) ($data['course'] ?: '—')));
         $contact = $esc((string) ($data['contact_number'] ?: '—'));
         $address = $esc((string) ($data['home_address'] ?: '—'));
         $emName = $esc((string) ($data['emergency_contact_name'] ?: '—'));
         $emNum = $esc((string) ($data['emergency_contact_number'] ?: '—'));
         $assocName = $esc(strtoupper((string) ($data['assoc_name'] ?? 'USTP ALUMNI ASSOCIATION')));
-        $signatoryName = $esc(strtoupper((string) ($data['signatory_name'] ?? 'AUTHORIZED SIGNATORY')));
+        $signatoryName = $esc(strtoupper((string) ($data['signatory_name'] ?? 'ALUMNI ASSOCIATION PRESIDENT')));
         $signatoryTitle = $esc(strtoupper((string) ($data['signatory_title'] ?? $assocName)));
 
-        $photoSrc = $this->cropImageDataUriForIdCard((string) ($data['profile_picture_data_uri'] ?? ''), 440, 512);
+        $photoSrc = $this->cropImageDataUriForIdCard((string) ($data['profile_picture_data_uri'] ?? ''), 440, 486);
         $logoSrc = (string) ($data['logo_data_uri'] ?? '');
 
         $photoHtml = $photoSrc !== ''
-            ? '<img src="' . $photoSrc . '" alt="Alumni Photo" style="width:21.9mm;height:25.5mm;display:block;">'
-            : '<table cellpadding="0" cellspacing="0" style="width:21.9mm;height:25.5mm;border-collapse:collapse;background:#0c1f3d;"><tr><td style="width:21.9mm;height:25.5mm;text-align:center;vertical-align:middle;font-size:17pt;font-weight:bold;color:#f5c542;letter-spacing:0.6pt;">' . $initials . '</td></tr></table>';
+            ? '<img src="' . $photoSrc . '" alt="Alumni Photo" style="width:23.54mm;height:25.91mm;display:block;">'
+            : '<table cellpadding="0" cellspacing="0" style="width:23.54mm;height:25.91mm;border-collapse:collapse;background:#e2e8f0;"><tr><td style="width:23.54mm;height:25.91mm;text-align:center;vertical-align:middle;font-size:16pt;font-weight:bold;color:#475569;">' . $initials . '</td></tr></table>';
 
         $logoHtml = $logoSrc !== ''
-            ? '<img src="' . $logoSrc . '" alt="USTP Alumni Association Logo" style="width:8.4mm;height:8.4mm;display:block;">'
+            ? '<img src="' . $logoSrc . '" alt="USTP Alumni Association Logo" style="width:16.69mm;height:16.69mm;display:block;">'
             : '';
 
         $signatureSvg = 'data:image/svg+xml;base64,' . base64_encode(
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 52" width="140" height="52">'
-            . '<path d="M22,38 C28,12 42,6 44,18 C46,28 32,36 30,26 C28,18 46,16 56,14 C54,28 50,42 54,44 C58,46 66,22 72,20 C76,18 70,36 78,34 C84,32 90,22 96,24 C100,25 94,35 104,33 C112,31 118,27 128,26" fill="none" stroke="#1b365d" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'
-            . '<path d="M40,42 C62,38 88,36 118,39" fill="none" stroke="#1b365d" stroke-width="1.3" stroke-linecap="round"/>'
+            . '<path d="M22,38 C28,12 42,6 44,18 C46,28 32,36 30,26 C28,18 46,16 56,14 C54,28 50,42 54,44 C58,46 66,22 72,20 C76,18 70,36 78,34 C84,32 90,22 96,24 C100,25 94,35 104,33 C112,31 118,27 128,26" fill="none" stroke="#3f4650" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>'
+            . '<path d="M40,42 C62,38 88,36 118,39" fill="none" stroke="#3f4650" stroke-width="1.3" stroke-linecap="round"/>'
             . '</svg>'
         );
 
         $frontCard = '
         <div class="id-card front-card">
-            <div class="front-header">
-                <table class="header-tbl" cellpadding="0" cellspacing="0">
-                    <tr>
-                        <td class="header-logo-td">
-                            <div class="front-logo-wrap">' . $logoHtml . '</div>
-                        </td>
-                        <td class="header-brand-td">
-                            <div class="front-brand-title">USTP ALUMNI ASSOCIATION</div>
-                            <div class="front-brand-sub">' . $campusLabel . '</div>
-                        </td>
-                    </tr>
-                </table>
-            </div>
-            <div class="gold-bar-front"></div>
+            <div class="front-blob-bl"></div>
+            <div class="front-dot-yellow"></div>
+            <div class="front-dot-slate"></div>
+            <div class="front-slate-shape"></div>
+            <div class="front-corner-br"></div>
 
             <div class="front-photo-frame">' . $photoHtml . '</div>
+            <div class="front-logo-wrap">' . $logoHtml . '</div>
 
-            <div class="front-top-copy">
-                <div><span class="front-member">LIFETIME MEMBER</span></div>
-                <div class="front-name">' . $fullName . '</div>
-                <div class="front-course">' . $frontCourse . '</div>
-            </div>
-
-            <div class="front-meta-strip">
-                <table class="meta-tbl" cellpadding="0" cellspacing="0">
+            <div class="front-text-block">
+                <table class="front-text-tbl" cellpadding="0" cellspacing="0">
                     <tr>
-                        <td class="meta-id-td">
-                            <div class="front-meta-lbl">ALUMNI ID NO.</div>
+                        <td class="front-text-td">
+                            <div class="front-name">' . $fullName . '</div>
                             <div class="front-id-num">' . $alumniId . '</div>
+                            <div class="front-member">LIFETIME MEMBER</div>
+                            <div class="front-batch">' . $batchText . '</div>
                         </td>
-                        <td class="meta-batch-td">
-                            <span class="front-batch">' . $batchText . '</span>
-                        </td>
-                    </tr>
-                </table>
-            </div>
-
-            <div class="front-footer">
-                <table class="footer-tbl" cellpadding="0" cellspacing="0">
-                    <tr>
-                        <td class="footer-left-td">UNIVERSITY OF SCIENCE AND TECHNOLOGY OF SOUTHERN PHILIPPINES</td>
-                        <td class="footer-right-td">VERIFIED</td>
                     </tr>
                 </table>
             </div>
@@ -4942,68 +4913,34 @@ XML;
 
         $backCard = '
         <div class="id-card back-card">
-            <div class="back-header">
-                <table class="back-header-tbl" cellpadding="0" cellspacing="0">
-                    <tr>
-                        <td class="back-header-left">PERSONAL DETAILS</td>
-                        <td class="back-header-tag">OFFICIAL RECORD</td>
-                    </tr>
-                </table>
-            </div>
-            <div class="gold-bar-back"></div>
+            <div class="back-accent-tl"></div>
+            <div class="back-accent-br"></div>
 
-            <div class="back-divider"></div>
+            <div class="back-header-left">PERSONAL DETAILS</div>
+            <div class="back-header-right">
+                THE BEARER WHOSE PICTURE APPEARS HEREIN<br>
+                IS A BONA FIDE MEMBER OF ' . $assocName . '
+            </div>
 
             <div class="back-details">
-                <table class="back-pair-tbl" cellpadding="0" cellspacing="0">
-                    <tr>
-                        <td style="width:43%;vertical-align:top;padding-right:1.5mm;">
-                            <div class="back-lbl">SEX</div>
-                            <div class="back-val">' . $sex . '</div>
-                        </td>
-                        <td style="width:57%;vertical-align:top;">
-                            <div class="back-lbl">BIRTHDATE</div>
-                            <div class="back-val">' . $birthdate . '</div>
-                        </td>
-                    </tr>
-                </table>
-
-                <div class="back-field">
-                    <div class="back-lbl">DEGREE / PROGRAM</div>
-                    <div class="back-val back-val-clamp">' . $course . '</div>
-                </div>
-
-                <div class="back-field">
-                    <div class="back-lbl">CONTACT NUMBER</div>
-                    <div class="back-val">' . $contact . '</div>
-                </div>
-
-                <div class="back-field">
-                    <div class="back-lbl">HOME ADDRESS</div>
-                    <div class="back-val back-val-clamp">' . $address . '</div>
-                </div>
-            </div>
-
-            <div class="back-emergency">
-                <div class="back-em-lbl">IN CASE OF EMERGENCY, PLEASE CONTACT</div>
-                <div class="back-em-val">' . $emName . '</div>
-                <div class="back-em-num">' . $emNum . '</div>
-            </div>
-
-            <div class="back-cert">
-                THE BEARER WHOSE PICTURE APPEARS HEREIN IS A BONA FIDE MEMBER OF
-                <div class="back-cert-assoc">' . $assocName . '.</div>
+                <div class="back-row"><span class="back-lbl">SEX:</span> ' . $sex . '</div>
+                <div class="back-row"><span class="back-lbl">BIRTHDATE:</span> ' . $birthdate . '</div>
+                <div class="back-row back-row-clamp"><span class="back-lbl">DEGREE/PROGRAM:</span> ' . $course . '</div>
+                <div class="back-row"><span class="back-lbl">CONTACT NUMBER:</span> ' . $contact . '</div>
+                <div class="back-row back-row-tight"><span class="back-lbl">HOME ADDRESS:</span></div>
+                <div class="back-row back-indent back-row-clamp">' . $address . '</div>
+                <div class="back-row back-em-lbl">IN CASE OF EMERGENCY, PLEASE CONTACT:</div>
+                <div class="back-row back-em-val">' . $emName . '</div>
+                <div class="back-row back-em-val">' . $emNum . '</div>
             </div>
 
             <div class="back-sig-block">
                 <div class="back-sig-line">
-                    <img src="' . $signatureSvg . '" alt="Signature" style="width:16.5mm;height:6.2mm;display:block;margin:0 auto -0.4mm auto;">
+                    <img src="' . $signatureSvg . '" alt="Signature" style="width:17.5mm;height:6.5mm;display:block;margin:0 auto -0.4mm auto;">
                 </div>
                 <div class="back-sig-name">' . $signatoryName . '</div>
                 <div class="back-sig-title">' . $signatoryTitle . '</div>
             </div>
-
-            <div class="back-bottom-bar"></div>
         </div>';
 
         $bodyContent = $mode === 'duplex'
@@ -5019,7 +4956,7 @@ XML;
     * { box-sizing: border-box; }
     body { margin: 0; padding: 0; font-family: "DejaVu Sans", Arial, sans-serif; background: #ffffff; }
     .sheet-wrap { width: 100%; text-align: center; padding-top: 8mm; }
-    .sheet-slot { display: inline-block; padding: 0; border: 0.2mm dashed #cbd5e1; border-radius: 2.8mm; }
+    .sheet-slot { display: inline-block; padding: 0; border: 0.2mm dashed #cbd5e1; border-radius: 2.6mm; }
     .sheet-gap { height: 12mm; }
     .duplex-page { width: 100%; text-align: center; padding-top: 20mm; }
     .page-break { page-break-before: always; }
@@ -5029,354 +4966,246 @@ XML;
         width: 85.6mm;
         height: 53.98mm;
         background: #ffffff;
-        border: 0.25mm solid #cbd5e1;
-        border-radius: 2.8mm;
+        border: 0.25mm solid #d5dde7;
+        border-radius: 2.5mm;
         overflow: hidden;
         text-align: left;
         margin: 0 auto;
     }
 
-    /* ---- FRONT SIDE (Official USTP Navy & Gold CR80 Layout) ---- */
-    .front-header {
+    /* Front Card Elements (Original Design, Fixed Non-Overlapping CR80 Layout) */
+    .front-blob-bl {
         position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 13.35mm;
-        background: #0c1f3d;
-        z-index: 2;
+        left: -9.42mm;
+        bottom: -8.64mm;
+        width: 32.53mm;
+        height: 34.55mm;
+        background: #f9ebaa;
+        border-radius: 50%;
+        z-index: 0;
     }
-    .header-tbl { width: 100%; height: 13.35mm; border-collapse: collapse; }
-    .header-logo-td { width: 14.8mm; padding-left: 3.9mm; vertical-align: middle; }
-    .header-brand-td { padding: 0 3.9mm 0 1.2mm; vertical-align: middle; }
-    .front-logo-wrap {
-        width: 9.6mm;
-        height: 9.6mm;
-        background: #ffffff;
-        border-radius: 1.5mm;
-        padding: 0.6mm;
-    }
-    .front-brand-title {
-        font-size: 7.1pt;
-        font-weight: bold;
-        letter-spacing: 0.2pt;
-        line-height: 1.15;
-        color: #f5c542;
-    }
-    .front-brand-sub {
-        font-size: 4.3pt;
-        font-weight: bold;
-        letter-spacing: 0.18pt;
-        line-height: 1.15;
-        color: #e2e8f0;
-        margin-top: 0.55mm;
-    }
-    .gold-bar-front {
+    .front-dot-yellow {
         position: absolute;
-        top: 13.35mm;
-        left: 0;
-        right: 0;
-        height: 0.9mm;
-        background: #f5c542;
-        z-index: 2;
+        left: 24.82mm;
+        top: 2.16mm;
+        width: 5.14mm;
+        height: 5.14mm;
+        background: #f7e69b;
+        border-radius: 50%;
+        z-index: 0;
+    }
+    .front-dot-slate {
+        position: absolute;
+        left: 27.65mm;
+        top: 5.51mm;
+        width: 3.94mm;
+        height: 3.94mm;
+        background: #92a1b6;
+        border-radius: 50%;
+        z-index: 0;
+    }
+    .front-slate-shape {
+        position: absolute;
+        left: 31.24mm;
+        top: -11.88mm;
+        width: 29.53mm;
+        height: 25.91mm;
+        background: #8f9fb4;
+        border-radius: 5.14mm;
+        transform: rotate(-16deg);
+        z-index: 0;
+    }
+    .front-corner-br {
+        position: absolute;
+        right: -9.42mm;
+        bottom: -9.72mm;
+        width: 19.69mm;
+        height: 17.81mm;
+        background: #f1d86e;
+        border-radius: 50%;
+        z-index: 0;
     }
     .front-photo-frame {
         position: absolute;
-        left: 3.9mm;
-        top: 18.85mm;
-        width: 21.9mm;
-        height: 25.5mm;
-        border: 0.38mm solid #1b365d;
-        border-radius: 1.9mm;
-        background: #0c1f3d;
+        left: 4.71mm;
+        top: 7.56mm;
+        width: 23.54mm;
+        height: 25.91mm;
+        border: 0.36mm solid #8f9db1;
+        border-radius: 2.05mm;
+        background: #ffffff;
         padding: 0;
         overflow: hidden;
         z-index: 2;
     }
-    .front-top-copy {
+    .front-logo-wrap {
         position: absolute;
-        left: 29.2mm;
-        right: 3.9mm;
-        top: 16.5mm;
+        right: 4.28mm;
+        top: 4.05mm;
+        width: 16.69mm;
+        height: 16.69mm;
+        background: #ffffff;
         z-index: 2;
     }
-    .front-member {
-        display: inline-block;
-        padding: 0.5mm 1.65mm;
-        border-radius: 3mm;
-        background: #fef6dc;
-        border: 0.24mm solid #f5c542;
-        color: #92400e;
-        font-size: 4.3pt;
-        font-weight: bold;
-        letter-spacing: 0.22pt;
+    .front-text-block {
+        position: absolute;
+        left: 31.24mm;
+        right: 4.71mm;
+        top: 23.2mm;
+        height: 26.4mm;
+        z-index: 2;
     }
+    .front-text-tbl { width: 100%; height: 26.4mm; border-collapse: collapse; }
+    .front-text-td { width: 100%; height: 26.4mm; vertical-align: middle; text-align: center; }
     .front-name {
-        margin-top: 1.0mm;
-        font-size: 8.1pt;
+        font-size: 7.5pt;
         font-weight: bold;
+        letter-spacing: 0.14pt;
         line-height: 1.2;
-        color: #0c1f3d;
-        max-height: 8.2mm;
+        color: #293545;
+        max-height: 8.0mm;
         overflow: hidden;
         word-wrap: break-word;
-    }
-    .front-course {
-        margin-top: 0.65mm;
-        font-size: 4.7pt;
-        font-weight: bold;
-        line-height: 1.26;
-        color: #475569;
-        max-height: 5.2mm;
-        overflow: hidden;
-        word-wrap: break-word;
-    }
-    .front-meta-strip {
-        position: absolute;
-        left: 29.2mm;
-        right: 3.9mm;
-        bottom: 6.8mm;
-        height: 8.2mm;
-        padding: 0.9mm 1.85mm;
-        background: #f8fafc;
-        border: 0.22mm solid #e2e8f0;
-        border-radius: 1.4mm;
-        z-index: 2;
-    }
-    .meta-tbl { width: 100%; height: 6.3mm; border-collapse: collapse; }
-    .meta-id-td { vertical-align: middle; text-align: left; }
-    .meta-batch-td { vertical-align: middle; text-align: right; white-space: nowrap; }
-    .front-meta-lbl {
-        font-size: 3.6pt;
-        font-weight: bold;
-        letter-spacing: 0.16pt;
-        color: #64748b;
-        line-height: 1.1;
     }
     .front-id-num {
-        font-family: "DejaVu Sans Mono", "DejaVu Sans", monospace;
-        font-size: 6.6pt;
-        font-weight: bold;
-        letter-spacing: 0.12pt;
-        color: #0c1f3d;
-        line-height: 1.2;
-        margin-top: 0.35mm;
-    }
-    .front-batch {
-        display: inline-block;
-        padding: 0.85mm 1.7mm;
-        border-radius: 1.05mm;
-        background: #0c1f3d;
-        color: #f5c542;
-        font-size: 4.7pt;
-        font-weight: bold;
-        letter-spacing: 0.16pt;
-    }
-    .front-footer {
-        position: absolute;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: 4.95mm;
-        background: #08162b;
-        border-top: 0.3mm solid #f5c542;
-        z-index: 2;
-    }
-    .footer-tbl { width: 100%; height: 4.65mm; border-collapse: collapse; }
-    .footer-left-td {
-        padding-left: 3.9mm;
-        vertical-align: middle;
-        font-size: 3.55pt;
-        font-weight: bold;
-        letter-spacing: 0.08pt;
-        color: #e2e8f0;
-        white-space: nowrap;
-    }
-    .footer-right-td {
-        padding-right: 3.9mm;
-        vertical-align: middle;
-        text-align: right;
-        font-size: 3.65pt;
-        font-weight: bold;
-        letter-spacing: 0.2pt;
-        color: #f5c542;
-        white-space: nowrap;
-    }
-
-    /* ---- BACK SIDE (Official USTP Navy & Gold CR80 Layout) ---- */
-    .back-header {
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        height: 8.4mm;
-        background: #0c1f3d;
-        z-index: 2;
-    }
-    .back-header-tbl { width: 100%; height: 8.4mm; border-collapse: collapse; }
-    .back-header-left {
-        padding-left: 3.9mm;
-        vertical-align: middle;
         font-size: 6.4pt;
         font-weight: bold;
-        letter-spacing: 0.45pt;
-        color: #ffffff;
-        white-space: nowrap;
+        letter-spacing: 0.28pt;
+        color: #475569;
+        margin-top: 1.0mm;
     }
-    .back-header-tag {
-        padding-right: 3.9mm;
-        vertical-align: middle;
-        text-align: right;
-        font-size: 4.1pt;
+    .front-member {
+        font-size: 6.5pt;
         font-weight: bold;
-        letter-spacing: 0.25pt;
-        color: #f5c542;
-        white-space: nowrap;
+        letter-spacing: 0.24pt;
+        color: #334155;
+        margin-top: 1.05mm;
     }
-    .gold-bar-back {
+    .front-batch {
+        font-size: 5.7pt;
+        font-weight: bold;
+        letter-spacing: 0.2pt;
+        color: #475569;
+        margin-top: 0.6mm;
+    }
+
+    /* Back Card Elements (Original Design, Fixed Non-Overlapping CR80 Layout) */
+    .back-accent-tl {
         position: absolute;
-        top: 8.4mm;
-        left: 0;
-        right: 0;
-        height: 0.9mm;
-        background: #f5c542;
+        left: -7.70mm;
+        top: -8.64mm;
+        width: 16.26mm;
+        height: 15.65mm;
+        background: #b5c1d0;
+        border-radius: 50%;
+        z-index: 0;
+    }
+    .back-accent-br {
+        position: absolute;
+        right: -8.56mm;
+        bottom: 8.64mm;
+        width: 12.41mm;
+        height: 16.19mm;
+        background: #b0bcc9;
+        border-radius: 50%;
+        z-index: 0;
+    }
+    .back-header-left {
+        position: absolute;
+        left: 5.56mm;
+        top: 4.05mm;
+        width: 35.1mm;
+        font-size: 6.7pt;
+        font-weight: bold;
+        letter-spacing: 0.45pt;
+        color: #3f4a57;
+        white-space: nowrap;
         z-index: 2;
     }
-    .back-divider {
+    .back-header-right {
         position: absolute;
-        left: 50.9mm;
-        top: 11.3mm;
-        width: 0.22mm;
-        height: 39.2mm;
-        background: #e2e8f0;
-        z-index: 1;
+        left: 42.8mm;
+        right: 4.28mm;
+        top: 3.35mm;
+        text-align: right;
+        font-size: 3.85pt;
+        font-weight: bold;
+        line-height: 1.32;
+        color: #4f5b69;
+        word-wrap: break-word;
+        z-index: 2;
     }
     .back-details {
         position: absolute;
-        left: 3.9mm;
-        top: 11.1mm;
-        width: 44.8mm;
+        left: 5.56mm;
+        top: 11.6mm;
+        width: 47.5mm;
+        color: #334155;
+        font-size: 4.9pt;
+        line-height: 1.3;
         z-index: 2;
     }
-    .back-pair-tbl { width: 100%; border-collapse: collapse; }
-    .back-field { margin-top: 1.15mm; }
-    .back-lbl {
-        font-size: 3.6pt;
+    .back-row {
+        margin-bottom: 0.62mm;
         font-weight: bold;
-        letter-spacing: 0.14pt;
-        color: #64748b;
-        line-height: 1.1;
-    }
-    .back-val {
-        font-size: 5.0pt;
-        font-weight: bold;
-        color: #0f172a;
-        line-height: 1.22;
-        margin-top: 0.18mm;
         word-wrap: break-word;
     }
-    .back-val-clamp {
+    .back-row-tight {
+        margin-bottom: 0.25mm;
+    }
+    .back-row-clamp {
         max-height: 5.4mm;
         overflow: hidden;
     }
-    .back-emergency {
-        position: absolute;
-        left: 3.9mm;
-        bottom: 3.3mm;
-        width: 44.8mm;
-        padding: 1.05mm 1.45mm;
-        background: #fefce8;
-        border: 0.2mm solid #fde68a;
-        border-left: 0.65mm solid #f5c542;
-        border-radius: 1.1mm;
-        z-index: 2;
+    .back-lbl {
+        color: #475569;
+    }
+    .back-indent {
+        padding-left: 1.9mm;
     }
     .back-em-lbl {
-        font-size: 3.45pt;
-        font-weight: bold;
+        margin-top: 1.05mm;
+        margin-bottom: 0.35mm;
+        font-size: 4.2pt;
         letter-spacing: 0.1pt;
-        color: #92400e;
-        line-height: 1.15;
+        color: #475569;
     }
     .back-em-val {
-        font-size: 5.0pt;
-        font-weight: bold;
-        color: #0c1f3d;
-        line-height: 1.2;
-        margin-top: 0.35mm;
+        padding-left: 1.9mm;
+        margin-bottom: 0.35mm;
+        font-size: 4.85pt;
         white-space: nowrap;
         overflow: hidden;
     }
-    .back-em-num {
-        font-family: "DejaVu Sans Mono", "DejaVu Sans", monospace;
-        font-size: 4.7pt;
-        font-weight: bold;
-        color: #334155;
-        line-height: 1.15;
-        margin-top: 0.18mm;
-    }
-    .back-cert {
-        position: absolute;
-        left: 53.3mm;
-        right: 3.9mm;
-        top: 11.1mm;
-        padding: 1.45mm 1.55mm;
-        border-radius: 1.3mm;
-        background: #f8fafc;
-        border: 0.2mm solid #dbe5ee;
-        border-top: 0.5mm solid #0c1f3d;
-        font-size: 4.0pt;
-        font-weight: bold;
-        line-height: 1.34;
-        color: #334155;
-        text-align: center;
-        word-wrap: break-word;
-        z-index: 2;
-    }
-    .back-cert-assoc {
-        margin-top: 0.5mm;
-        font-size: 4.2pt;
-        font-weight: bold;
-        color: #0c1f3d;
-    }
     .back-sig-block {
         position: absolute;
-        left: 53.3mm;
-        right: 3.9mm;
-        bottom: 3.5mm;
+        left: 55.64mm;
+        right: 4.28mm;
+        bottom: 3.8mm;
         text-align: center;
+        color: #334155;
         z-index: 2;
     }
     .back-sig-line {
         width: 88%;
-        margin: 0 auto 0.8mm auto;
-        border-bottom: 0.26mm solid #0c1f3d;
+        margin: 0 auto 0.7mm auto;
+        border-bottom: 0.22mm solid #64748b;
         padding-bottom: 0.2mm;
     }
     .back-sig-name {
-        font-size: 4.7pt;
+        font-size: 4.65pt;
         font-weight: bold;
-        color: #0c1f3d;
         line-height: 1.18;
+        color: #334155;
         word-wrap: break-word;
     }
     .back-sig-title {
         font-size: 3.65pt;
         font-weight: bold;
-        color: #64748b;
-        line-height: 1.22;
+        line-height: 1.24;
+        color: #5a6470;
         margin-top: 0.3mm;
         word-wrap: break-word;
-    }
-    .back-bottom-bar {
-        position: absolute;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: 1.45mm;
-        background: #0c1f3d;
-        border-right: 21mm solid #f5c542;
-        z-index: 2;
     }
 </style>
 </head>

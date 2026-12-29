@@ -6,7 +6,7 @@
     <title>Department Alumni | USTP Alumni Tracer</title>
     <link rel="icon" type="image/x-icon" href="../images/gradvision-logo.ico">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" integrity="sha512-SnH5WK+bZxgPHs44uWIX+LLJAJ9/2PkPKZ5QiAj6Ta86w+fsb2TkcmfRyVX3pBnMFcV7oQPJkl9QevSCWr3W6A==" crossorigin="anonymous" referrerpolicy="no-referrer">
-    <link rel="stylesheet" href="StaffCommon.css?v=20261230a">
+    <link rel="stylesheet" href="StaffCommon.css?v=20261230b">
     <!-- Sidebar state pre-applied before paint to prevent transition flash -->
     <script>
         (function() {
@@ -380,44 +380,26 @@
                             <span class="ustp-id-dim-note">CR80 &middot; 85.6 &times; 53.98 mm</span>
                         </div>
                         <div class="ustp-id-card ustp-id-front" id="ustpIdFrontCard">
-                            <div class="ustp-front-header">
-                                <div class="ustp-front-header-glow" aria-hidden="true"></div>
-                                <div class="ustp-front-logo-wrap">
-                                    <img id="digitalIdOfficialLogo" src="../images/ustp-alumni-logo.jpg" alt="USTP Alumni Association Logo">
-                                </div>
-                                <div class="ustp-front-brand">
-                                    <div class="ustp-front-brand-title">USTP ALUMNI ASSOCIATION</div>
-                                    <div class="ustp-front-brand-sub" id="digitalIdCampusLabel">OFFICIAL ALUMNI IDENTIFICATION</div>
-                                </div>
-                            </div>
-                            <div class="ustp-gold-bar" aria-hidden="true"></div>
+                            <div class="ustp-front-blob-bl" aria-hidden="true"></div>
+                            <div class="ustp-front-dot-yellow" aria-hidden="true"></div>
+                            <div class="ustp-front-dot-slate" aria-hidden="true"></div>
+                            <div class="ustp-front-slate-shape" aria-hidden="true"></div>
+                            <div class="ustp-front-corner-br" aria-hidden="true"></div>
 
-                            <div class="ustp-front-body">
-                                <div class="ustp-front-photo-frame">
-                                    <img id="digitalIdPhotoImg" class="ustp-front-photo-img" src="" alt="Alumni Photograph" hidden>
-                                    <div id="digitalIdAvatar" class="ustp-front-photo-fallback">GV</div>
-                                </div>
-
-                                <div class="ustp-front-info">
-                                    <div class="ustp-front-top-copy">
-                                        <div class="ustp-front-member">LIFETIME MEMBER</div>
-                                        <div class="ustp-front-name" id="digitalIdFullName">—</div>
-                                        <div class="ustp-front-course" id="digitalIdFrontCourse">—</div>
-                                    </div>
-
-                                    <div class="ustp-front-meta-strip">
-                                        <div class="ustp-front-id-col">
-                                            <span class="ustp-front-meta-lbl">ALUMNI ID NO.</span>
-                                            <span class="ustp-front-id-num" id="digitalIdNumber">—</span>
-                                        </div>
-                                        <div class="ustp-front-batch" id="digitalIdBatch">BATCH —</div>
-                                    </div>
-                                </div>
+                            <div class="ustp-front-photo-frame">
+                                <img id="digitalIdPhotoImg" class="ustp-front-photo-img" src="" alt="Alumni Photograph" hidden>
+                                <div id="digitalIdAvatar" class="ustp-front-photo-fallback">GV</div>
                             </div>
 
-                            <div class="ustp-front-footer">
-                                <span>UNIVERSITY OF SCIENCE AND TECHNOLOGY OF SOUTHERN PHILIPPINES</span>
-                                <span class="ustp-front-footer-tag">VERIFIED</span>
+                            <div class="ustp-front-logo-wrap">
+                                <img id="digitalIdOfficialLogo" src="../images/ustp-alumni-logo.jpg" alt="USTP Alumni Association Logo">
+                            </div>
+
+                            <div class="ustp-front-text-block">
+                                <div class="ustp-front-name" id="digitalIdFullName">—</div>
+                                <div class="ustp-front-id-num" id="digitalIdNumber">—</div>
+                                <div class="ustp-front-member">LIFETIME MEMBER</div>
+                                <div class="ustp-front-batch" id="digitalIdBatch">BATCH —</div>
                             </div>
                         </div>
                     </div>
@@ -429,63 +411,37 @@
                             <span class="ustp-id-dim-note">CR80 &middot; 85.6 &times; 53.98 mm</span>
                         </div>
                         <div class="ustp-id-card ustp-id-back" id="ustpIdBackCard">
-                            <div class="ustp-back-header">
-                                <span class="ustp-back-header-left">PERSONAL DETAILS</span>
-                                <span class="ustp-back-header-tag">OFFICIAL RECORD</span>
-                            </div>
-                            <div class="ustp-gold-bar" aria-hidden="true"></div>
+                            <div class="ustp-back-accent-tl" aria-hidden="true"></div>
+                            <div class="ustp-back-accent-br" aria-hidden="true"></div>
 
-                            <div class="ustp-back-body">
-                                <div class="ustp-back-details">
-                                    <div class="ustp-back-pair">
-                                        <div class="ustp-back-field">
-                                            <span class="ustp-back-lbl">SEX</span>
-                                            <span class="ustp-back-val" id="digitalIdSex">—</span>
-                                        </div>
-                                        <div class="ustp-back-field">
-                                            <span class="ustp-back-lbl">BIRTHDATE</span>
-                                            <span class="ustp-back-val" id="digitalIdBirthdate">—</span>
-                                        </div>
-                                    </div>
-                                    <div class="ustp-back-field">
-                                        <span class="ustp-back-lbl">DEGREE / PROGRAM</span>
-                                        <span class="ustp-back-val is-clamp-2" id="digitalIdCourse">—</span>
-                                    </div>
-                                    <div class="ustp-back-field">
-                                        <span class="ustp-back-lbl">CONTACT NUMBER</span>
-                                        <span class="ustp-back-val" id="digitalIdContact">—</span>
-                                    </div>
-                                    <div class="ustp-back-field">
-                                        <span class="ustp-back-lbl">HOME ADDRESS</span>
-                                        <span class="ustp-back-val is-clamp-2" id="digitalIdAddress">—</span>
-                                    </div>
-                                    <div class="ustp-back-emergency">
-                                        <span class="ustp-back-em-lbl">IN CASE OF EMERGENCY, PLEASE CONTACT</span>
-                                        <div class="ustp-back-em-val" id="digitalIdEmergencyName">—</div>
-                                        <div class="ustp-back-em-num" id="digitalIdEmergencyNumber">—</div>
-                                    </div>
-                                </div>
-
-                                <div class="ustp-back-side">
-                                    <div class="ustp-back-cert">
-                                        THE BEARER WHOSE PICTURE APPEARS HEREIN IS A BONA FIDE MEMBER OF
-                                        <strong id="digitalIdAssocName">USTP ALUMNI ASSOCIATION</strong>.
-                                    </div>
-
-                                    <div class="ustp-back-sig-block">
-                                        <div class="ustp-back-sig-line">
-                                            <svg class="ustp-back-sig-svg" viewBox="0 0 140 52" aria-hidden="true">
-                                                <path d="M22,38 C28,12 42,6 44,18 C46,28 32,36 30,26 C28,18 46,16 56,14 C54,28 50,42 54,44 C58,46 66,22 72,20 C76,18 70,36 78,34 C84,32 90,22 96,24 C100,25 94,35 104,33 C112,31 118,27 128,26" fill="none" stroke="#1b365d" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-                                                <path d="M40,42 C62,38 88,36 118,39" fill="none" stroke="#1b365d" stroke-width="1.3" stroke-linecap="round"/>
-                                            </svg>
-                                        </div>
-                                        <div class="ustp-back-sig-name" id="digitalIdSignatoryName">AUTHORIZED SIGNATORY</div>
-                                        <div class="ustp-back-sig-title" id="digitalIdSignatoryTitle">USTP ALUMNI ASSOCIATION</div>
-                                    </div>
-                                </div>
+                            <div class="ustp-back-header-left">PERSONAL DETAILS</div>
+                            <div class="ustp-back-header-right">
+                                THE BEARER WHOSE PICTURE APPEARS HEREIN<br>
+                                IS A BONA FIDE MEMBER OF <span id="digitalIdAssocName">USTP ALUMNI ASSOCIATION</span>
                             </div>
 
-                            <div class="ustp-back-bottom-bar" aria-hidden="true"></div>
+                            <div class="ustp-back-details">
+                                <div class="ustp-back-row"><span class="ustp-back-lbl">SEX:</span> <span id="digitalIdSex">—</span></div>
+                                <div class="ustp-back-row"><span class="ustp-back-lbl">BIRTHDATE:</span> <span id="digitalIdBirthdate">—</span></div>
+                                <div class="ustp-back-row ustp-back-row--clamp"><span class="ustp-back-lbl">DEGREE/PROGRAM:</span> <span id="digitalIdCourse">—</span></div>
+                                <div class="ustp-back-row"><span class="ustp-back-lbl">CONTACT NUMBER:</span> <span id="digitalIdContact">—</span></div>
+                                <div class="ustp-back-row ustp-back-row--tight"><span class="ustp-back-lbl">HOME ADDRESS:</span></div>
+                                <div class="ustp-back-row ustp-back-indent ustp-back-row--clamp" id="digitalIdAddress">—</div>
+                                <div class="ustp-back-row ustp-back-em-lbl">IN CASE OF EMERGENCY, PLEASE CONTACT:</div>
+                                <div class="ustp-back-row ustp-back-em-val" id="digitalIdEmergencyName">—</div>
+                                <div class="ustp-back-row ustp-back-em-val" id="digitalIdEmergencyNumber">—</div>
+                            </div>
+
+                            <div class="ustp-back-sig-block">
+                                <div class="ustp-back-sig-line">
+                                    <svg class="ustp-back-sig-svg" viewBox="0 0 140 52" aria-hidden="true">
+                                        <path d="M22,38 C28,12 42,6 44,18 C46,28 32,36 30,26 C28,18 46,16 56,14 C54,28 50,42 54,44 C58,46 66,22 72,20 C76,18 70,36 78,34 C84,32 90,22 96,24 C100,25 94,35 104,33 C112,31 118,27 128,26" fill="none" stroke="#3f4650" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                                        <path d="M40,42 C62,38 88,36 118,39" fill="none" stroke="#3f4650" stroke-width="1.3" stroke-linecap="round"/>
+                                    </svg>
+                                </div>
+                                <div class="ustp-back-sig-name" id="digitalIdSignatoryName">ALUMNI ASSOCIATION PRESIDENT</div>
+                                <div class="ustp-back-sig-title" id="digitalIdSignatoryTitle">USTP ALUMNI ASSOCIATION</div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -513,6 +469,6 @@
         </div>
     </div>
 
-    <script src="StaffCommon.js?v=20261230a"></script>
+    <script src="StaffCommon.js?v=20261230b"></script>
 </body>
 </html>

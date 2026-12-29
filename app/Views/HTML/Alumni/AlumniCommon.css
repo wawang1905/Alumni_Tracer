@@ -4298,147 +4298,109 @@ select.minimal-input:disabled {
     align-items: center;
     padding: 3px 10px;
     border-radius: 999px;
-    background: #0c1f3d;
-    color: #f5c542;
+    background: #1e4a76;
+    color: #ffffff;
     font-size: 11px;
-    font-weight: 800;
+    font-weight: 700;
     letter-spacing: 0.7px;
 }
 
 .alumni-my-id-side-pill.is-back {
-    background: #334155;
-    color: #ffffff;
+    background: #475569;
 }
 
-/* Official USTP Navy & Gold CR80 Landscape Digital ID (85.6mm x 53.98mm)
-   Uses container-type: inline-size + cqw units so typography and layout
-   scale identically across mobile, tablet, and desktop screens with zero overlap. */
+/* CR80 Landscape USTP Digital ID Artwork (85.6mm x 53.98mm)
+   Preserves the original USTP Alumni ID aesthetic with non-overlapping layout zones
+   and container-type: inline-size + cqw scaling across mobile, tablet, and desktop. */
 .alumni-ustp-card {
-    display: flex;
-    flex-direction: column;
+    display: block;
     position: relative;
     width: 100%;
     aspect-ratio: 85.6 / 53.98;
     container-type: inline-size;
     background: #ffffff;
-    border: 1px solid #cbd5e1;
-    border-radius: 12px;
+    border: 1px solid #d5dde7;
+    border-radius: 10px;
     overflow: hidden;
-    box-shadow: 0 14px 32px rgba(12, 31, 61, 0.16);
-    font-family: var(--font-primary, 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.14);
+    font-family: var(--font-primary, 'Plus Jakarta Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif);
     user-select: none;
     box-sizing: border-box;
     text-align: left;
 }
 
-.alumni-ustp-gold-bar {
-    height: 1.05cqw;
-    width: 100%;
-    background: linear-gradient(90deg, #d9a420 0%, #f5c542 50%, #eab308 100%);
-    flex-shrink: 0;
-}
-
-/* ---- FRONT SIDE ---- */
-.alumni-ustp-front-header {
-    position: relative;
-    height: 15.6cqw;
-    padding: 0 4.6cqw;
-    background: linear-gradient(130deg, #08162b 0%, #0c1f3d 58%, #163767 100%);
-    display: flex;
-    align-items: center;
-    gap: 3cqw;
-    flex-shrink: 0;
-    overflow: hidden;
-}
-
-.alumni-ustp-front-header-glow {
+/* ---- FRONT SIDE (Original Design, Fixed Non-Overlapping Layout) ---- */
+.alumni-ustp-front-blob-bl {
     position: absolute;
-    right: -6cqw;
-    top: -8cqw;
-    width: 28cqw;
-    height: 28cqw;
+    left: -11%;
+    bottom: -16%;
+    width: 38%;
+    height: 64%;
+    background: #f9ebaa;
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(245, 197, 66, 0.22) 0%, rgba(245, 197, 66, 0) 70%);
     pointer-events: none;
 }
 
-.alumni-ustp-front-logo-wrap {
-    position: relative;
-    z-index: 2;
-    width: 11.2cqw;
-    height: 11.2cqw;
-    border-radius: 1.8cqw;
-    background: #ffffff;
-    padding: 0.7cqw;
-    flex-shrink: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    box-shadow: 0 0.6cqw 1.8cqw rgba(0, 0, 0, 0.28);
+.alumni-ustp-front-dot-yellow {
+    position: absolute;
+    left: 29%;
+    top: 4%;
+    width: 6%;
+    height: 9.5%;
+    background: #f7e69b;
+    border-radius: 50%;
+    pointer-events: none;
 }
 
-.alumni-ustp-front-logo-wrap img {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
-    display: block;
+.alumni-ustp-front-dot-slate {
+    position: absolute;
+    left: 32.3%;
+    top: 10.2%;
+    width: 4.6%;
+    height: 7.3%;
+    background: #92a1b6;
+    border-radius: 50%;
+    pointer-events: none;
 }
 
-.alumni-ustp-front-brand {
-    position: relative;
-    z-index: 2;
-    min-width: 0;
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 0.55cqw;
+.alumni-ustp-front-slate-shape {
+    position: absolute;
+    left: 36.5%;
+    top: -22%;
+    width: 34.5%;
+    height: 48%;
+    background: #8f9fb4;
+    border-radius: 6cqw;
+    transform: rotate(-16deg);
+    pointer-events: none;
 }
 
-.alumni-ustp-front-brand-title {
-    font-size: 3.05cqw;
-    font-weight: 800;
-    letter-spacing: 0.1cqw;
-    line-height: 1.1;
-    color: #f5c542;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.alumni-ustp-front-brand-sub {
-    font-size: 1.85cqw;
-    font-weight: 600;
-    letter-spacing: 0.08cqw;
-    line-height: 1.15;
-    color: rgba(255, 255, 255, 0.88);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.alumni-ustp-front-body {
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 3.4cqw 4.6cqw 3.2cqw;
-    background: radial-gradient(circle at 96% 92%, rgba(245, 197, 66, 0.11), transparent 44%), #ffffff;
-    display: flex;
-    align-items: stretch;
-    gap: 4cqw;
+.alumni-ustp-front-corner-br {
+    position: absolute;
+    right: -11%;
+    bottom: -18%;
+    width: 23%;
+    height: 33%;
+    background: #f1d86e;
+    border-radius: 50%;
+    pointer-events: none;
 }
 
 .alumni-ustp-front-photo-frame {
-    width: 25.6cqw;
-    height: 29.8cqw;
-    align-self: center;
-    flex-shrink: 0;
-    border: 0.45cqw solid #1b365d;
-    border-radius: 2.2cqw;
-    background: #f1f5f9;
+    position: absolute;
+    left: 5.5%;
+    top: 14%;
+    width: 27.5%;
+    height: 48%;
+    border: 0.42cqw solid #8f9db1;
+    border-radius: 2.4cqw;
+    background: #ffffff;
     overflow: hidden;
-    box-shadow: 0 1.2cqw 2.8cqw rgba(12, 31, 61, 0.14);
+    z-index: 2;
     display: flex;
     align-items: center;
     justify-content: center;
+    box-shadow: 0 0.8cqw 2cqw rgba(15, 23, 42, 0.08);
 }
 
 .alumni-ustp-front-photo-img {
@@ -4455,346 +4417,236 @@ select.minimal-input:disabled {
     display: flex;
     align-items: center;
     justify-content: center;
-    background: linear-gradient(135deg, #0c1f3d 0%, #1b365d 100%);
-    color: #f5c542;
-    font-size: 7.4cqw;
+    background: #e2e8f0;
+    color: #475569;
+    font-size: 6.8cqw;
     font-weight: 800;
-    letter-spacing: 0.15cqw;
+    letter-spacing: 0.1cqw;
 }
 
-.alumni-ustp-front-info {
-    flex: 1 1 auto;
-    min-width: 0;
+.alumni-ustp-front-logo-wrap {
+    position: absolute;
+    right: 5%;
+    top: 7.5%;
+    width: 19.5%;
+    aspect-ratio: 1 / 1;
+    background: #ffffff;
+    z-index: 2;
     display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    padding: 0.4cqw 0;
-}
-
-.alumni-ustp-front-top-copy {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1.05cqw;
-    min-width: 0;
-}
-
-.alumni-ustp-front-member {
-    display: inline-flex;
     align-items: center;
-    padding: 0.55cqw 1.9cqw;
-    border-radius: 999px;
-    background: #fef6dc;
-    border: 0.28cqw solid #f5c542;
-    color: #92400e;
-    font-size: 1.85cqw;
-    font-weight: 800;
-    letter-spacing: 0.12cqw;
-    line-height: 1.1;
+    justify-content: center;
+}
+
+.alumni-ustp-front-logo-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+}
+
+.alumni-ustp-front-text-block {
+    position: absolute;
+    left: 36.5%;
+    right: 5.5%;
+    top: 43%;
+    bottom: 8%;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    color: #334155;
 }
 
 .alumni-ustp-front-name {
-    font-size: 3.65cqw;
+    font-size: 3.45cqw;
     font-weight: 800;
-    letter-spacing: -0.02cqw;
-    line-height: 1.15;
-    color: #0c1f3d;
+    letter-spacing: 0.06cqw;
+    line-height: 1.18;
+    color: #293545;
     width: 100%;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
     word-break: break-word;
-}
-
-.alumni-ustp-front-course {
-    font-size: 2.05cqw;
-    font-weight: 600;
-    line-height: 1.25;
-    color: #475569;
-    width: 100%;
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-    word-break: break-word;
-}
-
-.alumni-ustp-front-meta-strip {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 2cqw;
-    padding: 1.45cqw 2.2cqw;
-    border-radius: 1.6cqw;
-    background: #f8fafc;
-    border: 0.25cqw solid #e2e8f0;
-}
-
-.alumni-ustp-front-id-col {
-    display: flex;
-    flex-direction: column;
-    gap: 0.3cqw;
-    min-width: 0;
-}
-
-.alumni-ustp-front-meta-lbl {
-    font-size: 1.55cqw;
-    font-weight: 700;
-    letter-spacing: 0.08cqw;
-    color: #64748b;
-    line-height: 1.1;
 }
 
 .alumni-ustp-front-id-num {
-    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
+    font-size: 2.85cqw;
+    font-weight: 700;
+    letter-spacing: 0.14cqw;
+    line-height: 1.2;
+    color: #475569;
+    margin-top: 1.15cqw;
+}
+
+.alumni-ustp-front-member {
     font-size: 2.85cqw;
     font-weight: 800;
-    letter-spacing: 0.06cqw;
-    color: #0c1f3d;
-    line-height: 1.15;
-    white-space: nowrap;
+    letter-spacing: 0.12cqw;
+    line-height: 1.2;
+    color: #334155;
+    margin-top: 1.2cqw;
 }
 
 .alumni-ustp-front-batch {
-    flex-shrink: 0;
-    padding: 0.85cqw 2cqw;
-    border-radius: 1.2cqw;
-    background: #0c1f3d;
-    color: #f5c542;
-    font-size: 2.05cqw;
-    font-weight: 800;
-    letter-spacing: 0.08cqw;
-    line-height: 1.1;
-    white-space: nowrap;
-}
-
-.alumni-ustp-front-footer {
-    height: 5.8cqw;
-    padding: 0 4.6cqw;
-    background: #08162b;
-    border-top: 0.35cqw solid rgba(245, 197, 66, 0.55);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 2cqw;
-    flex-shrink: 0;
-    font-size: 1.52cqw;
-    font-weight: 600;
-    letter-spacing: 0.05cqw;
-    color: rgba(255, 255, 255, 0.84);
-    white-space: nowrap;
-}
-
-.alumni-ustp-front-footer > span:first-child {
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.alumni-ustp-front-footer-tag {
-    color: #f5c542;
-    font-weight: 800;
+    font-size: 2.5cqw;
+    font-weight: 700;
     letter-spacing: 0.1cqw;
-    flex-shrink: 0;
+    line-height: 1.2;
+    color: #475569;
+    margin-top: 0.65cqw;
 }
 
-/* ---- BACK SIDE ---- */
-.alumni-ustp-back-header {
-    height: 9.8cqw;
-    padding: 0 4.6cqw;
-    background: linear-gradient(130deg, #08162b 0%, #0c1f3d 65%, #163767 100%);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 2.5cqw;
-    flex-shrink: 0;
+/* ---- BACK SIDE (Original Design, Fixed Non-Overlapping Layout) ---- */
+.alumni-ustp-back-accent-tl {
+    position: absolute;
+    left: -9%;
+    top: -16%;
+    width: 19%;
+    height: 29%;
+    background: #b5c1d0;
+    border-radius: 50%;
+    pointer-events: none;
+}
+
+.alumni-ustp-back-accent-br {
+    position: absolute;
+    right: -10%;
+    bottom: 16%;
+    width: 14.5%;
+    height: 30%;
+    background: #b0bcc9;
+    border-radius: 50%;
+    pointer-events: none;
 }
 
 .alumni-ustp-back-header-left {
-    font-size: 2.75cqw;
+    position: absolute;
+    left: 6.5%;
+    top: 7.5%;
+    width: 41%;
+    z-index: 2;
+    font-size: 2.95cqw;
     font-weight: 800;
-    letter-spacing: 0.22cqw;
-    color: #ffffff;
+    letter-spacing: 0.24cqw;
+    line-height: 1.15;
+    color: #3f4a57;
     white-space: nowrap;
 }
 
-.alumni-ustp-back-header-tag {
-    font-size: 1.75cqw;
-    font-weight: 800;
-    letter-spacing: 0.12cqw;
-    color: #f5c542;
-    white-space: nowrap;
-}
-
-.alumni-ustp-back-body {
-    flex: 1 1 auto;
-    min-height: 0;
-    padding: 2.8cqw 4.6cqw 2.6cqw;
-    background: #ffffff;
-    display: grid;
-    grid-template-columns: minmax(0, 1.58fr) minmax(0, 1fr);
-    gap: 3.2cqw;
-    align-items: stretch;
-}
-
-.alumni-ustp-back-details {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 1.15cqw;
-    padding-right: 2.6cqw;
-    border-right: 0.25cqw solid #e2e8f0;
-}
-
-.alumni-ustp-back-pair {
-    display: grid;
-    grid-template-columns: 0.85fr 1.15fr;
-    gap: 2cqw;
-}
-
-.alumni-ustp-back-field {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25cqw;
-    min-width: 0;
-}
-
-.alumni-ustp-back-lbl {
-    font-size: 1.55cqw;
-    font-weight: 800;
-    letter-spacing: 0.07cqw;
-    color: #64748b;
-    line-height: 1.1;
-}
-
-.alumni-ustp-back-val {
-    font-size: 2.18cqw;
+.alumni-ustp-back-header-right {
+    position: absolute;
+    left: 50%;
+    right: 5%;
+    top: 6.2%;
+    z-index: 2;
+    text-align: right;
+    font-size: 1.72cqw;
     font-weight: 700;
-    color: #0f172a;
-    line-height: 1.22;
+    line-height: 1.32;
+    color: #4f5b69;
     word-break: break-word;
 }
 
-.alumni-ustp-back-val.is-clamp-2 {
+.alumni-ustp-back-details {
+    position: absolute;
+    left: 6.5%;
+    width: 55.5%;
+    top: 21.5%;
+    bottom: 5.5%;
+    z-index: 2;
+    color: #334155;
+    font-size: 2.15cqw;
+    line-height: 1.3;
+    font-weight: 700;
+    overflow: hidden;
+}
+
+.alumni-ustp-back-row {
+    margin-bottom: 0.72cqw;
+    word-break: break-word;
+}
+
+.alumni-ustp-back-row--tight {
+    margin-bottom: 0.28cqw;
+}
+
+.alumni-ustp-back-row--clamp {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
 
-.alumni-ustp-back-emergency {
-    margin-top: 0.3cqw;
-    padding: 1.15cqw 1.65cqw;
-    border-radius: 1.3cqw;
-    background: #fefce8;
-    border: 0.22cqw solid #fde68a;
-    border-left: 0.7cqw solid #f5c542;
-    display: flex;
-    flex-direction: column;
-    gap: 0.28cqw;
+.alumni-ustp-back-lbl {
+    color: #475569;
+    font-weight: 800;
+}
+
+.alumni-ustp-back-indent {
+    padding-left: 2.2cqw;
 }
 
 .alumni-ustp-back-em-lbl {
-    font-size: 1.48cqw;
+    margin-top: 1.15cqw;
+    margin-bottom: 0.35cqw;
+    font-size: 1.85cqw;
     font-weight: 800;
-    letter-spacing: 0.05cqw;
-    color: #92400e;
-    line-height: 1.15;
+    color: #475569;
+    line-height: 1.2;
 }
 
 .alumni-ustp-back-em-val {
-    font-size: 2.15cqw;
-    font-weight: 800;
-    color: #0c1f3d;
-    line-height: 1.2;
+    padding-left: 2.2cqw;
+    margin-bottom: 0.35cqw;
+    font-size: 2.12cqw;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
-.alumni-ustp-back-em-num {
-    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Consolas, monospace);
-    font-size: 2.05cqw;
-    font-weight: 700;
-    color: #334155;
-    line-height: 1.15;
-}
-
-.alumni-ustp-back-side {
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    gap: 2cqw;
-}
-
-.alumni-ustp-back-cert {
-    padding: 1.6cqw 1.8cqw;
-    border-radius: 1.5cqw;
-    background: #f8fafc;
-    border: 0.22cqw solid #dbe5ee;
-    border-top: 0.55cqw solid #0c1f3d;
-    font-size: 1.75cqw;
-    font-weight: 600;
-    line-height: 1.36;
-    color: #334155;
-    text-align: center;
-    word-break: break-word;
-}
-
-.alumni-ustp-back-cert strong {
-    display: block;
-    margin-top: 0.45cqw;
-    font-size: 1.82cqw;
-    font-weight: 800;
-    color: #0c1f3d;
-}
-
 .alumni-ustp-back-sig-block {
+    position: absolute;
+    left: 65%;
+    right: 5%;
+    bottom: 7%;
+    z-index: 2;
     text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    padding-bottom: 0.4cqw;
+    color: #334155;
 }
 
 .alumni-ustp-back-sig-line {
-    width: 86%;
-    border-bottom: 0.28cqw solid #0c1f3d;
-    margin-bottom: 0.9cqw;
+    width: 88%;
+    margin: 0 auto 0.8cqw;
+    border-bottom: 0.24cqw solid #64748b;
     padding-bottom: 0.2cqw;
 }
 
 .alumni-ustp-back-sig-svg {
-    width: 66%;
+    width: 72%;
     height: auto;
     display: block;
-    margin: 0 auto -0.6cqw;
+    margin: 0 auto -0.5cqw;
 }
 
 .alumni-ustp-back-sig-name {
-    font-size: 2.05cqw;
+    font-size: 2.02cqw;
     font-weight: 800;
-    color: #0c1f3d;
     line-height: 1.2;
+    color: #334155;
     word-break: break-word;
 }
 
 .alumni-ustp-back-sig-title {
-    font-size: 1.58cqw;
+    font-size: 1.62cqw;
     font-weight: 700;
-    color: #64748b;
-    line-height: 1.22;
-    margin-top: 0.3cqw;
+    line-height: 1.24;
+    color: #5a6470;
+    margin-top: 0.32cqw;
     word-break: break-word;
-}
-
-.alumni-ustp-back-bottom-bar {
-    height: 1.7cqw;
-    width: 100%;
-    background: linear-gradient(90deg, #0c1f3d 0%, #163767 75%, #f5c542 100%);
-    flex-shrink: 0;
 }
 
 .alumni-my-id-footer {

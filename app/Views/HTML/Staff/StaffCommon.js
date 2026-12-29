@@ -791,11 +791,6 @@ function populateAlumniDigitalIdModal(data) {
     setElText('digitalIdBatch', `BATCH ${batchYear}`);
     setElText('digitalIdAvatar', initials);
 
-    const campusClean = String(data.campus || '').trim().toUpperCase();
-    setElText('digitalIdCampusLabel', campusClean ? `${campusClean} CAMPUS · OFFICIAL ALUMNI ID` : 'OFFICIAL ALUMNI IDENTIFICATION');
-    const courseUpper = String(data.course || '').trim().toUpperCase();
-    setElText('digitalIdFrontCourse', courseUpper || String(data.college || '').trim().toUpperCase() || 'USTP ALUMNUS');
-
     const logoEl = document.getElementById('digitalIdOfficialLogo');
     if (logoEl && data.logo_url) {
         logoEl.src = data.logo_url;
@@ -833,7 +828,7 @@ function populateAlumniDigitalIdModal(data) {
     setElText('digitalIdEmergencyNumber', String(data.emergency_contact_number || '').trim() || '—');
 
     const assocName = String(data.assoc_name || '').trim() || 'USTP ALUMNI ASSOCIATION';
-    const signatoryName = String(data.signatory_name || '').trim() || 'AUTHORIZED SIGNATORY';
+    const signatoryName = String(data.signatory_name || '').trim() || 'ALUMNI ASSOCIATION PRESIDENT';
     const signatoryTitle = String(data.signatory_title || '').trim() || assocName;
     setElText('digitalIdAssocName', assocName.toUpperCase());
     setElText('digitalIdSignatoryName', signatoryName.toUpperCase());

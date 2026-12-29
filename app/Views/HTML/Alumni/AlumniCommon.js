@@ -472,44 +472,26 @@ function ensureMyAlumniDigitalIdModal() {
                                 <span class="alumni-my-id-side-pill">FRONT SIDE</span>
                             </div>
                             <div class="alumni-ustp-card alumni-ustp-front">
-                                <div class="alumni-ustp-front-header">
-                                    <div class="alumni-ustp-front-header-glow" aria-hidden="true"></div>
-                                    <div class="alumni-ustp-front-logo-wrap">
-                                        <img id="myIdOfficialLogo" src="../images/ustp-alumni-logo.jpg" alt="USTP Alumni Association Logo">
-                                    </div>
-                                    <div class="alumni-ustp-front-brand">
-                                        <div class="alumni-ustp-front-brand-title">USTP ALUMNI ASSOCIATION</div>
-                                        <div class="alumni-ustp-front-brand-sub" id="myIdCampusLabel">OFFICIAL ALUMNI IDENTIFICATION</div>
-                                    </div>
-                                </div>
-                                <div class="alumni-ustp-gold-bar" aria-hidden="true"></div>
+                                <div class="alumni-ustp-front-blob-bl" aria-hidden="true"></div>
+                                <div class="alumni-ustp-front-dot-yellow" aria-hidden="true"></div>
+                                <div class="alumni-ustp-front-dot-slate" aria-hidden="true"></div>
+                                <div class="alumni-ustp-front-slate-shape" aria-hidden="true"></div>
+                                <div class="alumni-ustp-front-corner-br" aria-hidden="true"></div>
 
-                                <div class="alumni-ustp-front-body">
-                                    <div class="alumni-ustp-front-photo-frame">
-                                        <img id="myIdPhotoImg" class="alumni-ustp-front-photo-img" src="" alt="Alumni Photograph" hidden>
-                                        <div id="myIdAvatarFallback" class="alumni-ustp-front-photo-fallback">GV</div>
-                                    </div>
-
-                                    <div class="alumni-ustp-front-info">
-                                        <div class="alumni-ustp-front-top-copy">
-                                            <div class="alumni-ustp-front-member">LIFETIME MEMBER</div>
-                                            <div class="alumni-ustp-front-name" id="myIdFullName">—</div>
-                                            <div class="alumni-ustp-front-course" id="myIdFrontCourse">—</div>
-                                        </div>
-
-                                        <div class="alumni-ustp-front-meta-strip">
-                                            <div class="alumni-ustp-front-id-col">
-                                                <span class="alumni-ustp-front-meta-lbl">ALUMNI ID NO.</span>
-                                                <span class="alumni-ustp-front-id-num" id="myIdNumber">—</span>
-                                            </div>
-                                            <div class="alumni-ustp-front-batch" id="myIdBatch">BATCH —</div>
-                                        </div>
-                                    </div>
+                                <div class="alumni-ustp-front-photo-frame">
+                                    <img id="myIdPhotoImg" class="alumni-ustp-front-photo-img" src="" alt="Alumni Photograph" hidden>
+                                    <div id="myIdAvatarFallback" class="alumni-ustp-front-photo-fallback">GV</div>
                                 </div>
 
-                                <div class="alumni-ustp-front-footer">
-                                    <span>UNIVERSITY OF SCIENCE AND TECHNOLOGY OF SOUTHERN PHILIPPINES</span>
-                                    <span class="alumni-ustp-front-footer-tag">VERIFIED</span>
+                                <div class="alumni-ustp-front-logo-wrap">
+                                    <img id="myIdOfficialLogo" src="../images/ustp-alumni-logo.jpg" alt="USTP Alumni Association Logo">
+                                </div>
+
+                                <div class="alumni-ustp-front-text-block">
+                                    <div class="alumni-ustp-front-name" id="myIdFullName">—</div>
+                                    <div class="alumni-ustp-front-id-num" id="myIdNumber">—</div>
+                                    <div class="alumni-ustp-front-member">LIFETIME MEMBER</div>
+                                    <div class="alumni-ustp-front-batch" id="myIdBatch">BATCH —</div>
                                 </div>
                             </div>
                         </div>
@@ -520,63 +502,37 @@ function ensureMyAlumniDigitalIdModal() {
                                 <span class="alumni-my-id-side-pill is-back">BACK SIDE</span>
                             </div>
                             <div class="alumni-ustp-card alumni-ustp-back">
-                                <div class="alumni-ustp-back-header">
-                                    <span class="alumni-ustp-back-header-left">PERSONAL DETAILS</span>
-                                    <span class="alumni-ustp-back-header-tag">OFFICIAL RECORD</span>
-                                </div>
-                                <div class="alumni-ustp-gold-bar" aria-hidden="true"></div>
+                                <div class="alumni-ustp-back-accent-tl" aria-hidden="true"></div>
+                                <div class="alumni-ustp-back-accent-br" aria-hidden="true"></div>
 
-                                <div class="alumni-ustp-back-body">
-                                    <div class="alumni-ustp-back-details">
-                                        <div class="alumni-ustp-back-pair">
-                                            <div class="alumni-ustp-back-field">
-                                                <span class="alumni-ustp-back-lbl">SEX</span>
-                                                <span class="alumni-ustp-back-val" id="myIdSex">—</span>
-                                            </div>
-                                            <div class="alumni-ustp-back-field">
-                                                <span class="alumni-ustp-back-lbl">BIRTHDATE</span>
-                                                <span class="alumni-ustp-back-val" id="myIdBirthdate">—</span>
-                                            </div>
-                                        </div>
-                                        <div class="alumni-ustp-back-field">
-                                            <span class="alumni-ustp-back-lbl">DEGREE / PROGRAM</span>
-                                            <span class="alumni-ustp-back-val is-clamp-2" id="myIdCourse">—</span>
-                                        </div>
-                                        <div class="alumni-ustp-back-field">
-                                            <span class="alumni-ustp-back-lbl">CONTACT NUMBER</span>
-                                            <span class="alumni-ustp-back-val" id="myIdContact">—</span>
-                                        </div>
-                                        <div class="alumni-ustp-back-field">
-                                            <span class="alumni-ustp-back-lbl">HOME ADDRESS</span>
-                                            <span class="alumni-ustp-back-val is-clamp-2" id="myIdAddress">—</span>
-                                        </div>
-                                        <div class="alumni-ustp-back-emergency">
-                                            <span class="alumni-ustp-back-em-lbl">IN CASE OF EMERGENCY, PLEASE CONTACT</span>
-                                            <div class="alumni-ustp-back-em-val" id="myIdEmergencyName">—</div>
-                                            <div class="alumni-ustp-back-em-num" id="myIdEmergencyNumber">—</div>
-                                        </div>
-                                    </div>
-
-                                    <div class="alumni-ustp-back-side">
-                                        <div class="alumni-ustp-back-cert">
-                                            THE BEARER WHOSE PICTURE APPEARS HEREIN IS A BONA FIDE MEMBER OF
-                                            <strong id="myIdAssocName">USTP ALUMNI ASSOCIATION</strong>.
-                                        </div>
-
-                                        <div class="alumni-ustp-back-sig-block">
-                                            <div class="alumni-ustp-back-sig-line">
-                                                <svg class="alumni-ustp-back-sig-svg" viewBox="0 0 140 52" aria-hidden="true">
-                                                    <path d="M22,38 C28,12 42,6 44,18 C46,28 32,36 30,26 C28,18 46,16 56,14 C54,28 50,42 54,44 C58,46 66,22 72,20 C76,18 70,36 78,34 C84,32 90,22 96,24 C100,25 94,35 104,33 C112,31 118,27 128,26" fill="none" stroke="#1b365d" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-                                                    <path d="M40,42 C62,38 88,36 118,39" fill="none" stroke="#1b365d" stroke-width="1.3" stroke-linecap="round"/>
-                                                </svg>
-                                            </div>
-                                            <div class="alumni-ustp-back-sig-name" id="myIdSignatoryName">AUTHORIZED SIGNATORY</div>
-                                            <div class="alumni-ustp-back-sig-title" id="myIdSignatoryTitle">USTP ALUMNI ASSOCIATION</div>
-                                        </div>
-                                    </div>
+                                <div class="alumni-ustp-back-header-left">PERSONAL DETAILS</div>
+                                <div class="alumni-ustp-back-header-right">
+                                    THE BEARER WHOSE PICTURE APPEARS HEREIN<br>
+                                    IS A BONA FIDE MEMBER OF <span id="myIdAssocName">USTP ALUMNI ASSOCIATION</span>
                                 </div>
 
-                                <div class="alumni-ustp-back-bottom-bar" aria-hidden="true"></div>
+                                <div class="alumni-ustp-back-details">
+                                    <div class="alumni-ustp-back-row"><span class="alumni-ustp-back-lbl">SEX:</span> <span id="myIdSex">—</span></div>
+                                    <div class="alumni-ustp-back-row"><span class="alumni-ustp-back-lbl">BIRTHDATE:</span> <span id="myIdBirthdate">—</span></div>
+                                    <div class="alumni-ustp-back-row alumni-ustp-back-row--clamp"><span class="alumni-ustp-back-lbl">DEGREE/PROGRAM:</span> <span id="myIdCourse">—</span></div>
+                                    <div class="alumni-ustp-back-row"><span class="alumni-ustp-back-lbl">CONTACT NUMBER:</span> <span id="myIdContact">—</span></div>
+                                    <div class="alumni-ustp-back-row alumni-ustp-back-row--tight"><span class="alumni-ustp-back-lbl">HOME ADDRESS:</span></div>
+                                    <div class="alumni-ustp-back-row alumni-ustp-back-indent alumni-ustp-back-row--clamp" id="myIdAddress">—</div>
+                                    <div class="alumni-ustp-back-row alumni-ustp-back-em-lbl">IN CASE OF EMERGENCY, PLEASE CONTACT:</div>
+                                    <div class="alumni-ustp-back-row alumni-ustp-back-em-val" id="myIdEmergencyName">—</div>
+                                    <div class="alumni-ustp-back-row alumni-ustp-back-em-val" id="myIdEmergencyNumber">—</div>
+                                </div>
+
+                                <div class="alumni-ustp-back-sig-block">
+                                    <div class="alumni-ustp-back-sig-line">
+                                        <svg class="alumni-ustp-back-sig-svg" viewBox="0 0 140 52" aria-hidden="true">
+                                            <path d="M22,38 C28,12 42,6 44,18 C46,28 32,36 30,26 C28,18 46,16 56,14 C54,28 50,42 54,44 C58,46 66,22 72,20 C76,18 70,36 78,34 C84,32 90,22 96,24 C100,25 94,35 104,33 C112,31 118,27 128,26" fill="none" stroke="#3f4650" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+                                            <path d="M40,42 C62,38 88,36 118,39" fill="none" stroke="#3f4650" stroke-width="1.3" stroke-linecap="round"/>
+                                        </svg>
+                                    </div>
+                                    <div class="alumni-ustp-back-sig-name" id="myIdSignatoryName">ALUMNI ASSOCIATION PRESIDENT</div>
+                                    <div class="alumni-ustp-back-sig-title" id="myIdSignatoryTitle">USTP ALUMNI ASSOCIATION</div>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -978,11 +934,6 @@ function populateMyAlumniDigitalId(data) {
     setTxt('myIdBatch', `BATCH ${batchYear}`);
     setTxt('myIdAvatarFallback', initials);
 
-    const campusClean = String(data.campus || '').trim().toUpperCase();
-    setTxt('myIdCampusLabel', campusClean ? `${campusClean} CAMPUS · OFFICIAL ALUMNI ID` : 'OFFICIAL ALUMNI IDENTIFICATION');
-    const courseUpper = String(data.course || '').trim().toUpperCase();
-    setTxt('myIdFrontCourse', courseUpper || String(data.college || '').trim().toUpperCase() || 'USTP ALUMNUS');
-
     const logoEl = document.getElementById('myIdOfficialLogo');
     if (logoEl && data.logo_url) {
         logoEl.src = data.logo_url;
@@ -1018,7 +969,7 @@ function populateMyAlumniDigitalId(data) {
     setTxt('myIdEmergencyNumber', String(data.emergency_contact_number || '').trim() || '—');
 
     const assocName = String(data.assoc_name || '').trim() || 'USTP ALUMNI ASSOCIATION';
-    const signatoryName = String(data.signatory_name || '').trim() || 'AUTHORIZED SIGNATORY';
+    const signatoryName = String(data.signatory_name || '').trim() || 'ALUMNI ASSOCIATION PRESIDENT';
     const signatoryTitle = String(data.signatory_title || '').trim() || assocName;
     setTxt('myIdAssocName', assocName.toUpperCase());
     setTxt('myIdSignatoryName', signatoryName.toUpperCase());
