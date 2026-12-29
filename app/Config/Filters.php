@@ -2,6 +2,7 @@
 
 namespace Config;
 
+use App\Filters\ActivityNavigationFilter;
 use App\Filters\CsrfTokenResponseFilter;
 use App\Filters\RoleFilter;
 use App\Filters\SupabaseAuthFilter;
@@ -40,6 +41,7 @@ class Filters extends BaseFilters
         'auth'          => SupabaseAuthFilter::class,
         'role'          => RoleFilter::class,
         'csrftoken'     => CsrfTokenResponseFilter::class,
+        'auditnav'      => ActivityNavigationFilter::class,
     ];
 
     /**
@@ -85,6 +87,7 @@ class Filters extends BaseFilters
         'after' => [
             // 'honeypot',
             'csrftoken',
+            'auditnav',
             'secureheaders',
         ],
     ];

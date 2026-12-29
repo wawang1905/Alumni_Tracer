@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Models\Activity_Model;
 use CodeIgniter\Filters\FilterInterface;
 use CodeIgniter\HTTP\IncomingRequest;
 use CodeIgniter\HTTP\RequestInterface;
@@ -41,6 +42,20 @@ class RoleFilter implements FilterInterface
         $allowedRoles = $this->expandAllowedRoles(is_array($arguments) ? $arguments : []);
 
         if ($allowedRoles !== [] && ! in_array($userRole, $allowedRoles, true)) {
+            Activity_Model::recordSecurity(
+                'Unauthorized Role Access Denied',
+                'security',
+                sprintf('Role "%s" attempted to access restricted route /%s', $userRole ?: 'unknown', trim($request->getUri()->getPath(), '/')),
+                [
+                    'user'           => $authUser,
+                    'status'         => 'blocked',
+                    'http_status'    => 403,
+                    'required_roles' => $allowedRoles,
+                    'route'          => '/' . ltrim($request->getUri()->getPath(), '/'),
+                    'http_method'    => strtoupper($request->getMethod()),
+                ],
+                $request
+            );
             return $this->forbiddenResponse($request, $userRole, 'Forbidden. You do not have permission to access this resource.');
         }
 
@@ -50,6 +65,19 @@ class RoleFilter implements FilterInterface
             && ($userRole === 'coordinator' || is_staff_role($userRole))
             && ! empty($authUser['must_change_password'])
         ) {
+            Activity_Model::recordSecurity(
+                'Access Blocked Pending First-Login Password Setup',
+                'authentication',
+                sprintf('Blocked access to /%s until temporary password is changed', trim($request->getUri()->getPath(), '/')),
+                [
+                    'user'        => $authUser,
+                    'status'      => 'blocked',
+                    'http_status' => 403,
+                    'route'       => '/' . ltrim($request->getUri()->getPath(), '/'),
+                    'http_method' => strtoupper($request->getMethod()),
+                ],
+                $request
+            );
             if ($this->expectsHtmlRedirect($request)) {
                 return redirect()->to(base_url('/'));
             }
@@ -67,10 +95,23 @@ class RoleFilter implements FilterInterface
             $scopeService = new \App\Services\AssignmentScopeService();
             $scope = $scopeService->resolveCurrentUserScope();
             if ($scopeService->isDeniedScope($scope)) {
+                $message = (string) ($scope['message'] ?? 'Your assignment is no longer valid. Please contact an administrator.');
+                Activity_Model::recordSecurity(
+                    'Session Terminated (Invalid Scope Assignment)',
+                    'security',
+                    $message,
+                    [
+                        'user'        => $authUser,
+                        'status'      => 'blocked',
+                        'http_status' => 403,
+                        'route'       => '/' . ltrim($request->getUri()->getPath(), '/'),
+                        'http_method' => strtoupper($request->getMethod()),
+                    ],
+                    $request
+                );
                 session()->remove('auth_user');
                 session()->remove('supabase_session');
 
-                $message = (string) ($scope['message'] ?? 'Your assignment is no longer valid. Please contact an administrator.');
                 if ($this->expectsHtmlRedirect($request)) {
                     return redirect()->to(base_url('/'));
                 }

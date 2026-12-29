@@ -15,7 +15,7 @@ class SystemMonitoringService
     private static bool $recording = false;
     private static bool $schemaChecked = false;
 
-    private const SENSITIVE_KEY_PATTERN = '/(password|passwd|secret|token|jwt|otp|refresh_token|access_token|authorization|cookie|csrf|api_key|private_key|database_url|db_pass|smtp_pass|x-goog-api-key)/i';
+    private const SENSITIVE_KEY_PATTERN = '/(password|passwd|secret|token|jwt|otp|verification_code|recovery_link|action_link|refresh_token|access_token|authorization|cookie|csrf|api_key|apikey|private_key|database_url|db_pass|smtp_pass|session_id|phpsessid|ci_session|x-goog-api-key)/i';
 
     public static function getCorrelationId(): string
     {
@@ -65,12 +65,13 @@ class SystemMonitoringService
 
     public static function sanitizeString(string $text, int $maxLength = 4000): string
     {
-        // Redact postgres/http credential URIs, Bearer tokens, URL API keys, JWTs, and sensitive inline key/value pairs
+        // Redact postgres/http credential URIs, Bearer tokens, URL API/recovery keys, Supabase keys, JWTs, and sensitive inline key/value pairs
         $clean = preg_replace('/(postgres(?:ql)?:\/\/[^:\s]+:)([^@\s]+)(@)/i', '$1[REDACTED]$3', $text) ?? $text;
         $clean = preg_replace('/(Bearer\s+)[A-Za-z0-9\-._~+\/]+=*/i', '$1[REDACTED]', $clean) ?? $clean;
-        $clean = preg_replace('/([?&](?:key|api_key|apikey|token|access_token|refresh_token)=)([^&\s"\']+)/i', '$1[REDACTED]', $clean) ?? $clean;
+        $clean = preg_replace('/([?&](?:key|api_key|apikey|token|token_hash|access_token|refresh_token|code)=)([^&\s"\']+)/i', '$1[REDACTED]', $clean) ?? $clean;
+        $clean = preg_replace('/\bsb_(?:secret|publishable)_[A-Za-z0-9_\-]+\b/', '[REDACTED_KEY]', $clean) ?? $clean;
         $clean = preg_replace('/\beyJ[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\b/', '[REDACTED_JWT]', $clean) ?? $clean;
-        $clean = preg_replace('/("?(?:password|passwd|secret|token|jwt|otp|refresh_token|access_token|api_key)"?\s*[:=]\s*["\']?)([^"\'\s,}]+)/i', '$1[REDACTED]', $clean) ?? $clean;
+        $clean = preg_replace('/("?(?:password|passwd|new_password|current_password|confirm_password|secret|token|reset_token|recovery_link|action_link|jwt|otp|email_otp|verification_code|refresh_token|access_token|api_key|session_id|phpsessid|ci_session)"?\s*[:=]\s*["\']?)([^"\'\s,}]+)/i', '$1[REDACTED]', $clean) ?? $clean;
         if (mb_strlen($clean) > $maxLength) {
             $clean = mb_substr($clean, 0, $maxLength) . '...[truncated]';
         }
@@ -348,15 +349,40 @@ class SystemMonitoringService
         }
         $actWhereSql = $actWhere !== [] ? ('WHERE ' . implode(' AND ', $actWhere)) : '';
 
+        $hasExtended = \App\Models\Activity_Model::hasExtendedAuditColumns($db);
+        $eventTypeExpr = $hasExtended
+            ? "LOWER(COALESCE(NULLIF(event_type, ''), NULLIF(details->>'event_type', ''), 'action'))"
+            : "LOWER(COALESCE(NULLIF(details->>'event_type', ''), 'action'))";
+        $unauthorizedCond = "(LOWER(COALESCE(status, 'success')) = 'blocked' OR {$eventTypeExpr} = 'security' OR LOWER(COALESCE(module, category, '')) = 'security')";
+        $failedLoginCond = "(LOWER(COALESCE(module, category, '')) IN ('auth', 'authentication') AND (LOWER(action) LIKE '%login%' OR LOWER(action) LIKE '%logged in%') AND LOWER(COALESCE(status, 'success')) IN ('failed', 'blocked'))";
+
         $actStats = $db->query(
             "SELECT
                 COUNT(*)::int AS total_activities,
                 SUM(CASE WHEN LOWER(COALESCE(status, 'success')) = 'success' THEN 1 ELSE 0 END)::int AS successful_activities,
                 SUM(CASE WHEN LOWER(COALESCE(status, 'success')) IN ('failed', 'blocked') THEN 1 ELSE 0 END)::int AS failed_activities,
+                SUM(CASE WHEN LOWER(COALESCE(status, 'success')) = 'blocked' THEN 1 ELSE 0 END)::int AS blocked_activities,
+                SUM(CASE WHEN LOWER(COALESCE(status, 'success')) = 'warning' THEN 1 ELSE 0 END)::int AS warning_activities,
                 SUM(CASE WHEN LOWER(COALESCE(module, category, '')) IN ('auth', 'authentication') AND (LOWER(action) LIKE '%login%' OR LOWER(action) LIKE '%logged in%') AND LOWER(COALESCE(status, 'success')) = 'success' THEN 1 ELSE 0 END)::int AS successful_logins,
-                SUM(CASE WHEN LOWER(COALESCE(module, category, '')) IN ('auth', 'authentication') AND (LOWER(action) LIKE '%login%' OR LOWER(action) LIKE '%logged in%') AND LOWER(COALESCE(status, 'success')) IN ('failed', 'blocked') THEN 1 ELSE 0 END)::int AS failed_logins
+                SUM(CASE WHEN {$failedLoginCond} THEN 1 ELSE 0 END)::int AS failed_logins,
+                SUM(CASE WHEN {$unauthorizedCond} THEN 1 ELSE 0 END)::int AS unauthorized_attempts,
+                COUNT(DISTINCT CASE
+                    WHEN LOWER(COALESCE(user_role, user_type, '')) NOT IN ('guest', 'system')
+                     AND LOWER(COALESCE(NULLIF(user_name, ''), NULLIF(details->>'user_name', ''), '')) NOT IN ('', 'system', 'guest', 'anonymous')
+                    THEN CASE
+                        WHEN user_id IS NOT NULL AND user_id > 0 THEN 'id:' || user_id::text
+                        ELSE 'name:' || LOWER(COALESCE(NULLIF(details->>'user_email', ''), NULLIF(user_name, ''), NULLIF(details->>'user_name', '')))
+                    END
+                    ELSE NULL
+                END)::int AS recently_active_users
              FROM activities {$actWhereSql}",
             $actParams
+        )->getRowArray() ?? [];
+
+        $todayStart = date('Y-m-d') . ' 00:00:00';
+        $todayRow = $db->query(
+            'SELECT COUNT(*)::int AS cnt FROM activities WHERE created_at >= ?',
+            [$todayStart]
         )->getRowArray() ?? [];
 
         $errStats = $db->query(
@@ -391,6 +417,30 @@ class SystemMonitoringService
             $actParams
         )->getResultArray();
 
+        $mostAccessedModules = $db->query(
+            "SELECT COALESCE(NULLIF(LOWER(module), ''), NULLIF(LOWER(category), ''), 'general') AS module_label, COUNT(*)::int AS cnt
+             FROM activities {$actWhereSql}
+             GROUP BY module_label ORDER BY cnt DESC LIMIT 10",
+            $actParams
+        )->getResultArray();
+
+        $mostFrequentActions = $db->query(
+            "SELECT COALESCE(NULLIF(action, ''), 'unknown') AS action_label, COUNT(*)::int AS cnt
+             FROM activities {$actWhereSql}
+             GROUP BY action_label ORDER BY cnt DESC LIMIT 10",
+            $actParams
+        )->getResultArray();
+
+        $securityTrendsOverTime = $db->query(
+            "SELECT
+                TO_CHAR(created_at, 'YYYY-MM-DD') AS day,
+                SUM(CASE WHEN {$failedLoginCond} THEN 1 ELSE 0 END)::int AS failed_logins,
+                SUM(CASE WHEN {$unauthorizedCond} THEN 1 ELSE 0 END)::int AS unauthorized_attempts
+             FROM activities {$actWhereSql}
+             GROUP BY day ORDER BY day ASC",
+            $actParams
+        )->getResultArray();
+
         $errorsByModule = $db->query(
             "SELECT COALESCE(NULLIF(module, ''), 'general') AS module_label, COUNT(*)::int AS cnt
              FROM system_error_logs {$actWhereSql}
@@ -403,11 +453,37 @@ class SystemMonitoringService
         $colleges = $db->table('colleges')->select('"College_ID" AS id, "College_Name" AS name, "Campus_ID" AS campus_id')->orderBy('"College_Name"', 'ASC')->get()->getResultArray();
         $departments = $db->table('departments')->select('"Department_ID" AS id, "Department_Name" AS name, "College_ID" AS college_id, "Campus_ID" AS campus_id')->orderBy('"Department_Name"', 'ASC')->get()->getResultArray();
 
+        $moduleRows = $db->query(
+            "SELECT DISTINCT COALESCE(NULLIF(LOWER(module), ''), NULLIF(LOWER(category), ''), 'general') AS module_name
+             FROM activities
+             ORDER BY module_name ASC"
+        )->getResultArray();
+        $canonicalModules = [
+            'authentication', 'navigation', 'security', 'dashboard', 'alumni', 'profile',
+            'digital_id', 'batches', 'colleges', 'departments', 'coordinators', 'surveys',
+            'payments', 'events', 'news', 'reports', 'campuses', 'users', 'backups',
+            'monitoring', 'inactivity', 'high_risk_deletion', 'privacy_audit', 'general',
+        ];
+        $modulesSet = array_fill_keys($canonicalModules, true);
+        foreach ($moduleRows as $mr) {
+            $m = strtolower(trim((string) ($mr['module_name'] ?? '')));
+            if ($m !== '') {
+                $modulesSet[$m] = true;
+            }
+        }
+        $modules = array_keys($modulesSet);
+        sort($modules);
+
         return [
             'kpis' => [
                 'totalActivities'      => (int) ($actStats['total_activities'] ?? 0),
+                'todayActivities'      => (int) ($todayRow['cnt'] ?? 0),
                 'successfulActivities' => (int) ($actStats['successful_activities'] ?? 0),
                 'failedActivities'     => (int) ($actStats['failed_activities'] ?? 0),
+                'blockedActivities'    => (int) ($actStats['blocked_activities'] ?? 0),
+                'warningActivities'    => (int) ($actStats['warning_activities'] ?? 0),
+                'unauthorizedAttempts' => (int) ($actStats['unauthorized_attempts'] ?? 0),
+                'recentlyActiveUsers'  => (int) ($actStats['recently_active_users'] ?? 0),
                 'totalErrors'          => (int) ($errStats['total_errors'] ?? 0),
                 'failedLogins'         => (int) ($actStats['failed_logins'] ?? 0),
                 'successfulLogins'     => (int) ($actStats['successful_logins'] ?? 0),
@@ -417,19 +493,25 @@ class SystemMonitoringService
                 'criticalErrors'       => (int) ($errStats['critical_errors'] ?? 0),
             ],
             'charts' => [
-                'activitiesOverTime' => $activitiesOverTime,
-                'errorsOverTime'     => $errorsOverTime,
-                'activitiesByRole'   => $activitiesByRole,
-                'errorsByModule'     => $errorsByModule,
-                'statusBreakdown'    => [
+                'activitiesOverTime'     => $activitiesOverTime,
+                'errorsOverTime'         => $errorsOverTime,
+                'activitiesByRole'       => $activitiesByRole,
+                'mostAccessedModules'    => $mostAccessedModules,
+                'mostFrequentActions'    => $mostFrequentActions,
+                'securityTrendsOverTime' => $securityTrendsOverTime,
+                'errorsByModule'         => $errorsByModule,
+                'statusBreakdown'        => [
                     'success' => (int) ($actStats['successful_activities'] ?? 0),
                     'failed'  => (int) ($actStats['failed_activities'] ?? 0),
+                    'blocked' => (int) ($actStats['blocked_activities'] ?? 0),
+                    'warning' => (int) ($actStats['warning_activities'] ?? 0),
                 ],
             ],
             'lookups' => [
                 'campuses'    => $campuses,
                 'colleges'    => $colleges,
                 'departments' => $departments,
+                'modules'     => $modules,
             ],
         ];
     }
@@ -445,19 +527,31 @@ class SystemMonitoringService
         $this->ensureSchema();
         $db = Database::connect();
 
+        $hasExtended = \App\Models\Activity_Model::hasExtendedAuditColumns($db);
+        $eventTypeColExpr = $hasExtended
+            ? "LOWER(COALESCE(NULLIF(a.event_type, ''), NULLIF(a.details->>'event_type', ''), 'action'))"
+            : "LOWER(COALESCE(NULLIF(a.details->>'event_type', ''), 'action'))";
+
         $where = [];
         $params = [];
 
         $tab = strtolower(trim((string) ($filters['tab'] ?? 'all')));
         if ($tab === 'login') {
-            $where[] = "(LOWER(COALESCE(a.module, a.category, '')) = 'authentication' OR LOWER(a.action) LIKE '%login%' OR LOWER(a.action) LIKE '%logout%')";
+            $where[] = "(LOWER(COALESCE(a.module, a.category, '')) IN ('auth', 'authentication') OR LOWER(a.action) LIKE '%login%' OR LOWER(a.action) LIKE '%logout%' OR LOWER(a.action) LIKE '%password%' OR LOWER(a.action) LIKE '%otp%' OR LOWER(a.action) LIKE '%session%')";
+        } elseif ($tab === 'security') {
+            $where[] = "({$eventTypeColExpr} = 'security' OR LOWER(COALESCE(a.status, 'success')) = 'blocked' OR LOWER(COALESCE(a.module, a.category, '')) IN ('security', 'high_risk_deletion'))";
         }
 
         $search = trim((string) ($filters['search'] ?? ''));
         if ($search !== '') {
             $like = '%' . strtolower($search) . '%';
-            $where[] = "(LOWER(COALESCE(a.user_name, a.details->>'user_name', '')) LIKE ? OR LOWER(a.action) LIKE ? OR LOWER(COALESCE(a.description, '')) LIKE ? OR LOWER(COALESCE(a.module, a.category, '')) LIKE ? OR LOWER(COALESCE(a.correlation_id, '')) LIKE ? OR CAST(a.user_id AS TEXT) LIKE ?)";
-            array_push($params, $like, $like, $like, $like, $like, $like);
+            if ($hasExtended) {
+                $where[] = "(LOWER(COALESCE(a.user_name, a.details->>'user_name', '')) LIKE ? OR LOWER(COALESCE(a.details->>'user_email', '')) LIKE ? OR LOWER(a.action) LIKE ? OR LOWER(COALESCE(a.description, '')) LIKE ? OR LOWER(COALESCE(a.module, a.category, '')) LIKE ? OR LOWER(COALESCE(a.affected_record_id, '')) LIKE ? OR LOWER(COALESCE(a.ip_address, '')) LIKE ? OR LOWER(COALESCE(a.route, '')) LIKE ? OR LOWER(COALESCE(a.correlation_id, '')) LIKE ? OR CAST(a.user_id AS TEXT) LIKE ?)";
+                array_push($params, $like, $like, $like, $like, $like, $like, $like, $like, $like, $like);
+            } else {
+                $where[] = "(LOWER(COALESCE(a.user_name, a.details->>'user_name', '')) LIKE ? OR LOWER(COALESCE(a.details->>'user_email', '')) LIKE ? OR LOWER(a.action) LIKE ? OR LOWER(COALESCE(a.description, '')) LIKE ? OR LOWER(COALESCE(a.module, a.category, '')) LIKE ? OR LOWER(COALESCE(a.affected_record_id, '')) LIKE ? OR LOWER(COALESCE(a.ip_address, '')) LIKE ? OR LOWER(COALESCE(a.correlation_id, '')) LIKE ? OR CAST(a.user_id AS TEXT) LIKE ?)";
+                array_push($params, $like, $like, $like, $like, $like, $like, $like, $like, $like);
+            }
         }
 
         $userId = trim((string) ($filters['userId'] ?? ''));
@@ -468,8 +562,25 @@ class SystemMonitoringService
 
         $role = strtolower(trim((string) ($filters['role'] ?? '')));
         if ($role !== '' && $role !== 'all') {
-            $where[] = "(LOWER(COALESCE(a.user_role, a.details->>'user_role', a.user_type, '')) = ?)";
-            $params[] = $role;
+            $roleExpr = "LOWER(COALESCE(NULLIF(a.user_role, ''), NULLIF(a.details->>'user_role', ''), a.user_type, ''))";
+            if (in_array($role, ['head_admin', 'staff', 'admin'], true)) {
+                $where[] = "{$roleExpr} IN ('head_admin', 'staff', 'admin')";
+            } else {
+                $where[] = "{$roleExpr} = ?";
+                $params[] = $role;
+            }
+        }
+
+        $eventType = strtolower(trim((string) ($filters['eventType'] ?? $filters['activityType'] ?? '')));
+        if ($eventType !== '' && $eventType !== 'all') {
+            $where[] = "{$eventTypeColExpr} = ?";
+            $params[] = $eventType;
+        }
+
+        $ipAddress = trim((string) ($filters['ipAddress'] ?? ''));
+        if ($ipAddress !== '') {
+            $where[] = "LOWER(COALESCE(a.ip_address, '')) LIKE ?";
+            $params[] = '%' . strtolower($ipAddress) . '%';
         }
 
         if (! empty($filters['campusId']) && is_numeric($filters['campusId'])) {
@@ -487,8 +598,27 @@ class SystemMonitoringService
 
         $module = strtolower(trim((string) ($filters['module'] ?? '')));
         if ($module !== '' && $module !== 'all') {
-            $where[] = "LOWER(COALESCE(a.module, a.category, '')) = ?";
-            $params[] = $module;
+            $moduleAliasGroups = [
+                'authentication' => ['authentication', 'auth'],
+                'events'         => ['events', 'event'],
+                'surveys'        => ['surveys', 'survey'],
+                'coordinators'   => ['coordinators', 'coordinator'],
+                'payments'       => ['payments', 'payment'],
+                'digital_id'     => ['digital_id', 'digital_alumni_id'],
+                'backups'        => ['backups', 'system_backup'],
+                'campuses'       => ['campuses', 'campus'],
+                'colleges'       => ['colleges', 'college'],
+                'departments'    => ['departments', 'department'],
+                'batches'        => ['batches', 'batch'],
+                'reports'        => ['reports', 'report'],
+                'users'          => ['users', 'user_management'],
+            ];
+            $matchedModules = $moduleAliasGroups[$module] ?? [$module];
+            $placeholders = implode(', ', array_fill(0, count($matchedModules), '?'));
+            $where[] = "LOWER(COALESCE(a.module, a.category, '')) IN ({$placeholders})";
+            foreach ($matchedModules as $mm) {
+                $params[] = $mm;
+            }
         }
 
         $action = strtolower(trim((string) ($filters['action'] ?? '')));
@@ -523,10 +653,21 @@ class SystemMonitoringService
         $page = $forExport ? 1 : max(1, (int) ($filters['page'] ?? 1));
         $offset = ($page - 1) * $perPage;
 
+        $extendedSelect = $hasExtended
+            ? "COALESCE(NULLIF(a.event_type, ''), NULLIF(a.details->>'event_type', ''), 'action') AS event_type,
+                    COALESCE(NULLIF(a.http_method, ''), NULLIF(a.details->>'http_method', ''), '') AS http_method,
+                    COALESCE(NULLIF(a.route, ''), NULLIF(a.details->>'route', ''), '') AS route,
+                    COALESCE(NULLIF(a.page, ''), NULLIF(a.details->>'page', ''), '') AS page,"
+            : "COALESCE(NULLIF(a.details->>'event_type', ''), 'action') AS event_type,
+                    COALESCE(NULLIF(a.details->>'http_method', ''), '') AS http_method,
+                    COALESCE(NULLIF(a.details->>'route', ''), '') AS route,
+                    COALESCE(NULLIF(a.details->>'page', ''), '') AS page,";
+
         $sql = "SELECT
                     a.id,
                     a.user_id,
                     COALESCE(NULLIF(a.user_name, ''), NULLIF(a.details->>'user_name', ''), 'System') AS user_name,
+                    COALESCE(NULLIF(a.details->>'user_email', ''), '') AS user_email,
                     COALESCE(NULLIF(a.user_role, ''), NULLIF(a.details->>'user_role', ''), a.user_type, 'staff') AS user_role,
                     a.campus_id,
                     cmp.\"Campus\" AS campus_name,
@@ -534,12 +675,14 @@ class SystemMonitoringService
                     col.\"College_Name\" AS college_name,
                     a.department_id,
                     dept.\"Department_Name\" AS department_name,
+                    {$extendedSelect}
                     a.action,
                     COALESCE(NULLIF(a.module, ''), a.category, 'general') AS module,
                     a.description,
                     a.affected_record_id,
                     COALESCE(NULLIF(a.status, ''), 'success') AS status,
                     a.ip_address,
+                    a.user_agent,
                     a.correlation_id,
                     a.details,
                     a.created_at

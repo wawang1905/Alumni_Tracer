@@ -3020,7 +3020,8 @@ function setupNewsForm() {
 
             resetNewsForm();
             await loadNewsPosts();
-            void logRecentActivity(isEditing ? `News updated: ${titleValue}` : `News posted: ${titleValue}`, 'news', { title: titleValue });
+            // News create/update is logged authoritatively server-side by NewsController
+            void loadRecentActivities();
         } catch (error) {
             alert(isEditing ? 'Unable to update news right now.' : 'Unable to post news right now.');
         } finally {
@@ -3061,7 +3062,8 @@ async function deleteNewsPost(newsId) {
             resetNewsForm();
         }
         await loadNewsPosts();
-        void logRecentActivity(`News post deleted`, 'news', { id: newsId });
+        // News deletion is logged authoritatively server-side by NewsController
+        void loadRecentActivities();
     } catch (error) {
         alert('Unable to delete this news post right now.');
     }
@@ -3232,9 +3234,8 @@ async function addAlumni() {
     if ((document.getElementById('alumniCollegeGrid') || document.getElementById('alumniCourseGrid')) && typeof refreshBatchDetailsWithStructure === 'function') {
         void refreshBatchDetailsWithStructure();
     }
-    const resolvedSuffix = suffix === 'Other' ? customSuffix : suffix;
-    const displayFullName = [firstName, lastName, resolvedSuffix].filter(Boolean).join(' ');
-    void logRecentActivity(`${displayFullName} was added to alumni records`, 'alumni', { name: displayFullName, status, college, course });
+    // Alumni creation is logged authoritatively server-side by AlumniController::create
+    void loadRecentActivities();
 }
 
 async function addBatch() {
@@ -4129,7 +4130,8 @@ async function openNextSurveyBatch() {
         if (selector) selector.value = String(survey.id);
         await onSurveySelectionChange();
 
-        void logRecentActivity(`Survey new cycle opened: ${survey.title}`, 'survey', { surveyId: survey.id });
+        // Survey cycle increment is logged authoritatively server-side by SurveyController::nextBatch
+        void loadRecentActivities();
     } catch (error) {
         alert('Unable to open a new cycle.');
     }
@@ -4181,11 +4183,8 @@ async function setSurveyAllowMultipleAllowed(allowed) {
         if (selector) selector.value = String(survey.id);
         await onSurveySelectionChange();
 
-        void logRecentActivity(
-            allowed ? `Multiple responses enabled: ${survey.title}` : `Multiple responses disabled: ${survey.title}`,
-            'survey',
-            { surveyId: survey.id, allowMultiple: allowed }
-        );
+        // Survey multiple-response toggle is logged authoritatively server-side by SurveyController::updateAllowMultiple
+        void loadRecentActivities();
     } catch (error) {
         alert('Unable to update setting.');
     }
@@ -7160,7 +7159,8 @@ async function wizardExecutePublish() {
         }
 
         if (window.AppCache) window.AppCache.invalidate(['surveys']); await loadSurveys(true);
-        void logRecentActivity(`Survey published: ${surveyWizardData.formName}`, 'survey', { surveyId, title: surveyWizardData.formName });
+        // Survey publishing/scheduling is logged authoritatively server-side by SurveyController::updateState
+        void loadRecentActivities();
         wizardGoToStep('success');
         wizardStartSuccessRedirect(3);
     } catch (error) {

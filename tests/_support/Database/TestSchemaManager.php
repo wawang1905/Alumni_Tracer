@@ -89,6 +89,10 @@ final class TestSchemaManager
 
         $db->simpleQuery('SET search_path TO "' . $schema . '"');
         $db->simpleQuery('ALTER TABLE "' . $schema . '".user_accounts ADD COLUMN IF NOT EXISTS must_change_password boolean NOT NULL DEFAULT false');
+        $db->simpleQuery('ALTER TABLE "' . $schema . '".activities ADD COLUMN IF NOT EXISTS event_type text NOT NULL DEFAULT \'action\'');
+        $db->simpleQuery('ALTER TABLE "' . $schema . '".activities ADD COLUMN IF NOT EXISTS http_method varchar(16)');
+        $db->simpleQuery('ALTER TABLE "' . $schema . '".activities ADD COLUMN IF NOT EXISTS route text');
+        $db->simpleQuery('ALTER TABLE "' . $schema . '".activities ADD COLUMN IF NOT EXISTS page text');
         $currentSchema = (string) (($db->query('SELECT current_schema() AS s')->getRowArray()['s'] ?? ''));
         if ($currentSchema !== $schema) {
             throw new \RuntimeException(
@@ -466,7 +470,11 @@ CREATE TABLE activities (
     module text,
     affected_record_id text,
     status text NOT NULL DEFAULT 'success',
-    correlation_id text
+    correlation_id text,
+    event_type text NOT NULL DEFAULT 'action',
+    http_method varchar(16),
+    route text,
+    page text
 );
 
 CREATE TABLE system_error_logs (

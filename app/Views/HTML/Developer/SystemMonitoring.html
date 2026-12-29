@@ -387,6 +387,90 @@
         .mon-badge.high, .mon-badge.blocked { background: #fff7ed; color: #c2410c; border: 1px solid #fed7aa; }
         .mon-badge.medium, .mon-badge.warning, .mon-badge.investigating { background: #fffbeb; color: #b45309; border: 1px solid #fde68a; }
         .mon-badge.low, .mon-badge.role { background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; }
+        .mon-badge.evt-auth { background: #eef2ff; color: #4338ca; border: 1px solid #c7d2fe; }
+        .mon-badge.evt-navigation { background: #f0f9ff; color: #0369a1; border: 1px solid #bae6fd; }
+        .mon-badge.evt-action { background: #f8fafc; color: #334155; border: 1px solid #cbd5e1; }
+        .mon-badge.evt-security { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+        .mon-badge.evt-system { background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; }
+        .mon-desc-cell {
+            max-width: 280px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            color: #334155;
+        }
+        .mon-detail-btn {
+            padding: 5px 10px;
+            border-radius: 7px;
+            border: 1px solid #cbd5e1;
+            background: #ffffff;
+            color: #1b365d;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            white-space: nowrap;
+        }
+        .mon-detail-btn:hover { background: #eff6ff; border-color: #1b365d; }
+        .mon-live-controls {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        .mon-auto-toggle {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 11px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            color: #e2e8f0;
+            font-size: 11.5px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .mon-auto-toggle input { accent-color: #f4b41a; cursor: pointer; }
+        .mon-last-sync { font-size: 11px; color: rgba(226, 232, 240, 0.78); font-variant-numeric: tabular-nums; }
+        .mon-diff-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 12px;
+            margin-top: 6px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        .mon-diff-table th {
+            background: #f1f5f9;
+            color: #334155;
+            text-align: left;
+            padding: 7px 10px;
+            font-size: 10.5px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        .mon-diff-table td {
+            padding: 7px 10px;
+            border-bottom: 1px solid #f1f5f9;
+            vertical-align: top;
+            word-break: break-word;
+        }
+        .mon-diff-before { color: #b91c1c; background: #fef2f2; }
+        .mon-diff-after { color: #047857; background: #ecfdf5; }
+        .mon-err-banner {
+            padding: 10px 12px;
+            border-radius: 9px;
+            background: #fef2f2;
+            border: 1px solid #fecaca;
+            color: #991b1b;
+            font-size: 12.5px;
+            margin-bottom: 12px;
+        }
         .mon-table-wrap {
             max-height: clamp(320px, 46vh, 480px);
             overflow-y: auto;
@@ -630,20 +714,28 @@
                 <div class="mon-hero">
                     <div class="mon-hero-top">
                         <div class="mon-hero-copy">
-                            <span class="mon-live-badge">
+                            <span class="mon-live-badge" id="monLiveBadge">
                                 <span class="mon-live-dot" aria-hidden="true"></span>
                                 <span>Live Telemetry</span>
                             </span>
                             <div>
                                 <h3>Observability &amp; Audit Command Center</h3>
-                                <p>Track account activity, login security, application errors, and system health logs.</p>
+                                <p>System-wide audit trail across Developer, Head Admin, Coordinator, and Alumni roles.</p>
                             </div>
+                        </div>
+                        <div class="mon-live-controls">
+                            <span class="mon-last-sync" id="monLastSync">Syncing...</span>
+                            <label class="mon-auto-toggle" title="Automatically refresh logs every 15 seconds without interrupting your view">
+                                <input type="checkbox" id="monAutoRefreshToggle" checked>
+                                <span>Auto-Refresh (15s)</span>
+                            </label>
                         </div>
                     </div>
                     <div class="mon-tabs" role="tablist">
                         <button class="mon-tab active" data-mon-tab="overview" type="button"><i class="fas fa-chart-pie"></i> Overview</button>
                         <button class="mon-tab" data-mon-tab="activities" type="button"><i class="fas fa-list-check"></i> Activities</button>
-                        <button class="mon-tab" data-mon-tab="login" type="button"><i class="fas fa-right-to-bracket"></i> Logins</button>
+                        <button class="mon-tab" data-mon-tab="login" type="button"><i class="fas fa-right-to-bracket"></i> Logins &amp; Auth</button>
+                        <button class="mon-tab" data-mon-tab="security" type="button"><i class="fas fa-shield-halved"></i> Security &amp; Access</button>
                         <button class="mon-tab" data-mon-tab="errors" type="button"><i class="fas fa-bug"></i> App Errors</button>
                         <button class="mon-tab" data-mon-tab="api_db" type="button"><i class="fas fa-server"></i> API &amp; System</button>
                     </div>
@@ -670,35 +762,51 @@
                         </div>
                     </div>
 
-                    <div class="mon-section-label"><i class="fas fa-bolt"></i> Activity &amp; Authentication</div>
+                    <div class="mon-section-label"><i class="fas fa-bolt"></i> Activity Summary</div>
                     <div class="mon-kpi-grid">
                         <div class="mon-kpi-card">
-                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Total Activities</span><span class="mon-kpi-val" id="kpiTotalAct">--</span></div>
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Total Recorded Activities</span><span class="mon-kpi-val" id="kpiTotalAct">--</span></div>
                             <span class="mon-kpi-icon"><i class="fas fa-wave-square"></i></span>
                         </div>
+                        <div class="mon-kpi-card">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Today's Activities</span><span class="mon-kpi-val" id="kpiTodayAct">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-calendar-day"></i></span>
+                        </div>
                         <div class="mon-kpi-card is-success">
-                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Successful</span><span class="mon-kpi-val is-success" id="kpiSuccessAct">--</span></div>
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Successful Activities</span><span class="mon-kpi-val is-success" id="kpiSuccessAct">--</span></div>
                             <span class="mon-kpi-icon"><i class="fas fa-circle-check"></i></span>
                         </div>
                         <div class="mon-kpi-card is-danger">
-                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Failed</span><span class="mon-kpi-val is-danger" id="kpiFailedAct">--</span></div>
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Failed Activities</span><span class="mon-kpi-val is-danger" id="kpiFailedAct">--</span></div>
                             <span class="mon-kpi-icon"><i class="fas fa-circle-xmark"></i></span>
+                        </div>
+                    </div>
+
+                    <div class="mon-section-label"><i class="fas fa-shield-halved"></i> Security, Access &amp; Engagement</div>
+                    <div class="mon-kpi-grid">
+                        <div class="mon-kpi-card is-danger">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Unauthorized Attempts</span><span class="mon-kpi-val is-danger" id="kpiUnauthorized">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-ban"></i></span>
+                        </div>
+                        <div class="mon-kpi-card">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Recently Active Users</span><span class="mon-kpi-val" id="kpiActiveUsers">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-users"></i></span>
                         </div>
                         <div class="mon-kpi-card is-success">
                             <div class="mon-kpi-copy"><span class="mon-kpi-label">Successful Logins</span><span class="mon-kpi-val is-success" id="kpiSuccessLogins">--</span></div>
                             <span class="mon-kpi-icon"><i class="fas fa-right-to-bracket"></i></span>
                         </div>
+                        <div class="mon-kpi-card is-warning">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Failed Logins</span><span class="mon-kpi-val is-warning" id="kpiFailedLogins">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-user-lock"></i></span>
+                        </div>
                     </div>
 
-                    <div class="mon-section-label"><i class="fas fa-shield-halved"></i> Errors &amp; Risk Signals</div>
+                    <div class="mon-section-label"><i class="fas fa-server"></i> Application &amp; Infrastructure Errors</div>
                     <div class="mon-kpi-grid">
                         <div class="mon-kpi-card is-danger">
                             <div class="mon-kpi-copy"><span class="mon-kpi-label">System Errors</span><span class="mon-kpi-val is-danger" id="kpiTotalErr">--</span></div>
                             <span class="mon-kpi-icon"><i class="fas fa-bug"></i></span>
-                        </div>
-                        <div class="mon-kpi-card is-warning">
-                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Failed Logins</span><span class="mon-kpi-val is-warning" id="kpiFailedLogins">--</span></div>
-                            <span class="mon-kpi-icon"><i class="fas fa-user-lock"></i></span>
                         </div>
                         <div class="mon-kpi-card is-warning">
                             <div class="mon-kpi-copy"><span class="mon-kpi-label">API Errors</span><span class="mon-kpi-val is-warning" id="kpiApiErr">--</span></div>
@@ -708,17 +816,21 @@
                             <div class="mon-kpi-copy"><span class="mon-kpi-label">Database Errors</span><span class="mon-kpi-val is-danger" id="kpiDbErr">--</span></div>
                             <span class="mon-kpi-icon"><i class="fas fa-database"></i></span>
                         </div>
+                        <div class="mon-kpi-card is-danger">
+                            <div class="mon-kpi-copy"><span class="mon-kpi-label">Critical Errors</span><span class="mon-kpi-val is-danger" id="kpiCriticalErr">--</span></div>
+                            <span class="mon-kpi-icon"><i class="fas fa-triangle-exclamation"></i></span>
+                        </div>
                     </div>
 
-                    <!-- Balanced 2-Over-3 Charts Bento -->
+                    <!-- Analytics Charts Bento -->
                     <div class="mon-charts-row-2">
                         <div class="mon-chart-card">
                             <div class="mon-chart-head"><h4><i class="fas fa-chart-line"></i> Activities Over Time</h4></div>
                             <div class="mon-chart-box"><canvas id="chartActTime"></canvas></div>
                         </div>
                         <div class="mon-chart-card">
-                            <div class="mon-chart-head"><h4><i class="fas fa-triangle-exclamation"></i> Errors Over Time</h4></div>
-                            <div class="mon-chart-box"><canvas id="chartErrTime"></canvas></div>
+                            <div class="mon-chart-head"><h4><i class="fas fa-shield-virus"></i> Failed Logins &amp; Unauthorized Access Trends</h4></div>
+                            <div class="mon-chart-box"><canvas id="chartSecTrends"></canvas></div>
                         </div>
                     </div>
                     <div class="mon-charts-row-3">
@@ -727,56 +839,91 @@
                             <div class="mon-chart-box"><canvas id="chartActRole"></canvas></div>
                         </div>
                         <div class="mon-chart-card">
+                            <div class="mon-chart-head"><h4><i class="fas fa-layer-group"></i> Most Accessed Modules</h4></div>
+                            <div class="mon-chart-box"><canvas id="chartTopModules"></canvas></div>
+                        </div>
+                        <div class="mon-chart-card">
+                            <div class="mon-chart-head"><h4><i class="fas fa-bolt"></i> Most Frequent Actions</h4></div>
+                            <div class="mon-chart-box"><canvas id="chartTopActions"></canvas></div>
+                        </div>
+                    </div>
+                    <div class="mon-charts-row-3">
+                        <div class="mon-chart-card">
+                            <div class="mon-chart-head"><h4><i class="fas fa-triangle-exclamation"></i> Errors Over Time</h4></div>
+                            <div class="mon-chart-box"><canvas id="chartErrTime"></canvas></div>
+                        </div>
+                        <div class="mon-chart-card">
                             <div class="mon-chart-head"><h4><i class="fas fa-cubes"></i> Errors by Module</h4></div>
                             <div class="mon-chart-box"><canvas id="chartErrMod"></canvas></div>
                         </div>
                         <div class="mon-chart-card">
-                            <div class="mon-chart-head"><h4><i class="fas fa-circle-half-stroke"></i> Success vs Failed</h4></div>
+                            <div class="mon-chart-head"><h4><i class="fas fa-circle-half-stroke"></i> Activity Outcomes</h4></div>
                             <div class="mon-chart-box"><canvas id="chartStatusSplit"></canvas></div>
                         </div>
                     </div>
                 </div>
 
-                <!-- 2 & 3. Activities / Login History Section -->
+                <!-- 2, 3 & 4. Activities / Logins / Security Section -->
                 <div id="monPaneActivities" class="mon-workspace-card" style="display:none;">
                     <div class="mon-filter-bar">
-                        <label>Search<input type="text" id="actSearch" placeholder="Name, action, correlation ID..."></label>
-                        <label>User ID<input type="number" id="actUserId" placeholder="Any ID"></label>
+                        <label>Search<input type="text" id="actSearch" placeholder="User, email, action, record ID, route..."></label>
                         <label>Role<select id="actRole">
                             <option value="all">All Roles</option>
                             <option value="developer">Developer</option>
                             <option value="head_admin">Head Admin</option>
                             <option value="coordinator">Coordinator</option>
                             <option value="alumni">Alumni</option>
+                            <option value="guest">Guest / Unauthenticated</option>
+                            <option value="system">System / CLI</option>
                         </select></label>
-                        <label>Campus<select id="actCampus"><option value="">All Campuses</option></select></label>
-                        <label>College<select id="actCollege"><option value="">All Colleges</option></select></label>
-                        <label>Department<select id="actDepartment"><option value="">All Departments</option></select></label>
+                        <label>Activity Type<select id="actEventType">
+                            <option value="all">All Types</option>
+                            <option value="auth">Authentication</option>
+                            <option value="navigation">Page Navigation</option>
+                            <option value="action">User / CRUD Action</option>
+                            <option value="security">Security / Access</option>
+                            <option value="system">System / Background</option>
+                        </select></label>
                         <label>Module<select id="actModule">
                             <option value="all">All Modules</option>
                             <option value="authentication">Authentication</option>
+                            <option value="navigation">Navigation</option>
+                            <option value="security">Security</option>
+                            <option value="dashboard">Dashboard</option>
                             <option value="alumni">Alumni Management</option>
-                            <option value="coordinators">Coordinator Management</option>
-                            <option value="colleges">College Management</option>
-                            <option value="departments">Department Management</option>
-                            <option value="batches">Graduation Batch Management</option>
+                            <option value="profile">Alumni Profile</option>
+                            <option value="digital_id">Digital Alumni ID</option>
+                            <option value="batches">Graduation Batches</option>
+                            <option value="colleges">Colleges</option>
+                            <option value="departments">Departments</option>
+                            <option value="coordinators">Coordinators</option>
                             <option value="surveys">Surveys</option>
-                            <option value="reports">Reports</option>
                             <option value="payments">Payments</option>
                             <option value="events">Events</option>
-                            <option value="news">News</option>
+                            <option value="news">News &amp; Announcements</option>
+                            <option value="reports">Reports</option>
+                            <option value="campuses">Campuses / School Info</option>
+                            <option value="users">User Management</option>
+                            <option value="backups">Database Backups</option>
+                            <option value="monitoring">System Monitoring</option>
+                            <option value="inactivity">Inactivity Job</option>
                             <option value="high_risk_deletion">High-Risk Deletions</option>
                         </select></label>
                         <label>Action<select id="actAction">
                             <option value="all">All Actions</option>
                             <option value="login">Login</option>
                             <option value="logout">Logout</option>
-                            <option value="create">Create</option>
-                            <option value="update">Update</option>
-                            <option value="delete">Delete</option>
-                            <option value="export">Export</option>
+                            <option value="password">Password / Reset</option>
+                            <option value="otp">OTP Verification</option>
+                            <option value="viewed">Viewed / Accessed</option>
+                            <option value="create">Create / Add</option>
+                            <option value="update">Update / Edit</option>
+                            <option value="delete">Delete / Remove</option>
+                            <option value="export">Export / Download</option>
+                            <option value="import">Import / Bulk</option>
                             <option value="upload">Upload</option>
-                            <option value="submit">Submit</option>
+                            <option value="submit">Submit / Review</option>
+                            <option value="blocked">Blocked / Unauthorized</option>
                         </select></label>
                         <label>Status<select id="actStatus">
                             <option value="all">All Statuses</option>
@@ -785,6 +932,11 @@
                             <option value="blocked">Blocked</option>
                             <option value="warning">Warning</option>
                         </select></label>
+                        <label>IP Address<input type="text" id="actIpAddress" placeholder="e.g. 127.0.0.1"></label>
+                        <label>User ID<input type="number" id="actUserId" placeholder="Any ID"></label>
+                        <label>Campus<select id="actCampus"><option value="">All Campuses</option></select></label>
+                        <label>College<select id="actCollege"><option value="">All Colleges</option></select></label>
+                        <label>Department<select id="actDepartment"><option value="">All Departments</option></select></label>
                         <label>Date Range<select id="actDatePreset">
                             <option value="">All Time</option>
                             <option value="today">Today</option>
@@ -799,7 +951,7 @@
                     <div class="mon-filter-actions">
                         <div class="mon-btn-group">
                             <button type="button" class="primary-button" id="actApplyBtn"><i class="fas fa-filter"></i> Apply Filters</button>
-                            <button type="button" class="secondary-button" id="actResetBtn"><i class="fas fa-rotate-left"></i> Reset</button>
+                            <button type="button" class="secondary-button" id="actResetBtn"><i class="fas fa-rotate-left"></i> Clear Filters</button>
                             <button type="button" class="secondary-button" id="actExportBtn"><i class="fas fa-file-csv"></i> Export CSV</button>
                         </div>
                         <div class="mon-btn-group">
@@ -810,6 +962,8 @@
                             <select id="actPerPage" class="mon-select-inline">
                                 <option value="10">10 / page</option>
                                 <option value="20" selected>20 / page</option>
+                                <option value="50">50 / page</option>
+                                <option value="100">100 / page</option>
                             </select>
                         </div>
                     </div>
@@ -818,12 +972,14 @@
                             <thead>
                                 <tr>
                                     <th>Timestamp</th>
-                                    <th>User</th>
-                                    <th>Role</th>
-                                    <th>Campus / Org</th>
-                                    <th>Module</th>
+                                    <th>User Name</th>
+                                    <th>User Role</th>
                                     <th>Action</th>
+                                    <th>Module</th>
+                                    <th>Activity Description</th>
+                                    <th>IP Address</th>
                                     <th>Status</th>
+                                    <th>Details</th>
                                 </tr>
                             </thead>
                             <tbody id="actTableBody"></tbody>
@@ -887,6 +1043,8 @@
                             <select id="errPerPage" class="mon-select-inline">
                                 <option value="10">10 / page</option>
                                 <option value="20" selected>20 / page</option>
+                                <option value="50">50 / page</option>
+                                <option value="100">100 / page</option>
                             </select>
                         </div>
                     </div>
@@ -925,27 +1083,61 @@
             charts: {},
             lookupsLoaded: false,
             lastActivityRows: [],
+            autoRefresh: true,
+            pollingTimer: null,
+            pollingBusy: false,
         };
 
         const esc = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+        function formatRoleLabel(role) {
+            const r = String(role || 'unknown').toLowerCase();
+            if (r === 'head_admin' || r === 'staff' || r === 'admin') return 'Head Admin';
+            if (r === 'developer') return 'Developer';
+            if (r === 'coordinator') return 'Coordinator';
+            if (r === 'alumni') return 'Alumni';
+            if (r === 'guest') return 'Guest';
+            if (r === 'system') return 'System';
+            return r.replace(/_/g, ' ');
+        }
+
+        function formatModuleLabel(mod) {
+            return String(mod || 'general').replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+        }
+
+        function updateLastSyncStamp() {
+            const el = document.getElementById('monLastSync');
+            if (!el) return;
+            const now = new Date();
+            el.textContent = 'Updated ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        }
+
+        function isModalOpen() {
+            const modal = document.getElementById('monDetailModal');
+            return Boolean(modal && modal.classList.contains('open'));
+        }
+
+        function isActivityTab(tab) {
+            return tab === 'activities' || tab === 'login' || tab === 'security';
+        }
 
         function setTab(tab) {
             state.tab = tab;
             document.querySelectorAll('.mon-tab').forEach((btn) => btn.classList.toggle('active', btn.dataset.monTab === tab));
             document.getElementById('monPaneOverview').style.display = tab === 'overview' ? '' : 'none';
-            document.getElementById('monPaneActivities').style.display = (tab === 'activities' || tab === 'login') ? '' : 'none';
+            document.getElementById('monPaneActivities').style.display = isActivityTab(tab) ? '' : 'none';
             document.getElementById('monPaneErrors').style.display = (tab === 'errors' || tab === 'api_db') ? '' : 'none';
 
-            if (tab === 'overview') loadOverview();
-            else if (tab === 'activities' || tab === 'login') { state.actPage = 1; loadActivities(); }
-            else { state.errPage = 1; loadErrors(); }
+            if (tab === 'overview') loadOverview(false);
+            else if (isActivityTab(tab)) { state.actPage = 1; loadActivities(false); }
+            else { state.errPage = 1; loadErrors(false); }
         }
 
         function destroyChart(key) {
             if (state.charts[key]) { state.charts[key].destroy(); delete state.charts[key]; }
         }
 
-        function renderLineOrBar(canvasId, key, labels, values, label, color, type = 'line') {
+        function renderLineOrBar(canvasId, key, labels, values, label, color, type = 'line', horizontal = false) {
             const canvas = document.getElementById(canvasId);
             if (!canvas || typeof Chart === 'undefined') return;
             destroyChart(key);
@@ -963,16 +1155,69 @@
                         borderRadius: 6,
                     }]
                 },
-                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } }
+                options: {
+                    indexAxis: horizontal ? 'y' : 'x',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: horizontal
+                        ? { x: { beginAtZero: true, ticks: { precision: 0 } } }
+                        : { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
             });
         }
 
-        async function loadOverview() {
-            const sk = window.SkeletonLoader;
-            const kpiIds = ['kpiTotalAct', 'kpiSuccessAct', 'kpiFailedAct', 'kpiTotalErr', 'kpiSuccessLogins', 'kpiFailedLogins', 'kpiApiErr', 'kpiDbErr'];
+        function renderSecurityTrendsChart(rows) {
+            const canvas = document.getElementById('chartSecTrends');
+            if (!canvas || typeof Chart === 'undefined') return;
+            destroyChart('secTrends');
+            const list = Array.isArray(rows) ? rows : [];
+            state.charts.secTrends = new Chart(canvas, {
+                type: 'line',
+                data: {
+                    labels: list.length ? list.map((r) => r.day) : ['No events yet'],
+                    datasets: [
+                        {
+                            label: 'Failed Logins',
+                            data: list.length ? list.map((r) => Number(r.failed_logins || 0)) : [0],
+                            borderColor: '#d97706',
+                            backgroundColor: '#d9770622',
+                            fill: true,
+                            tension: 0.3,
+                        },
+                        {
+                            label: 'Unauthorized / Blocked',
+                            data: list.length ? list.map((r) => Number(r.unauthorized_attempts || 0)) : [0],
+                            borderColor: '#dc2626',
+                            backgroundColor: '#dc262622',
+                            fill: true,
+                            tension: 0.3,
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: true, position: 'bottom' } },
+                    scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                }
+            });
+        }
+
+        async function loadOverview(silent = false) {
+            const sk = !silent ? window.SkeletonLoader : null;
+            const kpiIds = [
+                'kpiTotalAct', 'kpiTodayAct', 'kpiSuccessAct', 'kpiFailedAct',
+                'kpiUnauthorized', 'kpiActiveUsers', 'kpiSuccessLogins', 'kpiFailedLogins',
+                'kpiTotalErr', 'kpiApiErr', 'kpiDbErr', 'kpiCriticalErr'
+            ];
+            const chartIds = [
+                'chartActTime', 'chartSecTrends', 'chartActRole', 'chartTopModules',
+                'chartTopActions', 'chartErrTime', 'chartErrMod', 'chartStatusSplit'
+            ];
             if (sk) {
                 sk.setStatLoading(kpiIds, true, '54px');
-                ['chartActTime', 'chartErrTime', 'chartActRole', 'chartErrMod', 'chartStatusSplit'].forEach((id) => sk.setChartLoading(id, true));
+                chartIds.forEach((id) => sk.setChartLoading(id, true));
             }
 
             const params = new URLSearchParams({
@@ -989,29 +1234,41 @@
 
                 const { kpis, charts, lookups } = payload.data;
                 document.getElementById('kpiTotalAct').textContent = (kpis.totalActivities || 0).toLocaleString();
+                document.getElementById('kpiTodayAct').textContent = (kpis.todayActivities || 0).toLocaleString();
                 document.getElementById('kpiSuccessAct').textContent = (kpis.successfulActivities || 0).toLocaleString();
                 document.getElementById('kpiFailedAct').textContent = (kpis.failedActivities || 0).toLocaleString();
-                document.getElementById('kpiTotalErr').textContent = (kpis.totalErrors || 0).toLocaleString();
+                document.getElementById('kpiUnauthorized').textContent = (kpis.unauthorizedAttempts || 0).toLocaleString();
+                document.getElementById('kpiActiveUsers').textContent = (kpis.recentlyActiveUsers || 0).toLocaleString();
                 document.getElementById('kpiSuccessLogins').textContent = (kpis.successfulLogins || 0).toLocaleString();
                 document.getElementById('kpiFailedLogins').textContent = (kpis.failedLogins || 0).toLocaleString();
+                document.getElementById('kpiTotalErr').textContent = (kpis.totalErrors || 0).toLocaleString();
                 document.getElementById('kpiApiErr').textContent = (kpis.apiErrors || 0).toLocaleString();
                 document.getElementById('kpiDbErr').textContent = (kpis.databaseErrors || 0).toLocaleString();
+                document.getElementById('kpiCriticalErr').textContent = (kpis.criticalErrors || 0).toLocaleString();
 
                 renderLineOrBar('chartActTime', 'actTime', (charts.activitiesOverTime || []).map(r => r.day), (charts.activitiesOverTime || []).map(r => r.cnt), 'Activities', '#1e6b7f', 'line');
+                renderSecurityTrendsChart(charts.securityTrendsOverTime || []);
+                renderLineOrBar('chartActRole', 'actRole', (charts.activitiesByRole || []).map(r => formatRoleLabel(r.role_label)), (charts.activitiesByRole || []).map(r => r.cnt), 'Activities', '#2563eb', 'bar');
+                renderLineOrBar('chartTopModules', 'topModules', (charts.mostAccessedModules || []).map(r => formatModuleLabel(r.module_label)), (charts.mostAccessedModules || []).map(r => r.cnt), 'Events', '#1b365d', 'bar', true);
+                renderLineOrBar('chartTopActions', 'topActions', (charts.mostFrequentActions || []).map(r => String(r.action_label || '').slice(0, 28)), (charts.mostFrequentActions || []).map(r => r.cnt), 'Count', '#0d9488', 'bar', true);
                 renderLineOrBar('chartErrTime', 'errTime', (charts.errorsOverTime || []).map(r => r.day), (charts.errorsOverTime || []).map(r => r.cnt), 'Errors', '#c93f3f', 'line');
-                renderLineOrBar('chartActRole', 'actRole', (charts.activitiesByRole || []).map(r => r.role_label), (charts.activitiesByRole || []).map(r => r.cnt), 'Activities', '#2563eb', 'bar');
-                renderLineOrBar('chartErrMod', 'errMod', (charts.errorsByModule || []).map(r => r.module_label), (charts.errorsByModule || []).map(r => r.cnt), 'Errors', '#d97706', 'bar');
+                renderLineOrBar('chartErrMod', 'errMod', (charts.errorsByModule || []).map(r => formatModuleLabel(r.module_label)), (charts.errorsByModule || []).map(r => r.cnt), 'Errors', '#d97706', 'bar');
 
                 const splitCanvas = document.getElementById('chartStatusSplit');
                 if (splitCanvas && typeof Chart !== 'undefined') {
                     destroyChart('statusSplit');
+                    const sb = charts.statusBreakdown || {};
+                    const pureFailed = Math.max(0, Number(sb.failed || 0) - Number(sb.blocked || 0));
                     state.charts.statusSplit = new Chart(splitCanvas, {
                         type: 'doughnut',
                         data: {
-                            labels: ['Successful', 'Failed / Blocked'],
-                            datasets: [{ data: [charts.statusBreakdown?.success || 0, charts.statusBreakdown?.failed || 0], backgroundColor: ['#16a34a', '#dc2626'] }]
+                            labels: ['Success', 'Failed', 'Blocked', 'Warning'],
+                            datasets: [{
+                                data: [Number(sb.success || 0), pureFailed, Number(sb.blocked || 0), Number(sb.warning || 0)],
+                                backgroundColor: ['#16a34a', '#dc2626', '#ea580c', '#f59e0b']
+                            }]
                         },
-                        options: { responsive: true, maintainAspectRatio: false }
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } }
                     });
                 }
 
@@ -1026,22 +1283,37 @@
                     fillSelect('errCampus', lookups.campuses, 'All Campuses');
                     fillSelect('actCollege', lookups.colleges, 'All Colleges');
                     fillSelect('actDepartment', lookups.departments, 'All Departments');
+                    if (Array.isArray(lookups.modules) && lookups.modules.length > 0) {
+                        const modSel = document.getElementById('actModule');
+                        if (modSel) {
+                            const prev = modSel.value || 'all';
+                            modSel.innerHTML = '<option value="all">All Modules</option>' +
+                                lookups.modules.map((m) => `<option value="${esc(m)}">${esc(formatModuleLabel(m))}</option>`).join('');
+                            modSel.value = prev;
+                        }
+                    }
                 }
+                updateLastSyncStamp();
             } catch (err) {
-                kpiIds.forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = '--'; });
+                if (!silent) {
+                    kpiIds.forEach((id) => { const el = document.getElementById(id); if (el) el.textContent = '--'; });
+                }
             } finally {
                 if (sk) {
-                    ['chartActTime', 'chartErrTime', 'chartActRole', 'chartErrMod', 'chartStatusSplit'].forEach((id) => sk.setChartLoading(id, false));
+                    chartIds.forEach((id) => sk.setChartLoading(id, false));
                 }
             }
         }
 
         function getActivityParams() {
+            const tabParam = state.tab === 'login' ? 'login' : (state.tab === 'security' ? 'security' : 'all');
             return new URLSearchParams({
-                tab: state.tab === 'login' ? 'login' : 'all',
+                tab: tabParam,
                 search: document.getElementById('actSearch').value,
                 userId: document.getElementById('actUserId').value,
                 role: document.getElementById('actRole').value,
+                eventType: document.getElementById('actEventType').value,
+                ipAddress: document.getElementById('actIpAddress').value,
                 campusId: document.getElementById('actCampus').value,
                 collegeId: document.getElementById('actCollege').value,
                 departmentId: document.getElementById('actDepartment').value,
@@ -1053,43 +1325,76 @@
                 dateTo: document.getElementById('actDateTo').value,
                 sort: document.getElementById('actSort').value,
                 page: state.actPage,
-                perPage: Math.min(20, Number(document.getElementById('actPerPage').value) || 20),
+                perPage: Math.min(100, Math.max(5, Number(document.getElementById('actPerPage').value) || 20)),
             });
         }
 
-        async function loadActivities() {
+        async function loadActivities(silent = false) {
             const tbody = document.getElementById('actTableBody');
-            if (window.SkeletonLoader) window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 6, { badgeCols: [2, 6] }));
+            if (!silent && window.SkeletonLoader) window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(9, 6, { badgeCols: [2, 7] }));
             try {
                 const res = await fetch(`../developer/monitoring/activities?${getActivityParams()}`, { credentials: 'include', cache: 'no-store' });
                 if (!res.ok) throw new Error('HTTP ' + res.status);
                 const payload = await res.json();
                 const data = payload.data || { rows: [], total: 0, page: 1, totalPages: 1 };
-                state.lastActivityRows = data.rows || [];
 
-                if (!data.rows || data.rows.length === 0) {
-                    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;padding:28px;color:var(--muted);">No activity logs match the selected filters.</td></tr>';
+                // Deduplicate rows by activity id for safety
+                const seenIds = new Set();
+                const uniqueRows = [];
+                for (const row of (data.rows || [])) {
+                    const key = String(row.id ?? '');
+                    if (key !== '' && seenIds.has(key)) continue;
+                    if (key !== '') seenIds.add(key);
+                    uniqueRows.push(row);
+                }
+                state.lastActivityRows = uniqueRows;
+
+                if (uniqueRows.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;padding:28px;color:var(--muted);">No activity logs match the selected filters.</td></tr>';
                 } else {
-                    tbody.innerHTML = data.rows.map((r, idx) => `
+                    tbody.innerHTML = uniqueRows.map((r, idx) => {
+                        const evt = String(r.event_type || 'action').toLowerCase();
+                        const orgScope = [r.campus_name, r.college_name].filter(Boolean).join(' · ');
+                        const userSub = r.user_email ? esc(r.user_email) : (Number(r.user_id) > 0 ? `ID: ${esc(r.user_id)}` : '—');
+                        const statusVal = String(r.status || 'success').toLowerCase();
+                        return `
                         <tr data-act-idx="${idx}">
-                            <td>${esc(r.created_at || '')}</td>
-                            <td><strong>${esc(r.user_name || 'System')}</strong><div style="font-size:0.74rem;color:var(--muted);">ID: ${esc(r.user_id || 0)}</div></td>
-                            <td><span class="mon-badge role">${esc((r.user_role || '').replace('_', ' '))}</span></td>
-                            <td>${esc([r.campus_name, r.college_name, r.department_name].filter(Boolean).join(' · ') || '—')}</td>
-                            <td>${esc(r.module || 'general')}</td>
-                            <td>${esc(r.action || '')}</td>
-                            <td><span class="mon-badge ${esc(r.status || 'success')}">${esc(r.status || 'success')}</span></td>
-                        </tr>
-                    `).join('');
+                            <td style="white-space:nowrap;">${esc(r.created_at || '')}</td>
+                            <td>
+                                <strong>${esc(r.user_name || 'System')}</strong>
+                                <div style="font-size:0.74rem;color:var(--muted);">${userSub}</div>
+                            </td>
+                            <td><span class="mon-badge role">${esc(formatRoleLabel(r.user_role))}</span></td>
+                            <td>
+                                <div style="font-weight:700;color:#0f172a;">${esc(r.action || '')}</div>
+                                <span class="mon-badge evt-${esc(evt)}" style="margin-top:3px;font-size:10px;padding:1px 7px;">${esc(evt)}</span>
+                            </td>
+                            <td>
+                                <div>${esc(formatModuleLabel(r.module || 'general'))}</div>
+                                ${orgScope ? `<div style="font-size:0.72rem;color:var(--muted);">${esc(orgScope)}</div>` : ''}
+                            </td>
+                            <td><div class="mon-desc-cell" title="${esc(r.description || '')}">${esc(r.description || '—')}</div></td>
+                            <td style="white-space:nowrap;font-family:monospace;font-size:12px;">${esc(r.ip_address || '—')}</td>
+                            <td><span class="mon-badge ${esc(statusVal)}">${esc(statusVal)}</span></td>
+                            <td><button type="button" class="mon-detail-btn" data-view-idx="${idx}"><i class="fas fa-eye"></i> View</button></td>
+                        </tr>`;
+                    }).join('');
                     tbody.querySelectorAll('tr[data-act-idx]').forEach((tr) => {
                         tr.addEventListener('click', () => openActivityModal(state.lastActivityRows[Number(tr.dataset.actIdx)]));
                     });
+                    tbody.querySelectorAll('button[data-view-idx]').forEach((btn) => {
+                        btn.addEventListener('click', (e) => {
+                            e.stopPropagation();
+                            openActivityModal(state.lastActivityRows[Number(btn.dataset.viewIdx)]);
+                        });
+                    });
                 }
 
-                renderPagination('actPagination', data.page, data.totalPages, data.total, (p) => { state.actPage = p; loadActivities(); });
+                renderPagination('actPagination', data.page, data.totalPages, data.total, (p) => { state.actPage = p; loadActivities(false); });
+                updateLastSyncStamp();
             } catch (err) {
-                if (window.SkeletonLoader) {
-                    window.SkeletonLoader.showError(tbody, { colspan: 7, title: 'Unable to load activities', message: err.message, onRetry: loadActivities });
+                if (!silent && window.SkeletonLoader) {
+                    window.SkeletonLoader.showError(tbody, { colspan: 9, title: 'Unable to load activities', message: err.message, onRetry: () => loadActivities(false) });
                 }
             }
         }
@@ -1108,11 +1413,11 @@
                 dateTo: document.getElementById('errDateTo').value,
                 sort: document.getElementById('errSort').value,
                 page: state.errPage,
-                perPage: Math.min(20, Number(document.getElementById('errPerPage').value) || 20),
+                perPage: Math.min(100, Math.max(5, Number(document.getElementById('errPerPage').value) || 20)),
             });
         }
 
-        async function loadErrors() {
+        async function loadErrors(silent = false) {
             const thead = document.getElementById('errTableHead');
             const tbody = document.getElementById('errTableBody');
             const grouped = document.getElementById('errGroupedToggle').checked;
@@ -1121,7 +1426,7 @@
                 ? '<tr><th>Error Message</th><th>Type / Module</th><th>Severity</th><th>Occurrences</th><th>First Seen</th><th>Last Seen</th><th>Status</th></tr>'
                 : '<tr><th>Timestamp</th><th>Error Message</th><th>Type / Module</th><th>Endpoint</th><th>Severity</th><th>Role</th><th>Status</th></tr>';
 
-            if (window.SkeletonLoader) window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 6, { badgeCols: [2, 6] }));
+            if (!silent && window.SkeletonLoader) window.SkeletonLoader.mount(tbody, window.SkeletonLoader.tableRows(7, 6, { badgeCols: [2, 6] }));
 
             try {
                 const res = await fetch(`../developer/monitoring/errors?${getErrorParams()}`, { credentials: 'include', cache: 'no-store' });
@@ -1161,10 +1466,11 @@
                     tr.addEventListener('click', () => openErrorModal(Number(tr.dataset.errId)));
                 });
 
-                renderPagination('errPagination', data.page, data.totalPages, data.total, (p) => { state.errPage = p; loadErrors(); });
+                renderPagination('errPagination', data.page, data.totalPages, data.total, (p) => { state.errPage = p; loadErrors(false); });
+                updateLastSyncStamp();
             } catch (err) {
-                if (window.SkeletonLoader) {
-                    window.SkeletonLoader.showError(tbody, { colspan: 7, title: 'Unable to load error logs', message: err.message, onRetry: loadErrors });
+                if (!silent && window.SkeletonLoader) {
+                    window.SkeletonLoader.showError(tbody, { colspan: 7, title: 'Unable to load error logs', message: err.message, onRetry: () => loadErrors(false) });
                 }
             }
         }
@@ -1184,24 +1490,76 @@
             });
         }
 
+        function parseDetailsObject(raw) {
+            if (!raw) return {};
+            if (typeof raw === 'object') return raw;
+            try {
+                const parsed = JSON.parse(raw);
+                return parsed && typeof parsed === 'object' ? parsed : { raw };
+            } catch {
+                return { raw: String(raw) };
+            }
+        }
+
+        function renderBeforeAfterSection(details) {
+            const before = details && typeof details.before === 'object' && details.before !== null ? details.before : null;
+            const after = details && typeof details.after === 'object' && details.after !== null ? details.after : null;
+            if (!before && !after) return '';
+            const keys = Array.from(new Set([...Object.keys(before || {}), ...Object.keys(after || {})]));
+            if (keys.length === 0) return '';
+            const fmtVal = (v) => (v === null || v === undefined || v === '') ? '—' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+            return `
+                <div class="mon-detail-item" style="margin-bottom:14px;">
+                    <strong>Changes (Before / After)</strong>
+                    <table class="mon-diff-table">
+                        <thead><tr><th>Field</th><th>Previous Value</th><th>Updated Value</th></tr></thead>
+                        <tbody>
+                            ${keys.map((k) => `
+                                <tr>
+                                    <td><strong>${esc(k)}</strong></td>
+                                    <td class="mon-diff-before">${esc(fmtVal(before ? before[k] : undefined))}</td>
+                                    <td class="mon-diff-after">${esc(fmtVal(after ? after[k] : undefined))}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+            `;
+        }
+
         function openActivityModal(row) {
             if (!row) return;
-            document.getElementById('monModalTitle').textContent = `Activity #${row.id}`;
+            const details = parseDetailsObject(row.details);
+            const evt = String(row.event_type || details.event_type || 'action').toLowerCase();
+            const statusVal = String(row.status || 'success').toLowerCase();
+            const errMsg = details.error_message || ((statusVal === 'failed' || statusVal === 'blocked') ? (details.reason || '') : '');
+            const methodRoute = [row.http_method || details.http_method || '', row.route || details.route || ''].filter(Boolean).join(' ') || '—';
+            const pageVal = row.page || details.page || '—';
+            const sessionFp = details.session_fingerprint || '—';
+
+            document.getElementById('monModalTitle').textContent = `Activity #${row.id} · ${formatModuleLabel(row.module || 'general')}`;
             document.getElementById('monModalBody').innerHTML = `
+                ${errMsg ? `<div class="mon-err-banner"><strong><i class="fas fa-circle-exclamation"></i> Outcome Note / Error:</strong> ${esc(errMsg)}</div>` : ''}
                 <div class="mon-detail-grid">
-                    <div class="mon-detail-item"><strong>User</strong>${esc(row.user_name || 'System')} (ID: ${esc(row.user_id || 0)})</div>
-                    <div class="mon-detail-item"><strong>Role</strong>${esc(row.user_role || '')}</div>
-                    <div class="mon-detail-item"><strong>Campus / College / Dept</strong>${esc([row.campus_name, row.college_name, row.department_name].filter(Boolean).join(' · ') || '—')}</div>
-                    <div class="mon-detail-item"><strong>Status</strong><span class="mon-badge ${esc(row.status || 'success')}">${esc(row.status || 'success')}</span></div>
-                    <div class="mon-detail-item"><strong>Module</strong>${esc(row.module || '')}</div>
+                    <div class="mon-detail-item"><strong>User</strong>${esc(row.user_name || 'System')} ${Number(row.user_id) > 0 ? `(ID: ${esc(row.user_id)})` : ''}</div>
+                    <div class="mon-detail-item"><strong>Email / Identifier</strong>${esc(row.user_email || details.user_email || '—')}</div>
+                    <div class="mon-detail-item"><strong>User Role</strong><span class="mon-badge role">${esc(formatRoleLabel(row.user_role))}</span></div>
+                    <div class="mon-detail-item"><strong>Activity Type</strong><span class="mon-badge evt-${esc(evt)}">${esc(evt)}</span></div>
+                    <div class="mon-detail-item"><strong>Status</strong><span class="mon-badge ${esc(statusVal)}">${esc(statusVal)}</span></div>
+                    <div class="mon-detail-item"><strong>Timestamp</strong>${esc(row.created_at || '')}</div>
+                    <div class="mon-detail-item"><strong>Module</strong>${esc(formatModuleLabel(row.module || 'general'))}</div>
+                    <div class="mon-detail-item"><strong>Page</strong>${esc(pageVal)}</div>
                     <div class="mon-detail-item"><strong>Action</strong>${esc(row.action || '')}</div>
                     <div class="mon-detail-item"><strong>Affected Record ID</strong>${esc(row.affected_record_id || '—')}</div>
-                    <div class="mon-detail-item"><strong>Timestamp</strong>${esc(row.created_at || '')}</div>
-                    <div class="mon-detail-item"><strong>IP Address</strong>${esc(row.ip_address || '—')}</div>
-                    <div class="mon-detail-item"><strong>Correlation ID</strong>${esc(row.correlation_id || '—')}</div>
+                    <div class="mon-detail-item"><strong>HTTP Method &amp; Route</strong><span style="font-family:monospace;font-size:12px;word-break:break-all;">${esc(methodRoute)}</span></div>
+                    <div class="mon-detail-item"><strong>Campus / College / Dept</strong>${esc([row.campus_name, row.college_name, row.department_name].filter(Boolean).join(' · ') || '—')}</div>
+                    <div class="mon-detail-item"><strong>IP Address</strong><span style="font-family:monospace;">${esc(row.ip_address || '—')}</span></div>
+                    <div class="mon-detail-item"><strong>Correlation / Session</strong><span style="font-family:monospace;font-size:11.5px;">${esc(row.correlation_id || '—')}</span><div style="font-size:11px;color:#64748b;">Session: ${esc(sessionFp)}</div></div>
                 </div>
-                <div class="mon-detail-item" style="margin-bottom:10px;"><strong>Description</strong>${esc(row.description || '—')}</div>
-                <div class="mon-detail-item"><strong>Sanitized Metadata</strong><pre class="mon-pre">${esc(typeof row.details === 'string' ? row.details : JSON.stringify(row.details || {}, null, 2))}</pre></div>
+                <div class="mon-detail-item" style="margin-bottom:12px;"><strong>Exact Activity Description</strong>${esc(row.description || '—')}</div>
+                <div class="mon-detail-item" style="margin-bottom:12px;"><strong>Browser / Device (User-Agent)</strong><div style="font-size:12px;color:#475569;word-break:break-word;">${esc(row.user_agent || '—')}</div></div>
+                ${renderBeforeAfterSection(details)}
+                <div class="mon-detail-item"><strong>Sanitized Metadata</strong><pre class="mon-pre">${esc(JSON.stringify(details, null, 2))}</pre></div>
             `;
             document.getElementById('monDetailModal').classList.add('open');
         }
@@ -1285,49 +1643,97 @@
             }
         }
 
+        async function runSilentPoll() {
+            if (!state.autoRefresh || document.hidden || isModalOpen() || state.pollingBusy) {
+                return;
+            }
+            state.pollingBusy = true;
+            try {
+                if (state.tab === 'overview') {
+                    await loadOverview(true);
+                } else if (isActivityTab(state.tab)) {
+                    await loadActivities(true);
+                } else {
+                    await loadErrors(true);
+                }
+            } finally {
+                state.pollingBusy = false;
+            }
+        }
+
+        function startPolling() {
+            if (state.pollingTimer) clearInterval(state.pollingTimer);
+            state.pollingTimer = setInterval(runSilentPoll, 15000);
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             document.querySelectorAll('.mon-tab').forEach((btn) => btn.addEventListener('click', () => setTab(btn.dataset.monTab)));
             document.getElementById('monModalClose').addEventListener('click', () => document.getElementById('monDetailModal').classList.remove('open'));
             document.getElementById('monDetailModal').addEventListener('click', (e) => { if (e.target.id === 'monDetailModal') e.target.classList.remove('open'); });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape' && isModalOpen()) {
+                    document.getElementById('monDetailModal').classList.remove('open');
+                }
+            });
+
+            const autoToggle = document.getElementById('monAutoRefreshToggle');
+            if (autoToggle) {
+                autoToggle.addEventListener('change', (e) => {
+                    state.autoRefresh = Boolean(e.target.checked);
+                    if (state.autoRefresh) runSilentPoll();
+                });
+            }
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden && state.autoRefresh && !isModalOpen()) {
+                    runSilentPoll();
+                }
+            });
 
             document.getElementById('ovDatePreset').addEventListener('change', (e) => {
                 const custom = e.target.value === 'custom';
                 document.getElementById('ovDateFrom').style.display = custom ? '' : 'none';
                 document.getElementById('ovDateTo').style.display = custom ? '' : 'none';
-                if (!custom) loadOverview();
+                if (!custom) loadOverview(false);
             });
-            document.getElementById('ovRefreshBtn').addEventListener('click', loadOverview);
+            document.getElementById('ovRefreshBtn').addEventListener('click', () => loadOverview(false));
 
-            document.getElementById('actApplyBtn').addEventListener('click', () => { state.actPage = 1; loadActivities(); });
-            document.getElementById('actSort').addEventListener('change', () => { state.actPage = 1; loadActivities(); });
-            document.getElementById('actPerPage').addEventListener('change', () => { state.actPage = 1; loadActivities(); });
+            document.getElementById('actApplyBtn').addEventListener('click', () => { state.actPage = 1; loadActivities(false); });
+            ['actSearch', 'actIpAddress', 'actUserId'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { state.actPage = 1; loadActivities(false); } });
+            });
+            document.getElementById('actSort').addEventListener('change', () => { state.actPage = 1; loadActivities(false); });
+            document.getElementById('actPerPage').addEventListener('change', () => { state.actPage = 1; loadActivities(false); });
             document.getElementById('actResetBtn').addEventListener('click', () => {
-                ['actSearch', 'actUserId', 'actCampus', 'actCollege', 'actDepartment', 'actDatePreset', 'actDateFrom', 'actDateTo'].forEach(id => { document.getElementById(id).value = ''; });
-                ['actRole', 'actModule', 'actAction', 'actStatus'].forEach(id => { document.getElementById(id).value = 'all'; });
+                ['actSearch', 'actIpAddress', 'actUserId', 'actCampus', 'actCollege', 'actDepartment', 'actDatePreset', 'actDateFrom', 'actDateTo'].forEach(id => { document.getElementById(id).value = ''; });
+                ['actRole', 'actEventType', 'actModule', 'actAction', 'actStatus'].forEach(id => { document.getElementById(id).value = 'all'; });
                 document.getElementById('actSort').value = 'newest';
+                document.getElementById('actPerPage').value = '20';
                 state.actPage = 1;
-                loadActivities();
+                loadActivities(false);
             });
             document.getElementById('actExportBtn').addEventListener('click', () => {
                 window.location.href = `../developer/monitoring/export/activities?${getActivityParams()}`;
             });
 
-            document.getElementById('errApplyBtn').addEventListener('click', () => { state.errPage = 1; loadErrors(); });
-            document.getElementById('errGroupedToggle').addEventListener('change', () => { state.errPage = 1; loadErrors(); });
-            document.getElementById('errSort').addEventListener('change', () => { state.errPage = 1; loadErrors(); });
-            document.getElementById('errPerPage').addEventListener('change', () => { state.errPage = 1; loadErrors(); });
+            document.getElementById('errApplyBtn').addEventListener('click', () => { state.errPage = 1; loadErrors(false); });
+            document.getElementById('errGroupedToggle').addEventListener('change', () => { state.errPage = 1; loadErrors(false); });
+            document.getElementById('errSort').addEventListener('change', () => { state.errPage = 1; loadErrors(false); });
+            document.getElementById('errPerPage').addEventListener('change', () => { state.errPage = 1; loadErrors(false); });
             document.getElementById('errResetBtn').addEventListener('click', () => {
                 ['errSearch', 'errCampus', 'errDatePreset', 'errDateFrom', 'errDateTo'].forEach(id => { document.getElementById(id).value = ''; });
                 ['errSeverity', 'errType', 'errResStatus'].forEach(id => { document.getElementById(id).value = 'all'; });
                 document.getElementById('errSort').value = 'newest';
+                document.getElementById('errPerPage').value = '20';
                 state.errPage = 1;
-                loadErrors();
+                loadErrors(false);
             });
             document.getElementById('errExportBtn').addEventListener('click', () => {
                 window.location.href = `../developer/monitoring/export/errors?${getErrorParams()}`;
             });
 
-            loadOverview();
+            loadOverview(false);
+            startPolling();
         });
     })();
     </script>

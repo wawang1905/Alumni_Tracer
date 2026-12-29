@@ -683,6 +683,13 @@ class CoordinatorController extends BaseController
             $scopeCampusId = (int) ($verifiedScope['campus_id'] ?? 0);
             $surveyCampusId = (int) ($surveyRow['campus_id'] ?? 0);
             if ($scopeCampusId > 0 && $surveyCampusId > 0 && $surveyCampusId !== $scopeCampusId) {
+                \App\Models\Activity_Model::recordSecurity(
+                    'Blocked Cross-Campus Non-Respondent Lookup',
+                    'surveys',
+                    "Coordinator attempted to view non-respondents for out-of-campus survey #{$surveyId}.",
+                    ['affected_record_id' => (string) $surveyId, 'campus_id' => $scopeCampusId, 'college_id' => (int) ($verifiedScope['college_id'] ?? 0) ?: null, 'status' => 'blocked', 'http_status' => 403],
+                    $this->request
+                );
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => 'This survey is outside your campus scope.',
@@ -768,6 +775,22 @@ class CoordinatorController extends BaseController
             }
 
             $totalCollegeAlumni = count($alumniRows);
+
+            \App\Models\Activity_Model::record(
+                'Viewed Survey Non-Respondents',
+                'surveys',
+                sprintf('Reviewed follow-up list for survey "%s" (#%d): %d non-respondent(s) of %d alumni.', (string) ($surveyRow['title'] ?? 'Survey'), $surveyId, count($nonRespondents), $totalCollegeAlumni),
+                [
+                    'affected_record_id' => (string) $surveyId,
+                    'campus_id'          => $scopeCampusId ?: null,
+                    'college_id'         => (int) ($verifiedScope['college_id'] ?? 0) ?: null,
+                    'total_alumni'       => $totalCollegeAlumni,
+                    'responded_count'    => $respondedCount,
+                    'not_responded'      => count($nonRespondents),
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
 
             return $this->response->setJSON([
                 'success'            => true,
@@ -1452,6 +1475,22 @@ class CoordinatorController extends BaseController
             $binary = (string) file_get_contents($xlsxPath);
             @unlink($xlsxPath);
 
+            \App\Models\Activity_Model::record(
+                'Exported Survey Responses (XLSX)',
+                'reports',
+                sprintf('Exported Excel survey report for "%s" Batch %s (%d alumni, %d responded).', $surveyTitle, $batch, $totalAlumni, $totalResponded),
+                [
+                    'affected_record_id' => $surveyId > 0 ? (string) $surveyId : null,
+                    'campus_id'          => $verifiedCampusId ?: null,
+                    'college_id'         => (int) ($verifiedScope['college_id'] ?? 0) ?: null,
+                    'format'             => 'xlsx',
+                    'batch'              => $batch,
+                    'records_processed'  => $totalAlumni,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
+
             return $this->response
                 ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
                 ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
@@ -1459,6 +1498,13 @@ class CoordinatorController extends BaseController
                 ->setBody($binary);
         } catch (\Throwable $e) {
             @unlink($xlsxPath);
+            \App\Models\Activity_Model::record(
+                'Export Survey Responses Failed',
+                'reports',
+                sprintf('Failed to export Excel survey report for "%s" Batch %s.', $surveyTitle, $batch),
+                ['campus_id' => $verifiedCampusId ?: null, 'college_id' => (int) ($verifiedScope['college_id'] ?? 0) ?: null, 'status' => 'failed', 'error_message' => $e->getMessage()],
+                $this->request
+            );
             log_message('error', 'CoordinatorController::exportSurveyResponses error: ' . $e->getMessage());
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
@@ -1618,6 +1664,23 @@ class CoordinatorController extends BaseController
             $slug = trim((string) $slug, '_') ?: 'survey_responses';
             $filename = strtolower($slug) . "_batch_{$batch}_list_" . date('Ymd') . '.pdf';
 
+            \App\Models\Activity_Model::record(
+                'Exported Survey Responses (PDF)',
+                'surveys',
+                "{$coordinatorName} exported Batch {$batch} survey response roster PDF for \"{$surveyTitle}\" ({$totalAlumni} alumni).",
+                [
+                    'affected_record_id' => (string) $surveyId,
+                    'campus_id'          => (int) ($ctx['campusId'] ?? 0) ?: null,
+                    'college_id'         => (int) ($ctx['collegeId'] ?? 0) ?: null,
+                    'format'             => 'pdf',
+                    'batch'              => $batch,
+                    'filename'           => $filename,
+                    'records_processed'  => $totalAlumni,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
+
             return $this->response
                 ->setHeader('Content-Type', 'application/pdf')
                 ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
@@ -1625,6 +1688,21 @@ class CoordinatorController extends BaseController
                 ->setBody($pdfBinary);
         } catch (\Throwable $e) {
             log_message('error', 'CoordinatorController::renderBatchSurveyPdf error: ' . $e->getMessage());
+            \App\Models\Activity_Model::record(
+                'Exported Survey Responses (PDF)',
+                'surveys',
+                "Failed to export Batch {$batch} survey response roster PDF for \"{$surveyTitle}\".",
+                [
+                    'affected_record_id' => (string) $surveyId,
+                    'campus_id'          => (int) ($ctx['campusId'] ?? 0) ?: null,
+                    'college_id'         => (int) ($ctx['collegeId'] ?? 0) ?: null,
+                    'format'             => 'pdf',
+                    'batch'              => $batch,
+                    'error_message'      => $e->getMessage(),
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Failed to generate PDF list.',
@@ -2170,12 +2248,34 @@ class CoordinatorController extends BaseController
             $batchSlug = ($batchLabel === '' || strtolower($batchLabel) === 'all') ? 'all_batches' : 'batch_' . preg_replace('/[^a-z0-9]+/i', '', $batchLabel);
             $filename = strtolower($slug) . "_executive_summary_{$batchSlug}_" . date('Ymd') . '.pdf';
 
+            \App\Models\Activity_Model::record(
+                'Exported Coordinator Dashboard Summary (PDF)',
+                'reports',
+                sprintf('Exported PDF executive summary for %s (%s).', $collegeName, $batchDisplay),
+                [
+                    'campus_id'         => $campusId ?: null,
+                    'college_id'        => (int) ($verifiedScope['college_id'] ?? 0) ?: null,
+                    'format'            => 'pdf',
+                    'batch'             => $batchDisplay,
+                    'records_processed' => count($scopedAlumni),
+                    'status'            => 'success',
+                ],
+                $this->request
+            );
+
             return $this->response
                 ->setHeader('Content-Type', 'application/pdf')
                 ->setHeader('Content-Disposition', 'attachment; filename="' . $filename . '"')
                 ->setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
                 ->setBody($pdfBinary);
         } catch (\Throwable $e) {
+            \App\Models\Activity_Model::record(
+                'Export Coordinator Dashboard Summary Failed',
+                'reports',
+                sprintf('Failed to generate PDF executive summary for %s (%s).', $collegeName, $batchDisplay),
+                ['campus_id' => $campusId ?: null, 'college_id' => (int) ($verifiedScope['college_id'] ?? 0) ?: null, 'status' => 'failed', 'error_message' => $e->getMessage()],
+                $this->request
+            );
             log_message('error', 'CoordinatorController::exportDashboardSummary error: ' . $e->getMessage());
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,

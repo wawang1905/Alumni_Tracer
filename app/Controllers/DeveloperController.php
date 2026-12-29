@@ -810,6 +810,7 @@ class DeveloperController extends BaseController
         ];
 
         $previousAlumniHeadEmail = '';
+        $existingCampus = null;
         if ($existingId > 0) {
             $existingCampus = $this->campusModel->where('Campus_ID', $existingId)->first();
             $previousAlumniHeadEmail = strtolower(trim((string) ($existingCampus['Alumni_Head_Email'] ?? '')));
@@ -822,6 +823,25 @@ class DeveloperController extends BaseController
         if ($campusId > 0) {
             $this->syncCampusAssignment($alumniHeadEmail, $campusId, $previousAlumniHeadEmail);
         }
+
+        $isCampusEdit = $existingId > 0 && is_array($existingCampus);
+        $diff = $isCampusEdit
+            ? \App\Models\Activity_Model::buildDiff($existingCampus, $campusData, ['School_Name', 'Abbreviation', 'Campus', 'Address', 'Alumni_Head_Email'])
+            : ['before' => [], 'after' => $campusData, 'changed_fields' => array_keys($campusData)];
+        \App\Models\Activity_Model::record(
+            $isCampusEdit ? 'Updated Campus' : 'Created Campus',
+            'campuses',
+            sprintf('%s campus "%s" (%s)', $isCampusEdit ? 'Updated' : 'Created', $campus, $abbreviation),
+            [
+                'affected_record_id' => (string) $campusId,
+                'campus_id'          => $campusId > 0 ? $campusId : null,
+                'before'             => $diff['before'],
+                'after'              => $diff['after'],
+                'changed_fields'     => $diff['changed_fields'],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -866,8 +886,25 @@ class DeveloperController extends BaseController
             ]);
         }
 
+        $existingCampus = $id > 0 ? $this->campusModel->where('Campus_ID', $id)->first() : null;
         if ($id > 0) {
             $this->campusModel->where('Campus_ID', $id)->delete();
+            \App\Models\Activity_Model::record(
+                'Deleted Campus',
+                'campuses',
+                sprintf('Deleted campus "%s" (#%d)', (string) ($existingCampus['Campus'] ?? 'Unknown'), $id),
+                [
+                    'affected_record_id' => (string) $id,
+                    'before'             => is_array($existingCampus) ? [
+                        'School_Name'       => (string) ($existingCampus['School_Name'] ?? ''),
+                        'Abbreviation'      => (string) ($existingCampus['Abbreviation'] ?? ''),
+                        'Campus'            => (string) ($existingCampus['Campus'] ?? ''),
+                        'Alumni_Head_Email' => (string) ($existingCampus['Alumni_Head_Email'] ?? ''),
+                    ] : [],
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
         }
 
         return $this->response->setJSON([
@@ -945,6 +982,20 @@ class DeveloperController extends BaseController
                 'downloadUrl' => '../developer/backups/download/' . rawurlencode($filename),
             ];
 
+            \App\Models\Activity_Model::record(
+                'Created Database Backup',
+                'backups',
+                sprintf('Created PostgreSQL backup %s (%d tables, %d rows, %s).', $filename, $dumpResult['tablesCount'], $dumpResult['rowsCount'], $backupEntry['size']),
+                [
+                    'affected_record_id' => $filename,
+                    'tables_count'       => $dumpResult['tablesCount'],
+                    'rows_count'         => $dumpResult['rowsCount'],
+                    'size'               => $backupEntry['size'],
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
+
             return $this->response->setJSON([
                 'success' => true,
                 'message' => 'Supabase-compatible PostgreSQL backup created.',
@@ -952,6 +1003,13 @@ class DeveloperController extends BaseController
                 'backups' => $this->getStoredBackupsList(),
             ]);
         } catch (\Throwable $e) {
+            \App\Models\Activity_Model::record(
+                'Database Backup Failed',
+                'backups',
+                "Failed to create database backup {$filename}.",
+                ['affected_record_id' => $filename, 'status' => 'failed', 'error_message' => $e->getMessage()],
+                $this->request
+            );
             log_message('error', 'Failed to generate Supabase backup: {msg}', ['msg' => $e->getMessage()]);
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
@@ -995,6 +1053,14 @@ class DeveloperController extends BaseController
 
         $sqlContent = (string) file_get_contents($filepath);
 
+        \App\Models\Activity_Model::record(
+            'Downloaded Database Backup',
+            'backups',
+            sprintf('Downloaded database backup %s (%d bytes).', $safeName, strlen($sqlContent)),
+            ['affected_record_id' => $safeName, 'size_bytes' => strlen($sqlContent), 'status' => 'success'],
+            $this->request
+        );
+
         return $this->response
             ->setHeader('Content-Type', 'application/sql; charset=UTF-8')
             ->setHeader('Content-Disposition', 'attachment; filename="' . $safeName . '"')
@@ -1026,6 +1092,13 @@ class DeveloperController extends BaseController
             if (is_file($filepath . '.sha256')) {
                 @unlink($filepath . '.sha256');
             }
+            \App\Models\Activity_Model::record(
+                'Deleted Database Backup',
+                'backups',
+                sprintf('Deleted backup file %s.', $safeName),
+                ['affected_record_id' => $safeName, 'status' => 'success'],
+                $this->request
+            );
         }
 
         return $this->response->setJSON([
@@ -1733,6 +1806,13 @@ class DeveloperController extends BaseController
 
         $role = normalize_role(session('auth_user.role') ?? '');
         if (! is_developer_role($role)) {
+            \App\Models\Activity_Model::recordSecurity(
+                'Blocked Developer Monitoring Access',
+                'monitoring',
+                "Role '{$role}' attempted to access Developer monitoring endpoint.",
+                [],
+                $this->request
+            );
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Forbidden. Developer access required.',
@@ -1771,6 +1851,8 @@ class DeveloperController extends BaseController
             'search'       => $this->request->getGet('search') ?? '',
             'userId'       => $this->request->getGet('userId') ?? '',
             'role'         => $this->request->getGet('role') ?? 'all',
+            'eventType'    => $this->request->getGet('eventType') ?? $this->request->getGet('activityType') ?? 'all',
+            'ipAddress'    => $this->request->getGet('ipAddress') ?? '',
             'campusId'     => $this->request->getGet('campusId') ?? '',
             'collegeId'    => $this->request->getGet('collegeId') ?? '',
             'departmentId' => $this->request->getGet('departmentId') ?? '',
@@ -1782,7 +1864,7 @@ class DeveloperController extends BaseController
             'dateTo'       => $this->request->getGet('dateTo') ?? '',
             'sort'         => $this->request->getGet('sort') ?? 'newest',
             'page'         => $this->request->getGet('page') ?? 1,
-            'perPage'      => min(20, max(1, (int) ($this->request->getGet('perPage') ?? 20))),
+            'perPage'      => min(100, max(5, (int) ($this->request->getGet('perPage') ?? 20))),
         ];
 
         return $this->response->setJSON([
@@ -1812,7 +1894,7 @@ class DeveloperController extends BaseController
             'dateTo'           => $this->request->getGet('dateTo') ?? '',
             'sort'             => $this->request->getGet('sort') ?? 'newest',
             'page'             => $this->request->getGet('page') ?? 1,
-            'perPage'          => min(20, max(1, (int) ($this->request->getGet('perPage') ?? 20))),
+            'perPage'          => min(100, max(5, (int) ($this->request->getGet('perPage') ?? 20))),
         ];
 
         return $this->response->setJSON([
@@ -1848,7 +1930,15 @@ class DeveloperController extends BaseController
             return $denied;
         }
 
-        $input = $this->request->getJSON(true) ?? $this->request->getPost();
+        $input = null;
+        try {
+            $input = $this->request->getJSON(true);
+        } catch (\Throwable) {
+            $input = null;
+        }
+        if (! is_array($input)) {
+            $input = $this->request->getPost();
+        }
         $newStatus = (string) ($input['status'] ?? '');
         $note = (string) ($input['note'] ?? '');
         $applyToGroup = filter_var($input['applyToGroup'] ?? true, FILTER_VALIDATE_BOOLEAN);
@@ -1861,6 +1951,19 @@ class DeveloperController extends BaseController
                 'message' => 'Unable to update error resolution status.',
             ]);
         }
+
+        \App\Models\Activity_Model::record(
+            'Updated System Error Resolution',
+            'monitoring',
+            sprintf('Updated system error #%d resolution status to "%s".', $errorId, strtolower(trim($newStatus))),
+            [
+                'affected_record_id' => (string) $errorId,
+                'new_status'         => strtolower(trim($newStatus)),
+                'apply_to_group'     => $applyToGroup,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -1881,6 +1984,8 @@ class DeveloperController extends BaseController
             'search'       => $this->request->getGet('search') ?? '',
             'userId'       => $this->request->getGet('userId') ?? '',
             'role'         => $this->request->getGet('role') ?? 'all',
+            'eventType'    => $this->request->getGet('eventType') ?? $this->request->getGet('activityType') ?? 'all',
+            'ipAddress'    => $this->request->getGet('ipAddress') ?? '',
             'campusId'     => $this->request->getGet('campusId') ?? '',
             'collegeId'    => $this->request->getGet('collegeId') ?? '',
             'departmentId' => $this->request->getGet('departmentId') ?? '',
@@ -1893,27 +1998,41 @@ class DeveloperController extends BaseController
             'sort'         => $this->request->getGet('sort') ?? 'newest',
         ], true);
 
-        $headers = ['ID', 'Timestamp', 'User ID', 'User Name', 'Role', 'Campus', 'College', 'Department', 'Module', 'Action', 'Status', 'Affected Record', 'Description', 'IP Address', 'Correlation ID'];
+        $headers = ['ID', 'Timestamp', 'User ID', 'User Name', 'Email', 'Role', 'Event Type', 'Campus', 'College', 'Department', 'Module', 'Page', 'Action', 'HTTP Method', 'Route', 'Status', 'Affected Record', 'Description', 'IP Address', 'User Agent', 'Correlation ID'];
         $rows = array_map(static fn (array $r): array => [
             $r['id'] ?? '',
             $r['created_at'] ?? '',
             $r['user_id'] ?? '',
             $r['user_name'] ?? '',
+            $r['user_email'] ?? '',
             $r['user_role'] ?? '',
+            $r['event_type'] ?? 'action',
             $r['campus_name'] ?? '',
             $r['college_name'] ?? '',
             $r['department_name'] ?? '',
             $r['module'] ?? '',
+            $r['page'] ?? '',
             $r['action'] ?? '',
+            $r['http_method'] ?? '',
+            $r['route'] ?? '',
             $r['status'] ?? '',
             $r['affected_record_id'] ?? '',
             $r['description'] ?? '',
             $r['ip_address'] ?? '',
+            $r['user_agent'] ?? '',
             $r['correlation_id'] ?? '',
         ], $result['rows']);
 
         $csv = \App\Services\SystemMonitoringService::buildSafeCsv($headers, $rows);
         $filename = 'account_activity_logs_' . date('Y-m-d_His') . '.csv';
+
+        \App\Models\Activity_Model::record(
+            'Exported Activity Logs (CSV)',
+            'monitoring',
+            sprintf('Exported %d activity log record(s) to CSV.', count($rows)),
+            ['records_processed' => count($rows), 'format' => 'csv', 'status' => 'success'],
+            $this->request
+        );
 
         return $this->response
             ->setHeader('Content-Type', 'text/csv; charset=utf-8')
@@ -1962,6 +2081,14 @@ class DeveloperController extends BaseController
 
         $csv = \App\Services\SystemMonitoringService::buildSafeCsv($headers, $rows);
         $filename = 'system_error_logs_' . date('Y-m-d_His') . '.csv';
+
+        \App\Models\Activity_Model::record(
+            'Exported System Error Logs (CSV)',
+            'monitoring',
+            sprintf('Exported %d system error log record(s) to CSV.', count($rows)),
+            ['records_processed' => count($rows), 'format' => 'csv', 'status' => 'success'],
+            $this->request
+        );
 
         return $this->response
             ->setHeader('Content-Type', 'text/csv; charset=utf-8')

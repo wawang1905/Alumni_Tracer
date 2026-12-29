@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Models\Activity_Model;
 use App\Models\NewsModel;
 use App\Services\SupabaseStorageService;
 use CodeIgniter\HTTP\Files\UploadedFile;
@@ -42,6 +43,13 @@ class NewsController extends BaseController
     public function create(): ResponseInterface
     {
         if (! $this->isStaffAuthorized()) {
+            Activity_Model::recordSecurity(
+                'Blocked News Publication',
+                'news',
+                'Denied unauthorized attempt to publish a news post.',
+                ['status' => 'blocked', 'http_status' => 401],
+                $this->request
+            );
             return $this->response->setStatusCode(401)->setJSON([
                 'success' => false,
                 'message' => 'Unauthorized.',
@@ -116,6 +124,20 @@ class NewsController extends BaseController
             ]);
         }
 
+        Activity_Model::record(
+            'Published News Post',
+            'news',
+            sprintf('Published news announcement "%s" (#%d)', $title, $id),
+            [
+                'affected_record_id' => (string) $id,
+                'title'              => $title,
+                'image_count'        => count($storedPaths),
+                'has_link'           => $linkUrl !== '',
+                'status'             => 'success',
+            ],
+            $this->request
+        );
+
         return $this->response->setStatusCode(201)->setJSON([
             'success' => true,
             'message' => 'News post published successfully.',
@@ -126,6 +148,13 @@ class NewsController extends BaseController
     public function update(int $id): ResponseInterface
     {
         if (! $this->isStaffAuthorized()) {
+            Activity_Model::recordSecurity(
+                'Blocked News Publication',
+                'news',
+                'Denied unauthorized attempt to publish a news post.',
+                ['status' => 'blocked', 'http_status' => 401],
+                $this->request
+            );
             return $this->response->setStatusCode(401)->setJSON([
                 'success' => false,
                 'message' => 'Unauthorized.',
@@ -222,6 +251,33 @@ class NewsController extends BaseController
 
         $updated = $this->newsModel->find($id);
 
+        $diff = Activity_Model::buildDiff(
+            [
+                'title'       => (string) ($post['title'] ?? ''),
+                'link_url'    => (string) ($post['link_url'] ?? ''),
+                'image_count' => count($existingPaths),
+            ],
+            [
+                'title'       => $title,
+                'link_url'    => $linkUrl,
+                'image_count' => count($finalPaths),
+            ],
+            ['title', 'link_url', 'image_count']
+        );
+        Activity_Model::record(
+            'Updated News Post',
+            'news',
+            sprintf('Updated news announcement "%s" (#%d)', $title, $id),
+            [
+                'affected_record_id' => (string) $id,
+                'before'             => $diff['before'],
+                'after'              => $diff['after'],
+                'changed_fields'     => $diff['changed_fields'],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
+
         return $this->response->setJSON([
             'success' => true,
             'message' => 'News post updated successfully.',
@@ -232,6 +288,13 @@ class NewsController extends BaseController
     public function delete(int $id): ResponseInterface
     {
         if (! $this->isStaffAuthorized()) {
+            Activity_Model::recordSecurity(
+                'Blocked News Publication',
+                'news',
+                'Denied unauthorized attempt to publish a news post.',
+                ['status' => 'blocked', 'http_status' => 401],
+                $this->request
+            );
             return $this->response->setStatusCode(401)->setJSON([
                 'success' => false,
                 'message' => 'Unauthorized.',
@@ -251,6 +314,21 @@ class NewsController extends BaseController
         }
 
         $this->newsModel->delete($id);
+
+        Activity_Model::record(
+            'Deleted News Post',
+            'news',
+            sprintf('Deleted news announcement "%s" (#%d)', (string) ($post['title'] ?? 'Untitled'), $id),
+            [
+                'affected_record_id' => (string) $id,
+                'before'             => [
+                    'title'       => (string) ($post['title'] ?? ''),
+                    'author_name' => (string) ($post['author_name'] ?? ''),
+                ],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,

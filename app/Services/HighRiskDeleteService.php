@@ -247,14 +247,30 @@ class HighRiskDeleteService
             }
 
             $actionLabel = match ($result) {
-                'successful_deletion'          => "Deleted {$recordType}: {$recordName}",
-                'failed_password_verification' => "Failed password check for deleting {$recordType}: {$recordName}",
-                'blocked_due_to_dependencies'  => "Blocked deletion of {$recordType} ({$recordName}) due to dependencies",
-                'cancelled'                    => "Cancelled deletion of {$recordType}: {$recordName}",
-                default                        => "Deletion attempt ({$result}) on {$recordType}: {$recordName}",
+                'successful_deletion', 'confirmed_and_deleted' => "Deleted {$recordType}: {$recordName}",
+                'failed_password_verification'                 => "Failed password check for deleting {$recordType}: {$recordName}",
+                'blocked_due_to_dependencies'                  => "Blocked deletion of {$recordType} ({$recordName}) due to dependencies",
+                'cancelled'                                    => "Cancelled deletion of {$recordType}: {$recordName}",
+                'failed'                                       => "Failed deletion of {$recordType}: {$recordName}",
+                default                                        => "Deletion attempt ({$result}) on {$recordType}: {$recordName}",
             };
 
+            $status = match ($result) {
+                'successful_deletion', 'confirmed_and_deleted' => 'success',
+                'blocked_due_to_dependencies'                  => 'blocked',
+                'cancelled'                                    => 'warning',
+                default                                        => 'failed',
+            };
+            $eventType = in_array($result, ['failed_password_verification', 'blocked_due_to_dependencies'], true)
+                ? 'security'
+                : 'action';
+
             $details = [
+                'event_type'         => $eventType,
+                'status'             => $status,
+                'affected_record_id' => $recordId,
+                'description'        => $reason !== '' ? $reason : $actionLabel,
+                'campus_id'          => isset($authUser['campus']) && is_numeric($authUser['campus']) ? (int) $authUser['campus'] : null,
                 'head_admin_user_id' => $headAdminId,
                 'head_admin_name'    => $headAdminName,
                 'record_type'        => $recordType,
@@ -264,6 +280,9 @@ class HighRiskDeleteService
                 'reason'             => $reason,
                 'timestamp'          => date('Y-m-d H:i:s'),
             ];
+            if ($status === 'failed' && $reason !== '') {
+                $details['error_message'] = $reason;
+            }
 
             $ip = $request ? $request->getIPAddress() : '';
             $ua = $request ? (string) $request->getUserAgent() : '';

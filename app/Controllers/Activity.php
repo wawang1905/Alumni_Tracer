@@ -109,6 +109,13 @@ class Activity extends BaseController
         $scope = $scopeService->resolveCurrentUserScope();
 
         if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            Activity_Model::recordSecurity(
+                'Blocked Activity Log Access',
+                'security',
+                'Unauthorized role attempted to access activity log endpoint.',
+                [],
+                $this->request
+            );
             return [
                 'error' => $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
@@ -175,9 +182,10 @@ class Activity extends BaseController
             'scope'   => $scope,
             'user'    => $user,
             'filters' => [
-                'scope_campus_id'  => $campusId > 0 ? $campusId : null,
-                'scope_college_id' => $collegeId > 0 ? $collegeId : null,
-                'scope_emails'     => array_keys($allowedEmails),
+                'scope_campus_id'          => $campusId > 0 ? $campusId : null,
+                'scope_college_id'         => $collegeId > 0 ? $collegeId : null,
+                'scope_emails'             => array_keys($allowedEmails),
+                'exclude_security_and_dev' => true,
             ],
         ];
     }
@@ -221,6 +229,7 @@ class Activity extends BaseController
             $clientDetails['department_id'],
             $clientDetails['status'],
             $clientDetails['result'],
+            $clientDetails['event_type'],
             $clientDetails['activity_date'],
             $clientDetails['activity_time'],
             $clientDetails['activity_datetime']
@@ -260,6 +269,13 @@ class Activity extends BaseController
 
     public function delete(): ResponseInterface
     {
+        Activity_Model::recordSecurity(
+            'Blocked Activity Log Deletion Attempt',
+            'security',
+            'Attempted to delete historical activity logs via activity/delete.',
+            [],
+            $this->request
+        );
         return $this->response->setStatusCode(403)->setJSON([
             'success' => false,
             'message' => 'Historical activity logs are immutable and cannot be deleted.',
@@ -311,6 +327,20 @@ class Activity extends BaseController
         rewind($handle);
         $csv = stream_get_contents($handle) ?: '';
         fclose($handle);
+
+        $actorName = trim((string) (session('auth_user.name') ?? 'User'));
+        Activity_Model::record(
+            'Exported Activity Logs (CSV)',
+            'monitoring',
+            "{$actorName} exported " . count($activities) . ' activity log row(s) to CSV.',
+            [
+                'format'            => 'csv',
+                'filename'          => $filename,
+                'records_processed' => count($activities),
+                'status'            => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response
             ->setHeader('Content-Type', 'text/csv; charset=utf-8')
@@ -374,29 +404,27 @@ class Activity extends BaseController
         $ago = new DateTime($datetime);
         $diff = $now->diff($ago);
 
-        $diff->w = (int) floor($diff->d / 7);
-        $diff->d -= $diff->w * 7;
+        $weeks = (int) floor($diff->d / 7);
+        $days = $diff->d - ($weeks * 7);
 
-        $string = [
-            'y' => 'year',
-            'm' => 'month',
-            'w' => 'week',
-            'd' => 'day',
-            'h' => 'hour',
-            'i' => 'minute',
-            's' => 'second',
+        $parts = [
+            'y' => [$diff->y, 'year'],
+            'm' => [$diff->m, 'month'],
+            'w' => [$weeks, 'week'],
+            'd' => [$days, 'day'],
+            'h' => [$diff->h, 'hour'],
+            'i' => [$diff->i, 'minute'],
+            's' => [$diff->s, 'second'],
         ];
 
-        foreach ($string as $key => &$value) {
-            if ($diff->$key) {
-                $value = $diff->$key . ' ' . $value . ($diff->$key > 1 ? 's' : '');
-            } else {
-                unset($string[$key]);
+        $string = [];
+        foreach ($parts as [$count, $label]) {
+            if ($count > 0) {
+                $string[] = $count . ' ' . $label . ($count > 1 ? 's' : '');
+                break;
             }
         }
 
-        $string = array_slice($string, 0, 1);
-
-        return $string ? implode(', ', $string) . ' ago' : 'just now';
+        return $string ? $string[0] . ' ago' : 'just now';
     }
 }

@@ -22,7 +22,7 @@ BEGIN;
 DO $$
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typname = 'activity_user_type') THEN
-        CREATE TYPE public.activity_user_type AS ENUM ('staff', 'alumni', 'admin', 'coordinator', 'developer');
+        CREATE TYPE public.activity_user_type AS ENUM ('staff', 'alumni', 'admin', 'coordinator', 'developer', 'guest', 'system');
     END IF;
     IF NOT EXISTS (SELECT 1 FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typname = 'alumni_file_type') THEN
         CREATE TYPE public.alumni_file_type AS ENUM ('profile_picture', 'employment_proof', 'alumni_id_photo');
@@ -485,19 +485,28 @@ CREATE TABLE IF NOT EXISTS public.activities (
     module             text,
     affected_record_id text,
     status             text                      NOT NULL DEFAULT 'success',
-    correlation_id     text
+    correlation_id     text,
+    event_type         text                      NOT NULL DEFAULT 'action',
+    http_method        varchar(16),
+    route              text,
+    page               text
 );
-CREATE INDEX IF NOT EXISTS activities_user_id_idx        ON public.activities (user_id);
-CREATE INDEX IF NOT EXISTS activities_category_idx       ON public.activities (category);
-CREATE INDEX IF NOT EXISTS activities_user_type_idx      ON public.activities (user_type);
-CREATE INDEX IF NOT EXISTS activities_created_at_idx     ON public.activities (created_at);
-CREATE INDEX IF NOT EXISTS activities_campus_id_idx      ON public.activities (campus_id);
-CREATE INDEX IF NOT EXISTS activities_college_id_idx     ON public.activities (college_id);
-CREATE INDEX IF NOT EXISTS activities_department_id_idx  ON public.activities (department_id);
-CREATE INDEX IF NOT EXISTS activities_module_idx         ON public.activities (module);
-CREATE INDEX IF NOT EXISTS activities_status_idx         ON public.activities (status);
-CREATE INDEX IF NOT EXISTS activities_user_role_idx      ON public.activities (user_role);
-CREATE INDEX IF NOT EXISTS activities_correlation_id_idx ON public.activities (correlation_id);
+CREATE INDEX IF NOT EXISTS activities_user_id_idx            ON public.activities (user_id);
+CREATE INDEX IF NOT EXISTS activities_category_idx           ON public.activities (category);
+CREATE INDEX IF NOT EXISTS activities_user_type_idx          ON public.activities (user_type);
+CREATE INDEX IF NOT EXISTS activities_created_at_idx         ON public.activities (created_at);
+CREATE INDEX IF NOT EXISTS activities_campus_id_idx          ON public.activities (campus_id);
+CREATE INDEX IF NOT EXISTS activities_college_id_idx         ON public.activities (college_id);
+CREATE INDEX IF NOT EXISTS activities_department_id_idx      ON public.activities (department_id);
+CREATE INDEX IF NOT EXISTS activities_module_idx             ON public.activities (module);
+CREATE INDEX IF NOT EXISTS activities_status_idx             ON public.activities (status);
+CREATE INDEX IF NOT EXISTS activities_user_role_idx          ON public.activities (user_role);
+CREATE INDEX IF NOT EXISTS activities_correlation_id_idx     ON public.activities (correlation_id);
+CREATE INDEX IF NOT EXISTS activities_created_at_id_desc_idx ON public.activities (created_at DESC, id DESC);
+CREATE INDEX IF NOT EXISTS activities_role_status_created_idx ON public.activities (user_role, status, created_at DESC);
+CREATE INDEX IF NOT EXISTS activities_event_type_created_idx ON public.activities (event_type, created_at DESC);
+CREATE INDEX IF NOT EXISTS activities_module_created_idx     ON public.activities (module, created_at DESC);
+CREATE INDEX IF NOT EXISTS activities_ip_address_idx         ON public.activities (ip_address);
 
 -- 3.24 system_error_logs
 CREATE TABLE IF NOT EXISTS public.system_error_logs (
@@ -748,6 +757,14 @@ CREATE POLICY payments_select_own_or_staff ON public.payments
     USING (
         LOWER(payer_email::text) = LOWER(((SELECT auth.jwt()) ->> 'email'))
         OR LOWER(COALESCE(((SELECT auth.jwt()) -> 'app_metadata' ->> 'role'), '')) IN ('head_admin', 'staff', 'coordinator', 'developer', 'system_admin')
+    );
+
+-- Append-only audit logs: Developer-only SELECT via PostgREST, no client INSERT/UPDATE/DELETE
+DROP POLICY IF EXISTS activities_select_developer_only ON public.activities;
+CREATE POLICY activities_select_developer_only ON public.activities
+    FOR SELECT TO authenticated
+    USING (
+        LOWER(COALESCE(((SELECT auth.jwt()) -> 'app_metadata' ->> 'role'), '')) IN ('developer', 'system_admin')
     );
 
 -- ── 7. Supabase Storage Buckets & Hardened Policies ─────────────────────────

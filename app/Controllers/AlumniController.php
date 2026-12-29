@@ -789,6 +789,21 @@ class AlumniController extends BaseController
             }
 
             $db->transCommit();
+            $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+            \App\Models\Activity_Model::record(
+                'Added College to Batch',
+                'batches',
+                "{$actorName} added college \"{$collegeName}\" to Batch {$graduationYear}.",
+                [
+                    'affected_record_id'       => (string) $collegeId,
+                    'campus_id'                => $campusId,
+                    'college_id'               => $collegeId,
+                    'graduation_year'          => (string) $graduationYear,
+                    'linked_departments_count' => $linkedDeptCount,
+                    'status'                   => 'success',
+                ],
+                $this->request
+            );
             return $this->response->setJSON([
                 'success'                  => true,
                 'message'                  => $message,
@@ -798,6 +813,19 @@ class AlumniController extends BaseController
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'AlumniController::addBatchCollege failed: {msg}', ['msg' => $e->getMessage()]);
+            \App\Models\Activity_Model::record(
+                'Added College to Batch',
+                'batches',
+                "Failed to add college \"{$collegeName}\" to Batch {$graduationYear}.",
+                [
+                    'affected_record_id' => (string) $graduationYear,
+                    'campus_id'          => $campusId,
+                    'graduation_year'    => (string) $graduationYear,
+                    'error_message'      => $e->getMessage(),
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Unable to add college right now.']);
         }
     }
@@ -866,6 +894,21 @@ class AlumniController extends BaseController
 
         try {
             $summary = $importSvc->commitCollegesAndDepartments($analysis, $campusId, $graduationYear);
+            $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+            $counts = is_array($analysis['counts'] ?? null) ? $analysis['counts'] : [];
+            \App\Models\Activity_Model::record(
+                'Imported Batch Colleges & Departments',
+                'batches',
+                "{$actorName} imported colleges and departments into Batch {$graduationYear}.",
+                [
+                    'affected_record_id' => (string) $graduationYear,
+                    'campus_id'          => $campusId,
+                    'graduation_year'    => (string) $graduationYear,
+                    'batch_summary'      => array_merge($counts, is_array($summary) ? $summary : []),
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
             return $this->response->setJSON([
                 'success' => true,
                 'message' => 'Colleges and departments imported successfully.',
@@ -874,6 +917,19 @@ class AlumniController extends BaseController
             ]);
         } catch (\Throwable $e) {
             log_message('error', 'AlumniController::importBatchColleges failed: {msg}', ['msg' => $e->getMessage()]);
+            \App\Models\Activity_Model::record(
+                'Imported Batch Colleges & Departments',
+                'batches',
+                "Batch {$graduationYear} college/department import failed and was rolled back.",
+                [
+                    'affected_record_id' => (string) $graduationYear,
+                    'campus_id'          => $campusId,
+                    'graduation_year'    => (string) $graduationYear,
+                    'error_message'      => $e->getMessage(),
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Import failed and was rolled back. No partial records were saved.']);
         }
     }
@@ -913,6 +969,13 @@ class AlumniController extends BaseController
         $collegeModel = new \App\Models\CollegeModel();
         $college = $collegeModel->where('College_ID', $collegeId)->where('Campus_ID', $campusId)->first();
         if (! is_array($college)) {
+            \App\Models\Activity_Model::recordSecurity(
+                'Blocked Cross-Campus Batch Department Add',
+                'batches',
+                "Attempted to add a department under College #{$collegeId} outside assigned campus.",
+                ['affected_record_id' => (string) $collegeId, 'campus_id' => $campusId, 'college_id' => $collegeId],
+                $this->request
+            );
             return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Selected college does not belong to your campus.']);
         }
 
@@ -973,6 +1036,21 @@ class AlumniController extends BaseController
             }
 
             $db->transCommit();
+            $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+            \App\Models\Activity_Model::record(
+                'Added Department to Batch',
+                'batches',
+                "{$actorName} added department \"{$deptName}\" to Batch {$graduationYear} ({$college['College_Name']}).",
+                [
+                    'affected_record_id' => (string) $deptId,
+                    'campus_id'          => $campusId,
+                    'college_id'         => $collegeId,
+                    'department_id'      => $deptId,
+                    'graduation_year'    => (string) $graduationYear,
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
             return $this->response->setJSON([
                 'success'       => true,
                 'message'       => $message,
@@ -981,6 +1059,20 @@ class AlumniController extends BaseController
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'AlumniController::addBatchDepartment failed: {msg}', ['msg' => $e->getMessage()]);
+            \App\Models\Activity_Model::record(
+                'Added Department to Batch',
+                'batches',
+                "Failed to add department \"{$deptName}\" to Batch {$graduationYear}.",
+                [
+                    'affected_record_id' => (string) $graduationYear,
+                    'campus_id'          => $campusId,
+                    'college_id'         => $collegeId,
+                    'graduation_year'    => (string) $graduationYear,
+                    'error_message'      => $e->getMessage(),
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Unable to add department right now.']);
         }
     }
@@ -1034,6 +1126,13 @@ class AlumniController extends BaseController
         $campusId = (int) $scope['campus_id'];
         $college = (new \App\Models\CollegeModel())->where('College_ID', $collegeId)->where('Campus_ID', $campusId)->first();
         if (! is_array($college)) {
+            \App\Models\Activity_Model::recordSecurity(
+                'Blocked Cross-Campus Batch Department Import',
+                'batches',
+                "Attempted to import departments under College #{$collegeId} outside assigned campus.",
+                ['affected_record_id' => (string) $collegeId, 'campus_id' => $campusId, 'college_id' => $collegeId],
+                $this->request
+            );
             return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Selected college does not belong to your campus.']);
         }
 
@@ -1060,6 +1159,22 @@ class AlumniController extends BaseController
 
         try {
             $summary = $importSvc->commitDepartmentsForCollege($analysis, $campusId, $graduationYear, $collegeId);
+            $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+            $counts = is_array($analysis['counts'] ?? null) ? $analysis['counts'] : [];
+            \App\Models\Activity_Model::record(
+                'Imported Batch Departments',
+                'batches',
+                "{$actorName} imported departments under {$college['College_Name']} for Batch {$graduationYear}.",
+                [
+                    'affected_record_id' => (string) $graduationYear,
+                    'campus_id'          => $campusId,
+                    'college_id'         => $collegeId,
+                    'graduation_year'    => (string) $graduationYear,
+                    'batch_summary'      => array_merge($counts, is_array($summary) ? $summary : []),
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
             return $this->response->setJSON([
                 'success' => true,
                 'message' => 'Departments imported successfully under ' . $college['College_Name'] . '.',
@@ -1068,6 +1183,20 @@ class AlumniController extends BaseController
             ]);
         } catch (\Throwable $e) {
             log_message('error', 'AlumniController::importBatchDepartments failed: {msg}', ['msg' => $e->getMessage()]);
+            \App\Models\Activity_Model::record(
+                'Imported Batch Departments',
+                'batches',
+                "Batch {$graduationYear} department import failed and was rolled back.",
+                [
+                    'affected_record_id' => (string) $graduationYear,
+                    'campus_id'          => $campusId,
+                    'college_id'         => $collegeId,
+                    'graduation_year'    => (string) $graduationYear,
+                    'error_message'      => $e->getMessage(),
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Import failed and was rolled back. No partial records were saved.']);
         }
     }
@@ -1209,6 +1338,7 @@ class AlumniController extends BaseController
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'AlumniController::deleteBatch failed: {msg}', ['msg' => $e->getMessage()]);
+            $service->logAttempt($auth['user'], 'batch', $year, "Batch {$year}", 'failed', 'Unable to delete batch due to a database error.', $this->request);
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to delete batch due to a database error.',
@@ -1336,6 +1466,7 @@ class AlumniController extends BaseController
         $this->alumniModel->insert($insertPayload);
 
         $alumniId = $this->alumniModel->getInsertID();
+        $campusId = 0;
 
         // Ensure batch-college and batch-department registry links exist
         try {
@@ -1350,6 +1481,25 @@ class AlumniController extends BaseController
         } catch (\Throwable $e) {
             log_message('debug', 'AlumniController::create batch link notice: {msg}', ['msg' => $e->getMessage()]);
         }
+
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        $alumniFullName = trim($payload['FirstName'] . ' ' . $payload['LastName']);
+        \App\Models\Activity_Model::record(
+            'Created Alumni Record',
+            'alumni',
+            "{$actorName} added alumni record for {$alumniFullName} (Batch {$payload['GraduationYear']}).",
+            [
+                'affected_record_id' => (string) $alumniId,
+                'campus_id'          => $campusId > 0 ? $campusId : null,
+                'college_id'         => (int) $college['id'],
+                'department_id'      => (int) $department['id'],
+                'graduation_year'    => (string) $payload['GraduationYear'],
+                'college'            => (string) $college['name'],
+                'department'         => (string) $department['name'],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -1685,12 +1835,43 @@ class AlumniController extends BaseController
                 throw new \RuntimeException('Unable to read export.');
             }
 
+            $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+            \App\Models\Activity_Model::record(
+                'Exported Alumni Records (XLSX)',
+                'alumni',
+                "{$actorName} exported " . count($records) . " alumni record(s) for Batch {$graduationYear}.",
+                [
+                    'affected_record_id' => $graduationYear,
+                    'campus_id'          => (int) ($scope['campus_id'] ?? 0) ?: null,
+                    'graduation_year'    => $graduationYear,
+                    'college_filter'     => $college,
+                    'course_filter'      => $course,
+                    'records_processed'  => count($records),
+                    'format'             => 'xlsx',
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
+
             return $this->response
                 ->setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
                 ->setHeader('Content-Disposition', 'attachment; filename="alumni_batch_' . $graduationYear . '.xlsx"')
                 ->setBody($binary);
         } catch (\Throwable $exception) {
             @unlink($xlsxPath);
+            \App\Models\Activity_Model::record(
+                'Exported Alumni Records (XLSX)',
+                'alumni',
+                "Failed to export alumni records for Batch {$graduationYear}.",
+                [
+                    'affected_record_id' => $graduationYear,
+                    'campus_id'          => (int) ($scope['campus_id'] ?? 0) ?: null,
+                    'graduation_year'    => $graduationYear,
+                    'error_message'      => $exception->getMessage(),
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to export the Excel file right now.',
@@ -2789,14 +2970,23 @@ XML;
             ]));
 
             $fullActorName = $formattedFullName ?: 'Alumni User';
+            $profileDiff = \App\Models\Activity_Model::buildDiff(
+                $existingAlumni,
+                $alumniUpdate,
+                ['Contact_Number', 'Province', 'Municipality', 'Barangay', 'suffix', 'sex']
+            );
+            $updatedFieldNames = array_values(array_diff(array_keys($alumniUpdate), ['updated_at']));
             \App\Models\Activity_Model::record(
                 'Updated Profile',
-                'alumni',
+                'profile',
                 "{$fullActorName} updated their personal and contact profile information.",
                 [
                     'affected_record_id' => (string) ($existingAlumni['alumni_id'] ?? $existingAlumni['id'] ?? ''),
                     'college_id'         => (int) ($existingAlumni['College_ID'] ?? 0) ?: null,
                     'department_id'      => (int) ($existingAlumni['Department_ID'] ?? 0) ?: null,
+                    'updated_fields'     => $updatedFieldNames,
+                    'before'             => $profileDiff['before'],
+                    'after'              => $profileDiff['after'],
                     'status'             => 'success',
                 ],
                 $this->request
@@ -2890,6 +3080,21 @@ XML;
                 ->where('id', (int) $existingAlumni['id'])
                 ->update($validation['fields']);
 
+            $actorName = trim((string) ($currentUser['name'] ?? (($existingAlumni['FirstName'] ?? '') . ' ' . ($existingAlumni['LastName'] ?? '')))) ?: 'Alumni User';
+            \App\Models\Activity_Model::record(
+                'Completed Personal Information',
+                'profile',
+                "{$actorName} completed required personal and emergency contact information.",
+                [
+                    'affected_record_id' => (string) ($existingAlumni['alumni_id'] ?? $existingAlumni['id']),
+                    'college_id'         => (int) ($existingAlumni['College_ID'] ?? 0) ?: null,
+                    'department_id'      => (int) ($existingAlumni['Department_ID'] ?? 0) ?: null,
+                    'updated_fields'     => array_keys($validation['fields']),
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
+
             return $this->response->setJSON([
                 'success'  => true,
                 'message'  => 'Personal information saved successfully.',
@@ -2898,6 +3103,16 @@ XML;
             ]);
         } catch (\Throwable $e) {
             log_message('error', 'AlumniController::completePersonalInfo failed: {msg}', ['msg' => $e->getMessage()]);
+            \App\Models\Activity_Model::record(
+                'Completed Personal Information',
+                'profile',
+                'Failed to save alumni personal information due to a server error.',
+                [
+                    'error_message' => $e->getMessage(),
+                    'status'        => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to save personal information right now. Please try again.',
@@ -3728,13 +3943,36 @@ XML;
     {
         $resolved = $this->resolveHeadAdminDigitalIdData($alumniDbId);
         if (($resolved['success'] ?? false) !== true) {
+            $status = (int) ($resolved['status'] ?? 403);
+            if ($status === 403) {
+                \App\Models\Activity_Model::recordSecurity(
+                    'Blocked Digital ID Access',
+                    'digital_id',
+                    (string) ($resolved['message'] ?? 'Forbidden access to alumni Digital ID.'),
+                    ['affected_record_id' => (string) $alumniDbId],
+                    $this->request
+                );
+            }
             return $this->response
-                ->setStatusCode((int) ($resolved['status'] ?? 403))
+                ->setStatusCode($status)
                 ->setJSON([
                     'success' => false,
                     'message' => (string) ($resolved['message'] ?? 'Forbidden.'),
                 ]);
         }
+
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        $alumniLabel = (string) ($resolved['data']['full_name'] ?? ('Alumni #' . $alumniDbId));
+        \App\Models\Activity_Model::record(
+            'Viewed Alumni Digital ID',
+            'digital_id',
+            "{$actorName} viewed the Digital Alumni ID of {$alumniLabel}.",
+            [
+                'affected_record_id' => (string) ($resolved['data']['alumni_id'] ?? $alumniDbId),
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -4083,8 +4321,18 @@ XML;
     {
         $resolved = $this->resolveHeadAdminDigitalIdData($alumniDbId, true);
         if (($resolved['success'] ?? false) !== true) {
+            $status = (int) ($resolved['status'] ?? 403);
+            if ($status === 403) {
+                \App\Models\Activity_Model::recordSecurity(
+                    'Blocked Digital ID Download',
+                    'digital_id',
+                    (string) ($resolved['message'] ?? 'Forbidden download of alumni Digital ID.'),
+                    ['affected_record_id' => (string) $alumniDbId],
+                    $this->request
+                );
+            }
             return $this->response
-                ->setStatusCode((int) ($resolved['status'] ?? 403))
+                ->setStatusCode($status)
                 ->setJSON([
                     'success' => false,
                     'message' => (string) ($resolved['message'] ?? 'Forbidden.'),
@@ -4122,6 +4370,21 @@ XML;
 
         $safeId = preg_replace('/[^A-Za-z0-9_-]+/', '_', (string) ($data['alumni_id'] ?: $alumniDbId));
         $filename = 'Alumni_Digital_ID_' . $safeId . '_' . ($mode === 'duplex' ? 'Duplex' : 'Front_Back') . '.pdf';
+
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        $alumniLabel = (string) ($data['full_name'] ?? ('Alumni #' . $alumniDbId));
+        \App\Models\Activity_Model::record(
+            'Downloaded Alumni Digital ID (PDF)',
+            'digital_id',
+            "{$actorName} downloaded the Digital Alumni ID PDF for {$alumniLabel}.",
+            [
+                'affected_record_id' => (string) ($data['alumni_id'] ?: $alumniDbId),
+                'mode'               => $mode,
+                'filename'           => $filename,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response
             ->setHeader('Content-Type', 'application/pdf')

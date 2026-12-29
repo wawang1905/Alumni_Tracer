@@ -2,6 +2,7 @@
 
 namespace App\Controllers;
 
+use App\Models\Activity_Model;
 use App\Models\EventModel;
 use App\Services\AssignmentScopeService;
 use CodeIgniter\HTTP\ResponseInterface;
@@ -273,6 +274,13 @@ class EventController extends BaseController
         $scopeService = new AssignmentScopeService();
         $scope = $scopeService->resolveCurrentUserScope();
         if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            Activity_Model::recordSecurity(
+                'Blocked Event Creation',
+                'events',
+                'Denied event creation due to unverified account scope.',
+                ['status' => 'blocked', 'http_status' => 403],
+                $this->request
+            );
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => (string) ($scope['message'] ?? 'Forbidden. Your account scope could not be verified.'),
@@ -290,6 +298,13 @@ class EventController extends BaseController
                 $requestedDeptId = (int) trim((string) $rawDeptId);
                 if ($requestedDeptId > 0) {
                     if (! $scopeService->isDepartmentInScope($requestedDeptId, $scope, $collegeId)) {
+                        Activity_Model::recordSecurity(
+                            'Blocked Cross-College Event Creation',
+                            'events',
+                            "Coordinator attempted to create an event for out-of-scope department #{$requestedDeptId}.",
+                            ['status' => 'blocked', 'http_status' => 403, 'requested_department_id' => $requestedDeptId, 'campus_id' => $campusId, 'college_id' => $collegeId],
+                            $this->request
+                        );
                         return $this->response->setStatusCode(403)->setJSON([
                             'success' => false,
                             'message' => 'Selected department does not belong to your assigned college.',
@@ -301,6 +316,13 @@ class EventController extends BaseController
         } elseif (($scope['scopeType'] ?? '') === 'campus') {
             $campusId = (int) ($scope['campus_id'] ?? 0) ?: null;
             if ($campusId === null) {
+                Activity_Model::recordSecurity(
+                    'Blocked Event Creation',
+                    'events',
+                    'Denied event creation: Head Admin has no assigned campus.',
+                    ['status' => 'blocked', 'http_status' => 403],
+                    $this->request
+                );
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => 'Your account does not have a valid campus assignment.',
@@ -337,6 +359,24 @@ class EventController extends BaseController
         $this->eventModel->insert($insertData);
         $newId = (int) $this->eventModel->getInsertID();
         $saved = $this->eventModel->findEventScoped($newId, null);
+
+        Activity_Model::record(
+            'Created Event',
+            'events',
+            sprintf('Created event "%s" scheduled on %s at %s', $insertData['Name'], $insertData['Date'], $insertData['Location']),
+            [
+                'affected_record_id' => (string) $newId,
+                'campus_id'          => $campusId,
+                'college_id'         => $collegeId,
+                'department_id'      => $departmentId,
+                'event_name'         => $insertData['Name'],
+                'date'               => $insertData['Date'],
+                'location'           => $insertData['Location'],
+                'event_status'       => $insertData['Status'],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setStatusCode(201)->setJSON([
             'success' => true,
@@ -413,6 +453,13 @@ class EventController extends BaseController
             $currentUserId = (int) ($poster['posted_by'] ?? 0);
             $eventOwnerId = (int) ($existing['posted_by'] ?? 0);
             if ($currentUserId <= 0 || $eventOwnerId !== $currentUserId) {
+                Activity_Model::recordSecurity(
+                    'Blocked Unauthorized Event Edit',
+                    'events',
+                    "Coordinator attempted to edit event #{$id} owned by another user.",
+                    ['affected_record_id' => (string) $id, 'status' => 'blocked', 'http_status' => 403],
+                    $this->request
+                );
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => 'You can only edit events that you created.',
@@ -422,6 +469,13 @@ class EventController extends BaseController
             $headAdminCampusId = (int) ($scope['campus_id'] ?? 0);
             $eventCampusId = isset($existing['campus_id']) && $existing['campus_id'] !== null ? (int) $existing['campus_id'] : 0;
             if ($headAdminCampusId <= 0 || $eventCampusId <= 0 || $eventCampusId !== $headAdminCampusId) {
+                Activity_Model::recordSecurity(
+                    'Blocked Cross-Campus Event Edit',
+                    'events',
+                    "Head Admin attempted to edit cross-campus/global event #{$id}.",
+                    ['affected_record_id' => (string) $id, 'campus_id' => $headAdminCampusId ?: null, 'target_campus_id' => $eventCampusId ?: null, 'status' => 'blocked', 'http_status' => 403],
+                    $this->request
+                );
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => 'You do not have permission to edit global or cross-campus events.',
@@ -542,6 +596,27 @@ class EventController extends BaseController
         $this->eventModel->update($id, $updateData);
         $saved = $this->eventModel->findEventScoped($id, null);
 
+        $diff = Activity_Model::buildDiff($existing, $updateData, ['Name', 'Date', 'time', 'time_end', 'Location', 'Status', 'short_description', 'department_id']);
+        $actionLabel = $wantsCancelToggle
+            ? ($targetCancelled ? 'Cancelled Event' : 'Restored Event')
+            : 'Updated Event';
+        Activity_Model::record(
+            $actionLabel,
+            'events',
+            sprintf('%s "%s" (#%d)', $actionLabel, $updateData['Name'], $id),
+            [
+                'affected_record_id' => (string) $id,
+                'campus_id'          => isset($existing['campus_id']) && is_numeric($existing['campus_id']) ? (int) $existing['campus_id'] : null,
+                'college_id'         => isset($existing['college_id']) && is_numeric($existing['college_id']) ? (int) $existing['college_id'] : null,
+                'department_id'      => $updateData['department_id'] ?? ($existing['department_id'] ?? null),
+                'before'             => $diff['before'],
+                'after'              => $diff['after'],
+                'changed_fields'     => $diff['changed_fields'],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
+
         return $this->response->setJSON([
             'success' => true,
             'message' => 'Event updated successfully.',
@@ -586,6 +661,13 @@ class EventController extends BaseController
             $currentUserId = (int) ($poster['posted_by'] ?? 0);
             $eventOwnerId = (int) ($existing['posted_by'] ?? 0);
             if ($currentUserId <= 0 || $eventOwnerId !== $currentUserId) {
+                Activity_Model::recordSecurity(
+                    'Blocked Unauthorized Event Deletion',
+                    'events',
+                    "Coordinator attempted to delete event #{$id} owned by another user.",
+                    ['affected_record_id' => (string) $id, 'status' => 'blocked', 'http_status' => 403],
+                    $this->request
+                );
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => 'You can only delete events that you created.',
@@ -595,6 +677,13 @@ class EventController extends BaseController
             $headAdminCampusId = (int) ($scope['campus_id'] ?? 0);
             $eventCampusId = isset($existing['campus_id']) && $existing['campus_id'] !== null ? (int) $existing['campus_id'] : 0;
             if ($headAdminCampusId <= 0 || $eventCampusId <= 0 || $eventCampusId !== $headAdminCampusId) {
+                Activity_Model::recordSecurity(
+                    'Blocked Cross-Campus Event Deletion',
+                    'events',
+                    "Head Admin attempted to delete cross-campus/global event #{$id}.",
+                    ['affected_record_id' => (string) $id, 'campus_id' => $headAdminCampusId ?: null, 'target_campus_id' => $eventCampusId ?: null, 'status' => 'blocked', 'http_status' => 403],
+                    $this->request
+                );
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => 'You do not have permission to delete global or cross-campus events.',
@@ -603,6 +692,25 @@ class EventController extends BaseController
         }
 
         $this->eventModel->delete($id);
+
+        Activity_Model::record(
+            'Deleted Event',
+            'events',
+            sprintf('Deleted event "%s" (#%d)', (string) ($existing['Name'] ?? 'Untitled'), $id),
+            [
+                'affected_record_id' => (string) $id,
+                'campus_id'          => isset($existing['campus_id']) && is_numeric($existing['campus_id']) ? (int) $existing['campus_id'] : null,
+                'college_id'         => isset($existing['college_id']) && is_numeric($existing['college_id']) ? (int) $existing['college_id'] : null,
+                'before'             => [
+                    'Name'     => (string) ($existing['Name'] ?? ''),
+                    'Date'     => (string) ($existing['Date'] ?? ''),
+                    'Location' => (string) ($existing['Location'] ?? ''),
+                    'Status'   => (string) ($existing['Status'] ?? ''),
+                ],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,

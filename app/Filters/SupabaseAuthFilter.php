@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Models\Activity_Model;
 use App\Models\UserAccountModel;
 use App\Services\SupabaseAuthService;
 use CodeIgniter\Filters\FilterInterface;
@@ -36,6 +37,12 @@ class SupabaseAuthFilter implements FilterInterface
         $bearerToken = $this->extractBearerToken($request);
         if (! $session->has('auth_user') && $bearerToken !== null) {
             if (! $this->authenticateFromBearerToken($bearerToken, $supabaseAuth)) {
+                $this->recordAuthSecurityEvent(
+                    $request,
+                    null,
+                    'Invalid Bearer Token Access Attempt',
+                    'Rejected protected request with invalid or expired Bearer token.'
+                );
                 return $this->unauthorizedResponse($request, 'Invalid or expired Supabase access token.');
             }
         }
@@ -43,6 +50,12 @@ class SupabaseAuthFilter implements FilterInterface
         // 2. Require an authenticated session user
         $authUser = $session->get('auth_user');
         if (! is_array($authUser) || empty($authUser['email'])) {
+            $this->recordAuthSecurityEvent(
+                $request,
+                null,
+                'Unauthorized Access Attempt',
+                'Unauthenticated request to protected route was denied.'
+            );
             return $this->unauthorizedResponse($request, 'Unauthorized. Please log in.');
         }
 
@@ -52,6 +65,13 @@ class SupabaseAuthFilter implements FilterInterface
         try {
             $revokedAt = cache()->get('auth_revoked_' . substr(hash('sha256', $authEmailNorm), 0, 32));
             if (is_numeric($revokedAt) && (int) $revokedAt >= $authenticatedAt) {
+                $this->recordAuthSecurityEvent(
+                    $request,
+                    $authUser,
+                    'Session Revoked',
+                    'Active session terminated because the account was locked, deactivated, deleted, or had its password reset.',
+                    'auth'
+                );
                 $this->clearAuthSession();
                 return $this->unauthorizedResponse($request, 'Your session has been revoked. Please log in again.');
             }
@@ -69,6 +89,13 @@ class SupabaseAuthFilter implements FilterInterface
             // Refresh token automatically when expired or within 60s of expiry
             if ($supabaseAuth->isTokenExpired($accessToken, $expiresAt, 60)) {
                 if ($refreshToken === '') {
+                    $this->recordAuthSecurityEvent(
+                        $request,
+                        $authUser,
+                        'Session Expired',
+                        'User session expired without a valid refresh token.',
+                        'auth'
+                    );
                     $this->clearAuthSession();
                     return $this->unauthorizedResponse($request, 'Session expired. Please log in again.');
                 }
@@ -80,6 +107,13 @@ class SupabaseAuthFilter implements FilterInterface
                     $accessToken = (string) $supabaseSession['access_token'];
                     $this->syncRoleFromSupabaseUser($refreshResult['user'] ?? [], $authUser, $supabaseAuth);
                 } elseif (empty($refreshResult['unreachable']) || ! $supabaseAuth->isFallbackAllowed()) {
+                    $this->recordAuthSecurityEvent(
+                        $request,
+                        $authUser,
+                        'Session Expired',
+                        'User session expired and automatic token refresh failed.',
+                        'auth'
+                    );
                     $this->clearAuthSession();
                     return $this->unauthorizedResponse($request, 'Session expired. Please log in again.');
                 }
@@ -93,6 +127,13 @@ class SupabaseAuthFilter implements FilterInterface
                         $session->set('supabase_session', $supabaseSession);
                         $this->syncRoleFromSupabaseUser($userCheck['user'], $authUser, $supabaseAuth);
                     } elseif (empty($userCheck['unreachable']) && in_array($userCheck['status'], [401, 403], true)) {
+                        $this->recordAuthSecurityEvent(
+                            $request,
+                            $authUser,
+                            'Session Invalidated',
+                            'Supabase Auth rejected the active session token as no longer valid.',
+                            'auth'
+                        );
                         $this->clearAuthSession();
                         return $this->unauthorizedResponse($request, 'Session is no longer valid. Please log in again.');
                     }
@@ -215,6 +256,39 @@ class SupabaseAuthFilter implements FilterInterface
     private function clearAuthSession(): void
     {
         session()->remove(['auth_user', 'supabase_session']);
+    }
+
+    /**
+     * Record authentication/session rejection events while skipping static CSS/JS assets.
+     *
+     * @param array<string, mixed>|null $authUser
+     */
+    private function recordAuthSecurityEvent(
+        RequestInterface $request,
+        ?array $authUser,
+        string $action,
+        string $description,
+        string $eventType = 'security'
+    ): void {
+        $path = strtolower(trim($request->getUri()->getPath(), '/'));
+        if (preg_match('/\.(css|js|png|jpg|jpeg|gif|svg|ico|webp|woff2?|ttf)$/i', $path) === 1) {
+            return;
+        }
+
+        Activity_Model::recordSecurity(
+            $action,
+            $eventType === 'auth' ? 'authentication' : 'security',
+            $description,
+            [
+                'user'        => is_array($authUser) ? $authUser : ['id' => 0, 'name' => 'Guest', 'role' => 'guest'],
+                'event_type'  => $eventType,
+                'status'      => 'blocked',
+                'http_status' => 401,
+                'route'       => '/' . ltrim($request->getUri()->getPath(), '/'),
+                'http_method' => strtoupper($request->getMethod()),
+            ],
+            $request
+        );
     }
 
     private function unauthorizedResponse(RequestInterface $request, string $message): ResponseInterface

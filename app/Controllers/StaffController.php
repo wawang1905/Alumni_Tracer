@@ -695,6 +695,16 @@ class StaffController extends BaseController
 
         } catch (\Throwable $e) {
             log_message('error', 'Error generating report: {msg}', ['msg' => $e->getMessage()]);
+            \App\Models\Activity_Model::record(
+                'Generated Report',
+                'reports',
+                'Report generation failed due to a server error.',
+                [
+                    'error_message' => $e->getMessage(),
+                    'status'        => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to generate the report right now. Please try again later.',
@@ -730,6 +740,13 @@ class StaffController extends BaseController
             $userCampusId = (int) ($reportScope['campus_id'] ?? 0);
             $surveyCampusId = (int) ($survey['campus_id'] ?? 0);
             if ($userCampusId <= 0 || $surveyCampusId !== $userCampusId) {
+                \App\Models\Activity_Model::recordSecurity(
+                    'Blocked Cross-Campus Survey Report Access',
+                    'reports',
+                    "Attempted to generate report for Survey #{$surveyId} outside assigned campus.",
+                    ['affected_record_id' => (string) $surveyId, 'campus_id' => $userCampusId ?: null],
+                    $this->request
+                );
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => 'You do not have permission to generate reports for this survey.',
@@ -6530,6 +6547,13 @@ class StaffController extends BaseController
             $collegeRow = $collegeBuilder->first();
 
             if (! is_array($collegeRow)) {
+                \App\Models\Activity_Model::recordSecurity(
+                    'Blocked Cross-Campus Coordinator Creation',
+                    'coordinators',
+                    "Attempted to assign coordinator {$email} to college '{$collegeInput}' outside assigned campus.",
+                    ['campus_id' => $headAdminCampusId],
+                    $this->request
+                );
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
                     'message' => 'Selected college does not belong to your assigned campus.',
@@ -6581,12 +6605,14 @@ class StaffController extends BaseController
             (new \App\Models\Activity_Model())->logActivity(
                 session('auth_user'),
                 'Created coordinator account: ' . $firstName . ' ' . $lastName,
-                'coordinator',
+                'coordinators',
                 [
-                    'coordinator_email' => $email,
-                    'college'           => $assignedCollegeName ?? 'Unassigned',
-                    'campus_id'         => $headAdminCampusId,
-                    'status'            => $status,
+                    'affected_record_id' => $email,
+                    'coordinator_email'  => $email,
+                    'college'            => $assignedCollegeName ?? 'Unassigned',
+                    'campus_id'          => $headAdminCampusId,
+                    'account_status'     => $status,
+                    'status'             => 'success',
                 ],
                 'staff',
                 (string) $this->request->getIPAddress(),
@@ -6601,6 +6627,18 @@ class StaffController extends BaseController
             ]);
         } catch (\Exception $e) {
             log_message('error', 'StaffController::createCoordinator failed: {msg}', ['msg' => $e->getMessage()]);
+            \App\Models\Activity_Model::record(
+                'Created Coordinator Account',
+                'coordinators',
+                "Failed to create coordinator account for {$email}.",
+                [
+                    'affected_record_id' => $email,
+                    'campus_id'          => $headAdminCampusId,
+                    'error_message'      => $e->getMessage(),
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to create coordinator account right now. Please try again.',
@@ -6652,6 +6690,13 @@ class StaffController extends BaseController
             $collegeRow = $collegeBuilder->first();
 
             if (! is_array($collegeRow)) {
+                \App\Models\Activity_Model::recordSecurity(
+                    'Blocked Cross-Campus Coordinator Update',
+                    'coordinators',
+                    "Attempted to update coordinator {$originalEmail} to college '{$collegeInput}' outside assigned campus.",
+                    ['affected_record_id' => $originalEmail, 'campus_id' => $headAdminCampusId],
+                    $this->request
+                );
                 return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Selected college does not belong to your assigned campus.']);
             }
             $assignedCollegeName = (string) $collegeRow['College_Name'];
@@ -6703,15 +6748,24 @@ class StaffController extends BaseController
                 }
             }
 
+            $coordDiff = \App\Models\Activity_Model::buildDiff(
+                $existing,
+                $updatePayload,
+                ['First_Name', 'Middle_Name', 'Last_Name', 'Suffix', 'College', 'status']
+            );
             (new \App\Models\Activity_Model())->logActivity(
                 session('auth_user'),
                 'Updated coordinator account: ' . $firstName . ' ' . $lastName,
-                'coordinator',
+                'coordinators',
                 [
-                    'coordinator_email' => $originalEmail,
-                    'college'           => $assignedCollegeName ?? 'Unassigned',
-                    'campus_id'         => $headAdminCampusId,
-                    'status'            => $status,
+                    'affected_record_id' => $originalEmail,
+                    'coordinator_email'  => $originalEmail,
+                    'college'            => $assignedCollegeName ?? 'Unassigned',
+                    'campus_id'          => $headAdminCampusId,
+                    'account_status'     => $status,
+                    'before'             => $coordDiff['before'],
+                    'after'              => $coordDiff['after'],
+                    'status'             => 'success',
                 ],
                 'staff',
                 (string) $this->request->getIPAddress(),
@@ -6724,6 +6778,18 @@ class StaffController extends BaseController
             ]);
         } catch (\Throwable $e) {
             log_message('error', 'StaffController::updateCoordinator failed: {msg}', ['msg' => $e->getMessage()]);
+            \App\Models\Activity_Model::record(
+                'Updated Coordinator Account',
+                'coordinators',
+                "Failed to update coordinator account {$originalEmail}.",
+                [
+                    'affected_record_id' => $originalEmail,
+                    'campus_id'          => $headAdminCampusId,
+                    'error_message'      => $e->getMessage(),
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Unable to update coordinator right now.']);
         }
     }
@@ -6792,11 +6858,15 @@ class StaffController extends BaseController
             (new \App\Models\Activity_Model())->logActivity(
                 session('auth_user'),
                 "{$verb} coordinator account: {$fullName}",
-                'coordinator',
+                'coordinators',
                 [
-                    'coordinator_email' => $email,
-                    'campus_id'         => $headAdminCampusId,
-                    'status'            => $targetStatus,
+                    'affected_record_id' => $email,
+                    'coordinator_email'  => $email,
+                    'campus_id'          => $headAdminCampusId,
+                    'before'             => ['status' => (string) ($existing['status'] ?? 'Active')],
+                    'after'              => ['status' => $targetStatus],
+                    'account_status'     => $targetStatus,
+                    'status'             => 'success',
                 ],
                 'staff',
                 (string) $this->request->getIPAddress(),
@@ -6810,6 +6880,18 @@ class StaffController extends BaseController
             ]);
         } catch (\Throwable $e) {
             log_message('error', 'StaffController::toggleCoordinatorStatus failed: {msg}', ['msg' => $e->getMessage()]);
+            \App\Models\Activity_Model::record(
+                'Updated Coordinator Status',
+                'coordinators',
+                "Failed to change status of coordinator {$email} to {$targetStatus}.",
+                [
+                    'affected_record_id' => $email,
+                    'campus_id'          => $headAdminCampusId,
+                    'error_message'      => $e->getMessage(),
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON(['success' => false, 'message' => 'Unable to update coordinator status right now.']);
         }
     }
@@ -6900,6 +6982,15 @@ class StaffController extends BaseController
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'StaffController::deleteCoordinator failed: {msg}', ['msg' => $e->getMessage()]);
+            $service->logAttempt(
+                $auth['user'],
+                'coordinator',
+                $email,
+                $coordName,
+                'failed',
+                'Unable to delete coordinator due to a database error.',
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to delete coordinator due to a database error.',
@@ -7016,6 +7107,13 @@ class StaffController extends BaseController
         helper('role');
         $targetRole = normalize_role((string) ($user['Role'] ?? ''));
         if ($targetRole !== 'coordinator') {
+            \App\Models\Activity_Model::recordSecurity(
+                'Blocked Non-Coordinator Role Reassignment',
+                'coordinators',
+                "Attempted to assign non-coordinator account ({$email}, role={$targetRole}) as coordinator.",
+                ['affected_record_id' => strtolower($email), 'campus_id' => $headAdminCampusId],
+                $this->request
+            );
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Forbidden. Only existing coordinator accounts within your campus can be reassigned here.',
@@ -7023,6 +7121,13 @@ class StaffController extends BaseController
         }
         $targetCampusId = (int) ($user['Campus'] ?? 0);
         if ($targetCampusId <= 0 || $targetCampusId !== $headAdminCampusId) {
+            \App\Models\Activity_Model::recordSecurity(
+                'Blocked Cross-Campus Coordinator Assignment',
+                'coordinators',
+                "Attempted to assign coordinator account ({$email}) belonging to another campus.",
+                ['affected_record_id' => strtolower($email), 'campus_id' => $headAdminCampusId],
+                $this->request
+            );
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Forbidden. Cannot assign an account belonging to another campus.',
@@ -7039,6 +7144,13 @@ class StaffController extends BaseController
         }
         $collegeRow = $collegeBuilder->first();
         if (! is_array($collegeRow)) {
+            \App\Models\Activity_Model::recordSecurity(
+                'Blocked Cross-Campus College Assignment',
+                'coordinators',
+                "Attempted to assign coordinator ({$email}) to college '{$college}' outside assigned campus.",
+                ['affected_record_id' => strtolower($email), 'campus_id' => $headAdminCampusId],
+                $this->request
+            );
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Selected college does not belong to your assigned campus.',
@@ -7064,12 +7176,16 @@ class StaffController extends BaseController
             (new \App\Models\Activity_Model())->logActivity(
                 session('auth_user'),
                 'Assigned coordinator to college: ' . (string) $collegeRow['College_Name'],
-                'coordinator',
+                'coordinators',
                 [
-                    'coordinator_email' => strtolower($email),
-                    'campus_id'         => $headAdminCampusId,
-                    'college_id'        => (int) ($collegeRow['College_ID'] ?? 0),
-                    'college'           => (string) $collegeRow['College_Name'],
+                    'affected_record_id' => strtolower($email),
+                    'coordinator_email'  => strtolower($email),
+                    'campus_id'          => $headAdminCampusId,
+                    'college_id'         => (int) ($collegeRow['College_ID'] ?? 0),
+                    'college'            => (string) $collegeRow['College_Name'],
+                    'before'             => ['College' => (string) ($user['College'] ?? 'Unassigned')],
+                    'after'              => ['College' => (string) $collegeRow['College_Name']],
+                    'status'             => 'success',
                 ],
                 'staff',
                 (string) $this->request->getIPAddress(),
@@ -7082,6 +7198,18 @@ class StaffController extends BaseController
             ]);
         } catch (\Exception $e) {
             log_message('error', 'StaffController::assignCoordinator failed: {msg}', ['msg' => $e->getMessage()]);
+            \App\Models\Activity_Model::record(
+                'Assigned Coordinator',
+                'coordinators',
+                "Failed to assign coordinator {$email} to college.",
+                [
+                    'affected_record_id' => strtolower($email),
+                    'campus_id'          => $headAdminCampusId,
+                    'error_message'      => $e->getMessage(),
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to assign coordinator right now. Please try again.',
@@ -8388,6 +8516,13 @@ class StaffController extends BaseController
                 $callerCampusId = (int) ($callerScope['campus_id'] ?? 0);
                 $paymentCampusId = (int) ($payment['campus_id'] ?? 0);
                 if ($callerCampusId <= 0 || $paymentCampusId !== $callerCampusId) {
+                    \App\Models\Activity_Model::recordSecurity(
+                        'Blocked Cross-Campus Payment Modification',
+                        'payments',
+                        "Attempted to modify Payment #{$paymentId} belonging to another campus.",
+                        ['affected_record_id' => (string) $paymentId, 'campus_id' => $callerCampusId ?: null],
+                        $this->request
+                    );
                     return $this->response->setStatusCode(403)->setJSON([
                         'success' => false,
                         'message' => 'Forbidden. You cannot modify payments outside your assigned campus.',
@@ -8398,12 +8533,26 @@ class StaffController extends BaseController
                     $callerCollegeId = (int) ($callerScope['college_id'] ?? 0);
                     $paymentCollegeId = (int) ($payment['college_id'] ?? 0);
                     if ($callerCollegeId <= 0 || $paymentCollegeId !== $callerCollegeId) {
+                        \App\Models\Activity_Model::recordSecurity(
+                            'Blocked Cross-College Payment Modification',
+                            'payments',
+                            "Coordinator attempted to modify Payment #{$paymentId} belonging to another college.",
+                            ['affected_record_id' => (string) $paymentId, 'campus_id' => $callerCampusId, 'college_id' => $callerCollegeId ?: null],
+                            $this->request
+                        );
                         return $this->response->setStatusCode(403)->setJSON([
                             'success' => false,
                             'message' => 'Forbidden. You can only modify payments belonging to your assigned college.',
                         ]);
                     }
                     if (array_key_exists('status', $input) || array_key_exists('campus_id', $input) || array_key_exists('college_id', $input)) {
+                        \App\Models\Activity_Model::recordSecurity(
+                            'Blocked Unauthorized Payment Field Update',
+                            'payments',
+                            "Coordinator attempted to modify restricted field(s) (status/campus/college) on Payment #{$paymentId}.",
+                            ['affected_record_id' => (string) $paymentId, 'campus_id' => $callerCampusId, 'college_id' => $callerCollegeId],
+                            $this->request
+                        );
                         return $this->response->setStatusCode(403)->setJSON([
                             'success' => false,
                             'message' => 'Forbidden. Coordinators cannot modify payment status, campus, or college.',
@@ -8520,6 +8669,11 @@ class StaffController extends BaseController
                 }
             }
 
+            $paymentDiff = \App\Models\Activity_Model::buildDiff(
+                $payment,
+                $updateData,
+                ['payer_name', 'amount', 'payment_method', 'payment_type', 'status', 'college_id', 'channel_reference', 'description']
+            );
             $this->logPaymentMonitoringActivity('update_payment', [
                 'affected_record_id' => (string) $paymentId,
                 'payment_id'         => $paymentId,
@@ -8529,6 +8683,8 @@ class StaffController extends BaseController
                 'payment_status'     => $updatedPayment['status'] ?? null,
                 'campus_id'          => $updatedPayment['campus_id'] ?? null,
                 'college_id'         => $updatedPayment['college_id'] ?? null,
+                'before'             => $paymentDiff['before'],
+                'after'              => $paymentDiff['after'],
             ], 'success');
 
             return $this->response->setJSON([
@@ -8570,6 +8726,13 @@ class StaffController extends BaseController
         }
 
         if (! $this->isStaffAuthorized()) {
+            \App\Models\Activity_Model::recordSecurity(
+                'Blocked Payment Verification Attempt',
+                'payments',
+                'Non-Head-Admin user attempted to update payment verification status.',
+                [],
+                $this->request
+            );
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Forbidden. Only Head Admins can update payment verification status.',
@@ -8612,6 +8775,13 @@ class StaffController extends BaseController
                 $callerCampusId = (int) ($callerScope['campus_id'] ?? 0);
                 $paymentCampusId = (int) ($payment['campus_id'] ?? 0);
                 if ($callerCampusId <= 0 || $paymentCampusId !== $callerCampusId) {
+                    \App\Models\Activity_Model::recordSecurity(
+                        'Blocked Cross-Campus Payment Verification',
+                        'payments',
+                        "Attempted to update verification status of Payment #{$paymentId} belonging to another campus.",
+                        ['affected_record_id' => (string) $paymentId, 'campus_id' => $callerCampusId ?: null],
+                        $this->request
+                    );
                     return $this->response->setStatusCode(403)->setJSON([
                         'success' => false,
                         'message' => 'Forbidden. You cannot update payment status for another campus.',
@@ -8666,6 +8836,8 @@ class StaffController extends BaseController
                 'payment_id'         => $paymentId,
                 'transaction_ref'    => $payment['transaction_ref'] ?? '',
                 'payer_name'         => $payment['payer_name'] ?? '',
+                'before'             => ['status' => (string) ($payment['status'] ?? '')],
+                'after'              => ['status' => $newStatus],
                 'old_status'         => $payment['status'] ?? '',
                 'new_status'         => $newStatus,
                 'notes'              => $notes,
@@ -8925,6 +9097,13 @@ class StaffController extends BaseController
                 $filters['college_id'] = (int) ($scope['college_id'] ?? 0);
             } elseif ($requestedCollegeId !== 'all' && is_numeric($requestedCollegeId) && (int) $requestedCollegeId > 0) {
                 if (! $scopeService->isCollegeInScope((int) $requestedCollegeId, $scope)) {
+                    \App\Models\Activity_Model::recordSecurity(
+                        'Blocked Cross-Campus Payment Export',
+                        'payments',
+                        "Attempted to export payments for College #{$requestedCollegeId} outside assigned campus.",
+                        ['campus_id' => $scopedCampusId, 'college_id' => (int) $requestedCollegeId],
+                        $this->request
+                    );
                     return $this->response->setStatusCode(403)->setBody('Forbidden. Selected college is outside your campus scope.');
                 }
                 $filters['college_id'] = (int) $requestedCollegeId;
@@ -8992,6 +9171,16 @@ class StaffController extends BaseController
         rewind($output);
         $csvContent = stream_get_contents($output);
         fclose($output);
+
+        $this->logPaymentMonitoringActivity('export_payments_csv', [
+            'filename'               => $filename,
+            'format'                 => 'csv',
+            'exported_records_count' => count($payments),
+            'records_processed'      => count($payments),
+            'campus_id'              => $filters['campus_id'] ?? null,
+            'college_id'             => is_numeric($filters['college_id'] ?? null) ? (int) $filters['college_id'] : null,
+            'filters'                => $filters,
+        ], 'success');
 
         return $this->response
             ->setHeader('Content-Type', 'text/csv; charset=UTF-8')
@@ -9360,6 +9549,7 @@ class StaffController extends BaseController
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'StaffController::deleteCollege failed: {msg}', ['msg' => $e->getMessage()]);
+            $service->logAttempt($auth['user'], 'college', (string) $collegeId, $collegeName, 'failed', 'Unable to delete college due to a database error.', $this->request);
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to delete college due to a database error.',
@@ -9458,6 +9648,7 @@ class StaffController extends BaseController
         } catch (\Throwable $e) {
             $db->transRollback();
             log_message('error', 'StaffController::deleteDepartment failed: {msg}', ['msg' => $e->getMessage()]);
+            $service->logAttempt($auth['user'], 'department', (string) $departmentId, $deptName, 'failed', 'Unable to delete department due to a database error.', $this->request);
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to delete department due to a database error.',

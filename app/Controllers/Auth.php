@@ -174,18 +174,58 @@ class Auth extends BaseController
             $scopeService = new \App\Services\AssignmentScopeService();
             $verifiedScope = $scopeService->validateCoordinatorAssignment($user);
             if (($verifiedScope['valid'] ?? false) !== true) {
+                $msg = (string) ($verifiedScope['message'] ?? 'Your coordinator assignment is incomplete or invalid. Please contact your Head Admin.');
+                $this->activityModel->logActivity(
+                    [
+                        'id'   => $user['id'] ?? 0,
+                        'name' => trim(($user['First_Name'] ?? '') . ' ' . ($user['Last_Name'] ?? '')),
+                        'role' => $normalizedResolvedRole,
+                        'email' => $user['Email'] ?? '',
+                    ],
+                    'Blocked login (Invalid Coordinator Assignment)',
+                    'authentication',
+                    [
+                        'email'      => $user['Email'] ?? '',
+                        'event_type' => 'security',
+                        'status'     => 'blocked',
+                        'reason'     => $msg,
+                    ],
+                    activity_user_type_for_role($resolvedRole),
+                    (string) $this->request->getIPAddress(),
+                    (string) $this->request->getUserAgent()
+                );
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
-                    'message' => (string) ($verifiedScope['message'] ?? 'Your coordinator assignment is incomplete or invalid. Please contact your Head Admin.'),
+                    'message' => $msg,
                 ]);
             }
         } elseif (is_staff_role($normalizedResolvedRole)) {
             $scopeService = new \App\Services\AssignmentScopeService();
             $verifiedScope = $scopeService->validateHeadAdminAssignment($user);
             if (($verifiedScope['valid'] ?? false) !== true) {
+                $msg = (string) ($verifiedScope['message'] ?? 'Your account has not been assigned to a campus. Please contact the Developer.');
+                $this->activityModel->logActivity(
+                    [
+                        'id'    => $user['id'] ?? 0,
+                        'name'  => trim(($user['First_Name'] ?? '') . ' ' . ($user['Last_Name'] ?? '')),
+                        'role'  => $normalizedResolvedRole,
+                        'email' => $user['Email'] ?? '',
+                    ],
+                    'Blocked login (Unassigned Campus)',
+                    'authentication',
+                    [
+                        'email'      => $user['Email'] ?? '',
+                        'event_type' => 'security',
+                        'status'     => 'blocked',
+                        'reason'     => $msg,
+                    ],
+                    activity_user_type_for_role($resolvedRole),
+                    (string) $this->request->getIPAddress(),
+                    (string) $this->request->getUserAgent()
+                );
                 return $this->response->setStatusCode(403)->setJSON([
                     'success' => false,
-                    'message' => (string) ($verifiedScope['message'] ?? 'Your account has not been assigned to a campus. Please contact the Developer.'),
+                    'message' => $msg,
                 ]);
             }
         }
@@ -884,6 +924,13 @@ class Auth extends BaseController
     {
         $otpSendLockout = $this->getRateLimitLockoutRemaining('register_otp_send');
         if ($otpSendLockout > 0) {
+            Activity_Model::recordSecurity(
+                'OTP Request Rate Limited',
+                'authentication',
+                "Blocked OTP send request due to rate-limit lockout ({$otpSendLockout}s remaining).",
+                ['status' => 'blocked', 'retry_after' => $otpSendLockout],
+                $this->request
+            );
             return $this->buildRateLimitResponse(
                 "Too many verification code requests. Please wait {$otpSendLockout} seconds before trying again.",
                 $otpSendLockout
@@ -904,6 +951,13 @@ class Auth extends BaseController
         // Check if email already registered in user_accounts
         $existingAccount = $this->userAccounts->findByEmail($email);
         if (is_array($existingAccount)) {
+            Activity_Model::record(
+                'Registration OTP Rejected (Duplicate Email)',
+                'authentication',
+                "Rejected OTP request for already-registered email {$email}.",
+                ['user' => ['id' => 0, 'name' => $email, 'role' => 'guest', 'email' => $email], 'event_type' => 'auth', 'status' => 'failed', 'email' => $email],
+                $this->request
+            );
             return $this->response->setStatusCode(409)->setJSON([
                 'success' => false,
                 'message' => 'An account with this email already exists. Please sign in.',
@@ -913,6 +967,13 @@ class Auth extends BaseController
         // Check if email already assigned in alumni records
         $existingAlumni = $this->alumniModel->findByEmail($email);
         if (is_array($existingAlumni)) {
+            Activity_Model::record(
+                'Registration OTP Rejected (Duplicate Alumni Email)',
+                'authentication',
+                "Rejected OTP request for email already linked to an alumni record ({$email}).",
+                ['user' => ['id' => 0, 'name' => $email, 'role' => 'guest', 'email' => $email], 'event_type' => 'auth', 'status' => 'failed', 'email' => $email],
+                $this->request
+            );
             return $this->response->setStatusCode(409)->setJSON([
                 'success' => false,
                 'message' => 'This email is already associated with an alumni record. Please sign in.',
@@ -998,6 +1059,13 @@ class Auth extends BaseController
         if (! $mailSent) {
             session()->remove('email_otp_data');
             log_message('error', "Sign-up OTP email delivery failed for {$email}.");
+            Activity_Model::record(
+                'Registration OTP Send Failed',
+                'authentication',
+                "Failed to deliver registration OTP email to {$email}.",
+                ['user' => ['id' => 0, 'name' => $email, 'role' => 'guest', 'email' => $email], 'event_type' => 'auth', 'status' => 'failed', 'email' => $email],
+                $this->request
+            );
 
             return $this->response->setStatusCode(503)->setJSON([
                 'success'   => false,
@@ -1007,6 +1075,13 @@ class Auth extends BaseController
         }
 
         log_message('info', "Sign-up OTP email delivered successfully to {$email}.");
+        Activity_Model::record(
+            'Registration OTP Sent',
+            'authentication',
+            "Sent 6-digit registration verification OTP to {$email}.",
+            ['user' => ['id' => 0, 'name' => $email, 'role' => 'guest', 'email' => $email], 'event_type' => 'auth', 'status' => 'success', 'email' => $email],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success'    => true,
@@ -1021,6 +1096,13 @@ class Auth extends BaseController
     {
         $otpVerifyLockout = $this->getRateLimitLockoutRemaining('register_otp_verify');
         if ($otpVerifyLockout > 0) {
+            Activity_Model::recordSecurity(
+                'OTP Verification Rate Limited',
+                'authentication',
+                "Blocked OTP verification attempt due to rate-limit lockout ({$otpVerifyLockout}s remaining).",
+                ['status' => 'blocked', 'retry_after' => $otpVerifyLockout],
+                $this->request
+            );
             return $this->buildRateLimitResponse(
                 "Too many invalid OTP attempts. Please wait {$otpVerifyLockout} seconds before trying again.",
                 $otpVerifyLockout
@@ -1047,6 +1129,13 @@ class Auth extends BaseController
         $otpData = session('email_otp_data');
 
         if (! is_array($otpData) || empty($otpData['email'])) {
+            Activity_Model::record(
+                'OTP Verification Failed (No Active Code)',
+                'authentication',
+                "OTP verification attempted for {$email} without an active verification code.",
+                ['user' => ['id' => 0, 'name' => $email, 'role' => 'guest', 'email' => $email], 'event_type' => 'auth', 'status' => 'failed', 'email' => $email],
+                $this->request
+            );
             return $this->response->setStatusCode(400)->setJSON([
                 'success' => false,
                 'message' => 'No active verification code found. Please click "Send Code" first.',
@@ -1061,6 +1150,13 @@ class Auth extends BaseController
         }
 
         if (time() > (int) ($otpData['expires_at'] ?? 0)) {
+            Activity_Model::record(
+                'OTP Verification Failed (Expired)',
+                'authentication',
+                "Expired registration OTP attempt for {$email}.",
+                ['user' => ['id' => 0, 'name' => $email, 'role' => 'guest', 'email' => $email], 'event_type' => 'auth', 'status' => 'failed', 'email' => $email],
+                $this->request
+            );
             return $this->response->setStatusCode(400)->setJSON([
                 'success' => false,
                 'message' => 'The verification code has expired. Please click "Resend Code".',
@@ -1069,6 +1165,13 @@ class Auth extends BaseController
 
         $attempts = (int) ($otpData['attempts'] ?? 0);
         if ($attempts >= 5) {
+            Activity_Model::recordSecurity(
+                'OTP Verification Blocked (Too Many Attempts)',
+                'authentication',
+                "Blocked registration OTP verification for {$email} after repeated invalid codes.",
+                ['user' => ['id' => 0, 'name' => $email, 'role' => 'guest', 'email' => $email], 'status' => 'blocked', 'email' => $email],
+                $this->request
+            );
             return $this->response->setStatusCode(429)->setJSON([
                 'success' => false,
                 'message' => 'Too many invalid attempts. Please click "Resend Code" for a new code.',
@@ -1079,6 +1182,19 @@ class Auth extends BaseController
             $otpData['attempts'] = $attempts + 1;
             session()->set('email_otp_data', $otpData);
             $state = $this->recordRateLimitAttempt('register_otp_verify', self::REGISTER_MAX_ATTEMPTS, self::REGISTER_WINDOW_SECONDS, self::REGISTER_LOCKOUT_SECONDS);
+            Activity_Model::record(
+                'OTP Verification Failed (Invalid Code)',
+                'authentication',
+                "Invalid registration OTP entered for {$email} (attempt {$otpData['attempts']}).",
+                [
+                    'user'       => ['id' => 0, 'name' => $email, 'role' => 'guest', 'email' => $email],
+                    'event_type' => $state['locked_remaining'] > 0 ? 'security' : 'auth',
+                    'status'     => $state['locked_remaining'] > 0 ? 'blocked' : 'failed',
+                    'email'      => $email,
+                    'attempts'   => $otpData['attempts'],
+                ],
+                $this->request
+            );
             if ($state['locked_remaining'] > 0) {
                 return $this->buildRateLimitResponse(
                     "Too many invalid verification attempts. Please wait {$state['locked_remaining']} seconds before trying again.",
@@ -1097,6 +1213,13 @@ class Auth extends BaseController
         // Verification successful
         $this->clearRateLimit('register_otp_verify');
         session()->set('email_verified_email', $email);
+        Activity_Model::record(
+            'Registration Email OTP Verified',
+            'authentication',
+            "Verified email ownership via 6-digit OTP for {$email}.",
+            ['user' => ['id' => 0, 'name' => $email, 'role' => 'guest', 'email' => $email], 'event_type' => 'auth', 'status' => 'success', 'email' => $email],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -1190,6 +1313,13 @@ class Auth extends BaseController
 
         $result = $this->supabaseAuth->refreshSession($refreshToken);
         if (! $result['success'] || empty($result['session'])) {
+            Activity_Model::record(
+                'Session Refresh Failed',
+                'authentication',
+                'Failed to refresh active Supabase session token.',
+                ['user' => $authUser, 'event_type' => 'auth', 'status' => 'failed', 'error_message' => (string) ($result['error'] ?? 'Refresh failed')],
+                $this->request
+            );
             return $this->response->setStatusCode(401)->setJSON([
                 'success' => false,
                 'message' => $result['error'] ?? 'Failed to refresh Supabase session.',
@@ -1278,6 +1408,18 @@ class Auth extends BaseController
 
         $lockedRemaining = max($deviceState['locked_remaining'], $lastState['locked_remaining'], $idState['locked_remaining']);
         if ($lockedRemaining > 0) {
+            Activity_Model::recordSecurity(
+                'Login Rate Limit Lockout',
+                'authentication',
+                "Locked login attempts for {$identifierScope} ({$lockedRemaining}s remaining).",
+                [
+                    'user'        => ['id' => 0, 'name' => $identifierScope !== '' ? $identifierScope : 'Unknown User', 'role' => 'guest'],
+                    'status'      => 'blocked',
+                    'retry_after' => $lockedRemaining,
+                    'reason'      => $reason,
+                ],
+                $this->request
+            );
             return $this->buildRateLimitResponse(
                 "Too many failed login attempts. Please wait {$lockedRemaining} seconds before trying again.",
                 $lockedRemaining
@@ -1453,6 +1595,13 @@ class Auth extends BaseController
     {
         $lockout = $this->getRateLimitLockoutRemaining('forgot_password');
         if ($lockout > 0) {
+            Activity_Model::recordSecurity(
+                'Password Recovery Rate Limited',
+                'authentication',
+                "Blocked password recovery request due to rate-limit lockout ({$lockout}s remaining).",
+                ['status' => 'blocked', 'retry_after' => $lockout],
+                $this->request
+            );
             return $this->buildRateLimitResponse(
                 "Too many password reset requests. Please wait {$lockout} seconds before trying again.",
                 $lockout
@@ -1470,6 +1619,13 @@ class Auth extends BaseController
 
         $rl = $this->recordRateLimitAttempt('forgot_password', 5, 600, 300);
         if ($rl['locked_remaining'] > 0) {
+            Activity_Model::recordSecurity(
+                'Password Recovery Rate Limited',
+                'authentication',
+                "Rate-limited password recovery requests for {$email} ({$rl['locked_remaining']}s remaining).",
+                ['user' => ['id' => 0, 'name' => $email, 'role' => 'guest', 'email' => $email], 'status' => 'blocked', 'email' => $email],
+                $this->request
+            );
             return $this->buildRateLimitResponse(
                 "Too many password reset requests. Please wait {$rl['locked_remaining']} seconds before trying again.",
                 $rl['locked_remaining']
@@ -1554,6 +1710,32 @@ class Auth extends BaseController
             ]);
         }
 
+        // Record password recovery request internally (never leaking link/token or account existence to client)
+        $recoveryActor = is_array($localAccount)
+            ? [
+                'id'        => (int) ($localAccount['id'] ?? 0),
+                'name'      => trim((string) (($localAccount['First_Name'] ?? '') . ' ' . ($localAccount['Last_Name'] ?? ''))) ?: $email,
+                'role'      => normalize_role((string) ($localAccount['Role'] ?? 'alumni')),
+                'email'     => $email,
+                'campus_id' => isset($localAccount['Campus']) && is_numeric($localAccount['Campus']) ? (int) $localAccount['Campus'] : null,
+            ]
+            : ['id' => 0, 'name' => $email, 'role' => 'guest', 'email' => $email];
+
+        Activity_Model::record(
+            $isRestrictedAccount ? 'Password Recovery Blocked (Restricted Account)' : 'Password Recovery Requested',
+            'authentication',
+            $isRestrictedAccount
+                ? "Skipped password recovery for restricted account {$email} ({$accountStatus})."
+                : "Password recovery requested for {$email}.",
+            [
+                'user'       => $recoveryActor,
+                'event_type' => $isRestrictedAccount ? 'security' : 'auth',
+                'status'     => $isRestrictedAccount ? 'blocked' : 'success',
+                'email'      => $email,
+            ],
+            $this->request
+        );
+
         // Always return the same neutral message to prevent email enumeration
         return $this->response->setJSON([
             'success' => true,
@@ -1568,6 +1750,13 @@ class Auth extends BaseController
     {
         $lockout = $this->getRateLimitLockoutRemaining('reset_password');
         if ($lockout > 0) {
+            Activity_Model::recordSecurity(
+                'Password Reset Rate Limited',
+                'authentication',
+                "Blocked password reset submission due to rate-limit lockout ({$lockout}s remaining).",
+                ['status' => 'blocked', 'retry_after' => $lockout],
+                $this->request
+            );
             return $this->buildRateLimitResponse(
                 "Too many reset attempts. Please wait {$lockout} seconds before trying again.",
                 $lockout
@@ -1580,6 +1769,13 @@ class Auth extends BaseController
         $confirmPassword = (string) ($this->request->getPost('confirm_password') ?? ($json['confirm_password'] ?? ''));
 
         if ($accessToken === '') {
+            Activity_Model::record(
+                'Password Reset Failed',
+                'authentication',
+                'Password reset failed: missing recovery token.',
+                ['user' => ['id' => 0, 'name' => 'Guest', 'role' => 'guest'], 'event_type' => 'auth', 'status' => 'failed', 'error_message' => 'Missing password reset token.'],
+                $this->request
+            );
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Missing or expired password reset token. Please request a new reset link.',
@@ -1603,20 +1799,29 @@ class Auth extends BaseController
 
         $result = $this->supabaseAuth->updatePasswordWithRecoveryToken($accessToken, $newPassword);
         if (! ($result['success'] ?? false)) {
+            $errMsg = (string) ($result['error'] ?? 'Reset link is invalid or has expired. Please request a new one.');
             log_message('warning', 'Auth::resetPassword Supabase update failed (HTTP {status}): {msg}', [
                 'status' => (int) ($result['status'] ?? 0),
-                'msg'    => (string) ($result['error'] ?? 'unknown'),
+                'msg'    => $errMsg,
             ]);
+            Activity_Model::record(
+                'Password Reset Failed',
+                'authentication',
+                'Password reset failed during recovery verification.',
+                ['user' => ['id' => 0, 'name' => 'Guest', 'role' => 'guest'], 'event_type' => 'auth', 'status' => 'failed', 'error_message' => $errMsg],
+                $this->request
+            );
             $this->recordRateLimitAttempt('reset_password', 5, 600, 300);
             return $this->response->setStatusCode(400)->setJSON([
                 'success' => false,
-                'message' => (string) ($result['error'] ?? 'Reset link is invalid or has expired. Please request a new one.'),
+                'message' => $errMsg,
             ]);
         }
 
         $verifiedEmail = strtolower(trim((string) ($result['email'] ?? '')));
         if ($verifiedEmail !== '') {
             try {
+                $localRow = $this->userAccounts->findByEmail($verifiedEmail);
                 $this->userAccounts
                     ->where('LOWER(TRIM("Email"))', $verifiedEmail)
                     ->set([
@@ -1625,12 +1830,22 @@ class Auth extends BaseController
                     ])
                     ->update();
                 $this->supabaseAuth->revokeLocalSessionsForEmail($verifiedEmail);
+                $resolvedResetRole = is_array($localRow) ? normalize_role((string) ($localRow['Role'] ?? 'alumni')) : 'alumni';
+                $resolvedResetName = is_array($localRow)
+                    ? (trim((string) (($localRow['First_Name'] ?? '') . ' ' . ($localRow['Last_Name'] ?? ''))) ?: $verifiedEmail)
+                    : $verifiedEmail;
                 $this->activityModel->logActivity(
-                    ['email' => $verifiedEmail, 'role' => 'user'],
+                    [
+                        'id'        => is_array($localRow) ? (int) ($localRow['id'] ?? 0) : 0,
+                        'name'      => $resolvedResetName,
+                        'email'     => $verifiedEmail,
+                        'role'      => $resolvedResetRole,
+                        'campus_id' => (is_array($localRow) && is_numeric($localRow['Campus'] ?? null)) ? (int) $localRow['Campus'] : null,
+                    ],
                     'Password reset completed',
-                    'auth',
-                    ['email' => $verifiedEmail, 'status' => 'success'],
-                    'alumni',
+                    'authentication',
+                    ['email' => $verifiedEmail, 'event_type' => 'auth', 'status' => 'success'],
+                    activity_user_type_for_role($resolvedResetRole),
                     (string) $this->request->getIPAddress(),
                     (string) $this->request->getUserAgent()
                 );
@@ -1711,6 +1926,13 @@ class Auth extends BaseController
         }
 
         if ($this->passwordMatches($newPassword, (string) ($user['Password'] ?? ''))) {
+            Activity_Model::record(
+                'First-Login Password Setup Failed',
+                'authentication',
+                "Rejected first-login password setup for {$email}: attempted to reuse temporary password.",
+                ['user' => $authUser, 'event_type' => 'auth', 'status' => 'failed', 'error_message' => 'Reused temporary password'],
+                $this->request
+            );
             return $this->response->setStatusCode(422)->setJSON([
                 'success' => false,
                 'message' => 'Your new password must be different from your temporary password.',
@@ -1724,6 +1946,13 @@ class Auth extends BaseController
             $syncRow = array_merge($user, ['Password' => $newHash]);
             $syncResult = $this->supabaseAuth->syncLocalUserToSupabase($syncRow, $newPassword);
             if (! ($syncResult['success'] ?? false) && ! $this->supabaseAuth->isFallbackAllowed()) {
+                Activity_Model::record(
+                    'First-Login Password Setup Failed',
+                    'authentication',
+                    "Failed to sync first-login password setup to Supabase Auth for {$email}.",
+                    ['user' => $authUser, 'event_type' => 'auth', 'status' => 'failed', 'error_message' => 'Supabase Auth sync failed'],
+                    $this->request
+                );
                 return $this->response->setStatusCode(502)->setJSON([
                     'success' => false,
                     'message' => 'Unable to sync your new password with the authentication service. Please try again.',

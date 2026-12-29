@@ -144,6 +144,18 @@ class SurveyController extends BaseController
         $this->db->transComplete();
 
         if (! $this->db->transStatus()) {
+            \App\Models\Activity_Model::record(
+                'Created Survey',
+                'surveys',
+                "Failed to create survey \"{$title}\" due to a database error.",
+                [
+                    'campus_id'     => $creatorCampusId > 0 ? $creatorCampusId : null,
+                    'survey_title'  => $title,
+                    'error_message' => 'Database transaction failed while creating survey.',
+                    'status'        => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to create survey right now.',
@@ -210,6 +222,18 @@ class SurveyController extends BaseController
         $this->db->transComplete();
 
         if (! $this->db->transStatus()) {
+            \App\Models\Activity_Model::record(
+                'Deleted Survey',
+                'surveys',
+                "Failed to delete survey #{$surveyId} due to a database error.",
+                [
+                    'affected_record_id' => (string) $surveyId,
+                    'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                    'error_message'      => 'Database transaction failed while deleting survey.',
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to delete survey right now.',
@@ -226,6 +250,12 @@ class SurveyController extends BaseController
                 'affected_record_id' => (string) $surveyId,
                 'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
                 'survey_title'       => $surveyTitle,
+                'before'             => [
+                    'title'         => $surveyTitle,
+                    'status'        => (string) ($survey['status'] ?? ''),
+                    'survey_state'  => (string) ($survey['survey_state'] ?? ''),
+                    'current_batch' => (int) ($survey['current_batch'] ?? 1),
+                ],
                 'status'             => 'success',
             ],
             $this->request
@@ -329,6 +359,18 @@ class SurveyController extends BaseController
         $this->db->transComplete();
 
         if (! $this->db->transStatus()) {
+            \App\Models\Activity_Model::record(
+                'Updated Survey',
+                'surveys',
+                "Failed to update survey \"{$title}\" due to a database error.",
+                [
+                    'affected_record_id' => (string) $surveyId,
+                    'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                    'error_message'      => 'Database transaction failed while updating survey.',
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to update survey right now.',
@@ -336,6 +378,27 @@ class SurveyController extends BaseController
         }
 
         $updated = $this->surveyModel->find($surveyId);
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        $surveyDiff = \App\Models\Activity_Model::buildDiff(
+            $survey,
+            $surveyUpdate,
+            ['title', 'description', 'open_datetime', 'close_datetime', 'scheduled_for']
+        );
+        \App\Models\Activity_Model::record(
+            'Updated Survey',
+            'surveys',
+            "{$actorName} updated survey \"{$title}\".",
+            [
+                'affected_record_id' => (string) $surveyId,
+                'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                'survey_title'       => $title,
+                'categories_updated' => $categoriesProvided,
+                'before'             => $surveyDiff['before'],
+                'after'              => $surveyDiff['after'],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -373,6 +436,22 @@ class SurveyController extends BaseController
         $this->surveyModel->update($surveyId, $updateData);
 
         $updated = $this->surveyModel->find($surveyId);
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        $surveyTitle = (string) ($survey['title'] ?? ('Survey #' . $surveyId));
+        \App\Models\Activity_Model::record(
+            'Opened New Survey Cycle',
+            'surveys',
+            "{$actorName} opened Batch " . ($batch + 1) . " for survey \"{$surveyTitle}\".",
+            [
+                'affected_record_id' => (string) $surveyId,
+                'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                'survey_title'       => $surveyTitle,
+                'before'             => ['current_batch' => $batch],
+                'after'              => ['current_batch' => $batch + 1],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -416,11 +495,28 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $previousAllowed = filter_var($survey['allow_multiple_responses'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $this->surveyModel->update($surveyId, [
             'allow_multiple_responses' => (bool) $allowed,
         ]);
 
         $updated = $this->surveyModel->find($surveyId);
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        $surveyTitle = (string) ($survey['title'] ?? ('Survey #' . $surveyId));
+        \App\Models\Activity_Model::record(
+            'Updated Survey Multiple-Response Setting',
+            'surveys',
+            "{$actorName} " . ($allowed ? 'enabled' : 'disabled') . " multiple responses for \"{$surveyTitle}\".",
+            [
+                'affected_record_id' => (string) $surveyId,
+                'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                'survey_title'       => $surveyTitle,
+                'before'             => ['allow_multiple_responses' => $previousAllowed],
+                'after'              => ['allow_multiple_responses' => (bool) $allowed],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -460,6 +556,7 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $oldStatus = (string) ($survey['status'] ?? 'open');
         $statusUpdate = ['status' => $status];
         if ($status === 'open' && $oldStatus === 'closed' && \Config\Database::connect()->fieldExists('inactivity_processed_at', 'surveys')) {
             $statusUpdate['inactivity_processed_at'] = null;
@@ -468,7 +565,6 @@ class SurveyController extends BaseController
         $updated = $this->surveyModel->find($surveyId);
 
         $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
-        $oldStatus = (string) ($survey['status'] ?? 'open');
         $surveyTitle = (string) ($survey['title'] ?? ('Survey #' . $surveyId));
         \App\Models\Activity_Model::record(
             'Updated Survey Status',
@@ -478,6 +574,8 @@ class SurveyController extends BaseController
                 'affected_record_id' => (string) $surveyId,
                 'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
                 'survey_title'       => $surveyTitle,
+                'before'             => ['status' => $oldStatus],
+                'after'              => ['status' => $status],
                 'old_status'         => $oldStatus,
                 'new_status'         => $status,
                 'status'             => 'success',
@@ -570,12 +668,30 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        $surveyTitle = (string) ($survey['title'] ?? ('Survey #' . $surveyId));
+        $previousState = (string) ($survey['survey_state'] ?? 'not posted');
         if ($publishMethod === 'scheduled' && $scheduledFor !== null) {
             $this->surveyModel->update($surveyId, [
                 'survey_state' => 'not posted',
                 'scheduled_for' => $scheduledFor,
             ]);
             $updated = $this->surveyModel->find($surveyId);
+
+            \App\Models\Activity_Model::record(
+                'Scheduled Survey Publication',
+                'surveys',
+                "{$actorName} scheduled survey \"{$surveyTitle}\" for publication on {$scheduledFor}.",
+                [
+                    'affected_record_id' => (string) $surveyId,
+                    'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                    'survey_title'       => $surveyTitle,
+                    'before'             => ['survey_state' => $previousState, 'scheduled_for' => $survey['scheduled_for'] ?? null],
+                    'after'              => ['survey_state' => 'not posted', 'scheduled_for' => $scheduledFor],
+                    'status'             => 'success',
+                ],
+                $this->request
+            );
 
             return $this->response->setJSON([
                 'success' => true,
@@ -592,6 +708,21 @@ class SurveyController extends BaseController
             'scheduled_for' => null,
         ]);
         $updated = $this->surveyModel->find($surveyId);
+
+        \App\Models\Activity_Model::record(
+            $state === 'posted' ? 'Published Survey' : 'Unpublished Survey',
+            'surveys',
+            "{$actorName} marked survey \"{$surveyTitle}\" as {$state}.",
+            [
+                'affected_record_id' => (string) $surveyId,
+                'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                'survey_title'       => $surveyTitle,
+                'before'             => ['survey_state' => $previousState],
+                'after'              => ['survey_state' => $state],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -680,11 +811,39 @@ class SurveyController extends BaseController
         $this->db->transComplete();
 
         if (! $this->db->transStatus()) {
+            \App\Models\Activity_Model::record(
+                'Added Survey Question',
+                'surveys',
+                "Failed to add question to survey #{$surveyId}.",
+                [
+                    'affected_record_id' => (string) $surveyId,
+                    'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                    'error_message'      => 'Database transaction failed while adding survey question.',
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to save question right now.',
             ]);
         }
+
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        $surveyTitle = (string) ($survey['title'] ?? ('Survey #' . $surveyId));
+        \App\Models\Activity_Model::record(
+            'Added Survey Question',
+            'surveys',
+            "{$actorName} added a {$type} question to \"{$surveyTitle}\".",
+            [
+                'affected_record_id' => (string) $questionId,
+                'survey_id'          => $surveyId,
+                'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                'question_type'      => $type,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -791,11 +950,43 @@ class SurveyController extends BaseController
         $this->db->transComplete();
 
         if (! $this->db->transStatus()) {
+            \App\Models\Activity_Model::record(
+                'Updated Survey Question',
+                'surveys',
+                "Failed to update survey question #{$questionId}.",
+                [
+                    'affected_record_id' => (string) $questionId,
+                    'survey_id'          => (int) ($category['survey_id'] ?? 0),
+                    'error_message'      => 'Database transaction failed while updating survey question.',
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to update question right now.',
             ]);
         }
+
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        $qDiff = \App\Models\Activity_Model::buildDiff(
+            $question,
+            $questionUpdate,
+            ['question_text', 'question_type', 'required']
+        );
+        \App\Models\Activity_Model::record(
+            'Updated Survey Question',
+            'surveys',
+            "{$actorName} updated survey question #{$questionId}.",
+            [
+                'affected_record_id' => (string) $questionId,
+                'survey_id'          => (int) ($category['survey_id'] ?? 0),
+                'before'             => $qDiff['before'],
+                'after'              => $qDiff['after'],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -848,11 +1039,40 @@ class SurveyController extends BaseController
         $this->db->transComplete();
 
         if (! $this->db->transStatus()) {
+            \App\Models\Activity_Model::record(
+                'Deleted Survey Question',
+                'surveys',
+                "Failed to delete survey question #{$questionId}.",
+                [
+                    'affected_record_id' => (string) $questionId,
+                    'survey_id'          => (int) ($qCat['survey_id'] ?? 0),
+                    'error_message'      => 'Database transaction failed while deleting survey question.',
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to delete question right now.',
             ]);
         }
+
+        $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
+        \App\Models\Activity_Model::record(
+            'Deleted Survey Question',
+            'surveys',
+            "{$actorName} removed survey question #{$questionId}.",
+            [
+                'affected_record_id' => (string) $questionId,
+                'survey_id'          => (int) ($qCat['survey_id'] ?? 0),
+                'before'             => [
+                    'question_text' => (string) ($question['question_text'] ?? ''),
+                    'question_type' => (string) ($question['question_type'] ?? ''),
+                ],
+                'status'             => 'success',
+            ],
+            $this->request
+        );
 
         return $this->response->setJSON([
             'success' => true,
@@ -1489,6 +1709,13 @@ class SurveyController extends BaseController
         $scopeService = new \App\Services\AssignmentScopeService();
         $scope = $scopeService->resolveCurrentUserScope();
         if (! $scopeService->isAdminOrGlobalScope($scope)) {
+            \App\Models\Activity_Model::recordSecurity(
+                'Blocked Survey Response Access',
+                'surveys',
+                "Unauthorized attempt to view survey response #{$responseId}.",
+                ['affected_record_id' => (string) $responseId],
+                $this->request
+            );
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Forbidden. You do not have permission to view this response.',
@@ -1520,6 +1747,20 @@ class SurveyController extends BaseController
             ]);
         }
 
+        $actorName = trim((string) (session('auth_user.name') ?? 'Staff'));
+        \App\Models\Activity_Model::record(
+            'Viewed Survey Response',
+            'surveys',
+            "{$actorName} viewed survey response #{$responseId}.",
+            [
+                'affected_record_id' => (string) $responseId,
+                'survey_id'          => $surveyId,
+                'campus_id'          => (int) ($survey['campus_id'] ?? 0) ?: null,
+                'status'             => 'success',
+            ],
+            $this->request
+        );
+
         return $this->response->setJSON([
             'success' => true,
             'survey' => $this->formatSurvey($survey, $this->getCategoriesForSurvey($surveyId)),
@@ -1538,6 +1779,13 @@ class SurveyController extends BaseController
 
         $currentRole = strtolower(trim((string) (session('auth_user.role') ?? '')));
         if (! in_array($currentRole, ['coordinator', 'head_admin'], true)) {
+            \App\Models\Activity_Model::recordSecurity(
+                'Blocked Survey Response Review',
+                'surveys',
+                "Role '{$currentRole}' attempted to review survey response #{$responseId}.",
+                ['affected_record_id' => (string) $responseId],
+                $this->request
+            );
             return $this->response->setStatusCode(403)->setJSON([
                 'success' => false,
                 'message' => 'Only coordinators may review responses.',
@@ -1633,6 +1881,17 @@ class SurveyController extends BaseController
         $this->db->transComplete();
 
         if (! $this->db->transStatus()) {
+            \App\Models\Activity_Model::record(
+                'Reviewed Survey Response',
+                'surveys',
+                "Failed to save review for survey response #{$responseId}.",
+                [
+                    'affected_record_id' => (string) $responseId,
+                    'error_message'      => 'Database transaction failed while saving survey response review.',
+                    'status'             => 'failed',
+                ],
+                $this->request
+            );
             return $this->response->setStatusCode(500)->setJSON([
                 'success' => false,
                 'message' => 'Unable to save review right now.',
@@ -1644,12 +1903,15 @@ class SurveyController extends BaseController
 
         $reviewerName = trim((string) (session('auth_user.name') ?? 'Coordinator'));
         $alumniLabel = (string) ($formatted['alumniName'] ?? $formatted['userName'] ?? 'an alumnus');
+        $previousReviewStatus = (string) ($response['review_status'] ?? 'pending');
         \App\Models\Activity_Model::record(
             'Reviewed Survey Response',
             'surveys',
             "{$reviewerName} marked {$alumniLabel}'s survey response (#{$responseId}) as {$reviewStatus}.",
             [
                 'affected_record_id' => (string) $responseId,
+                'before'             => ['review_status' => $previousReviewStatus],
+                'after'              => ['review_status' => $reviewStatus],
                 'review_status'      => $reviewStatus,
                 'status'             => 'success',
             ],
