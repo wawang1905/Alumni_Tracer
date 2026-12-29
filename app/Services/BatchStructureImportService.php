@@ -114,6 +114,7 @@ class BatchStructureImportService
         $deptAbbrIdx = $this->findColumnIndex($headers, ['department abbreviation', 'department abbr', 'department code', 'dept abbreviation', 'dept abbr', 'departmentabbreviation']);
         $firstNameIdx = $this->findColumnIndex($headers, ['first name', 'firstname', 'given name']);
         $lastNameIdx = $this->findColumnIndex($headers, ['last name', 'lastname', 'surname', 'family name']);
+        $suffixIdx = $this->findColumnIndex($headers, ['suffix', 'name suffix']);
         $sexIdx = $this->findColumnIndex($headers, ['sex', 'gender']);
 
         if ($colNameIdx === null) {
@@ -171,8 +172,11 @@ class BatchStructureImportService
             $deptAbbr = $deptAbbrIdx !== null ? trim((string) ($row[$deptAbbrIdx] ?? '')) : '';
             $firstName = $firstNameIdx !== null ? trim((string) ($row[$firstNameIdx] ?? '')) : '';
             $lastName = $lastNameIdx !== null ? trim((string) ($row[$lastNameIdx] ?? '')) : '';
+            $rawSuffix = $suffixIdx !== null ? trim((string) ($row[$suffixIdx] ?? '')) : '';
             $normalizedSex = $sexIdx !== null ? AnalyticsService::normalizeOptionalSexInput((string) ($row[$sexIdx] ?? '')) : null;
+            $hasAnyAlumniName = ($firstName !== '' || $lastName !== '');
             $hasAlumniName = ($firstName !== '' && $lastName !== '');
+            $normalizedSuffix = null;
 
             $errors = [];
             if ($collegeName === '') {
@@ -189,6 +193,24 @@ class BatchStructureImportService
             if (mb_strlen($deptAbbr) > 20) {
                 $errors[] = 'Department Abbreviation exceeds 20 characters.';
             }
+            if ($hasAnyAlumniName && ! $hasAlumniName) {
+                $errors[] = 'Both First Name and Last Name are required when including an alumni record.';
+            } else {
+                if (mb_strlen($firstName) > 100) {
+                    $errors[] = 'First Name exceeds 100 characters.';
+                }
+                if (mb_strlen($lastName) > 100) {
+                    $errors[] = 'Last Name exceeds 100 characters.';
+                }
+                if ($hasAlumniName && $rawSuffix !== '') {
+                    $suffixCheck = AlumniModel::normalizeSuffix($rawSuffix);
+                    if (! ($suffixCheck['ok'] ?? false)) {
+                        $errors[] = (string) ($suffixCheck['error'] ?? 'Invalid Suffix value.');
+                    } else {
+                        $normalizedSuffix = $suffixCheck['value'];
+                    }
+                }
+            }
 
             if ($errors !== []) {
                 $counts['invalid_rows']++;
@@ -198,6 +220,7 @@ class BatchStructureImportService
                     'collegeAbbreviation'  => $collegeAbbr,
                     'departmentName'       => $deptName,
                     'departmentAbbreviation' => $deptAbbr,
+                    'alumniName'           => trim($firstName . ' ' . $lastName),
                     'status'               => 'invalid',
                     'message'              => implode(' ', $errors),
                 ];
@@ -207,10 +230,10 @@ class BatchStructureImportService
             $cKey = $this->normalizeName($collegeName);
             $dKey = $deptName !== '' ? $this->normalizeName($deptName) : '';
             $pairKey = $hasAlumniName
-                ? ($cKey . '|' . $dKey . '|' . strtolower($firstName) . '|' . strtolower($lastName))
+                ? ($cKey . '|' . $dKey . '|' . $this->normalizeName($firstName) . '|' . $this->normalizeName($lastName))
                 : ($cKey . '|' . $dKey);
 
-            if ($dKey !== '' && isset($seenPairKeys[$pairKey])) {
+            if (($dKey !== '' || $hasAlumniName) && isset($seenPairKeys[$pairKey])) {
                 $counts['duplicate_rows']++;
                 $rowResults[] = [
                     'row'                  => $rowNumber,
@@ -218,6 +241,7 @@ class BatchStructureImportService
                     'collegeAbbreviation'  => $collegeAbbr,
                     'departmentName'       => $deptName,
                     'departmentAbbreviation' => $deptAbbr,
+                    'alumniName'           => $hasAlumniName ? trim($firstName . ' ' . $lastName) : '',
                     'status'               => 'duplicate_in_file',
                     'message'              => $hasAlumniName
                         ? 'Duplicate alumni entry in this file (will be skipped).'
@@ -278,6 +302,7 @@ class BatchStructureImportService
                     'departmentKey' => $dKey,
                     'firstName'     => $firstName,
                     'lastName'      => $lastName,
+                    'suffix'        => $normalizedSuffix,
                     'sex'           => $normalizedSex,
                 ];
                 $counts['alumni_rows']++;
@@ -344,20 +369,27 @@ class BatchStructureImportService
         try {
             foreach ($analysis['colleges'] as $cItem) {
                 $collegeId = $cItem['collegeId'];
+                $standardizedCollegeName = \App\Services\TextStandardizer::toTitleCase((string) $cItem['collegeName'], true);
                 if ($collegeId === null || $collegeId <= 0) {
                     $existing = $collegeModel
                         ->where('Campus_ID', $campusId)
-                        ->where('LOWER("College_Name")', strtolower($cItem['collegeName']))
+                        ->where('LOWER("College_Name")', mb_strtolower($standardizedCollegeName, 'UTF-8'))
                         ->first();
                     if (is_array($existing)) {
                         $collegeId = (int) $existing['College_ID'];
                         $summary['colleges_reused']++;
                     } else {
-                        $collegeId = (int) $collegeModel->insert([
+                        $insertedCollegeId = $collegeModel->insert([
                             'Campus_ID'    => $campusId,
-                            'College_Name' => \App\Services\TextStandardizer::toTitleCase((string) $cItem['collegeName'], true),
+                            'College_Name' => $standardizedCollegeName,
                             'Abbreviation' => \App\Services\TextStandardizer::toUppercaseCode((string) $cItem['collegeAbbreviation']),
                         ]);
+                        if ($insertedCollegeId === false || (int) $insertedCollegeId <= 0) {
+                            $errs = $collegeModel->errors();
+                            $errText = $errs !== [] ? implode('; ', $errs) : 'Unknown database error';
+                            throw new \RuntimeException('Failed to insert college "' . $standardizedCollegeName . '": ' . $errText);
+                        }
+                        $collegeId = (int) $insertedCollegeId;
                         $summary['colleges_created']++;
                     }
                 } else {
@@ -372,23 +404,30 @@ class BatchStructureImportService
 
                 foreach ($cItem['departments'] as $dItem) {
                     $deptId = $dItem['departmentId'];
+                    $standardizedDeptName = \App\Services\TextStandardizer::toTitleCase((string) $dItem['departmentName'], true);
                     if ($deptId === null || $deptId <= 0) {
                         $existingDept = $departmentModel
                             ->where('Campus_ID', $campusId)
                             ->where('College_ID', $collegeId)
-                            ->where('LOWER("Department_Name")', strtolower($dItem['departmentName']))
+                            ->where('LOWER("Department_Name")', mb_strtolower($standardizedDeptName, 'UTF-8'))
                             ->first();
                         if (is_array($existingDept)) {
                             $deptId = (int) $existingDept['Department_ID'];
                             $summary['departments_reused']++;
                         } else {
-                            $deptId = (int) $departmentModel->insert([
+                            $insertedDeptId = $departmentModel->insert([
                                 'Campus_ID'        => $campusId,
                                 'College_ID'       => $collegeId,
-                                'Department_Name'  => \App\Services\TextStandardizer::toTitleCase((string) $dItem['departmentName'], true),
+                                'Department_Name'  => $standardizedDeptName,
                                 'Abbreviation'     => \App\Services\TextStandardizer::toUppercaseCode((string) $dItem['departmentAbbreviation']),
                                 'Coordinator_Name' => '',
                             ]);
+                            if ($insertedDeptId === false || (int) $insertedDeptId <= 0) {
+                                $errs = $departmentModel->errors();
+                                $errText = $errs !== [] ? implode('; ', $errs) : 'Unknown database error';
+                                throw new \RuntimeException('Failed to insert department "' . $standardizedDeptName . '": ' . $errText);
+                            }
+                            $deptId = (int) $insertedDeptId;
                             $summary['departments_created']++;
                         }
                     } else {
@@ -403,48 +442,63 @@ class BatchStructureImportService
             }
 
             // Automatically import Alumni records included in the same file (email skipped for registration)
-            foreach (($analysis['alumni'] ?? []) as $aItem) {
-                $cId = (int) ($resolvedCollegeIds[$aItem['collegeKey']] ?? 0);
-                $dKey = (string) ($aItem['departmentKey'] ?? '');
-                $dId = $dKey !== '' ? (int) ($resolvedDeptIds[$aItem['collegeKey'] . '|' . $dKey] ?? 0) : 0;
-                if ($cId <= 0) {
-                    continue;
+            $alumniItems = is_array($analysis['alumni'] ?? null) ? $analysis['alumni'] : [];
+            if ($alumniItems !== [] && $resolvedCollegeIds !== []) {
+                $existingAlumniKeys = $this->loadExistingAlumniKeysForBatch(
+                    $db,
+                    $graduationYear,
+                    array_values(array_unique(array_filter($resolvedCollegeIds, static fn (int $id): bool => $id > 0)))
+                );
+                $includeSuffix = AlumniModel::hasSuffixColumn();
+                $yearStr = (string) $graduationYear;
+                $alumniToInsert = [];
+
+                foreach ($alumniItems as $aItem) {
+                    $cId = (int) ($resolvedCollegeIds[$aItem['collegeKey']] ?? 0);
+                    $dKey = (string) ($aItem['departmentKey'] ?? '');
+                    $dId = $dKey !== '' ? (int) ($resolvedDeptIds[$aItem['collegeKey'] . '|' . $dKey] ?? 0) : 0;
+                    if ($cId <= 0) {
+                        continue;
+                    }
+                    $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($aItem['firstName'] ?? ''));
+                    $lastName = \App\Services\TextStandardizer::toAlumniSurname((string) ($aItem['lastName'] ?? ''));
+                    if ($firstName === '' || $lastName === '') {
+                        continue;
+                    }
+
+                    $dupKey = $this->buildAlumniDuplicateKey($firstName, $lastName, $cId, $dId > 0 ? $dId : null);
+                    if (isset($existingAlumniKeys[$dupKey])) {
+                        $summary['alumni_reused']++;
+                        continue;
+                    }
+                    $existingAlumniKeys[$dupKey] = true;
+
+                    $alumniRow = [
+                        'alumni_id'      => null,
+                        'FirstName'      => $firstName,
+                        'LastName'       => $lastName,
+                        'Email'          => null,
+                        'GraduationYear' => $yearStr,
+                        'Status'         => 'pending',
+                        'College_ID'     => $cId,
+                        'Department_ID'  => $dId > 0 ? $dId : null,
+                        'sex'            => ! empty($aItem['sex']) ? $aItem['sex'] : null,
+                    ];
+                    if ($includeSuffix) {
+                        $alumniRow['suffix'] = $aItem['suffix'] ?? null;
+                    }
+                    $alumniToInsert[] = $alumniRow;
                 }
-                $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($aItem['firstName'] ?? ''));
-                $lastName = \App\Services\TextStandardizer::toAlumniSurname((string) ($aItem['lastName'] ?? ''));
-                if ($firstName === '' || $lastName === '') {
-                    continue;
+
+                if ($alumniToInsert !== []) {
+                    $insertedAlumni = $alumniModel->insertBatch($alumniToInsert);
+                    if ($insertedAlumni === false) {
+                        $errs = $alumniModel->errors();
+                        $errText = $errs !== [] ? implode('; ', $errs) : 'Unknown validation or database error';
+                        throw new \RuntimeException('Failed to insert imported alumni records: ' . $errText);
+                    }
+                    $summary['alumni_created'] += count($alumniToInsert);
                 }
-                $existingQuery = $db->table('alumni')
-                    ->select('id')
-                    ->where('LOWER("FirstName")', strtolower($firstName))
-                    ->where('LOWER("LastName")', strtolower($lastName))
-                    ->where('"College_ID"', $cId)
-                    ->where('"GraduationYear"', $graduationYear);
-                if ($dId > 0) {
-                    $existingQuery->where('"Department_ID"', $dId);
-                } else {
-                    $existingQuery->where('"Department_ID" IS NULL', null, false);
-                }
-                if (is_array($existingQuery->limit(1)->get()->getRowArray())) {
-                    $summary['alumni_reused']++;
-                    continue;
-                }
-                $alumniInsert = [
-                    'alumni_id'      => null,
-                    'FirstName'      => $firstName,
-                    'LastName'       => $lastName,
-                    'Email'          => null,
-                    'GraduationYear' => $graduationYear,
-                    'Status'         => 'pending',
-                    'College_ID'     => $cId,
-                    'Department_ID'  => $dId > 0 ? $dId : null,
-                ];
-                if (! empty($aItem['sex'])) {
-                    $alumniInsert['sex'] = $aItem['sex'];
-                }
-                $alumniModel->insert($alumniInsert);
-                $summary['alumni_created']++;
             }
 
             if ($db->transStatus() === false) {
@@ -473,6 +527,7 @@ class BatchStructureImportService
         $deptAbbrIdx = $this->findColumnIndex($headers, ['department abbreviation', 'department abbr', 'department code', 'abbreviation', 'abbr', 'code', 'departmentabbreviation']);
         $firstNameIdx = $this->findColumnIndex($headers, ['first name', 'firstname', 'given name']);
         $lastNameIdx = $this->findColumnIndex($headers, ['last name', 'lastname', 'surname', 'family name']);
+        $suffixIdx = $this->findColumnIndex($headers, ['suffix', 'name suffix']);
         $sexIdx = $this->findColumnIndex($headers, ['sex', 'gender']);
 
         if ($deptNameIdx === null) {
@@ -515,8 +570,11 @@ class BatchStructureImportService
             $deptAbbr = $deptAbbrIdx !== null ? trim((string) ($row[$deptAbbrIdx] ?? '')) : '';
             $firstName = $firstNameIdx !== null ? trim((string) ($row[$firstNameIdx] ?? '')) : '';
             $lastName = $lastNameIdx !== null ? trim((string) ($row[$lastNameIdx] ?? '')) : '';
+            $rawSuffix = $suffixIdx !== null ? trim((string) ($row[$suffixIdx] ?? '')) : '';
             $normalizedSex = $sexIdx !== null ? AnalyticsService::normalizeOptionalSexInput((string) ($row[$sexIdx] ?? '')) : null;
+            $hasAnyAlumniName = ($firstName !== '' || $lastName !== '');
             $hasAlumniName = ($firstName !== '' && $lastName !== '');
+            $normalizedSuffix = null;
 
             $errors = [];
             if ($deptName === '') {
@@ -527,6 +585,24 @@ class BatchStructureImportService
             if (mb_strlen($deptAbbr) > 20) {
                 $errors[] = 'Department Abbreviation exceeds 20 characters.';
             }
+            if ($hasAnyAlumniName && ! $hasAlumniName) {
+                $errors[] = 'Both First Name and Last Name are required when including an alumni record.';
+            } else {
+                if (mb_strlen($firstName) > 100) {
+                    $errors[] = 'First Name exceeds 100 characters.';
+                }
+                if (mb_strlen($lastName) > 100) {
+                    $errors[] = 'Last Name exceeds 100 characters.';
+                }
+                if ($hasAlumniName && $rawSuffix !== '') {
+                    $suffixCheck = AlumniModel::normalizeSuffix($rawSuffix);
+                    if (! ($suffixCheck['ok'] ?? false)) {
+                        $errors[] = (string) ($suffixCheck['error'] ?? 'Invalid Suffix value.');
+                    } else {
+                        $normalizedSuffix = $suffixCheck['value'];
+                    }
+                }
+            }
 
             if ($errors !== []) {
                 $counts['invalid_rows']++;
@@ -534,6 +610,7 @@ class BatchStructureImportService
                     'row'                    => $rowNumber,
                     'departmentName'         => $deptName,
                     'departmentAbbreviation' => $deptAbbr,
+                    'alumniName'             => trim($firstName . ' ' . $lastName),
                     'status'                 => 'invalid',
                     'message'                => implode(' ', $errors),
                 ];
@@ -541,13 +618,14 @@ class BatchStructureImportService
             }
 
             $dKey = $this->normalizeName($deptName);
-            $key = $hasAlumniName ? ($dKey . '|' . strtolower($firstName) . '|' . strtolower($lastName)) : $dKey;
+            $key = $hasAlumniName ? ($dKey . '|' . $this->normalizeName($firstName) . '|' . $this->normalizeName($lastName)) : $dKey;
             if (isset($seenKeys[$key])) {
                 $counts['duplicate_rows']++;
                 $rowResults[] = [
                     'row'                    => $rowNumber,
                     'departmentName'         => $deptName,
                     'departmentAbbreviation' => $deptAbbr,
+                    'alumniName'             => $hasAlumniName ? trim($firstName . ' ' . $lastName) : '',
                     'status'                 => 'duplicate_in_file',
                     'message'                => $hasAlumniName
                         ? 'Duplicate alumni entry in this file (will be skipped).'
@@ -581,6 +659,7 @@ class BatchStructureImportService
                     'departmentKey' => $dKey,
                     'firstName'     => $firstName,
                     'lastName'      => $lastName,
+                    'suffix'        => $normalizedSuffix,
                     'sex'           => $normalizedSex,
                 ];
                 $counts['alumni_rows']++;
@@ -639,23 +718,30 @@ class BatchStructureImportService
 
             foreach ($analysis['departments'] as $dItem) {
                 $deptId = $dItem['departmentId'];
+                $standardizedDeptName = \App\Services\TextStandardizer::toTitleCase((string) $dItem['departmentName'], true);
                 if ($deptId === null || $deptId <= 0) {
                     $existing = $departmentModel
                         ->where('Campus_ID', $campusId)
                         ->where('College_ID', $collegeId)
-                        ->where('LOWER("Department_Name")', strtolower($dItem['departmentName']))
+                        ->where('LOWER("Department_Name")', mb_strtolower($standardizedDeptName, 'UTF-8'))
                         ->first();
                     if (is_array($existing)) {
                         $deptId = (int) $existing['Department_ID'];
                         $summary['departments_reused']++;
                     } else {
-                        $deptId = (int) $departmentModel->insert([
+                        $insertedDeptId = $departmentModel->insert([
                             'Campus_ID'        => $campusId,
                             'College_ID'       => $collegeId,
-                            'Department_Name'  => \App\Services\TextStandardizer::toTitleCase((string) $dItem['departmentName'], true),
+                            'Department_Name'  => $standardizedDeptName,
                             'Abbreviation'     => \App\Services\TextStandardizer::toUppercaseCode((string) $dItem['departmentAbbreviation']),
                             'Coordinator_Name' => '',
                         ]);
+                        if ($insertedDeptId === false || (int) $insertedDeptId <= 0) {
+                            $errs = $departmentModel->errors();
+                            $errText = $errs !== [] ? implode('; ', $errs) : 'Unknown database error';
+                            throw new \RuntimeException('Failed to insert department "' . $standardizedDeptName . '": ' . $errText);
+                        }
+                        $deptId = (int) $insertedDeptId;
                         $summary['departments_created']++;
                     }
                 } else {
@@ -669,35 +755,57 @@ class BatchStructureImportService
             }
 
             // Automatically import Alumni records included in the file (email skipped for registration)
-            foreach (($analysis['alumni'] ?? []) as $aItem) {
-                $dId = (int) ($resolvedDeptIds[$aItem['departmentKey']] ?? 0);
-                if ($dId <= 0) {
-                    continue;
+            $alumniItems = is_array($analysis['alumni'] ?? null) ? $analysis['alumni'] : [];
+            if ($alumniItems !== []) {
+                $existingAlumniKeys = $this->loadExistingAlumniKeysForBatch($db, $graduationYear, [$collegeId]);
+                $includeSuffix = AlumniModel::hasSuffixColumn();
+                $yearStr = (string) $graduationYear;
+                $alumniToInsert = [];
+
+                foreach ($alumniItems as $aItem) {
+                    $dId = (int) ($resolvedDeptIds[$aItem['departmentKey']] ?? 0);
+                    if ($dId <= 0) {
+                        continue;
+                    }
+                    $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($aItem['firstName'] ?? ''));
+                    $lastName = \App\Services\TextStandardizer::toAlumniSurname((string) ($aItem['lastName'] ?? ''));
+                    if ($firstName === '' || $lastName === '') {
+                        continue;
+                    }
+
+                    $dupKey = $this->buildAlumniDuplicateKey($firstName, $lastName, $collegeId, $dId);
+                    if (isset($existingAlumniKeys[$dupKey])) {
+                        $summary['alumni_reused']++;
+                        continue;
+                    }
+                    $existingAlumniKeys[$dupKey] = true;
+
+                    $alumniRow = [
+                        'alumni_id'      => null,
+                        'FirstName'      => $firstName,
+                        'LastName'       => $lastName,
+                        'Email'          => null,
+                        'GraduationYear' => $yearStr,
+                        'Status'         => 'pending',
+                        'College_ID'     => $collegeId,
+                        'Department_ID'  => $dId,
+                        'sex'            => ! empty($aItem['sex']) ? $aItem['sex'] : null,
+                    ];
+                    if ($includeSuffix) {
+                        $alumniRow['suffix'] = $aItem['suffix'] ?? null;
+                    }
+                    $alumniToInsert[] = $alumniRow;
                 }
-                $firstName = \App\Services\TextStandardizer::toPersonTitleCase((string) ($aItem['firstName'] ?? ''));
-                $lastName = \App\Services\TextStandardizer::toAlumniSurname((string) ($aItem['lastName'] ?? ''));
-                if ($firstName === '' || $lastName === '') {
-                    continue;
+
+                if ($alumniToInsert !== []) {
+                    $insertedAlumni = $alumniModel->insertBatch($alumniToInsert);
+                    if ($insertedAlumni === false) {
+                        $errs = $alumniModel->errors();
+                        $errText = $errs !== [] ? implode('; ', $errs) : 'Unknown validation or database error';
+                        throw new \RuntimeException('Failed to insert imported alumni records: ' . $errText);
+                    }
+                    $summary['alumni_created'] += count($alumniToInsert);
                 }
-                if ($alumniModel->findDuplicateProfile($firstName, $lastName, null, $collegeId, $dId, $graduationYear)) {
-                    $summary['alumni_reused']++;
-                    continue;
-                }
-                $alumniInsert = [
-                    'alumni_id'      => null,
-                    'FirstName'      => $firstName,
-                    'LastName'       => $lastName,
-                    'Email'          => null,
-                    'GraduationYear' => $graduationYear,
-                    'Status'         => 'pending',
-                    'College_ID'     => $collegeId,
-                    'Department_ID'  => $dId,
-                ];
-                if (! empty($aItem['sex'])) {
-                    $alumniInsert['sex'] = $aItem['sex'];
-                }
-                $alumniModel->insert($alumniInsert);
-                $summary['alumni_created']++;
             }
 
             if ($db->transStatus() === false) {
@@ -785,15 +893,61 @@ class BatchStructureImportService
         }
     }
 
+    /**
+     * Preload existing alumni duplicate keys for a batch and set of colleges in a single query.
+     *
+     * @param list<int> $collegeIds
+     * @return array<string, true>
+     */
+    private function loadExistingAlumniKeysForBatch($db, int $graduationYear, array $collegeIds): array
+    {
+        if ($collegeIds === []) {
+            return [];
+        }
+
+        $rows = $db->table('alumni')
+            ->select('"FirstName", "LastName", "College_ID", "Department_ID"')
+            ->where('"GraduationYear"', $graduationYear)
+            ->whereIn('"College_ID"', $collegeIds)
+            ->get()
+            ->getResultArray();
+
+        $keys = [];
+        foreach ($rows as $row) {
+            $deptId = isset($row['Department_ID']) && (int) $row['Department_ID'] > 0
+                ? (int) $row['Department_ID']
+                : null;
+            $key = $this->buildAlumniDuplicateKey(
+                (string) ($row['FirstName'] ?? ''),
+                (string) ($row['LastName'] ?? ''),
+                (int) ($row['College_ID'] ?? 0),
+                $deptId
+            );
+            $keys[$key] = true;
+        }
+
+        return $keys;
+    }
+
+    private function buildAlumniDuplicateKey(string $firstName, string $lastName, int $collegeId, ?int $departmentId): string
+    {
+        return implode('|', [
+            $this->normalizeName($firstName),
+            $this->normalizeName($lastName),
+            (string) $collegeId,
+            $departmentId !== null && $departmentId > 0 ? (string) $departmentId : 'null',
+        ]);
+    }
+
     private function normalizeHeader(string $header): string
     {
-        $clean = strtolower(trim(preg_replace('/[\x{FEFF}_\-]+/u', ' ', $header) ?? $header));
+        $clean = mb_strtolower(trim(preg_replace('/[\x{FEFF}_\-]+/u', ' ', $header) ?? $header), 'UTF-8');
         return preg_replace('/\s+/', ' ', $clean) ?? $clean;
     }
 
     private function normalizeName(string $value): string
     {
-        return strtolower(trim(preg_replace('/\s+/', ' ', $value) ?? $value));
+        return mb_strtolower(trim(preg_replace('/\s+/u', ' ', $value) ?? $value), 'UTF-8');
     }
 
     /**

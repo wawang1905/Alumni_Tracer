@@ -11201,10 +11201,14 @@ function closeImportBatchCollegesModal() {
 }
 
 function renderImportPreviewMarkup(rows, counts, includeCollegeCol) {
+    const hasAlumniCol = Number(counts?.alumni_rows || 0) > 0
+        || (rows || []).some((r) => Boolean(r && String(r.alumniName || '').trim() !== ''));
+
     const pills = [
         `<span class="cm-status-pill cm-pill-new">Valid: ${Number(counts.valid_rows || 0)}</span>`,
         counts.new_colleges !== undefined ? `<span class="cm-status-pill cm-pill-new">New Colleges: ${Number(counts.new_colleges || 0)}</span>` : '',
         counts.new_departments !== undefined ? `<span class="cm-status-pill cm-pill-new">New Depts: ${Number(counts.new_departments || 0)}</span>` : '',
+        Number(counts.alumni_rows || 0) > 0 ? `<span class="cm-status-pill cm-pill-new">Alumni: ${Number(counts.alumni_rows)}</span>` : '',
         Number(counts.duplicate_rows || 0) > 0 ? `<span class="cm-status-pill cm-pill-dup">Duplicates: ${Number(counts.duplicate_rows)}</span>` : '',
         Number(counts.invalid_rows || 0) > 0 ? `<span class="cm-status-pill cm-pill-invalid">Invalid: ${Number(counts.invalid_rows)}</span>` : ''
     ].filter(Boolean).join('');
@@ -11218,6 +11222,7 @@ function renderImportPreviewMarkup(rows, counts, includeCollegeCol) {
                 <td>${Number(r.row || 0)}</td>
                 ${includeCollegeCol ? `<td>${escapeHtml(r.collegeName || '')}${r.collegeAbbreviation ? ' <small>(' + escapeHtml(r.collegeAbbreviation) + ')</small>' : ''}</td>` : ''}
                 <td>${escapeHtml(r.departmentName || '—')}${r.departmentAbbreviation ? ' <small>(' + escapeHtml(r.departmentAbbreviation) + ')</small>' : ''}</td>
+                ${hasAlumniCol ? `<td>${escapeHtml(r.alumniName || '—')}</td>` : ''}
                 <td><span class="cm-status-pill ${pillClass}">${escapeHtml(r.status)}</span></td>
                 <td>${escapeHtml(r.message || '')}</td>
             </tr>
@@ -11233,6 +11238,7 @@ function renderImportPreviewMarkup(rows, counts, includeCollegeCol) {
                         <th>Row</th>
                         ${includeCollegeCol ? '<th>College</th>' : ''}
                         <th>Department</th>
+                        ${hasAlumniCol ? '<th>Alumni</th>' : ''}
                         <th>Status</th>
                         <th>Details</th>
                     </tr>
@@ -11284,10 +11290,10 @@ async function executeImportBatchColleges() {
     const ac = await ensureStaffActionConfirm();
     if (ac) {
         const confirmed = await ac.medium({
-            title: 'Import Colleges & Departments?',
-            message: `You are about to import the validated colleges and departments into Batch ${selectedAlumniBatchYear}.`,
+            title: 'Import Batch Data?',
+            message: `You are about to import the validated colleges, departments, and any included alumni records into Batch ${selectedAlumniBatchYear}.`,
             record: file.name,
-            consequence: 'Existing colleges and departments in your campus will be reused without duplication; invalid rows will be skipped.',
+            consequence: 'Existing colleges, departments, and alumni in this batch will be reused without duplication; invalid rows will be skipped.',
             confirmText: 'Yes, Import Now',
             icon: 'fa-file-import'
         });
@@ -11310,8 +11316,13 @@ async function executeImportBatchColleges() {
             return;
         }
         const s = data.summary || {};
-        alert(`Import complete!\n\nColleges created: ${s.colleges_created || 0} (reused: ${s.colleges_reused || 0})\nDepartments created: ${s.departments_created || 0} (reused: ${s.departments_reused || 0})\nSkipped invalid/duplicate rows: ${(s.invalid_rows || 0) + (s.duplicate_rows || 0)}`);
+        alert(`Import complete!\n\nColleges created: ${s.colleges_created || 0} (reused: ${s.colleges_reused || 0})\nDepartments created: ${s.departments_created || 0} (reused: ${s.departments_reused || 0})\nAlumni created: ${s.alumni_created || 0} (already existing: ${s.alumni_reused || 0})\nSkipped invalid/duplicate rows: ${(s.invalid_rows || 0) + (s.duplicate_rows || 0)}`);
+        batchCatalogCache = [];
+        if (window.AppCache) {
+            window.AppCache.invalidate(['batches', 'colleges', 'colleges_v2', 'departments', 'departments_v2']);
+        }
         closeImportBatchCollegesModal();
+        await loadAlumni(alumniSort);
         await refreshBatchDetailsWithStructure();
     } catch (e) {
         alert('Import failed right now.');
@@ -11490,7 +11501,7 @@ function openImportBatchDepartmentsModal() {
     const preview = document.getElementById('batchDepartmentsImportPreview');
     const confirmBtn = document.getElementById('confirmImportBatchDepartmentsBtn');
     if (sub && selectedAlumniCollege) {
-        sub.textContent = `Upload a CSV or Excel (.xlsx, .xls) file containing departments strictly under ${selectedAlumniCollege}.`;
+        sub.textContent = `Upload a CSV or Excel (.xlsx, .xls) file containing departments and optional alumni records strictly under ${selectedAlumniCollege}.`;
     }
     if (fileInput) fileInput.value = '';
     if (preview) { preview.hidden = true; preview.innerHTML = ''; }
@@ -11546,11 +11557,11 @@ async function executeImportBatchDepartments() {
     const ac = await ensureStaffActionConfirm();
     if (ac) {
         const confirmed = await ac.medium({
-            title: 'Import Departments?',
-            message: `You are about to import the validated departments under ${colObj.college} for Batch ${selectedAlumniBatchYear}.`,
+            title: 'Import Departments & Alumni?',
+            message: `You are about to import the validated departments and any included alumni records under ${colObj.college} for Batch ${selectedAlumniBatchYear}.`,
             record: `${colObj.college} — ${file.name}`,
-            consequence: 'Only departments under this college will be created or linked; no other colleges will be modified.',
-            confirmText: 'Yes, Import Departments',
+            consequence: 'Only departments and alumni under this college will be created or linked; no other colleges will be modified.',
+            confirmText: 'Yes, Import Now',
             icon: 'fa-file-import'
         });
         if (!confirmed) return;
@@ -11572,8 +11583,13 @@ async function executeImportBatchDepartments() {
             return;
         }
         const s = data.summary || {};
-        alert(`Department import complete!\n\nDepartments created: ${s.departments_created || 0} (reused: ${s.departments_reused || 0})\nSkipped invalid/duplicate rows: ${(s.invalid_rows || 0) + (s.duplicate_rows || 0)}`);
+        alert(`Import complete!\n\nDepartments created: ${s.departments_created || 0} (reused: ${s.departments_reused || 0})\nAlumni created: ${s.alumni_created || 0} (already existing: ${s.alumni_reused || 0})\nSkipped invalid/duplicate rows: ${(s.invalid_rows || 0) + (s.duplicate_rows || 0)}`);
+        batchCatalogCache = [];
+        if (window.AppCache) {
+            window.AppCache.invalidate(['batches', 'colleges', 'colleges_v2', 'departments', 'departments_v2']);
+        }
         closeImportBatchDepartmentsModal();
+        await loadAlumni(alumniSort);
         await refreshBatchDetailsWithStructure();
     } catch (e) {
         alert('Import failed right now.');

@@ -339,8 +339,8 @@
         <div class="modal-content" style="max-width: 680px; width: min(680px, 100%);">
             <div class="cm-header">
                 <div class="cm-header-text">
-                    <h3 id="importBatchDepartmentsModalTitle">Import Departments</h3>
-                    <p class="cm-subtitle" id="importBatchDeptsSubtitle">Upload a CSV or Excel (.xlsx, .xls) file containing departments for this college.</p>
+                    <h3 id="importBatchDepartmentsModalTitle">Import Departments &amp; Alumni</h3>
+                    <p class="cm-subtitle" id="importBatchDeptsSubtitle">Upload a CSV or Excel (.xlsx, .xls) file containing departments and optional alumni names for this college.</p>
                 </div>
                 <button type="button" class="cm-close" onclick="closeImportBatchDepartmentsModal()" aria-label="Close modal"><i class="fas fa-times"></i></button>
             </div>
@@ -362,18 +362,18 @@
                     <div class="cm-field">
                         <label class="cm-label" for="batchDepartmentsImportFile">Select File (.csv, .xlsx, .xls) <span class="cm-required">*</span></label>
                         <input type="file" id="batchDepartmentsImportFile" accept=".csv,.xlsx,.xls" onchange="previewBatchDepartmentsFile()">
-                        <span class="cm-helper">Maximum file size: 5 MB. Columns: Department Name, Department Abbreviation.</span>
+                        <span class="cm-helper">Maximum file size: 5 MB. Columns: Department Name, Department Abbreviation, First Name (optional), Last Name (optional), Sex (optional).</span>
                     </div>
                 </div>
                 <div id="batchDepartmentsImportPreview" hidden></div>
             </div>
             <div class="cm-footer modal-buttons">
                 <button class="alumni-btn alumni-btn-secondary" type="button" onclick="closeImportBatchDepartmentsModal()">Cancel</button>
-                <button class="alumni-btn alumni-btn-primary" id="confirmImportBatchDepartmentsBtn" type="button" onclick="executeImportBatchDepartments()" disabled>Import Departments</button>
+                <button class="alumni-btn alumni-btn-primary" id="confirmImportBatchDepartmentsBtn" type="button" onclick="executeImportBatchDepartments()" disabled>Import Departments &amp; Alumni</button>
             </div>
         </div>
     </div>
 
-    <script src="StaffCommon.js?v=20261221a"></script>
+    <script src="StaffCommon.js?v=20261229a"></script>
 </body>
 </html>

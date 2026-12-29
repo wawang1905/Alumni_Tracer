@@ -345,8 +345,8 @@
         <div class="modal-content" style="max-width: 720px; width: min(720px, 100%);">
             <div class="cm-header">
                 <div class="cm-header-text">
-                    <h3 id="importBatchCollegesModalTitle">Import Colleges &amp; Departments</h3>
-                    <p class="cm-subtitle">Upload a CSV or Excel (.xlsx, .xls) file containing colleges and their corresponding departments.</p>
+                    <h3 id="importBatchCollegesModalTitle">Import Colleges, Departments &amp; Alumni</h3>
+                    <p class="cm-subtitle">Upload a CSV or Excel (.xlsx, .xls) file containing colleges, departments, and optional alumni names for this batch.</p>
                 </div>
                 <button type="button" class="cm-close" onclick="closeImportBatchCollegesModal()" aria-label="Close modal"><i class="fas fa-times"></i></button>
             </div>
@@ -368,18 +368,18 @@
                     <div class="cm-field">
                         <label class="cm-label" for="batchCollegesImportFile">Select File (.csv, .xlsx, .xls) <span class="cm-required">*</span></label>
                         <input type="file" id="batchCollegesImportFile" accept=".csv,.xlsx,.xls" onchange="previewBatchCollegesFile()">
-                        <span class="cm-helper">Maximum file size: 5 MB. Columns: College Name, College Abbreviation, Department Name, Department Abbreviation.</span>
+                        <span class="cm-helper">Maximum file size: 5 MB. Columns: College Name, College Abbreviation, Department Name, Department Abbreviation, First Name (optional), Last Name (optional), Sex (optional).</span>
                     </div>
                 </div>
                 <div id="batchCollegesImportPreview" hidden></div>
             </div>
             <div class="cm-footer modal-buttons">
                 <button class="alumni-btn alumni-btn-secondary" type="button" onclick="closeImportBatchCollegesModal()">Cancel</button>
-                <button class="alumni-btn alumni-btn-primary" id="confirmImportBatchCollegesBtn" type="button" onclick="executeImportBatchColleges()" disabled>Import Colleges &amp; Departments</button>
+                <button class="alumni-btn alumni-btn-primary" id="confirmImportBatchCollegesBtn" type="button" onclick="executeImportBatchColleges()" disabled>Import Batch Data</button>
             </div>
         </div>
     </div>
 
-    <script src="StaffCommon.js?v=20261221a"></script>
+    <script src="StaffCommon.js?v=20261229a"></script>
 </body>
 </html>

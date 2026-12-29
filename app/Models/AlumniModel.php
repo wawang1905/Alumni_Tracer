@@ -37,7 +37,7 @@ class AlumniModel extends Model
     protected $validationRules = [
         'FirstName'      => 'required|max_length[100]',
         'LastName'       => 'required|max_length[100]',
-        'GraduationYear' => 'permit_empty|regex_match[/^\d{4}$/]',
+        'GraduationYear' => 'permit_empty|is_natural|exact_length[4]',
         'Email'          => 'permit_empty|valid_email|max_length[255]',
     ];
 

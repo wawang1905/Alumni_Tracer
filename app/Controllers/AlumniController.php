@@ -896,10 +896,12 @@ class AlumniController extends BaseController
             $summary = $importSvc->commitCollegesAndDepartments($analysis, $campusId, $graduationYear);
             $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
             $counts = is_array($analysis['counts'] ?? null) ? $analysis['counts'] : [];
+            $alumniImportedCount = (int) ($summary['alumni_created'] ?? 0);
+            $alumniNote = $alumniImportedCount > 0 ? " along with {$alumniImportedCount} alumni record(s)" : '';
             \App\Models\Activity_Model::record(
                 'Imported Batch Colleges & Departments',
                 'batches',
-                "{$actorName} imported colleges and departments into Batch {$graduationYear}.",
+                "{$actorName} imported colleges and departments{$alumniNote} into Batch {$graduationYear}.",
                 [
                     'affected_record_id' => (string) $graduationYear,
                     'campus_id'          => $campusId,
@@ -911,7 +913,9 @@ class AlumniController extends BaseController
             );
             return $this->response->setJSON([
                 'success' => true,
-                'message' => 'Colleges and departments imported successfully.',
+                'message' => $alumniImportedCount > 0
+                    ? "Colleges, departments, and {$alumniImportedCount} alumni record(s) imported successfully."
+                    : 'Colleges and departments imported successfully.',
                 'summary' => $summary,
                 'rows'    => $analysis['rows'],
             ]);
@@ -1161,10 +1165,12 @@ class AlumniController extends BaseController
             $summary = $importSvc->commitDepartmentsForCollege($analysis, $campusId, $graduationYear, $collegeId);
             $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
             $counts = is_array($analysis['counts'] ?? null) ? $analysis['counts'] : [];
+            $alumniImportedCount = (int) ($summary['alumni_created'] ?? 0);
+            $alumniNote = $alumniImportedCount > 0 ? " along with {$alumniImportedCount} alumni record(s)" : '';
             \App\Models\Activity_Model::record(
                 'Imported Batch Departments',
                 'batches',
-                "{$actorName} imported departments under {$college['College_Name']} for Batch {$graduationYear}.",
+                "{$actorName} imported departments{$alumniNote} under {$college['College_Name']} for Batch {$graduationYear}.",
                 [
                     'affected_record_id' => (string) $graduationYear,
                     'campus_id'          => $campusId,
@@ -1177,7 +1183,9 @@ class AlumniController extends BaseController
             );
             return $this->response->setJSON([
                 'success' => true,
-                'message' => 'Departments imported successfully under ' . $college['College_Name'] . '.',
+                'message' => $alumniImportedCount > 0
+                    ? "Departments and {$alumniImportedCount} alumni record(s) imported successfully under {$college['College_Name']}."
+                    : 'Departments imported successfully under ' . $college['College_Name'] . '.',
                 'summary' => $summary,
                 'rows'    => $analysis['rows'],
             ]);
@@ -1463,9 +1471,18 @@ class AlumniController extends BaseController
             $insertPayload['sex'] = $normalizedSex;
         }
 
-        $this->alumniModel->insert($insertPayload);
+        $insertedAlumniId = $this->alumniModel->insert($insertPayload);
+        if ($insertedAlumniId === false) {
+            $validationErrors = $this->alumniModel->errors();
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => $validationErrors !== []
+                    ? implode(' ', $validationErrors)
+                    : 'Unable to save alumni record.',
+            ]);
+        }
 
-        $alumniId = $this->alumniModel->getInsertID();
+        $alumniId = (int) ($this->alumniModel->getInsertID() ?: $insertedAlumniId);
         $campusId = 0;
 
         // Ensure batch-college and batch-department registry links exist
@@ -1653,6 +1670,16 @@ class AlumniController extends BaseController
             $normalizedSex = \App\Services\AnalyticsService::normalizeOptionalSexInput($rawSex);
             $excelRowNumber = $rowIndex + 2;
 
+            if ($firstName === '' || $lastName === '') {
+                $errors[] = "Row {$excelRowNumber}: First Name and Last Name are required. (skipped)";
+                continue;
+            }
+
+            if (mb_strlen($firstName) > 100 || mb_strlen($lastName) > 100) {
+                $errors[] = "Row {$excelRowNumber}: First Name and Last Name must be 100 characters or fewer. (skipped)";
+                continue;
+            }
+
             // Graduation year is still required.
             if ($rowGraduationYear === '' || ! preg_match('/^\d{4}$/', $rowGraduationYear)) {
                 $errors[] = "Row {$excelRowNumber}: Graduation Year must be a 4-digit year.";
@@ -1719,7 +1746,20 @@ class AlumniController extends BaseController
             ]);
         }
 
-        $this->alumniModel->insertBatch($insertRows);
+        $insertedBatch = $this->alumniModel->insertBatch($insertRows);
+        if ($insertedBatch === false) {
+            $validationErrors = $this->alumniModel->errors();
+            log_message('error', 'AlumniController::import insertBatch failed: {err}', [
+                'err' => json_encode($validationErrors),
+            ]);
+            return $this->response->setStatusCode(422)->setJSON([
+                'success' => false,
+                'message' => $validationErrors !== []
+                    ? 'Import failed validation: ' . implode(' ', $validationErrors)
+                    : 'Unable to save imported alumni records.',
+                'errors' => $errors,
+            ]);
+        }
 
         $actorName = trim((string) (session('auth_user.name') ?? 'Head Admin'));
         \App\Models\Activity_Model::record(
