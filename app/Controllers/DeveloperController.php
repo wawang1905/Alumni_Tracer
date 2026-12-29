@@ -527,6 +527,12 @@ class DeveloperController extends BaseController
                 $this->syncHeadAdminCampusAssignment($email, $campusId, $existingEmail);
             }
 
+            // Keep public.staffs synchronized with Head Admin account & campus assignment
+            (new \App\Services\StaffSyncService())->syncFromUserAccount(
+                array_merge($existingUser ?? [], $userData),
+                $existingEmail !== '' ? $existingEmail : null
+            );
+
             if ($db->transStatus() === false) {
                 $db->transRollback();
                 throw new \RuntimeException('Database transaction failed while saving Head Admin account.');
@@ -678,6 +684,7 @@ class DeveloperController extends BaseController
                 $this->userAccountModel->set(['Campus' => null])
                     ->where('LOWER("Email")', $oldHeadEmail)
                     ->update();
+                (new \App\Services\StaffSyncService())->removeOrDeactivateByEmail($oldHeadEmail);
             }
         }
 
@@ -724,6 +731,7 @@ class DeveloperController extends BaseController
             $this->campusModel->set(['Alumni_Head_Email' => null])
                 ->where('LOWER("Alumni_Head_Email")', $normalizedEmail)
                 ->update();
+            (new \App\Services\StaffSyncService())->removeOrDeactivateByEmail($normalizedEmail);
             $this->supabaseAuth->adminDeleteUserByEmail($normalizedEmail);
 
             $this->recordHeadAdminActivity('Deleted Head Admin Account', [
@@ -853,11 +861,13 @@ class DeveloperController extends BaseController
     {
         $normalizedEmail = strtolower(trim($alumniHeadEmail));
         $previousEmail = strtolower(trim($previousAlumniHeadEmail));
+        $staffSync = new \App\Services\StaffSyncService();
 
         if ($previousEmail !== '' && $previousEmail !== $normalizedEmail) {
             $this->userAccountModel->set(['Campus' => null])
-                ->where('Email', $previousEmail)
+                ->where('LOWER("Email")', $previousEmail)
                 ->update();
+            $staffSync->removeOrDeactivateByEmail($previousEmail);
         }
 
         if ($normalizedEmail === '') {
@@ -865,8 +875,9 @@ class DeveloperController extends BaseController
         }
 
         $this->userAccountModel->set(['Campus' => $campusId])
-            ->where('Email', $normalizedEmail)
+            ->where('LOWER("Email")', $normalizedEmail)
             ->update();
+        $staffSync->syncByEmail($normalizedEmail);
     }
 
     public function deleteCampus(int $id): ResponseInterface
@@ -888,6 +899,14 @@ class DeveloperController extends BaseController
 
         $existingCampus = $id > 0 ? $this->campusModel->where('Campus_ID', $id)->first() : null;
         if ($id > 0) {
+            $staffSync = new \App\Services\StaffSyncService();
+            if (! $staffSync->cleanupForCampusDeletion($id)) {
+                return $this->response->setStatusCode(422)->setJSON([
+                    'success' => false,
+                    'message' => 'Cannot delete this campus because staff members assigned to it have recorded survey reviews.',
+                ]);
+            }
+            $this->userAccountModel->set(['Campus' => null])->where('Campus', $id)->update();
             $this->campusModel->where('Campus_ID', $id)->delete();
             \App\Models\Activity_Model::record(
                 'Deleted Campus',

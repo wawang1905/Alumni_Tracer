@@ -1835,34 +1835,8 @@ class SurveyController extends BaseController
                 'message' => 'Please provide remarks explaining why this response is rejected or needs revision.',
             ]);
         }
-        $reviewerEmail = trim((string) (session('auth_user.email') ?? ''));
-        $staffRow = $reviewerEmail !== ''
-            ? $this->db->table('staffs')->where('Email', $reviewerEmail)->get()->getRowArray()
-            : null;
-
-        if (is_array($staffRow) && isset($staffRow['Staff_ID'])) {
-            $reviewerId = (int) $staffRow['Staff_ID'];
-        } else {
-            // Ensure a matching staff row exists to satisfy the foreign key constraint on response_reviews.reviewer_id
-            $firstName = trim((string) (session('auth_user.first_name') ?? ''));
-            $lastName = trim((string) (session('auth_user.last_name') ?? ''));
-            if ($firstName === '' && $lastName === '') {
-                $name = trim((string) (session('auth_user.name') ?? 'Coordinator User'));
-                $parts = explode(' ', $name, 2);
-                $firstName = $parts[0] ?? 'Coordinator';
-                $lastName = $parts[1] ?? 'User';
-            }
-            $this->db->table('staffs')->insert([
-                'Campus_ID'     => (int) (session('auth_user.campus') ?: 1),
-                'First_Name'    => \App\Services\TextStandardizer::toPersonTitleCase($firstName ?: 'Coordinator'),
-                'Last_Name'     => \App\Services\TextStandardizer::toPersonTitleCase($lastName ?: 'User'),
-                'Email'         => $reviewerEmail ?: ('coordinator_' . (session('auth_user.id') ?? time()) . '@ustp.edu.ph'),
-                'Position'      => 'Program Coordinator',
-                'Role'          => 'Coordinator',
-                'Status'        => 'Active',
-            ]);
-            $reviewerId = (int) $this->db->insertID();
-        }
+        $authUser = session('auth_user');
+        $reviewerId = (new \App\Services\StaffSyncService())->ensureReviewerStaffId(is_array($authUser) ? $authUser : []);
 
         $this->db->transStart();
 

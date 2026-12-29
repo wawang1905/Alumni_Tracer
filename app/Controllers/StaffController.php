@@ -6536,6 +6536,7 @@ class StaffController extends BaseController
 
         $headAdminCampusId = (int) ($scope['campus_id'] ?? 0);
         $assignedCollegeName = null;
+        $assignedCollegeId = null;
         if ($collegeInput !== '') {
             $collegeModel = new \App\Models\CollegeModel();
             $collegeBuilder = $collegeModel->where('Campus_ID', $headAdminCampusId);
@@ -6560,6 +6561,7 @@ class StaffController extends BaseController
                 ]);
             }
             $assignedCollegeName = (string) $collegeRow['College_Name'];
+            $assignedCollegeId = (int) ($collegeRow['College_ID'] ?? 0) ?: null;
         }
 
         $userAccountModel = new \App\Models\UserAccountModel();
@@ -6598,6 +6600,24 @@ class StaffController extends BaseController
 
         try {
             $userAccountModel->insert($coordinatorData);
+
+            // Sync coordinator record into public.staffs
+            $staffExtra = ['college_id' => $assignedCollegeId];
+            if (array_key_exists('contactNumber', $input) || array_key_exists('contact_number', $input)) {
+                $staffExtra['contact_number'] = trim((string) ($input['contactNumber'] ?? $input['contact_number'] ?? ''));
+            }
+            if (array_key_exists('position', $input) && trim((string) $input['position']) !== '') {
+                $staffExtra['position'] = trim((string) $input['position']);
+            }
+            (new \App\Services\StaffSyncService())->syncFromUserAccount(
+                array_merge($coordinatorData, [
+                    'Middle_Name' => $middleName !== '' ? $middleName : null,
+                    'Suffix'      => $suffix !== '' ? $suffix : null,
+                    'status'      => $status,
+                ]),
+                null,
+                $staffExtra
+            );
 
             // Sync new coordinator account to Supabase Auth with app_metadata role=coordinator
             (new \App\Services\SupabaseAuthService())->syncLocalUserToSupabase($coordinatorData, $password);
@@ -6679,6 +6699,7 @@ class StaffController extends BaseController
         }
 
         $assignedCollegeName = null;
+        $assignedCollegeId = null;
         if ($collegeInput !== '') {
             $collegeModel = new \App\Models\CollegeModel();
             $collegeBuilder = $collegeModel->where('Campus_ID', $headAdminCampusId);
@@ -6700,6 +6721,7 @@ class StaffController extends BaseController
                 return $this->response->setStatusCode(403)->setJSON(['success' => false, 'message' => 'Selected college does not belong to your assigned campus.']);
             }
             $assignedCollegeName = (string) $collegeRow['College_Name'];
+            $assignedCollegeId = (int) ($collegeRow['College_ID'] ?? 0) ?: null;
         }
 
         $userAccountModel = new \App\Models\UserAccountModel();
@@ -6734,6 +6756,25 @@ class StaffController extends BaseController
                 ->where('LOWER("Email")', $originalEmail)
                 ->set($updatePayload)
                 ->update();
+
+            // Keep public.staffs synchronized with updated coordinator profile & college assignment
+            $staffExtra = ['college_id' => $assignedCollegeId];
+            if (array_key_exists('contactNumber', $input) || array_key_exists('contact_number', $input)) {
+                $staffExtra['contact_number'] = trim((string) ($input['contactNumber'] ?? $input['contact_number'] ?? ''));
+            }
+            if (array_key_exists('position', $input) && trim((string) $input['position']) !== '') {
+                $staffExtra['position'] = trim((string) $input['position']);
+            }
+            (new \App\Services\StaffSyncService())->syncFromUserAccount(
+                array_merge($existing, $updatePayload, [
+                    'Email'       => $originalEmail,
+                    'Middle_Name' => $middleName !== '' ? $middleName : null,
+                    'Suffix'      => $suffix !== '' ? $suffix : null,
+                    'status'      => $status,
+                ]),
+                $originalEmail,
+                $staffExtra
+            );
 
             if ($hasStatusCol) {
                 $previousStatus = strtolower(trim((string) ($existing['status'] ?? 'active')));
@@ -6845,6 +6886,8 @@ class StaffController extends BaseController
                 ->set(['status' => $targetStatus])
                 ->update();
 
+            (new \App\Services\StaffSyncService())->syncStatusByEmail($email, $targetStatus);
+
             $supabaseAuth = new \App\Services\SupabaseAuthService();
             $isInactive = strtolower($targetStatus) !== 'active';
             $supabaseAuth->adminSetUserBanStatus($email, $isInactive);
@@ -6955,6 +6998,8 @@ class StaffController extends BaseController
                 ->where('LOWER("Email")', $email)
                 ->where('Campus', $campusId)
                 ->delete();
+
+            (new \App\Services\StaffSyncService())->removeOrDeactivateByEmail($email);
 
             if ($db->transStatus() === false) {
                 $db->transRollback();
@@ -7171,6 +7216,11 @@ class StaffController extends BaseController
                 ->update();
 
             $updatedUser = array_merge($user, $updateData);
+            (new \App\Services\StaffSyncService())->syncFromUserAccount(
+                $updatedUser,
+                strtolower($email),
+                ['college_id' => (int) ($collegeRow['College_ID'] ?? 0) ?: null]
+            );
             (new \App\Services\SupabaseAuthService())->syncLocalUserToSupabase($updatedUser);
 
             (new \App\Models\Activity_Model())->logActivity(
