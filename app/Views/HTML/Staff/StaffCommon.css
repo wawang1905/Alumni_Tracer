@@ -126,7 +126,7 @@ html.sidebar-preload .main-content {
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 3px;
+    padding: 2px;
     font-size: 14px;
     flex-shrink: 0;
     overflow: hidden;
@@ -137,6 +137,7 @@ html.sidebar-preload .main-content {
     width: 100%;
     height: 100%;
     object-fit: contain;
+    border-radius: 5px;
     display: block;
 }
 

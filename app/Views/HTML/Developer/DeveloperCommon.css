@@ -76,7 +76,7 @@ textarea {
     border-radius: 10px;
     display: grid;
     place-items: center;
-    padding: 4px;
+    padding: 3px;
     background: #ffffff;
     color: var(--nav);
     font-size: 17px;
@@ -88,6 +88,7 @@ textarea {
     width: 100%;
     height: 100%;
     object-fit: contain;
+    border-radius: 6px;
     display: block;
 }
 

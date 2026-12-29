@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="csrf-token" content="<?= esc(csrf_hash()) ?>">
   <title>USTP Alumni Tracer - Portal Login & Registration</title>
-  <link rel="icon" type="image/x-icon" href="<?= base_url('images/gradvision-logo.ico') ?>">
+  <link rel="icon" type="image/jpeg" href="<?= base_url('images/ustp-alumni-logo.jpg') ?>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -22,7 +22,7 @@
       <!-- Minimalist Card Header -->
       <div class="auth-card-header">
         <div class="brand-logo-wrap">
-          <img src="<?= base_url('images/gradvision-logo.ico') ?>" alt="USTP Alumni Tracer Logo" class="brand-logo-img">
+          <img src="<?= base_url('images/ustp-alumni-logo.jpg') ?>" alt="USTP Alumni Association Logo" class="brand-logo-img">
         </div>
         <div class="brand-title">USTP Alumni Tracer</div>
         <h2 id="authHeading" class="auth-heading">Welcome Back</h2>
