@@ -115,7 +115,7 @@ final class ActivityAuditTrailTest extends PostgresFeatureTestCase
         $this->assertSame('visible_value', $sanitized['safe_field']);
     }
 
-    public function testNavigationFilterLogsRolePagesAndExcludesStaticAndPolling(): void
+    public function testPassivePageNavigationDoesNotWriteActivityLogs(): void
     {
         $campusId = $this->seedCampus('Claveria');
         $collegeId = $this->seedCollege($campusId, 'College of Information Technology', 'CITC');
@@ -140,29 +140,24 @@ final class ActivityAuditTrailTest extends PostgresFeatureTestCase
             'account_id' => '20250001',
         ]);
 
-        // 1. Page visit -> must log navigation event
-        $pageRes = $this->withSession($alumniSession)->get('alumni/Main.html');
-        $this->assertSame(200, $this->statusOf($pageRes));
+        // Normal browsing across portal pages, assets, and session checks must NOT bloat activities table
+        $this->assertSame(200, $this->statusOf($this->withSession($alumniSession)->get('alumni/Main.html')));
+        $this->assertSame(200, $this->statusOf($this->withSession($alumniSession)->get('alumni/Profile.html')));
+        $this->assertSame(200, $this->statusOf($this->withSession($alumniSession)->get('alumni/AlumniCommon.css')));
+        $this->assertSame(200, $this->statusOf($this->withSession($alumniSession)->get('auth/session')));
 
-        // 2. Immediate repeat visit within 2s -> deduplicated
-        $repeatRes = $this->withSession($alumniSession)->get('alumni/Main.html');
-        $this->assertSame(200, $this->statusOf($repeatRes));
+        $allRows = $this->db->table('activities')->get()->getResultArray();
+        $this->assertCount(0, $allRows, 'Passive page navigation must not create rows in activities table');
 
-        // 3. Static asset + session polling -> must NOT log navigation rows
-        $cssRes = $this->withSession($alumniSession)->get('alumni/AlumniCommon.css');
-        $this->assertSame(200, $this->statusOf($cssRes));
-        $sessionRes = $this->withSession($alumniSession)->get('auth/session');
-        $this->assertSame(200, $this->statusOf($sessionRes));
+        // Unauthorized attempt to access a restricted role page MUST still be logged as a security event
+        $deniedRes = $this->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+            ->withSession($alumniSession)
+            ->get('developer/SystemMonitoring.html');
+        $this->assertSame(403, $this->statusOf($deniedRes));
 
-        $navRows = $this->db->table('activities')
-            ->where('event_type', 'navigation')
-            ->get()
-            ->getResultArray();
-
-        $this->assertCount(1, $navRows, 'Navigation filter must record 1 deduplicated page visit and exclude static/polling routes');
-        $this->assertSame('/alumni/Main.html', $navRows[0]['route'] ?? null);
-        $this->assertSame('Alumni Dashboard', $navRows[0]['page'] ?? null);
-        $this->assertSame('alumni', strtolower((string) ($navRows[0]['user_role'] ?? '')));
+        $secRows = $this->db->table('activities')->where('event_type', 'security')->get()->getResultArray();
+        $this->assertCount(1, $secRows, 'Unauthorized restricted page access must still be logged as a security event');
+        $this->assertSame('blocked', $secRows[0]['status'] ?? null);
     }
 
     public function testAlumniWorkflowProfileDiffDigitalIdAndSurveyAudit(): void

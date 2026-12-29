@@ -459,7 +459,7 @@ class SystemMonitoringService
              ORDER BY module_name ASC"
         )->getResultArray();
         $canonicalModules = [
-            'authentication', 'navigation', 'security', 'dashboard', 'alumni', 'profile',
+            'authentication', 'security', 'dashboard', 'alumni', 'profile',
             'digital_id', 'batches', 'colleges', 'departments', 'coordinators', 'surveys',
             'payments', 'events', 'news', 'reports', 'campuses', 'users', 'backups',
             'monitoring', 'inactivity', 'high_risk_deletion', 'privacy_audit', 'general',
